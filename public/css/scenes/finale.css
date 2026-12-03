@@ -36,7 +36,6 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  container-type: inline-size;
 }
 
 /* ---------------------------------------------------------------- greeting */
@@ -78,24 +77,21 @@ html[lang='hi'] .scene--finale .fn-title {
   text-transform: none;
 }
 
+/* Long names are shrunk by finale.js (measured) until they fit one line; past a floor they wrap. */
 .scene--finale .fn-name {
-  --fn-len: 8;
-  --fn-k: 0.6;
   display: block;
   max-width: 100%;
   margin-top: 0.06em;
   font-family: var(--font-hand);
   font-weight: 600;
   font-size: clamp(2.3rem, min(10.6vw, 8vh), 4.4rem);
-  /* long names shrink to the column width (100cqi) before they would wrap */
-  font-size: max(1.4rem, min(clamp(2.3rem, min(10.6vw, 8vh), 4.4rem), 100cqi / (var(--fn-len) * var(--fn-k))));
   line-height: 1.18;
   color: #f6b84b;
   text-shadow: 0 0 26px rgba(246, 184, 75, 0.55), 0 0 4px rgba(246, 184, 75, 0.3);
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
-.scene--finale .fn-name.is-deva { --fn-k: 0.82; font-weight: 700; line-height: 1.5; }
+.scene--finale .fn-name.is-deva { font-weight: 700; line-height: 1.5; }
 
 /* twinkles around the greeting */
 .scene--finale .fn-sparks {
@@ -174,7 +170,10 @@ html[lang='hi'] .scene--finale .fn-title {
 }
 
 /* a soft sunburst behind the cake buddy (the rotation lives on ::before so the entrance
-   animation on the element itself does not fight it) */
+   animation on the element itself does not fight it). contain: paint clips the turning square
+   to its own box: on narrow screens its corners would otherwise sweep past the viewport edge
+   and change the scroller's overflow every frame (a repaint per frame on phones). The visible
+   burst is a masked circle inside that box, so nothing visible is clipped. */
 .scene--finale .fn-rays {
   position: absolute;
   left: 50%;
@@ -184,6 +183,7 @@ html[lang='hi'] .scene--finale .fn-title {
   margin-left: -95%;
   translate: 0 -50%;
   pointer-events: none;
+  contain: paint;
 }
 .scene--finale .fn-rays::before {
   content: '';
@@ -461,6 +461,39 @@ html[lang='hi'] .scene--finale .fn-hint { font-size: var(--fs-14); line-height: 
   .scene--finale .fn-hint { margin-top: 8px; }
   .scene--finale .fn-again { min-height: 50px; margin-top: 12px; }
   .scene--finale .fn-make { margin-top: 6px; }
+}
+
+/* ---------------------------------------------------------------- short landscape (a phone on its side)
+   Side by side: the cake buddy on the left, the greeting and the panel on the right, so the
+   whole finale fits under the chrome instead of scrolling the title up behind it. */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
+  .scene--finale .fn-scroll {
+    padding-left: max(18px, env(safe-area-inset-left));
+    padding-right: max(18px, env(safe-area-inset-right));
+  }
+  .scene--finale .fn-col {
+    display: grid;
+    grid-template-columns: auto minmax(0, 540px);
+    grid-template-areas: 'mascot head' 'mascot panel';
+    justify-content: center;
+    align-content: center;
+    align-items: center;
+    column-gap: clamp(14px, 4vw, 44px);
+    width: min(100%, 880px);
+  }
+  .scene--finale .fn-head { grid-area: head; justify-self: center; align-self: end; }
+  .scene--finale .fn-stage-mascot { grid-area: mascot; --fn-m: clamp(104px, 48vh, 210px); margin-top: 0; }
+  /* a slightly smaller burst, so its box stays inside the short screen (no stray scrolling) */
+  .scene--finale .fn-rays { width: 160%; margin-left: -80%; }
+  .scene--finale .fn-panel { grid-area: panel; justify-self: center; align-self: start; margin-top: clamp(8px, 2.6vh, 16px); }
+  .scene--finale .fn-title { font-size: clamp(1.8rem, min(5.4vw, 11vh), 3.2rem); }
+  .scene--finale .fn-line { display: inline-block; }
+  .scene--finale .fn-name { font-size: clamp(1.7rem, min(7vw, 10.5vh), 3rem); }
+  .scene--finale .fn-cta { margin-top: 10px; }
+  .scene--finale .fn-cta__face { min-height: 54px; }
+  .scene--finale .fn-hint { margin-top: 6px; }
+  .scene--finale .fn-again { min-height: 48px; margin-top: 10px; }
+  .scene--finale .fn-make { margin-top: 4px; }
 }
 
 /* ---------------------------------------------------------------- reduced motion */

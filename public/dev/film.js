@@ -15,6 +15,7 @@
 import * as i18n from '../js/core/i18n.js';
 import * as audio from '../js/core/audio.js';
 import { createPlayer, normaliseGift } from '../js/film/player.js';
+import { getConfig } from '../js/core/api.js';
 import { loadScenes, SCENE_IDS } from '../js/film/scenes/index.js';
 
 const q = new URLSearchParams(location.search);
@@ -69,6 +70,10 @@ const SMOKE = {
 };
 
 async function boot() {
+  try {
+    const cfg = await getConfig();
+    if (cfg.music && cfg.music.url) audio.configure({ musicUrl: cfg.music.url });
+  } catch { /* the harness also works without the API */ }
   let ids = SCENE_IDS;
   const start = q.get('scene');
   if (start && q.get('only') === '1') ids = [start];

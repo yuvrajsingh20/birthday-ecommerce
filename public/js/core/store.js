@@ -12,7 +12,7 @@
  *   letter: '',
  *   lang: 'en' | 'hi',                             // language the gift opens in
  *   pinLength: 4 | 6, pin: '', hint: '',
- *   step: 1..5,                                    // furthest step reached
+ *   step: 1..6,                                    // the step the creator was on
  *   createdAt, updatedAt
  * }
  *
@@ -61,7 +61,7 @@ function normalise(raw) {
   if (!CAKES.includes(d.cake)) d.cake = null;
   if (d.pinLength !== 6) d.pinLength = 4;
   if (d.lang !== 'hi') d.lang = 'en';
-  d.step = Math.min(5, Math.max(1, Number(d.step) || 1));
+  d.step = Math.min(6, Math.max(1, Number(d.step) || 1));
   for (const k of ['recipient', 'sender', 'age', 'letter', 'pin', 'hint']) if (typeof d[k] !== 'string') d[k] = '';
   return d;
 }

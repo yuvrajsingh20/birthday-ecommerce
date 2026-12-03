@@ -36,6 +36,16 @@
   --bl-row: clamp(4px, calc(1.667vh - 6.67px), 8px);      /* chip to reason */
   --bl-cta-gap: clamp(14px, calc(3.33vh - 7.3px), 22px);  /* outro to continue button */
 }
+/* Phones: measure against the height left while the browser toolbars show. (Swapped as a
+   whole: a custom property cannot fall back to an earlier declaration.) */
+@supports (height: 1svh) {
+  .scene--balloons .bl-col {
+    --bl-gap: clamp(6px, calc(2.5svh - 10px), 12px);
+    --bl-pad: clamp(7px, calc(2.5svh - 9px), 13px);
+    --bl-row: clamp(4px, calc(1.667svh - 6.67px), 8px);
+    --bl-cta-gap: clamp(14px, calc(3.33svh - 7.3px), 22px);
+  }
+}
 
 /* ---------------------------------------------------------------- heading */
 .scene--balloons .bl-head { text-align: center; }
@@ -331,6 +341,7 @@ html[lang='hi'] .scene--balloons .bl-chip { font-size: 12.5px; line-height: 1.4;
 .scene--balloons .bl-outro-wrap { display: flow-root; }
 .scene--balloons .bl-outro {
   margin-top: clamp(8px, calc(2.5vh - 6px), 16px);
+  margin-top: clamp(8px, calc(2.5svh - 6px), 16px);
   text-align: center;
   font-family: var(--font-hand);
   font-weight: 600;

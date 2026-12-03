@@ -47,7 +47,10 @@ const state = {
   busy: false,
   previewing: false,  // crafting / lock screen / film is over the wizard
   sheet: null,        // the open checkout or share sheet (a promise), one at a time
+  lock: null,         // the preview's lock screen while it is up
 };
+let previewEntry = false; // the preview owns the current history entry
+let backPending = 0;      // our own history.back() calls whose popstate hasn't come yet
 
 const FACTORIES = { 1: stepStar, 2: stepCake, 3: stepBalloons, 4: stepPhotos, 5: stepLetter, 6: stepLock };
 
@@ -94,6 +97,28 @@ function refresh() {
 function setPreviewing(on) {
   state.previewing = on;
   if (state.shell) state.shell.root.inert = on;
+  syncHistory();
+}
+
+/**
+ * The phone's / browser's Back button closes the preview instead of leaving the page: the preview
+ * gets a history entry, and closing it in the page takes that entry away again.
+ */
+function syncHistory() {
+  if (backPending) return; // our history.back() hasn't landed yet: sync again when it does
+  try {
+    if (state.previewing && !previewEntry) { history.pushState({ bdPreview: true }, ''); previewEntry = true; }
+    else if (!state.previewing && previewEntry) { previewEntry = false; backPending++; history.back(); }
+  } catch { /* history unavailable (sandboxed frame): Back just leaves the page */ }
+}
+
+/** Back pressed while previewing: close whatever is showing (crafting, lock, film) and edit. */
+function closePreview() {
+  if (!state.shell) return;
+  document.querySelectorAll('.craft').forEach((el) => el.remove());
+  if (state.lock) { state.lock.destroy(); state.lock = null; }
+  if (state.player) { const p = state.player; state.player = null; p.destroy(); }
+  go(5);
 }
 
 async function next() {
@@ -143,6 +168,7 @@ async function startPreview({ quick = false } = {}) {
   ]);
   audio.preload('theme');
   state.busy = false;
+  if (!state.previewing) { if (craft) craft.remove(); return; } // closed with Back meanwhile
 
   const names = { to: gift.recipient, toFirst: firstName(gift.recipient), from: gift.sender, fromFirst: firstName(gift.sender) };
   if (!state.pinViewed) {
@@ -152,11 +178,13 @@ async function startPreview({ quick = false } = {}) {
       hint: draft.hint,
       preview: true,
       verify: async (pin) => (pin === getDraft().pin ? { ok: true } : { ok: false, error: 'wrong' }),
-      onBackToEdit: () => go(5),
-      onChangePin: () => { state.pinMode = 'back'; go(6); },
+      onBackToEdit: () => { state.lock = null; go(5); },
+      onChangePin: () => { state.lock = null; state.pinMode = 'back'; go(6); },
     });
+    state.lock = lock;
     if (craft) craft.remove();
     await lock.done;
+    state.lock = null;
     state.pinViewed = true;
   } else if (craft) {
     craft.remove();
@@ -226,6 +254,7 @@ async function startCheckout() {
 
 /* ------------------------------------------------------------------ after payment */
 function showSealed(order) {
+  setPreviewing(false);
   if (state.view && state.view.destroy) state.view.destroy();
   state.view = null;
   const name = firstName(order.recipient);
@@ -282,7 +311,9 @@ async function restoreOrder() {
       return next;
     }
   } catch (err) {
-    if (err && (err.status === 404 || err.status === 403)) setOrder(null);
+    // An unpaid order the server doesn't know (any more): forget it. Never drop one that was paid:
+    // it holds the proof of payment and the owner key needed to get the link.
+    if (err && (err.status === 404 || err.status === 403) && order.status !== 'paid-unconfirmed') setOrder(null);
   }
   return null;
 }
@@ -324,6 +355,12 @@ async function boot() {
     refresh();
     // The gift language follows the UI language until the creator picks one on the lock step.
     if (state.step < 6 && !getDraft().pin) updateDraft({ lang: getLang() });
+  });
+  window.addEventListener('popstate', () => {
+    if (backPending) { backPending--; syncHistory(); return; } // our own history.back() landed
+    if (!previewEntry) return;
+    previewEntry = false; // Back pressed while previewing
+    if (state.previewing) closePreview();
   });
   let pending = false;
   onDraftChange(() => {

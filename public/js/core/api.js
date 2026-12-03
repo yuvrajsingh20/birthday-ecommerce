@@ -88,7 +88,8 @@ export function confirmPayment(giftId, body) {
 }
 
 export function ownerStatus(giftId, ownerKey) {
-  return request('GET', `/api/gifts/${encodeURIComponent(giftId)}/owner?key=${encodeURIComponent(ownerKey)}`);
+  // In a header, not the URL, so the key never lands in proxy access logs.
+  return request('GET', `/api/gifts/${encodeURIComponent(giftId)}/owner`, { headers: { 'X-Owner-Key': ownerKey } });
 }
 
 export function giftMeta(giftId) {

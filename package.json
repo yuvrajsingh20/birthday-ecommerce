@@ -5,7 +5,7 @@
   "description": "Bilingual (English/Hindi) birthday surprise builder: cake, balloons, photos, a letter, a PIN-locked gift link and Razorpay checkout.",
   "type": "module",
   "engines": {
-    "node": ">=18.17"
+    "node": ">=20.10"
   },
   "scripts": {
     "start": "node server/index.js",

@@ -38,7 +38,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
   margin-top: 8px;
   min-height: 2.9em;
   font-family: var(--font-ui);
@@ -48,17 +47,24 @@
   color: rgba(255, 240, 230, 0.9);
 }
 html[lang='hi'] .scene--cake .ck-prompt { font-weight: 600; line-height: 1.5; min-height: 3em; }
-.scene--cake .ck-prompt__text { max-width: 30rem; text-wrap: balance; }
+/* stars are inline with the words, so on a wrapped line they stay next to the text */
+.scene--cake .ck-prompt__line { display: block; max-width: calc(30rem + 60px); text-wrap: balance; }
 .scene--cake .ck-twinkle {
-  flex: none;
+  display: inline-block;
   width: 14px;
   height: 14px;
+  margin: 0 8px;
+  vertical-align: -0.1em;
   color: #ffd98a;
   opacity: 0;
   transform: scale(0.2);
 }
+.scene--cake .ck-prompt:not(.is-twinkle) .ck-twinkle { display: none; } /* no gap when unused */
 .scene--cake .ck-prompt.is-twinkle .ck-twinkle { animation: cake-twinkle 1.7s ease-in-out infinite; }
 .scene--cake .ck-prompt.is-twinkle .ck-twinkle.is-b { animation-delay: -0.85s; }
+@media (prefers-reduced-motion: reduce) {
+  .scene--cake .ck-prompt.is-twinkle .ck-twinkle { animation: none; opacity: 0.9; transform: none; }
+}
 
 .scene--cake .ck-stage-wrap {
   flex: 0 1 min(442px, calc(84vw * 372 / 340));
@@ -83,6 +89,19 @@ html[lang='hi'] .scene--cake .ck-prompt { font-weight: 600; line-height: 1.5; mi
   overflow: visible;
 }
 .scene--cake .ck-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* the first slice: its own layer over the cake, moved with a CSS transform */
+.scene--cake .ck-slice-art {
+  position: absolute;
+  inset: 0;
+  display: none;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.scene--cake .ck-slice-art.is-out { display: block; }
+.scene--cake .ck-slice-art.is-moving { will-change: transform; }
 
 /* SVG parts animated with transforms */
 .scene--cake .ck-layer,
@@ -269,7 +288,9 @@ html[lang='hi'] .scene--cake .ck-prompt { font-weight: 600; line-height: 1.5; mi
   margin-top: clamp(2px, 1.2vh, 12px);
   font-family: var(--font-hand);
   font-weight: 600;
-  font-size: clamp(1.45rem, 3vw, 2rem);
+  /* --ck-fit (set by the scene) shrinks the line so the longest word of a long name fits */
+  --ck-wish-fs: clamp(1.45rem, 3vw, 2rem);
+  font-size: calc(var(--ck-wish-fs) * var(--ck-fit, 1));
   line-height: 1.3;
   text-align: center;
   color: #f8c560;
@@ -277,9 +298,10 @@ html[lang='hi'] .scene--cake .ck-prompt { font-weight: 600; line-height: 1.5; mi
   overflow-wrap: anywhere;
 }
 html[lang='hi'] .scene--cake .ck-wish { line-height: 1.45; }
-.scene--cake .ck-wish[data-long='1'] { font-size: clamp(1.25rem, 2.6vw, 1.7rem); }
-.scene--cake .ck-wish[data-long='2'] { font-size: clamp(1.1rem, 2.2vw, 1.45rem); }
+.scene--cake .ck-wish[data-long='1'] { --ck-wish-fs: clamp(1.25rem, 2.6vw, 1.7rem); }
+.scene--cake .ck-wish[data-long='2'] { --ck-wish-fs: clamp(1.1rem, 2.2vw, 1.45rem); }
 .scene--cake .ck-wish__ghost { display: block; visibility: hidden; }
+.scene--cake .ck-wish.is-measuring .ck-wish__ghost { overflow-wrap: normal; word-break: normal; }
 .scene--cake .ck-wish__typed { position: absolute; inset: 0; display: block; }
 .scene--cake .ck-wish.is-typing .ck-wish__typed::after {
   content: '';
@@ -293,13 +315,24 @@ html[lang='hi'] .scene--cake .ck-wish { line-height: 1.45; }
   animation: cake-caret 0.7s steps(1) infinite;
 }
 .scene--cake .ck-wish.is-done .ck-wish__typed { animation: cake-glint 1.4s ease-out; }
+/* keeps the wish line clear of the shared "tap anywhere" pill (bottom 26px + ~38px tall) */
 .scene--cake .ck-foot { flex: none; height: 46px; }
 
 @media (max-width: 420px) {
-  .scene--cake .ck-prompt { gap: 6px; }
+  .scene--cake .ck-twinkle { margin: 0 5px; }
 }
 @media (max-height: 700px) {
   .scene--cake .ck-prompt { margin-top: 4px; }
+}
+/* phones held sideways: wide enough for one-line prompts, so give the height to the cake */
+@media (max-height: 480px) and (min-width: 560px) {
+  .scene--cake .ck-title { font-size: 1.2rem; }
+  .scene--cake .ck-prompt,
+  html[lang='hi'] .scene--cake .ck-prompt { min-height: 1.6em; margin-top: 2px; }
+  .scene--cake .ck-stage-wrap { margin-top: 2px; }
+  .scene--cake .ck-wish { margin-top: 0; --ck-wish-fs: 1.3rem; }
+  .scene--cake .ck-wish[data-long='1'],
+  .scene--cake .ck-wish[data-long='2'] { --ck-wish-fs: 1.15rem; }
 }
 
 /* ---------------------------------------------------------------- keyframes */

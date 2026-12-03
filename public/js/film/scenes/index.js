@@ -6,6 +6,23 @@
  * or public/video/birthday-wish.mp4). Without a video, the fireworks scene takes its place.
  */
 import { getConfig } from '../../core/api.js';
+import * as audio from '../../core/audio.js';
+
+/** Built-in soundtracks (see scripts/make-music.mjs and public/audio/manifest.json). */
+const THEMES = {
+  acoustic: { themeUrl: '/audio/theme-acoustic.mp3', themeLoopSeconds: 82.1053 },
+  musicbox: { themeUrl: '/audio/theme.mp3', themeLoopSeconds: 96 },
+};
+
+/** Point the audio engine at the configured music: a licensed track, or one of the built-in themes. */
+async function applyMusicConfig() {
+  try {
+    const cfg = await getConfig();
+    const music = (cfg && cfg.music) || {};
+    if (music.url) audio.configure({ musicUrl: music.url });
+    else if (THEMES[music.theme]) audio.configure(THEMES[music.theme]);
+  } catch { /* keep the defaults */ }
+}
 
 export const SCENE_IDS = ['archery', 'tree', 'cake', 'balloons', 'memories', 'letter', 'video', 'fireworks', 'finale'];
 
@@ -36,20 +53,28 @@ export async function videoUrl() {
 }
 
 export async function loadScenes(ids = SCENE_IDS) {
+  await applyMusicConfig();
   let list = ids;
   if (list.includes('video') || list.includes('fireworks')) {
     const video = await videoUrl();
     // No video: drop that scene. A video: it replaces the fireworks when both are queued.
     list = list.filter((id) => (id === 'video' ? !!video : id === 'fireworks' ? !(video && list.includes('video')) : true));
   }
+  const load = (id, attempt) => import(attempt ? `./${id}.js?retry=${attempt}` : `./${id}.js`);
   const mods = await Promise.all(list.map(async (id) => {
-    try {
-      const [mod] = await Promise.all([import(`./${id}.js`), loadSceneCss(id)]);
-      return mod.default;
-    } catch (err) {
-      console.error(`[film] could not load scene "${id}"`, err);
-      return null;
+    loadSceneCss(id);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const mod = await load(id, attempt);
+        await loadSceneCss(id);
+        return mod.default;
+      } catch (err) {
+        // A brief network drop shouldn't cost the viewer a whole scene: try once more.
+        if (attempt === 0) { await new Promise((r) => setTimeout(r, 800)); continue; }
+        console.error(`[film] could not load scene "${id}"`, err);
+      }
     }
+    return null;
   }));
   return mods.filter(Boolean);
 }

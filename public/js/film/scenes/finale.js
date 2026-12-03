@@ -41,6 +41,8 @@ const T = {
 };
 
 const DEVANAGARI = /[\u0900-\u097F]/;
+/** The name shrinks to fit one line, but never below this; past it, it wraps. */
+const NAME_MIN_PX = 17;
 
 /* ------------------------------------------------------------------ art (our own, no user data) */
 
@@ -262,12 +264,6 @@ function untilAbort(signal) {
   });
 }
 
-/** Vibration needs a prior user gesture; calling it earlier only logs an intervention. */
-function buzz(pattern) {
-  const ua = navigator.userActivation;
-  if (!ua || ua.hasBeenActive) vibrate(pattern);
-}
-
 /**
  * How the viewer last interacted ('key' | 'pointer' | null), so moving focus to the main button
  * shows a focus ring for keyboard users only (Chrome would also ring it after a tap). Tracked
@@ -330,8 +326,8 @@ export default {
       return id;
     };
     ctx.cleanup(() => { for (const id of timers) clearTimeout(id); timers.clear(); });
-    // Confetti still in the air belongs to this scene: stop it with the scene.
-    ctx.cleanup(() => ctx.fx.clearFx());
+    // No clearFx() here: the player clears the FX canvas itself on replay and destroy, and a
+    // cleanup (it runs a microtask after the abort) could wipe effects started right after.
 
     /* ---- DOM ---- */
     const lineA = h('span', { class: 'fn-line fn-line--a' });
@@ -390,14 +386,40 @@ export default {
     const glow = h('div', { class: 'fn-glow', attrs: { 'aria-hidden': 'true' } });
     stage.append(glow, scroller);
 
+    /* ---- the name: as big as the CSS allows, shrunk until it fits on one line ---- */
+    // Measured, not estimated: glyph widths differ a lot between Shantell Sans, Kalam and emoji,
+    // and a 30-letter first name must not wrap mid-word ("…jon / es!") while it can still fit.
+    const fitName = () => {
+      if (signal.aborted || !nameEl.isConnected) return;
+      nameEl.style.fontSize = '';
+      nameEl.style.whiteSpace = 'nowrap';
+      const need = nameEl.scrollWidth;  // one-line width of the text
+      const have = nameEl.clientWidth;  // capped at the column (max-width: 100%)
+      nameEl.style.whiteSpace = '';
+      if (!need || !have || need <= have) return;
+      const base = parseFloat(getComputedStyle(nameEl).fontSize) || 0;
+      if (base) nameEl.style.fontSize = `${Math.max(NAME_MIN_PX, Math.floor(base * (have / need) * 0.97 * 10) / 10)}px`;
+    };
+    // Measure again once the name's own face is in (the first pass may use fallback metrics).
+    const fitWhenFontReady = () => {
+      fitName();
+      try {
+        if (!document.fonts || !document.fonts.load) return;
+        const cs = getComputedStyle(nameEl);
+        document.fonts.load(`${cs.fontStyle} ${cs.fontWeight} 64px ${cs.fontFamily}`, nameEl.textContent)
+          .then(() => document.fonts.ready)
+          .then(fitName, () => {});
+      } catch { /* best effort */ }
+    };
+    ctx.listen(window, 'resize', fitName);
+
     /* ---- strings (re-rendered on language change) ---- */
     const labelFrom = (v) => (typeof v === 'function' ? v() : v);
     const render = () => {
       lineA.textContent = t('finale.happy');
       lineB.textContent = t('finale.birthday');
-      const nameText = toName ? t('finale.name', { name: toName }) : t('finale.nameAnon');
-      nameEl.textContent = nameText;
-      nameEl.style.setProperty('--fn-len', String(Math.max(4, charLength(nameText))));
+      nameEl.textContent = toName ? t('finale.name', { name: toName }) : t('finale.nameAnon');
+      fitWhenFontReady();
       mascot.setAttribute('aria-label', t('finale.mascot'));
       if (fromName) {
         const from = fillWithName(byEl, t('finale.by', { from: '\u0000' }), fromName, 'fn-from');
@@ -432,7 +454,7 @@ export default {
     ctx.fx.confettiCannons();
     ctx.fx.confettiRain({ duration: T.rain });
     ctx.audio.sfx('confetti');
-    buzz([20, 80, 20, 80, 40]);
+    vibrate([20, 80, 20, 80, 40]); // dom.js skips it until the page has had a gesture
 
     const drop = [
       { opacity: 0, transform: 'translateY(-0.9em) scale(1.06)' },
@@ -483,7 +505,7 @@ export default {
       const r = balloon.getBoundingClientRect();
       ctx.fx.hearts({ x: r.left + r.width / 2, y: r.top + r.height * 0.45, count: 9 });
       ctx.audio.sfx('chime', { notes: 3, spread: 0.06 });
-      buzz(10);
+      vibrate(10);
     };
     ctx.listen(mascot, 'click', dance);
 
@@ -492,11 +514,17 @@ export default {
     let skip = null;
     const skipped = new Promise((resolve) => { skip = resolve; });
     const isControl = (el) => el instanceof Element && !!el.closest('button, a, input, textarea, select, [contenteditable="true"]');
+    const filmRoot = stage.closest('.film');
+    // The builder opens its checkout / share sheet (a modal on <body>) over the running finale:
+    // keys typed there belong to the sheet (Space scrolls it), never to the CTA behind it.
+    const overlayOpen = () => !!document.querySelector('[aria-modal="true"], dialog[open]');
+    const forTheFilm = (el) => el === document.body || el === document.documentElement || (!!filmRoot && filmRoot.contains(el));
 
     // Enter / Space: before the panel, show it now; after, it is the primary action.
     ctx.listen(document, 'keydown', (e) => {
       if (e.repeat || e.defaultPrevented || (e.key !== 'Enter' && e.key !== ' ')) return;
-      if (isControl(e.target)) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (isControl(e.target) || !forTheFilm(e.target) || overlayOpen()) return;
       e.preventDefault();
       if (!panelShown) skip();
       else if (primary && !primary.disabled) primary.click();

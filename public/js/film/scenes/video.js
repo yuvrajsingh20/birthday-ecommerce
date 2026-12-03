@@ -105,6 +105,36 @@ async function configuredSrc() {
   }
 }
 
+/*
+ * iPhones only let a video play with sound if play() was first called on that element inside a
+ * tap. So on the first tap after this module loads (e.g. "Open the gift" or "Unwrap it"), the
+ * shared <video> is started muted and paused straight away; later the clip can start with sound.
+ */
+let primed = false;
+let primeSrc = '';
+function primeOnTap() {
+  if (primed || !primeSrc) return;
+  primed = true;
+  document.removeEventListener('click', primeOnTap, true);
+  document.removeEventListener('touchend', primeOnTap, true);
+  const v = videoElement(primeSrc);
+  if (v.isConnected) return; // the scene is already playing it
+  v.muted = true;
+  try {
+    const p = v.play();
+    if (p && p.then) {
+      p.then(() => {
+        if (v.isConnected) return;
+        v.pause();
+        try { v.currentTime = 0; } catch { /* ignore */ }
+      }).catch(() => {});
+    }
+  } catch { /* ignore */ }
+}
+configuredSrc().then((src) => { primeSrc = src; });
+document.addEventListener('click', primeOnTap, true);
+document.addEventListener('touchend', primeOnTap, true);
+
 export default {
   id: 'video',
   backdrop: 'night',

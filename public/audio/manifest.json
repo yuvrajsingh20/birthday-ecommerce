@@ -9,5 +9,11 @@
     "file": "happy-birthday.mp3",
     "seconds": 37.66,
     "title": "Happy Birthday to You (public domain melody), music-box arrangement"
+  },
+  "acoustic": {
+    "file": "theme-acoustic.mp3",
+    "loopSeconds": 82.1053,
+    "bpm": 76,
+    "title": "Blue Hour (original, fingerpicked guitar)"
   }
 }

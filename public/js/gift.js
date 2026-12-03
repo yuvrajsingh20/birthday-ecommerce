@@ -85,7 +85,9 @@ async function boot() {
       } catch (err) {
         if (err && err.code === 'wrong_pin') return { ok: false, error: 'wrong', attemptsLeft: err.data.attemptsLeft };
         if (err && err.code === 'locked') return { ok: false, error: 'locked', retryAfter: err.data.retryAfter };
-        if (err && err.code === 'expired') { lock.destroy(); showPage('expired'); return { ok: false, error: 'network' }; }
+        // The gift changed since the page loaded: show its page instead of "check your internet".
+        const page = { expired: 'expired', not_ready: 'pending', not_found: 'broken' }[err && err.code];
+        if (page) { lock.destroy(); showPage(page); return { ok: false, error: 'network' }; }
         return { ok: false, error: 'network' };
       }
     },

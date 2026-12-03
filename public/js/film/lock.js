@@ -207,12 +207,15 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
   openBtn.addEventListener('click', () => { audio.sfx('tap'); submit(); });
   if (backLink) backLink.addEventListener('click', () => { destroy(); if (onBackToEdit) onBackToEdit(); });
   if (changeLink) changeLink.addEventListener('click', () => { destroy(); if (onChangePin) onChangePin(); });
-  el.addEventListener('keydown', (e) => { if (e.key === 'Escape' && preview && onBackToEdit) { destroy(); onBackToEdit(); } });
+  // Escape = "Back to edit" in the preview, wherever the focus is (phones don't focus the input).
+  const onEscape = (e) => { if (e.key === 'Escape' && preview && onBackToEdit) { destroy(); onBackToEdit(); } };
+  document.addEventListener('keydown', onEscape);
 
   function destroy() {
     if (destroyed) return;
     destroyed = true;
     clearTimeout(lockTimer);
+    document.removeEventListener('keydown', onEscape);
     offLang();
     langSwitch.dispose();
     el.remove();

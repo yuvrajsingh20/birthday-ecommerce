@@ -9,8 +9,9 @@
  *   6. "Happy Birthday, {name}" writes itself under the cake; tap anywhere to continue.
  *
  * All art is inline SVG drawn here (no image files). The cake lives in one SVG whose user units
- * are the "stage units" below; candles, flames, the hold ring and the hit area are HTML laid over it
- * in percentages of the same box, so everything scales together.
+ * are the "stage units" below; the moving slice is a second SVG with the same viewBox on top (so it
+ * animates as a compositor transform), and candles, flames, the hold ring and the hit area are HTML
+ * laid over it in percentages of the same box, so everything scales together.
  */
 import { h, fromHTML, animate, holdGesture, prefersReducedMotion, vibrate, abortError, charLength } from '../../core/dom.js';
 import { register } from '../../core/i18n.js';
@@ -667,16 +668,28 @@ export default {
     const wishText = () => (ctx.names.toFirst ? ctx.t('cake.happy', { name: ctx.names.toFirst }) : ctx.t('cake.happyAnon'));
     const hitKey = () => ({ light: 'cake.hitLight', blow: 'cake.hitBlow', cut: 'cake.hitCut' }[phase] || 'cake.hitIdle');
     function renderAria() {
-      hit.setAttribute('aria-label', ctx.t(hitKey()));
+      hit.setAttribute('aria-label', ctx.t(hitKey(), { total }));
       for (const c of candles) {
         const vars = { i: c.i + 1, n: total, d: c.spec.kind === 'digit' ? c.spec.d : undefined };
         c.btn.setAttribute('aria-label', ctx.t(c.lit ? 'cake.candleLit' : (c.spec.kind === 'digit' ? 'cake.candleDigit' : 'cake.candle'), vars));
       }
     }
+    // A long name (up to 30 letters, no spaces) must shrink rather than break mid-word: measure the
+    // line with word breaking off and scale the font until the longest word fits the column.
+    function fitWish() {
+      if (ctx.signal.aborted || !wish.isConnected) return;
+      wish.style.removeProperty('--ck-fit');
+      wish.classList.add('is-measuring');
+      const avail = wishGhost.clientWidth;
+      const need = wishGhost.scrollWidth;
+      wish.classList.remove('is-measuring');
+      if (avail > 0 && need > avail + 1) wish.style.setProperty('--ck-fit', Math.max(0.5, (avail - 2) / need).toFixed(3));
+    }
     function renderWish() {
       const full = wishText();
       wishGhost.textContent = full;
       wish.dataset.long = charLength(full) > 24 ? (charLength(full) > 34 ? '2' : '1') : '0';
+      fitWish();
       if (typing.started) { // language changed mid-way: show the whole line in the new language
         typing.done = true;
         wishSr.textContent = full;
@@ -705,6 +718,11 @@ export default {
     }
     renderAll();
     ctx.onLang(renderAll);
+    ctx.listen(window, 'resize', fitWish);
+    if (document.fonts) {
+      ctx.listen(document.fonts, 'loadingdone', fitWish); // the handwriting face may arrive late
+      if (document.fonts.ready) document.fonts.ready.then(fitWish, () => {});
+    }
 
     /* ---------- gesture hints after a short idle */
     let hintTimer = 0;
@@ -832,6 +850,9 @@ export default {
     /* ---------- 2. light the candles */
     function ignite(c) {
       if (c.lit || phase !== 'light') return;
+      // Always called from a tap or key press: if sound is still locked (no earlier gesture), this
+      // gesture unlocks it, so the song below can actually start.
+      if (!ctx.audio.isUnlocked()) ctx.audio.unlock();
       c.lit = true;
       litCount++;
       c.btn.classList.add('is-lit');
@@ -905,8 +926,11 @@ export default {
     }
 
     /* ---------- 6. cut the first slice */
+    // The slice layer has the cake's viewBox and box, and its transform-origin is the pivot, so this
+    // CSS transform equals the SVG one "translate(px py) rotate(rot) scale(sx sy) translate(-pivot)".
+    const pcts = (v, of) => `${((v / of) * 100).toFixed(3)}%`;
     function sliceTransform(px, py, rot, sx, sy) {
-      return `translate(${n(px)} ${n(py)}) rotate(${n(rot)}) scale(${n(sx)} ${n(sy)}) translate(${-PIVOT.x} ${-PIVOT.y})`;
+      return `translate(${pcts(px - PIVOT.x, W)}, ${pcts(py - PIVOT.y, H)}) rotate(${rot.toFixed(2)}deg) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
     }
     async function cutSlice() {
       ctx.audio.sfx('slice');
@@ -921,8 +945,8 @@ export default {
       }
       bodyWrap.setAttribute('clip-path', `url(#${id}-notch)`);
       faces.style.display = '';
-      slice.style.display = '';
-      slice.setAttribute('transform', sliceTransform(PIVOT.x, PIVOT.y, 0, 1, 1));
+      slice.style.transform = sliceTransform(PIVOT.x, PIVOT.y, 0, 1, 1);
+      slice.classList.add('is-out');
 
       const endX = PLATE.x + SIDE_CX * SLICE_SCALE;
       const endY = PLATE.y - 1 - SIDE_HALF * SLICE_SCALE;
@@ -936,13 +960,15 @@ export default {
       };
       if (reduced) {
         swap();
-        slice.setAttribute('transform', sliceTransform(endX, endY, endRot, SLICE_SCALE, SLICE_SCALE));
+        slice.style.transform = sliceTransform(endX, endY, endRot, SLICE_SCALE, SLICE_SCALE);
         plateShadow.setAttribute('opacity', '0.3');
         cutLines.style.display = 'none';
         return;
       }
       const T = 1080;
       const LIFT = 22;
+      slice.classList.add('is-moving');
+      let shadow = 0;
       await tween(ctx.signal, T, (t) => {
         const ms = t * T;
         let px; let py; let rot; let sx; let sy;
@@ -972,11 +998,14 @@ export default {
           sx = SLICE_SCALE * (1 + 0.05 * squash);
           sy = SLICE_SCALE * (1 - 0.08 * squash);
           py = lerp(endY - LIFT, endY, easeIn(drop)) + SIDE_HALF * SLICE_SCALE * 0.08 * squash;
-          if (u > 0.4) plateShadow.setAttribute('opacity', n(Math.min(0.3, (u - 0.4) * 0.75)));
+          // the shadow under the slice lives in the cake SVG: touch it only when it visibly changes
+          const s = Math.round(Math.min(0.3, Math.max(0, (u - 0.4) * 0.75)) * 20) / 20;
+          if (s !== shadow) { shadow = s; plateShadow.setAttribute('opacity', String(s)); }
         }
-        slice.setAttribute('transform', sliceTransform(px, py, rot, sx, sy));
+        slice.style.transform = sliceTransform(px, py, rot, sx, sy);
       });
       plateShadow.setAttribute('opacity', '0.3');
+      slice.classList.remove('is-moving'); // re-rasterised once, crisp at its final size
     }
 
     /* ---------- 7. the handwritten line */
@@ -1014,15 +1043,21 @@ export default {
     showHint(candles[0].btn, 'tap', 1800);
     await guard(lit);
     stageEl.classList.remove('is-lighting');
+    // From here on the whole cake is the control. Retire the candle buttons, and keep a keyboard
+    // user's focus on the cake rather than on a button that is leaving the accessibility tree.
+    if (candlesWrap.contains(document.activeElement)) {
+      try { hit.focus({ preventScroll: true }); } catch { /* ignore */ }
+    }
     for (const c of candles) c.btn.tabIndex = -1;
-    candlesWrap.setAttribute('aria-hidden', 'true'); // from here on the whole cake is the control
+    candlesWrap.inert = true;
+    candlesWrap.setAttribute('aria-hidden', 'true');
+    setPrompt('cake.allLit', { total }, { twinkle: true });
 
     // 3. all lit: song, dim the room, make a wish
     await ctx.sleep(reduced ? 150 : 380);
     ctx.audio.playMusic('birthday', { then: 'theme' });
     ctx.audio.sfx('sparkle');
     stage.classList.add('is-dim');
-    setPrompt('cake.allLit', {}, { twinkle: true });
     {
       const r = candlesWrap.getBoundingClientRect();
       ctx.fx.sparkles({ x: r.left + r.width / 2, y: r.top + r.height * 0.22, count: 16, radius: 60, colors: ['#fff6c8', '#ffd166', '#ffffff', '#ffc2d4'] });
@@ -1033,7 +1068,7 @@ export default {
     phase = 'blow';
     stageEl.classList.add('is-holdable');
     renderAria();
-    setPrompt('cake.blow');
+    setPrompt('cake.blow', { total });
     focusHit();
     showHint(anchor, 'hold', 450);
     let loop = null;
@@ -1072,7 +1107,7 @@ export default {
         stopLoop();
         // a quick tap gets the instruction again; a real attempt gets encouragement
         if (maxP < 0.18) {
-          setPrompt('cake.blow');
+          setPrompt('cake.blow', { total });
           showHint(anchor, 'hold', 300);
         } else {
           setPrompt('cake.blowAgain');

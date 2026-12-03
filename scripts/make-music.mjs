@@ -4,10 +4,12 @@
  *
  *   public/audio/theme.mp3           "Paper Lanterns": an original music-box theme, rendered as a
  *                                     seamless loop (LOOP_SECONDS long) for the builder and the gift.
+ *   public/audio/theme-acoustic.mp3  "Blue Hour": an original fingerpicked acoustic-guitar theme
+ *                                     (seamless loop), a softer alternative to the music box.
  *   public/audio/happy-birthday.mp3  A music-box arrangement of "Happy Birthday to You".
  *                                     The melody (Mildred & Patty Hill, 1893) is in the public domain.
  *
- * Usage:  node scripts/make-music.mjs        (needs ffmpeg with libmp3lame on PATH)
+ * Usage:  node scripts/make-music.mjs [--only theme|acoustic|birthday]   (needs ffmpeg + libmp3lame)
  *
  * To use a licensed track instead, set MUSIC_URL in .env; nothing here needs to change.
  */
@@ -89,6 +91,72 @@ function musicBox(track, time, note, velocity) {
       phase += w;
       env *= decay;
     }
+  }
+}
+
+// Plucked nylon-ish guitar string (Karplus-Strong with an allpass for exact tuning).
+function guitar(track, time, note, velocity, { bright = 0.5, sustain = 2.6, pan = 0 } = {}) {
+  const m = typeof note === 'string' ? midi(note) : note;
+  const f = hz(m) * Math.pow(2, jitter(1.5) / 1200);
+  const period = SR / f;
+  const N = Math.max(2, Math.floor(period - 0.5));
+  const frac = Math.min(0.999, Math.max(0.001, period - N - 0.5));
+  const C = (1 - frac) / (1 + frac);
+  // excitation: soft noise (brightness = how hard the pick is), shaped by the pluck position
+  const exc = new Float32Array(N);
+  const a = 0.18 + 0.72 * bright;
+  let lp = 0;
+  let mean = 0;
+  for (let i = 0; i < N; i++) { lp += a * ((rand() * 2 - 1) - lp); exc[i] = lp; mean += lp; }
+  mean /= N;
+  const pick = Math.max(1, Math.round(N * 0.17));
+  const buf = new Float32Array(N);
+  for (let i = 0; i < N; i++) buf[i] = (exc[i] - mean) - 0.85 * (exc[(i - pick + N) % N] - mean);
+  // per-period loss so the note falls 60 dB in t60 seconds (low strings ring longer)
+  const t60 = sustain * Math.pow(220 / f, 0.3);
+  const loss = Math.pow(10, -3 / (t60 * f));
+  const start = Math.max(0, Math.round((time + jitter(0.007)) * SR));
+  const total = Math.min(track.length - start, Math.ceil(t60 * SR));
+  if (total <= 0) return;
+  const vel = velocity * (1 + jitter(0.07));
+  const [gl, gr] = panGains(pan);
+  const attack = Math.round(0.0025 * SR);
+  const release = Math.round(0.06 * SR);
+  let idx = 0;
+  let prev = buf[N - 1];
+  let apX = 0;
+  let apY = 0;
+  for (let n = 0; n < total; n++) {
+    const x = buf[idx];
+    const avg = 0.5 * (x + prev) * loss;
+    prev = x;
+    const y = C * avg + apX - C * apY;
+    apX = avg;
+    apY = y;
+    buf[idx] = y;
+    if (++idx >= N) idx = 0;
+    let e = vel;
+    if (n < attack) e *= n / attack;
+    if (n > total - release) e *= (total - n) / release;
+    const s = x * e;
+    track.L[start + n] += s * gl;
+    track.R[start + n] += s * gr;
+  }
+}
+
+// Very soft shaker on the off-beats, for a little movement.
+function shaker(track, time, velocity) {
+  const start = Math.max(0, Math.round((time + jitter(0.006)) * SR));
+  const n = Math.min(track.length - start, Math.round(0.07 * SR));
+  let hp = 0;
+  let last = 0;
+  for (let i = 0; i < n; i++) {
+    const w = rand() * 2 - 1;
+    hp = 0.92 * (hp + w - last);
+    last = w;
+    const e = Math.exp(-i / (0.018 * SR)) * velocity;
+    track.L[start + i] += hp * e * 0.8;
+    track.R[start + i] += hp * e;
   }
 }
 
@@ -357,6 +425,94 @@ function renderTheme() {
   return out;
 }
 
+/* ------------------------------------------------------------------ "Blue Hour" (original, acoustic) */
+
+const AC_BPM = 76;
+const AC_BEAT = 60 / AC_BPM;
+const AC_BAR = 4 * AC_BEAT;
+
+// Guitar-friendly voicings: bass string, then four upper strings for the fingerpicked pattern.
+const GT = {
+  Dmaj7: { bass: 'D3', up: ['A3', 'D4', 'F#4', 'C#5'], pad: ['D4', 'F#4', 'A4'] },
+  Bm7: { bass: 'B2', up: ['F#3', 'B3', 'D4', 'A4'], pad: ['B3', 'D4', 'F#4'] },
+  Gmaj7: { bass: 'G2', up: ['D3', 'G3', 'B3', 'F#4'], pad: ['G3', 'B3', 'D4'] },
+  A6: { bass: 'A2', up: ['E3', 'A3', 'C#4', 'F#4'], pad: ['A3', 'C#4', 'E4'] },
+  'F#m7': { bass: 'F#2', up: ['C#3', 'F#3', 'A3', 'E4'], pad: ['F#3', 'A3', 'C#4'] },
+  Asus4: { bass: 'A2', up: ['E3', 'A3', 'D4', 'E4'], pad: ['A3', 'D4', 'E4'] },
+  A: { bass: 'A2', up: ['E3', 'A3', 'C#4', 'E4'], pad: ['A3', 'C#4', 'E4'] },
+  Em7: { bass: 'E2', up: ['B2', 'E3', 'G3', 'D4'], pad: ['E3', 'G3', 'B3'] },
+  'D/F#': { bass: 'F#2', up: ['A3', 'D4', 'F#4', 'C#5'], pad: ['F#3', 'A3', 'D4'] },
+  A7sus4: { bass: 'A2', up: ['E3', 'G3', 'D4', 'E4'], pad: ['A3', 'D4', 'G4'] },
+};
+const PICK = [0, 1, 2, 3, 4, 3, 2, 1]; // 0 = bass, 1..4 = upper strings
+
+const AC_A = [
+  { chords: ['Dmaj7'], mel: [[R_, 1], ['F#4', 0.5], ['A4', 0.5], ['C#5', 1.5], ['A4', 0.5]] },
+  { chords: ['Bm7'], mel: [['B4', 1], ['A4', 0.5], ['F#4', 0.5], ['D4', 2]] },
+  { chords: ['Gmaj7'], mel: [[R_, 0.5], ['G4', 0.5], ['B4', 0.5], ['D5', 0.5], ['F#5', 1.5], ['E5', 0.5]] },
+  { chords: ['A6'], mel: [['E5', 1], ['C#5', 1], ['A4', 2]] },
+  { chords: ['Dmaj7'], mel: [[R_, 1], ['F#4', 0.5], ['A4', 0.5], ['D5', 1.5], ['C#5', 0.5]] },
+  { chords: ['F#m7'], mel: [['C#5', 1], ['A4', 0.5], ['F#4', 0.5], ['E4', 2]] },
+  { chords: ['Gmaj7'], mel: [[R_, 0.5], ['D4', 0.5], ['G4', 0.5], ['B4', 0.5], ['A4', 1], ['G4', 0.5], ['F#4', 0.5]] },
+];
+const ACOUSTIC = [
+  { chords: ['Dmaj7'], mel: [], soft: true },
+  { chords: ['Gmaj7'], mel: [], soft: true },
+  ...AC_A,
+  { chords: ['Asus4', 'A'], mel: [['E4', 1], ['D4', 1], ['C#4', 2]] },
+  { chords: ['Em7'], mel: [[R_, 0.5], ['B4', 0.5], ['D5', 0.5], ['E5', 0.5], ['G5', 1.5], ['F#5', 0.5]] },
+  { chords: ['F#m7'], mel: [['E5', 1], ['C#5', 1], ['A4', 2]] },
+  { chords: ['Gmaj7'], mel: [[R_, 0.5], ['B4', 0.5], ['D5', 0.5], ['F#5', 0.5], ['A5', 1.5], ['G5', 0.5]] },
+  { chords: ['D/F#'], mel: [['F#5', 1], ['E5', 0.5], ['D5', 0.5], ['C#5', 2]] },
+  { chords: ['Em7'], mel: [[R_, 0.5], ['G4', 0.5], ['B4', 0.5], ['D5', 0.5], ['E5', 1], ['D5', 0.5], ['B4', 0.5]] },
+  { chords: ['A7sus4'], mel: [['D5', 1], ['B4', 0.5], ['A4', 0.5], ['G4', 2]] },
+  { chords: ['Dmaj7'], mel: [['F#4', 1.5], ['A4', 0.5], ['C#5', 2]] },
+  { chords: ['Dmaj7'], mel: [['D5', 4]] },
+  ...AC_A,
+  { chords: ['Asus4', 'A'], mel: [['E5', 1], ['D5', 1], ['C#5', 1], ['A4', 1]] },
+];
+const AC_LOOP_SECONDS = ACOUSTIC.length * AC_BAR;
+
+function renderAcousticPass(track, offset) {
+  ACOUSTIC.forEach((bar, b) => {
+    const t0 = offset + b * AC_BAR;
+    const half = AC_BAR / bar.chords.length;
+    bar.chords.forEach((name, c) => {
+      const ch = GT[name];
+      const ct = t0 + c * half;
+      pad(track, ct, half - 0.2, ch.pad, bar.soft ? 0.014 : 0.018);
+      const steps = Math.round(half / (AC_BEAT / 2));
+      for (let s8 = 0; s8 < steps; s8++) {
+        const k = PICK[(s8 + (c ? 4 : 0)) % PICK.length];
+        const tt = ct + s8 * (AC_BEAT / 2);
+        if (k === 0) guitar(track, tt, ch.bass, bar.soft ? 0.3 : 0.38, { bright: 0.32, sustain: 3.6, pan: -0.05 });
+        else guitar(track, tt, ch.up[k - 1], (bar.soft ? 0.2 : 0.24) + (s8 === 4 ? 0.03 : 0), { bright: 0.42, sustain: 2.4, pan: -0.22 + k * 0.06 });
+        if (!bar.soft && s8 % 2 === 1) shaker(track, tt, 0.012);
+      }
+    });
+    let mt = t0;
+    for (const [note, beats] of bar.mel) {
+      if (note) guitar(track, mt, note, bar.soft ? 0.36 : 0.46, { bright: 0.7, sustain: 2.2, pan: 0.22 });
+      mt += beats * AC_BEAT;
+    }
+  });
+}
+
+function renderAcoustic() {
+  const track = new Track(AC_LOOP_SECONDS * 2 + 1);
+  renderAcousticPass(track, 0);
+  renderAcousticPass(track, AC_LOOP_SECONDS);
+  reverb(track, { room: 0.78, damp: 0.42, wet: 0.24 });
+  tone(track, { lowpassHz: 6500, highpassHz: 60 });
+  const start = Math.round(AC_LOOP_SECONDS * SR);
+  const n = Math.round(AC_LOOP_SECONDS * SR);
+  const out = new Track(AC_LOOP_SECONDS);
+  out.L.set(track.L.subarray(start, start + n));
+  out.R.set(track.R.subarray(start, start + n));
+  normalise(out, -1);
+  return out;
+}
+
 /* ------------------------------------------------------------------ Happy Birthday (public domain melody) */
 
 function renderHappyBirthday() {
@@ -450,24 +606,37 @@ function renderHappyBirthday() {
 /* ------------------------------------------------------------------ main */
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
+const onlyIdx = process.argv.indexOf('--only');
+const only = onlyIdx > 0 ? process.argv[onlyIdx + 1] : '';
+const want = (name) => !only || only === name;
+const manifestPath = path.join(OUT_DIR, 'manifest.json');
+let manifest = {};
+try { manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); } catch { manifest = {}; }
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bd-music-'));
 try {
   const t0 = Date.now();
-  const theme = renderTheme();
-  writeWav(path.join(tmp, 'theme.wav'), theme.L, theme.R);
-  const a = encodeMp3(path.join(tmp, 'theme.wav'), path.join(OUT_DIR, 'theme.mp3'), -19);
-
-  const hb = renderHappyBirthday();
-  writeWav(path.join(tmp, 'hb.wav'), hb.L, hb.R);
-  const b = encodeMp3(path.join(tmp, 'hb.wav'), path.join(OUT_DIR, 'happy-birthday.mp3'), -18);
-
-  const manifest = {
-    theme: { file: 'theme.mp3', loopSeconds: LOOP_SECONDS, bpm: THEME_BPM, title: 'Paper Lanterns (original)' },
-    happyBirthday: { file: 'happy-birthday.mp3', seconds: +(hb.L.length / SR).toFixed(2), title: 'Happy Birthday to You (public domain melody), music-box arrangement' },
-  };
-  fs.writeFileSync(path.join(OUT_DIR, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-  console.log(`theme: ${LOOP_SECONDS}s loop, measured ${a.measured} LUFS, gain ${a.gainDb.toFixed(1)} dB, now ${a.after} LUFS`);
-  console.log(`happy-birthday: ${manifest.happyBirthday.seconds}s, measured ${b.measured} LUFS, gain ${b.gainDb.toFixed(1)} dB, now ${b.after} LUFS`);
+  if (want('theme')) {
+    const theme = renderTheme();
+    writeWav(path.join(tmp, 'theme.wav'), theme.L, theme.R);
+    const a = encodeMp3(path.join(tmp, 'theme.wav'), path.join(OUT_DIR, 'theme.mp3'), -19);
+    manifest.theme = { file: 'theme.mp3', loopSeconds: LOOP_SECONDS, bpm: THEME_BPM, title: 'Paper Lanterns (original)' };
+    console.log(`theme: ${LOOP_SECONDS}s loop, measured ${a.measured} LUFS, gain ${a.gainDb.toFixed(1)} dB, now ${a.after} LUFS`);
+  }
+  if (want('acoustic')) {
+    const ac = renderAcoustic();
+    writeWav(path.join(tmp, 'acoustic.wav'), ac.L, ac.R);
+    const c = encodeMp3(path.join(tmp, 'acoustic.wav'), path.join(OUT_DIR, 'theme-acoustic.mp3'), -19);
+    manifest.acoustic = { file: 'theme-acoustic.mp3', loopSeconds: +AC_LOOP_SECONDS.toFixed(4), bpm: AC_BPM, title: 'Blue Hour (original, fingerpicked guitar)' };
+    console.log(`acoustic: ${AC_LOOP_SECONDS.toFixed(2)}s loop, measured ${c.measured} LUFS, gain ${c.gainDb.toFixed(1)} dB, now ${c.after} LUFS`);
+  }
+  if (want('birthday')) {
+    const hb = renderHappyBirthday();
+    writeWav(path.join(tmp, 'hb.wav'), hb.L, hb.R);
+    const b = encodeMp3(path.join(tmp, 'hb.wav'), path.join(OUT_DIR, 'happy-birthday.mp3'), -18);
+    manifest.happyBirthday = { file: 'happy-birthday.mp3', seconds: +(hb.L.length / SR).toFixed(2), title: 'Happy Birthday to You (public domain melody), music-box arrangement' };
+    console.log(`happy-birthday: ${manifest.happyBirthday.seconds}s, measured ${b.measured} LUFS, gain ${b.gainDb.toFixed(1)} dB, now ${b.after} LUFS`);
+  }
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
   console.log(`done in ${((Date.now() - t0) / 1000).toFixed(1)}s -> ${OUT_DIR}`);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

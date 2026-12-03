@@ -32,7 +32,10 @@ export default {
     'lock.typeAll': 'Type the {n}-digit PIN.',
     'lock.wrong': 'That PIN is not right. Try again.',
     'lock.wrongLeft': (v) => (v.n === 1 ? 'That PIN is not right. 1 try left for now.' : `That PIN is not right. ${v.n} tries left for now.`),
-    'lock.locked': 'Too many tries. Please wait {min} min and try again.',
+    'lock.locked': (v) => {
+      const m = Number(v.min) || 1;
+      return m >= 90 ? `Too many tries. Please try again in about ${Math.ceil(m / 60)} hours.` : `Too many tries. Please wait ${m} min and try again.`;
+    },
     'lock.opening': 'Opening your gift…',
     'lock.network': 'Could not reach the gift. Check your internet and try again.',
     'lock.digitAria': 'PIN digit {i} of {n}',
@@ -80,7 +83,10 @@ export default {
     'lock.typeAll': 'पूरा {n} अंकों का PIN डालें।',
     'lock.wrong': 'यह PIN सही नहीं है। फिर से कोशिश करें।',
     'lock.wrongLeft': (v) => `यह PIN सही नहीं है। अभी ${v.n} कोशिश${v.n === 1 ? '' : 'ें'} और बाकी हैं।`,
-    'lock.locked': 'बहुत ज़्यादा कोशिशें हो गईं। {min} मिनट रुककर फिर कोशिश करें।',
+    'lock.locked': (v) => {
+      const m = Number(v.min) || 1;
+      return m >= 90 ? `बहुत ज़्यादा कोशिशें हो गईं। करीब ${Math.ceil(m / 60)} घंटे बाद फिर कोशिश करें।` : `बहुत ज़्यादा कोशिशें हो गईं। ${m} मिनट रुककर फिर कोशिश करें।`;
+    },
     'lock.opening': 'आपका तोहफ़ा खुल रहा है…',
     'lock.network': 'तोहफ़े तक पहुँच नहीं पाए। इंटरनेट देखकर फिर कोशिश करें।',
     'lock.digitAria': 'PIN का {i}वाँ अंक, कुल {n}',

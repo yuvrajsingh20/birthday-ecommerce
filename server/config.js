@@ -64,6 +64,8 @@ export const config = Object.freeze({
    * the finale. Defaults to public/video/birthday-wish.mp4 when that file exists; set VIDEO_URL=off
    * to turn the scene off.
    */
+  /** Built-in theme when no MUSIC_URL is set: 'acoustic' (default) or 'musicbox'. */
+  musicTheme: env.MUSIC_THEME === 'musicbox' ? 'musicbox' : 'acoustic',
   videoUrl: env.VIDEO_URL === 'off' ? '' : (env.VIDEO_URL || dropIn('video/birthday-wish.mp4')),
   supportWhatsApp: env.SUPPORT_WHATSAPP || '',
 

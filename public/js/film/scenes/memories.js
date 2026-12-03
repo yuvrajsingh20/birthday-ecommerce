@@ -934,7 +934,7 @@ export default {
     /* ---- the end ---- */
     await untilAbort(ready, signal);
     ctx.audio.sfx('sparkle');
-    const pressed = ctx.continueButton({ label: t('memories.next') });
+    const pressed = ctx.continueButton({ label: () => t('memories.next') });
     if (lastVia === 'key') {
       const cta = stage.querySelector('.film-cta');
       if (cta) cta.focus({ preventScroll: true });

@@ -47,7 +47,8 @@ const TILT = 0.4;       // how far a balloon leans along its string
 const TOP_PAD = 10;     // px kept free above the highest balloon (bobbing)
 const BOW_SPACE = 0.3;  // room under the bow, x balloon width (matches .bl-anchor in CSS)
 const CTA_H = 56;       // height of the shared continue pill (.film-cta min-height)
-const MIN_FIT = 0.6;    // the bouquet never shrinks below this to make room for the cards
+const MIN_FIT = 0.6;    // the bouquet never shrinks below this to make room for the cards...
+const MIN_BW = 40;      // ...nor below 40 px wide balloons (still easy to tap); then it scrolls
 const FIT_SLACK = 8;    // px of air kept when fitting the bouquet above the cards
 const DEVANAGARI = /[\u0900-\u097F]/;
 
@@ -298,7 +299,7 @@ export default {
       let up = 0; // bouquet height above the bow at full size
       remaining.forEach((b, j) => { up = Math.max(up, -slots[j][1] * u + BOX * u * b.size); });
       const base = TOP_PAD + u * BOW_SPACE;
-      fit = clamp((roomForField() - base) / up, MIN_FIT, 1);
+      fit = clamp((roomForField() - base) / up, Math.min(1, Math.max(MIN_FIT, MIN_BW / u)), 1);
       const s = u * fit;
       remaining.forEach((b, j) => {
         b.unit.style.setProperty('--bw', `${(u * b.size).toFixed(1)}px`);

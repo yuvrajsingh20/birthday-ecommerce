@@ -149,6 +149,16 @@ const actions = {
     await shot('letter-full');
     await advanceGeneric();
   },
+  async video() {
+    await sleep(1400);
+    await shot('video-card');
+    await sleep(2600);
+    await shot('video-playing');
+    // let it play to the end (12s clip) unless it is long; Skip after 8s more
+    const t0 = Date.now();
+    while (Date.now() - t0 < 8000) { if ((await scene()) !== 'video') return; await sleep(500); }
+    await clickIfVisible('.vid-skip');
+  },
   async fireworks() {
     await sleep(1200);
     const W = MOBILE ? 390 : 1440;

@@ -60,7 +60,7 @@ async function getConfig(req, res) {
     brand: config.brandName,
     price: { amount: config.priceInr, mrp: config.mrpInr > config.priceInr ? config.mrpInr : 0, currency: 'INR' },
     payments: { provider: payments.provider(), keyId: payments.provider() === 'razorpay' ? config.razorpay.keyId : null },
-    music: { url: config.musicUrl || null },
+    music: { url: config.musicUrl || null, theme: config.musicTheme },
     video: { url: config.videoUrl || null },
     limits: config.limits,
     linkExpiryDays: config.linkExpiryDays,
@@ -216,6 +216,7 @@ async function getGiftMeta(req, res, { id }) {
 
 const PIN_PER_IP = 6;           // wrong tries per device per 10 minutes
 const PIN_PER_GIFT = 30;        // wrong tries per gift per hour, across everyone
+const PIN_PER_GIFT_DAY = 40;    // wrong tries per gift per day: a full 4-digit sweep would outlast the link
 const UNLOCKS_PER_IP = 60;      // any tries, right or wrong, per device per 10 minutes (scrypt is costly)
 
 async function postUnlock(req, res, { id }) {
@@ -241,13 +242,24 @@ async function postUnlock(req, res, { id }) {
     limiter.refund(ipKey);
     throw new HttpError(429, 'locked', { retryAfter: b.retryAfter });
   }
+  const dayKey = `pin:day:${id}`;
+  const d = limiter.hit(dayKey, PIN_PER_GIFT_DAY, 24 * 3600 * 1000);
+  if (!d.ok) {
+    limiter.refund(ipKey);
+    limiter.refund(giftKey);
+    throw new HttpError(429, 'locked', { retryAfter: d.retryAfter });
+  }
   if (!/^\d{4,6}$/.test(pin) || !(await verifyPin(pin, gift.pin))) {
-    const attemptsLeft = Math.min(a.remaining, b.remaining);
-    if (attemptsLeft <= 0) throw new HttpError(429, 'locked', { retryAfter: Math.max(a.remaining ? 0 : a.retryAfter, b.remaining ? 0 : b.retryAfter) });
+    const attemptsLeft = Math.min(a.remaining, b.remaining, d.remaining);
+    if (attemptsLeft <= 0) {
+      const waits = [[a, a.retryAfter], [b, b.retryAfter], [d, d.retryAfter]].filter(([w]) => !w.remaining).map(([, s2]) => s2);
+      throw new HttpError(429, 'locked', { retryAfter: Math.max(...waits) });
+    }
     throw new HttpError(401, 'wrong_pin', { attemptsLeft });
   }
   limiter.reset(ipKey);
   limiter.refund(giftKey);
+  limiter.refund(dayKey);
   const c = gift.content;
   sendJson(res, 200, {
     gift: {

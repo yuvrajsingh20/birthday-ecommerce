@@ -25,7 +25,8 @@ const state = {
   wantMusic: null,          // name of the track that should be playing
   current: null,            // { name, src?, gain?, el? }
   tracks: {
-    theme: { url: '/audio/theme.mp3', loop: true, loopSeconds: 96, buffer: null, loading: null },
+    // "Blue Hour" (original fingerpicked guitar). MUSIC_THEME=musicbox switches to theme.mp3 (96 s).
+    theme: { url: '/audio/theme-acoustic.mp3', loop: true, loopSeconds: 82.1053, buffer: null, loading: null },
     birthday: { url: '/audio/happy-birthday.mp3', loop: false, buffer: null, loading: null },
   },
   customMusicUrl: null,
@@ -40,7 +41,10 @@ function readMuted() {
 
 /** Optional: override URLs / supply a licensed track. */
 export function configure({ themeUrl, themeLoopSeconds, birthdayUrl, musicUrl } = {}) {
-  if (themeUrl) state.tracks.theme.url = themeUrl;
+  if (themeUrl && themeUrl !== state.tracks.theme.url) {
+    // a different built-in theme: forget anything already fetched for the old one
+    Object.assign(state.tracks.theme, { url: themeUrl, buffer: null, loading: null });
+  }
   if (themeLoopSeconds) state.tracks.theme.loopSeconds = themeLoopSeconds;
   if (birthdayUrl) state.tracks.birthday.url = birthdayUrl;
   if (musicUrl) state.customMusicUrl = musicUrl;
@@ -96,6 +100,11 @@ function decode(ctx, data) {
 
 /** Fetch + decode a track ahead of time (no sound). */
 export function preload(name) {
+  // A licensed track replaces the theme: buffer that instead of the built-in loop.
+  if (name === 'theme' && state.customMusicUrl) {
+    customElement();
+    return Promise.resolve(null);
+  }
   const tr = state.tracks[name];
   if (!tr || !state.ctx) return Promise.resolve(null);
   if (tr.buffer) return Promise.resolve(tr.buffer);
@@ -158,15 +167,20 @@ export async function playMusic(name = 'theme', { fade = 1.6, then = null } = {}
   };
 }
 
-function playCustom(fade) {
+function customElement() {
   if (!state.customEl) {
     const el = new Audio();
     el.src = state.customMusicUrl;
     el.loop = true;
     el.preload = 'auto';
+    el.muted = state.muted;
     state.customEl = el;
   }
-  const el = state.customEl;
+  return state.customEl;
+}
+
+function playCustom(fade) {
+  const el = customElement();
   el.muted = state.muted;
   el.volume = 0;
   el.play().catch(() => {});

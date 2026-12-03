@@ -11,6 +11,10 @@ import { getDraft, updateDraft, CAKES } from '../core/store.js';
 import { cakeThumb } from '../art/cakes.js';
 
 export const LIMITS = { name: 30, reason: 50, letter: 500, letterMin: 10, hint: 60, ageMin: 1, ageMax: 120 };
+// Limits count characters as people see them (clipChars). maxlength counts UTF-16 units, so it is
+// only a loose safety cap: at 1x it cut Hindi text early (a conjunct is 3-4 units, an emoji 2-11),
+// e.g. a Hindi letter stopped at ~330 of 500 and names were cut mid-letter or mid-emoji.
+const unitCap = (n) => String(n * 4);
 
 export function firstName(name) {
   const s = cleanName(name);
@@ -63,8 +67,8 @@ function langBinder() {
 export function stepStar() {
   const d = getDraft();
   const L = langBinder();
-  const name = h('input', { class: 'field-input', id: nextId('to'), type: 'text', attrs: { maxlength: String(LIMITS.name), autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'next', spellcheck: 'false' } });
-  const from = h('input', { class: 'field-input', id: nextId('from'), type: 'text', attrs: { maxlength: String(LIMITS.name), autocomplete: 'given-name', autocapitalize: 'words', enterkeyhint: 'next', spellcheck: 'false' } });
+  const name = h('input', { class: 'field-input', id: nextId('to'), type: 'text', attrs: { maxlength: unitCap(LIMITS.name), autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'next', spellcheck: 'false' } });
+  const from = h('input', { class: 'field-input', id: nextId('from'), type: 'text', attrs: { maxlength: unitCap(LIMITS.name), autocomplete: 'given-name', autocapitalize: 'words', enterkeyhint: 'next', spellcheck: 'false' } });
   const age = h('input', { class: 'field-input', id: nextId('age'), type: 'text', attrs: { inputmode: 'numeric', pattern: '[0-9]*', maxlength: '3', autocomplete: 'off', enterkeyhint: 'done' } });
   name.value = d.recipient;
   from.value = d.sender;
@@ -92,8 +96,13 @@ export function stepStar() {
     return Number.isInteger(n) && n >= LIMITS.ageMin && n <= LIMITS.ageMax;
   };
 
-  name.addEventListener('input', () => { fName.setError(''); updateDraft({ recipient: name.value }); });
-  from.addEventListener('input', () => { fFrom.setError(''); updateDraft({ sender: from.value }); });
+  const clipped = (input) => {
+    const v = clipChars(input.value, LIMITS.name);
+    if (v !== input.value) input.value = v;
+    return v;
+  };
+  name.addEventListener('input', () => { fName.setError(''); updateDraft({ recipient: clipped(name) }); });
+  from.addEventListener('input', () => { fFrom.setError(''); updateDraft({ sender: clipped(from) }); });
   age.addEventListener('input', () => {
     const digits = toAsciiDigits(age.value).replace(/\D/g, '').slice(0, 3).replace(/^0+/, '');
     if (digits !== age.value) age.value = digits;
@@ -203,7 +212,7 @@ export function stepBalloons({ onChange } = {}) {
   const L = langBinder();
   const d = getDraft();
   const rows = d.reasons.map((value, i) => {
-    const input = h('input', { class: 'field-input', type: 'text', attrs: { maxlength: String(LIMITS.reason + 10), autocomplete: 'off', enterkeyhint: i < 4 ? 'next' : 'done' } });
+    const input = h('input', { class: 'field-input', type: 'text', attrs: { maxlength: unitCap(LIMITS.reason), autocomplete: 'off', enterkeyhint: i < 4 ? 'next' : 'done' } });
     input.value = value;
     const counter = h('span', { class: 'counter', attrs: { 'aria-hidden': 'true' } });
     const row = h('div', { class: 'reason-row', dataset: { row: String(i) } }, fromHTML(BALLOON_ICON), input, counter);
@@ -317,7 +326,7 @@ export function stepPhotos({ photos, onSkip, onChange } = {}) {
     const badge = h('span', { class: 'photo-badge' });
     const progress = h('span', { class: 'photo-progress' });
     const remove = h('button', { class: 'photo-remove', type: 'button' }, icon('close'));
-    const caption = h('input', { class: 'photo-caption', type: 'text', attrs: { maxlength: '70', autocomplete: 'off', enterkeyhint: 'done' } });
+    const caption = h('input', { class: 'photo-caption', type: 'text', attrs: { maxlength: unitCap(60), autocomplete: 'off', enterkeyhint: 'done' } }); // photos.js clips to 60
     caption.value = item.caption;
     const media = h('div', { class: 'photo-media' }, img, progress, badge);
     c = h('div', { class: 'photo-card' }, media, remove, caption);
@@ -400,7 +409,7 @@ export function stepPhotos({ photos, onSkip, onChange } = {}) {
 /* ------------------------------------------------------------------ step 5: the letter */
 export function stepLetter({ onChange } = {}) {
   const L = langBinder();
-  const ta = h('textarea', { class: 'field-textarea', id: nextId('letter'), attrs: { maxlength: String(LIMITS.letter + 20), rows: '8' } });
+  const ta = h('textarea', { class: 'field-textarea', id: nextId('letter'), attrs: { maxlength: unitCap(LIMITS.letter), rows: '8' } });
   ta.value = getDraft().letter;
   const fLetter = field({ label: '', control: ta });
   const counter = h('span', { class: 'counter', attrs: { 'aria-live': 'off' } });
@@ -484,7 +493,7 @@ export function stepLock({ onChange } = {}) {
   const pinLabel = h('span', { class: 'field-label' });
   const msg = h('p', { class: 'pin-msg', attrs: { role: 'alert' } });
 
-  const hint = h('input', { class: 'field-input', id: nextId('hint'), type: 'text', attrs: { maxlength: String(LIMITS.hint + 10), autocomplete: 'off', enterkeyhint: 'done' } });
+  const hint = h('input', { class: 'field-input', id: nextId('hint'), type: 'text', attrs: { maxlength: unitCap(LIMITS.hint), autocomplete: 'off', enterkeyhint: 'done' } });
   hint.value = d.hint || '';
   const fHint = field({ label: '', optional: ' ', control: hint });
   fHint.style.marginTop = '18px';
