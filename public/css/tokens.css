@@ -1,0 +1,124 @@
+/* Design tokens. Every colour, font, radius, shadow and timing used by the app lives here. */
+:root {
+  /* ---- palette ---- */
+  --c-peach-50: #fff8f3;
+  --c-peach-100: #fef1e8;
+  --c-peach-200: #fde8dc;   /* builder left panel */
+  --c-peach-300: #f9d9c7;
+  --c-peach-400: #f3c4ab;
+  --c-line: #f1dccf;        /* hairlines + field borders */
+  --c-line-strong: #e9c7b4;
+
+  --c-brand-600: #c2401c;   /* giant step numbers, label text, accents */
+  --c-brand-500: #cf4a22;
+  --c-brand-700: #a93617;
+  --c-brand-grad: linear-gradient(135deg, #d14b22 0%, #b8391a 100%);
+  --c-brand-grad-hover: linear-gradient(135deg, #db5428 0%, #c23f1d 100%);
+  --c-brand-soft: #fde7de;  /* tab labels, selected chips */
+
+  --c-ink-900: #34201c;     /* headings */
+  --c-ink-700: #4e3a35;     /* body */
+  --c-ink-500: #7e6862;     /* secondary */
+  --c-ink-400: #a08c86;     /* placeholders, counters */
+  --c-ink-300: #c4b3ad;
+
+  --c-white: #ffffff;
+  --c-cream: #fffaf5;
+  --c-card: #fffaf6;
+  --c-card-line: #f5e4da;
+
+  --c-gold-400: #f3b44c;
+  --c-gold-500: #e89a2c;
+  --c-amber-grad: linear-gradient(90deg, #f0a43a 0%, #f7c26b 100%);
+  --c-rose-300: #f7a8c0;
+  --c-rose-400: #ef7aa0;
+  --c-rose-500: #e2557f;
+  --c-rose-600: #cc2f62;
+  --c-plum-900: #2b1b26;
+
+  --c-success: #2f9e6a;
+  --c-danger: #c83a2a;
+  --c-danger-soft: #fdecea;
+
+  --c-disabled-bg: #eed8cb;
+  --c-disabled-ink: #9b8078;
+
+  /* film (recipient experience) */
+  --film-bg: #fff8f1;
+  --film-bg-2: #fdeee2;
+  --film-ink: #3a2220;
+  --film-rose: #b8456b;
+  --film-glow: rgba(255, 120, 150, 0.35);
+
+  /* ---- type ----
+     Each Latin face is paired with a Devanagari face so Hindi renders in a matching style. */
+  --font-display: 'Baloo 2', 'Baloo 2 Devanagari', 'Mukta', system-ui, sans-serif;
+  --font-ui: 'Nunito', 'Mukta', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-hand: 'Shantell Sans', 'Kalam', 'Comic Sans MS', cursive;
+  --font-cine: 'Bricolage Grotesque', 'Baloo 2', 'Mukta', system-ui, sans-serif;
+  --font-letter: 'Shantell Sans', 'Kalam', cursive;
+
+  --fs-12: 0.75rem;
+  --fs-13: 0.8125rem;
+  --fs-14: 0.875rem;
+  --fs-15: 0.9375rem;
+  --fs-16: 1rem;
+  --fs-18: 1.125rem;
+  --fs-20: 1.25rem;
+  --fs-24: 1.5rem;
+  --fs-28: 1.75rem;
+  --fs-32: 2rem;
+  --fs-40: 2.5rem;
+
+  /* ---- shape ---- */
+  --r-6: 6px;
+  --r-8: 8px;
+  --r-10: 10px;
+  --r-12: 12px;
+  --r-14: 14px;
+  --r-16: 16px;
+  --r-20: 20px;
+  --r-24: 24px;
+  --r-pill: 999px;
+
+  --sh-xs: 0 1px 2px rgba(74, 38, 26, 0.06);
+  --sh-sm: 0 2px 8px rgba(74, 38, 26, 0.08);
+  --sh-md: 0 8px 24px rgba(74, 38, 26, 0.10);
+  --sh-lg: 0 18px 48px rgba(74, 38, 26, 0.16);
+  --sh-btn: 0 8px 18px rgba(194, 64, 28, 0.28);
+  --sh-focus: 0 0 0 3px rgba(207, 74, 34, 0.22);
+
+  /* ---- motion ---- */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --t-fast: 140ms;
+  --t-base: 240ms;
+  --t-slow: 420ms;
+
+  /* ---- layers ---- */
+  --z-base: 1;
+  --z-sticky: 20;
+  --z-topbar: 60;
+  --z-film: 100;
+  --z-modal: 200;
+  --z-toast: 300;
+  --z-fx: 400;
+
+  /* ---- layout ---- */
+  --builder-left: 41.6%;
+  --form-max: 388px;
+  --footer-h: 86px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Devanagari needs a touch more line height and no letter-spacing. */
+html[lang='hi'] {
+  --lh-tight: 1.35;
+  --lh-body: 1.7;
+}
+html[lang='en'] {
+  --lh-tight: 1.08;
+  --lh-body: 1.55;
+}

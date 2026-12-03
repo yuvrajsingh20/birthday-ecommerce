@@ -1,0 +1,1055 @@
+/**
+ * Scene "cake": the interactive birthday cake.
+ *
+ *   1. A three-layer cake (flavour from gift.cake) builds itself on a cake stand (~1.6 s).
+ *   2. Number candles spell the age (or 5 thin candles). Tap a candle, or the cake, to light one.
+ *   3. All lit: the music-box song plays, the room dims, "make a wish".
+ *   4. Press & hold the cake (1.2 s) to blow them out; the flames lean with the breath.
+ *   5. Smoke, confetti, "wish locked in". Then tap the cake to cut the first slice onto a plate.
+ *   6. "Happy Birthday, {name}" writes itself under the cake; tap anywhere to continue.
+ *
+ * All art is inline SVG drawn here (no image files). The cake lives in one SVG whose user units
+ * are the "stage units" below; candles, flames, the hold ring and the hit area are HTML laid over it
+ * in percentages of the same box, so everything scales together.
+ */
+import { h, fromHTML, animate, holdGesture, prefersReducedMotion, vibrate, abortError, charLength } from '../../core/dom.js';
+import { register } from '../../core/i18n.js';
+import strings from '../../i18n/scenes/cake.js';
+
+register(strings);
+
+/* ------------------------------------------------------------------ geometry (stage units) */
+const W = 340;                 // viewBox width
+const H = 362;                 // viewBox height
+const CX = 170;                // cake centre line
+const R = 120;                 // cake radius (half the drawn width)
+const RY = 28;                 // vertical radius of the top ellipse (seen from a little above)
+const YT = 140;                // centre of the top ellipse
+const HC = 115;                // height of the cake's side
+const YB = YT + HC;            // centre of the bottom ellipse
+const CREAM = 7;               // thickness of the frosting cap on the side
+const ALPHA = (26 * Math.PI) / 180;           // half-angle of the first slice
+const WEDGE_W = R * Math.sin(ALPHA);          // half-width of the slice at the rim
+const WEDGE_DY = RY * Math.cos(ALPHA);        // rim corners sit this far below the centre
+const SKEW = (Math.atan2(WEDGE_DY, WEDGE_W) * 180) / Math.PI;
+const PIVOT = { x: CX, y: 214 };              // visual centre of the slice while it is in the cake
+const PLATE = { x: 230, y: 334 };             // the small plate in front of the stand
+const SIDE_CX = 4.5;                          // centre of the side-view slice drawing (local units)
+const SIDE_HALF = 68.5;                       // half its height
+const SLICE_SCALE = 0.6;                      // size of the slice once it is on the plate
+const HIT = { x0: CX - R - 8, y0: 38, x1: CX + R + 8, y1: YB + RY + 8 };
+const ANCHOR = { x: CX, y: YT + RY + 52 };    // centre of the cake's front, for gesture hints
+const HEAD = 24;               // room above a candle's art for its flame
+const BLOW_MS = 1200;
+
+/* side bands measured down from the top rim: [kind, from, to] */
+const BANDS = [['cream', 0, CREAM], ['sponge', 7, 37], ['fill', 37, 46], ['sponge', 46, 76], ['fill', 76, 85], ['sponge', 85, 115]];
+/* drop-in groups, bottom first: [[kind, from, to], ...] */
+const DROPS = [
+  [['sponge', 85, 115], ['fill', 76, 85]],
+  [['sponge', 46, 76], ['fill', 37, 46]],
+  [['sponge', 7, 37]],
+];
+/* frosting drips along the front: u = position across the cake (-1..1), length, width */
+const DRIPS = [
+  { u: -0.93, len: 14, w: 9 }, { u: -0.8, len: 27, w: 12 }, { u: -0.63, len: 17, w: 14 },
+  { u: -0.46, len: 36, w: 15 }, { u: -0.27, len: 21, w: 15 }, { u: -0.08, len: 31, w: 16 },
+  { u: 0.12, len: 15, w: 15 }, { u: 0.3, len: 40, w: 16 }, { u: 0.49, len: 22, w: 15 },
+  { u: 0.66, len: 33, w: 13 }, { u: 0.82, len: 18, w: 11 }, { u: 0.94, len: 11, w: 8 },
+];
+
+const FLAVOURS = {
+  chocolate: {
+    sponge: { dark: '#2c130a', mid: '#4f2617', light: '#743d27', top: '#5f321e', crumb: '#1c0a04' },
+    fill: { dark: '#94603e', mid: '#bf8b63', light: '#e0b78f', top: '#cf9f77' },
+    cream: { dark: '#140602', mid: '#2b120a', light: '#4f2617', top: '#36170c', topHi: '#6a371f' },
+    inner: { cream: '#2b120a', sponge: '#5a2d1b', fill: '#c99670', crumb: '#2a1208' },
+    gloss: 'rgba(255, 224, 204, 0.62)',
+    lip: 'rgba(255, 214, 186, 0.34)',
+    dollop: '#33150b',
+    dollopHi: 'rgba(255, 220, 200, 0.5)',
+    topping: 'gold',
+    wax: [2, 0, 1],
+  },
+  strawberry: {
+    sponge: { dark: '#cc5f7e', mid: '#ec8fa7', light: '#fab9c9', top: '#f2a2b6', crumb: '#bb4a6b' },
+    fill: { dark: '#e5ccce', mid: '#fff0ed', light: '#ffffff', top: '#fff5f3' },
+    cream: { dark: '#e0cbd1', mid: '#fff4f6', light: '#ffffff', top: '#fff8f9', topHi: '#ffffff' },
+    inner: { cream: '#fff4f6', sponge: '#f4a6b9', fill: '#fff0ed', crumb: '#d56685' },
+    gloss: 'rgba(255, 255, 255, 0.85)',
+    lip: 'rgba(255, 255, 255, 0.9)',
+    dollop: '#fff8f9',
+    dollopHi: 'rgba(255, 255, 255, 0.9)',
+    topping: 'strawberry',
+    wax: [1, 2, 3],
+  },
+  vanilla: {
+    sponge: { dark: '#be8536', mid: '#e4b866', light: '#f7d898', top: '#edc67e', crumb: '#b07a2b' },
+    fill: { dark: '#e6d1b5', mid: '#fff3e0', light: '#ffffff', top: '#fff6e8' },
+    cream: { dark: '#e3d2bd', mid: '#fff7ec', light: '#ffffff', top: '#fffaf2', topHi: '#ffffff' },
+    inner: { cream: '#fff7ec', sponge: '#efc97f', fill: '#fff3e0', crumb: '#c4913f' },
+    gloss: 'rgba(255, 255, 255, 0.85)',
+    lip: 'rgba(255, 255, 255, 0.9)',
+    dollop: '#fffaf2',
+    dollopHi: 'rgba(255, 255, 255, 0.9)',
+    topping: 'cherry',
+    wax: [0, 1, 4],
+  },
+};
+
+/* candle wax colours: light, base, dark */
+const WAX = [
+  ['#ffd9e5', '#ff8fb2', '#cf4d78'],   // pink
+  ['#d6f1ff', '#79c5ef', '#3889ba'],   // sky
+  ['#fff1c4', '#ffc94f', '#cf8d1f'],   // gold
+  ['#dcf8ec', '#8edbb8', '#43a47e'],   // mint
+  ['#eee3ff', '#b99bff', '#7a56cc'],   // lilac
+];
+
+/* Digit centre-lines for number candles, drawn on a 28 x 44 grid and stroked thick. */
+const DIGITS = {
+  0: 'M14 0C22.6 0 27 9.2 27 22S22.6 44 14 44 1 34.8 1 22 5.4 0 14 0Z',
+  1: 'M4.5 10.5 15 1V44',
+  2: 'M2.6 10.6C3.6 4.2 8.2 0 14.6 0 21.4 0 26.4 4.6 26.4 11.4 26.4 18 22 22.6 2.6 44H27.6',
+  3: 'M3.2 5.4C5.8 1.9 9.6 0 14 0 21 0 26 4 26 10.6S21 21.2 12.8 21.2C22 21.2 27.6 25.6 27.6 32.6S22 44 14 44C8.6 44 4.6 42 2 38.4',
+  4: 'M21 44V0L1.2 30H28',
+  5: 'M25.6 1H6.2L3.6 20.4C6.6 18.2 9.8 17.2 13.6 17.2 21.6 17.2 27.2 22.2 27.2 30.4S21.6 44 13.6 44C8.6 44 4.6 42 2 38.4',
+  6: 'M24.6 4.2C22.2 1.5 19 0 15.4 0 7 0 1.6 8.6 1.6 23.4 1.6 36 6.6 44 14.6 44S27.6 38.6 27.6 31.2 22.2 18.6 14.6 18.6C8.6 18.6 4.2 21.4 1.8 26',
+  7: 'M1 1H27C18.6 12.2 13.2 26 11.2 44',
+  8: 'M14 21.2C7.6 21.2 3 17.2 3 11S8 0 14 0 25 5 25 11 20.6 21.2 14 21.2C6.6 21.2 1.6 26 1.6 32.6S7 44 14 44 26.4 39 26.4 32.6 21.4 21.2 14 21.2Z',
+  9: 'M26.8 18.4C24.4 23 20 25.4 14 25.4 6.6 25.4 1.2 20.4 1.2 13S6.6 0 14 0C22.6 0 27.6 7.6 27.6 20.6 27.6 35 22.2 44 13.6 44 9.6 44 6.2 42.6 3.6 39.6',
+};
+const DIGIT_WICK = { 0: 14, 1: 15, 2: 14.6, 3: 14, 4: 21, 5: 15.6, 6: 15.4, 7: 14, 8: 14, 9: 14 };
+
+/* ------------------------------------------------------------------ small helpers */
+const n = (v) => Math.round(v * 100) / 100;
+const pct = (v, of) => `${n((v / of) * 100)}%`;
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOut = (t) => 1 - (1 - t) ** 3;
+const easeIn = (t) => t * t * t;
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+
+/** Deterministic pseudo-random numbers, so the sprinkles land in the same place every time. */
+function seeded(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let x = s;
+    x = Math.imul(x ^ (x >>> 15), x | 1);
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** y of the front (lower) arc of an ellipse centred on the cake axis at yc. */
+function frontY(x, yc, ry = RY) {
+  const u = (x - CX) / R;
+  return yc + ry * Math.sqrt(Math.max(0, 1 - u * u));
+}
+
+/** A ring of the cylinder: front face between two heights, as seen from the front. */
+function band(y0, y1, rx = R, ry = RY, cx = CX) {
+  return `M${n(cx - rx)} ${n(y0)}V${n(y1)}A${rx} ${ry} 0 0 0 ${n(cx + rx)} ${n(y1)}V${n(y0)}A${rx} ${ry} 0 0 1 ${n(cx - rx)} ${n(y0)}Z`;
+}
+
+/** The frosting cap's side: a thin band with drips hanging off it, sampled as a polyline. */
+function dripPath() {
+  const pts = [];
+  for (let x = CX + R; x >= CX - R - 1e-6; x -= 0.5) {
+    let d = 0;
+    for (const dr of DRIPS) {
+      const xi = CX + dr.u * R;
+      const r = Math.min(dr.w / 2, dr.len);
+      const dist = Math.abs(x - xi);
+      const flare = r * 0.6;
+      let v = 0;
+      if (dist <= r) v = dr.len - r + Math.sqrt(r * r - dist * dist);
+      else if (dist < r + flare) v = (dr.len - r) * (1 - (dist - r) / flare) ** 3;
+      if (v > d) d = v;
+    }
+    pts.push(`${n(x)} ${n(frontY(x, YT + CREAM) + d)}`);
+  }
+  return `M${CX - R} ${YT}H${CX + R}L${pts.join('L')}Z`;
+}
+
+function dripGloss() {
+  return DRIPS.filter((d) => d.len >= 20).map((d) => {
+    const xi = CX + d.u * R;
+    const x = xi - d.w * 0.2;
+    return `M${n(x)} ${n(frontY(x, YT + CREAM) + 5)}V${n(frontY(xi, YT + CREAM) + d.len - d.w * 0.42)}`;
+  }).join('');
+}
+
+function sideGradient(id, c) {
+  return `<linearGradient id="${id}" x1="0" x2="1" y1="0" y2="0">
+    <stop offset="0" stop-color="${c.dark}"/><stop offset=".13" stop-color="${c.mid}"/>
+    <stop offset=".36" stop-color="${c.light}"/><stop offset=".66" stop-color="${c.mid}"/>
+    <stop offset="1" stop-color="${c.dark}"/></linearGradient>`;
+}
+
+function crumbs(rand, y0, y1, color, count = 12) {
+  let out = '';
+  for (let i = 0; i < count; i++) {
+    const x = CX + (rand() * 2 - 1) * R * 0.86;
+    const top = frontY(x, YT + y0) + 3.5;
+    const bottom = frontY(x, YT + y1) - 3.5;
+    const y = lerp(top, bottom, rand());
+    out += `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(0.7 + rand() * 0.9)}" ry="${n(0.6 + rand() * 0.6)}" fill="${color}" opacity="${n(0.25 + rand() * 0.3)}"/>`;
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ toppings */
+function strawberry(id) {
+  return `<ellipse cx="0" cy="8.6" rx="8.4" ry="2.4" fill="rgba(90, 20, 36, 0.28)"/>
+    <path d="M0 10C-4.8 8.3-8.6 3.9-8.6-1.3-8.6-5.6-5.2-8-1.6-7.6-.9-7.5-.4-7.3 0-7.1.4-7.3.9-7.5 1.6-7.6 5.2-8 8.6-5.6 8.6-1.3 8.6 3.9 4.8 8.3 0 10Z" fill="url(#${id}-berry)"/>
+    <g fill="#ffe7a6" opacity=".9"><ellipse cx="-4.2" cy="-1.6" rx=".55" ry=".85"/><ellipse cx="-.6" cy="-3.4" rx=".55" ry=".85"/><ellipse cx="3.6" cy="-2" rx=".55" ry=".85"/><ellipse cx="-2.8" cy="2.6" rx=".55" ry=".85"/><ellipse cx="1.6" cy="1.4" rx=".55" ry=".85"/><ellipse cx="5" cy="2.2" rx=".55" ry=".85"/><ellipse cx="-.4" cy="5.8" rx=".55" ry=".85"/></g>
+    <ellipse cx="-3.6" cy="-3.2" rx="1.4" ry="2.6" fill="#fff" opacity=".42" transform="rotate(-24 -3.6 -3.2)"/>
+    <path d="M-6.4-6.6-2.4-8.4-1.2-11.8 0-8.8 1.2-11.8 2.4-8.4 6.4-6.6 2.6-6.2 0-4.8-2.6-6.2Z" fill="#3c9b4c"/>
+    <path d="M0-8.6V-12.8" stroke="#2f7d3c" stroke-width="1.3" stroke-linecap="round"/>`;
+}
+
+function cherry(id, f) {
+  return `<ellipse cx="0" cy="4.4" rx="11.6" ry="3.4" fill="rgba(110, 70, 40, 0.18)"/>
+    <ellipse cx="0" cy="1.6" rx="11" ry="5.6" fill="${f.dollop}"/>
+    <path d="M-8.4 1.6C-6.4-2.8 5.8-3 8.2 1.2M-6 3.4C-3.4 0 4 0 6 3.2" fill="none" stroke="${f.cream.dark}" stroke-width="1.1" stroke-linecap="round" opacity=".8"/>
+    <circle cx="0" cy="-5.2" r="7" fill="url(#${id}-cherry)"/>
+    <ellipse cx="-2.6" cy="-8" rx="2" ry="1.3" fill="#fff" opacity=".75" transform="rotate(-25 -2.6 -8)"/>
+    <path d="M.8-11.6C1.8-16.6 4.4-20 8.2-21.6" fill="none" stroke="#5d3a1f" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M6.2-20.4C8.8-23.6 12.6-23.4 14.4-21.4 11.6-19.4 8.6-19.4 6.2-20.4Z" fill="#4fa35a"/>`;
+}
+
+function dragee(id, x, y, r = 2.3) {
+  return `<circle cx="${n(x)}" cy="${n(y)}" r="${r}" fill="url(#${id}-gold)"/><circle cx="${n(x - r * 0.35)}" cy="${n(y - r * 0.4)}" r="${n(r * 0.32)}" fill="#fffbe6" opacity=".9"/>`;
+}
+
+function sprinkles(rand, colors, count, { rx = R * 0.84, ry = RY * 0.8, cy = YT } = {}) {
+  let out = '';
+  for (let i = 0; i < count; i++) {
+    const a = rand() * Math.PI * 2;
+    const d = Math.sqrt(rand());
+    const x = CX + Math.cos(a) * rx * d;
+    const y = cy + Math.sin(a) * ry * d;
+    const rot = Math.round(rand() * 180);
+    out += `<rect x="-2.6" y="-.85" width="5.2" height="1.7" rx=".85" fill="${colors[i % colors.length]}" transform="translate(${n(x)} ${n(y)}) rotate(${rot}) scale(1 .78)"/>`;
+  }
+  return out;
+}
+
+/** Things on top of the cake. Each is wrapped so it can pop in. */
+function toppingsMarkup(id, f) {
+  const rand = seeded(7);
+  const items = [];
+  const at = (deg, rr) => {
+    const t = (deg * Math.PI) / 180;
+    return { x: CX + Math.sin(t) * R * rr, y: YT + Math.cos(t) * RY * rr };
+  };
+  if (f.topping === 'gold') {
+    items.push(`<g class="ck-pop">${sprinkles(rand, ['#f7cf63', '#ffe39a', '#e3a737'], 40)}</g>`);
+    const front = at(0, 0.5);
+    items.push(`<g transform="translate(${n(front.x)} ${n(front.y)})"><g class="ck-pop">${dragee(id, -6, 1.5, 2.6)}${dragee(id, 5.5, 2.5, 2.3)}${dragee(id, 0, -3.5, 2.1)}${dragee(id, 10, -2, 1.7)}</g></g>`);
+    for (const [deg, rr] of [[62, 0.7], [-70, 0.66], [120, 0.72], [-128, 0.7]]) {
+      const p = at(deg, rr);
+      items.push(`<g transform="translate(${n(p.x)} ${n(p.y)})"><g class="ck-pop">${dragee(id, 0, 0, 2.2)}</g></g>`);
+    }
+  } else if (f.topping === 'strawberry') {
+    for (const [deg, rr, s] of [[138, 0.78, 0.92], [-138, 0.78, 0.92], [40, 0.74, 1], [-40, 0.74, 1], [0, 0.6, 1.08]]) {
+      const p = at(deg, rr);
+      items.push(`<g transform="translate(${n(p.x)} ${n(p.y - 4)}) scale(${s})"><g class="ck-pop">${strawberry(id)}</g></g>`);
+    }
+  } else {
+    items.push(`<g class="ck-pop">${sprinkles(rand, ['#ff7fa6', '#6cc7f2', '#ffd166', '#8edb9f', '#b896ff'], 34)}</g>`);
+    const p = at(0, 0.55);
+    items.push(`<g transform="translate(${n(p.x)} ${n(p.y - 2)})"><g class="ck-pop">${cherry(id, f)}</g></g>`);
+  }
+  return items.join('');
+}
+
+/* Piped dollops along the back half of the top rim. */
+function dollops(f) {
+  let out = '';
+  for (let i = 0; i < 11; i++) {
+    const t = ((96 + i * 16.8) * Math.PI) / 180;
+    const x = CX + Math.sin(t) * R * 0.9;
+    const y = YT + Math.cos(t) * RY * 0.86 - 1.5;
+    out += `<g transform="translate(${n(x)} ${n(y)})"><ellipse cx="0" cy="1.4" rx="7.4" ry="3.6" fill="rgba(0,0,0,.14)"/><path d="M-6.6 1.2C-6.6-2.6-3.4-5-.2-6.2 1.6-4.6 6.6-3 6.6 1.2 6.6 3.4 3.6 4.4 0 4.4S-6.6 3.4-6.6 1.2Z" fill="${f.dollop}"/><path d="M-3.6-.4C-2.6-2.6-.6-3.8.8-4.2" fill="none" stroke="${f.dollopHi}" stroke-width="1.3" stroke-linecap="round"/></g>`;
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ the cake SVG */
+function wedgePath() {
+  const l = CX - WEDGE_W;
+  const r = CX + WEDGE_W;
+  const y = YT + WEDGE_DY;
+  return `M${CX} ${YT}L${n(l)} ${n(y)}V${n(y + HC)}A${R} ${RY} 0 0 0 ${n(r)} ${n(y + HC)}V${n(y)}Z`;
+}
+
+/** One cut face of the remaining cake (inside the notch), drawn flat then skewed into place. */
+function cutFace(id, f, side, rand) {
+  const sign = side === 'left' ? -1 : 1;
+  const x0 = side === 'left' ? -WEDGE_W : 0;
+  let rows = '';
+  for (const [kind, a, b] of BANDS) rows += `<rect x="${n(x0)}" y="${a}" width="${n(WEDGE_W)}" height="${b - a}" fill="${f.inner[kind]}"/>`;
+  let dots = '';
+  for (const [kind, a, b] of BANDS) {
+    if (kind !== 'sponge') continue;
+    for (let i = 0; i < 7; i++) {
+      dots += `<circle cx="${n(x0 + 3 + rand() * (WEDGE_W - 6))}" cy="${n(a + 3 + rand() * (b - a - 6))}" r="${n(0.6 + rand() * 0.8)}" fill="${f.inner.crumb}" opacity="${n(0.3 + rand() * 0.3)}"/>`;
+    }
+  }
+  return `<g transform="translate(${CX} ${YT}) skewY(${n(sign * SKEW)})">${rows}${dots}<rect x="${n(x0)}" y="0" width="${n(WEDGE_W)}" height="${HC}" fill="url(#${id}-shade-${side})"/></g>`;
+}
+
+/** The slice seen from its side, standing on the plate. Local origin: bottom-centre of the cut face. */
+function sliceSide(id, f) {
+  const L = 60;
+  let face = '';
+  for (const [kind, a, b] of BANDS) face += `<rect x="${-L}" y="${-HC + a}" width="${2 * L}" height="${b - a}" fill="${f.inner[kind]}"/>`;
+  const rand = seeded(11);
+  let dots = '';
+  for (const [kind, a, b] of BANDS) {
+    if (kind !== 'sponge') continue;
+    for (let i = 0; i < 12; i++) dots += `<circle cx="${n(-L + 4 + rand() * (2 * L - 8))}" cy="${n(-HC + a + 3 + rand() * (b - a - 6))}" r="${n(0.7 + rand() * 0.9)}" fill="${f.inner.crumb}" opacity="${n(0.3 + rand() * 0.3)}"/>`;
+  }
+  let crust = '';
+  for (const [kind, a, b] of BANDS) crust += `<rect x="0" y="${-HC + a}" width="9" height="${b - a}" fill="${f[kind].mid}"/>`;
+  const topD = `M${-L} ${-HC}L${L} ${-HC}L${L + 9} ${-HC - 2.75}Q${L - 4} ${-HC - 19} 16 ${-HC - 22}Z`;
+  let topping = '';
+  if (f.topping === 'strawberry') topping = `<g transform="translate(36 ${-HC - 9}) scale(1.05)">${strawberry(id)}</g>`;
+  else if (f.topping === 'cherry') topping = `<g transform="translate(34 ${-HC - 8})">${cherry(id, f)}</g>`;
+  else {
+    topping = `<g>${dragee(id, 26, -HC - 9, 2.6)}${dragee(id, 36, -HC - 7, 2.3)}${dragee(id, 31, -HC - 13, 2.1)}</g>
+      <g fill="#f7cf63"><rect x="-2.6" y="-.85" width="5.2" height="1.7" rx=".85" transform="translate(8 ${-HC - 8}) rotate(20)"/><rect x="-2.6" y="-.85" width="5.2" height="1.7" rx=".85" transform="translate(-14 ${-HC - 4}) rotate(-35)"/><rect x="-2.6" y="-.85" width="5.2" height="1.7" rx=".85" transform="translate(48 ${-HC - 5}) rotate(70)" fill="#ffe39a"/><rect x="-2.6" y="-.85" width="5.2" height="1.7" rx=".85" transform="translate(-30 ${-HC - 2}) rotate(10)" fill="#e3a737"/></g>`;
+  }
+  return `<g transform="translate(${n(PIVOT.x - SIDE_CX)} ${n(PIVOT.y + SIDE_HALF)})">
+    <g transform="translate(${L} 0) skewY(-17)">${crust}<rect x="0" y="${-HC}" width="9" height="${HC}" fill="rgba(0,0,0,.16)"/>
+      <rect x="2.4" y="${-HC + 3}" width="4.6" height="21" rx="2.3" fill="${f.cream.mid}"/></g>
+    ${face}${dots}
+    <rect x="${-L}" y="${-HC}" width="${2 * L}" height="${HC}" fill="url(#${id}-sideshade)"/>
+    <path d="${topD}" fill="url(#${id}-top)"/>
+    <path d="M${-L + 4} ${-HC + 1.1}H${L - 2}" stroke="${f.lip}" stroke-width="1.6" stroke-linecap="round"/>
+    ${topping}
+  </g>`;
+}
+
+function cakeSvg(id, f) {
+  const rand = seeded(3);
+  const layers = DROPS.map((group) => {
+    let g = '';
+    for (const [kind, a, b] of group) {
+      const c = f[kind];
+      g += `<path d="${band(YT + a, YT + b)}" fill="url(#${id}-${kind})"/>`;
+      if (kind === 'sponge') g += crumbs(rand, a, b, c.crumb);
+      else g += `<path d="M${n(CX - R * 0.92)} ${n(frontY(CX - R * 0.92, YT + a) + 1.6)}Q${CX} ${n(YT + a + RY + 3.4)} ${n(CX + R * 0.92)} ${n(frontY(CX + R * 0.92, YT + a) + 1.6)}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/>`;
+      g += `<ellipse cx="${CX}" cy="${YT + a}" rx="${R}" ry="${RY}" fill="${c.top}"/>`;
+    }
+    return `<g class="ck-layer">${g}</g>`;
+  }).join('');
+
+  const lip = [];
+  for (let x = CX - R * 0.82; x <= CX - R * 0.12; x += 4) lip.push(`${n(x)} ${n(frontY(x, YT) + 2.2)}`);
+
+  const cap = `<g class="ck-layer ck-cap">
+      <g class="ck-drips"><path d="${dripPath()}" fill="url(#${id}-cream)"/>
+        <path d="${dripGloss()}" fill="none" stroke="${f.gloss}" stroke-width="1.8" stroke-linecap="round" opacity=".7"/></g>
+      <ellipse cx="${CX}" cy="${YT}" rx="${R + 1}" ry="${RY + 0.6}" fill="url(#${id}-top)"/>
+      <path d="M${lip.join('L')}" fill="none" stroke="${f.lip}" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M${CX - 82} ${YT - 8}Q${CX - 34} ${YT - 24} ${CX + 30} ${YT - 21.5}" fill="none" stroke="${f.gloss}" stroke-width="3" stroke-linecap="round" opacity=".42"/>
+      <g class="ck-pop">${dollops(f)}</g>
+      ${toppingsMarkup(id, f)}
+    </g>`;
+
+  const l = CX - WEDGE_W;
+  const r = CX + WEDGE_W;
+  const wy = YT + WEDGE_DY;
+  const plateY = YB + 4;
+  const faceRand = seeded(5);
+
+  return `<svg class="ck-art" viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false">
+  <defs>
+    ${sideGradient(`${id}-sponge`, f.sponge)}
+    ${sideGradient(`${id}-fill`, f.fill)}
+    ${sideGradient(`${id}-cream`, f.cream)}
+    <radialGradient id="${id}-top" cx=".4" cy=".34" r=".75"><stop offset="0" stop-color="${f.cream.topHi}"/><stop offset=".55" stop-color="${f.cream.top}"/><stop offset="1" stop-color="${f.cream.dark}"/></radialGradient>
+    <linearGradient id="${id}-shade-left" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".3"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient>
+    <linearGradient id="${id}-shade-right" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity=".06"/></linearGradient>
+    <linearGradient id="${id}-sideshade" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".16"/><stop offset=".5" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".08"/></linearGradient>
+    <radialGradient id="${id}-berry" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#ff6f7f"/><stop offset=".6" stop-color="#e8263f"/><stop offset="1" stop-color="#a5122a"/></radialGradient>
+    <radialGradient id="${id}-cherry" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#ff5d6c"/><stop offset=".6" stop-color="#d0122e"/><stop offset="1" stop-color="#7c0618"/></radialGradient>
+    <radialGradient id="${id}-gold" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff3bf"/><stop offset=".5" stop-color="#f3c14d"/><stop offset="1" stop-color="#b8801c"/></radialGradient>
+    <radialGradient id="${id}-porcelain" cx=".45" cy=".38" r=".7"><stop offset="0" stop-color="#fffdfd"/><stop offset=".7" stop-color="#f6ebf0"/><stop offset="1" stop-color="#e3d0da"/></radialGradient>
+    <linearGradient id="${id}-porcelain-side" x1="0" x2="1"><stop offset="0" stop-color="#cdb2c0"/><stop offset=".3" stop-color="#f7eef3"/><stop offset=".62" stop-color="#e9dbe3"/><stop offset="1" stop-color="#bfa2b2"/></linearGradient>
+    <radialGradient id="${id}-table" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#0d0309" stop-opacity=".55"/><stop offset="1" stop-color="#0d0309" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${id}-wax" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".0"/></linearGradient>
+    <clipPath id="${id}-wedge"><path d="${wedgePath()}"/></clipPath>
+    <clipPath id="${id}-notch"><path clip-rule="evenodd" d="M-20 -20H${W + 20}V${H + 20}H-20Z${wedgePath()}"/></clipPath>
+  </defs>
+
+  <g class="ck-stand">
+    <ellipse cx="${CX}" cy="343" rx="118" ry="11" fill="url(#${id}-table)"/>
+    <path d="${band(326, 330, 56, 10)}" fill="url(#${id}-porcelain-side)"/>
+    <ellipse cx="${CX}" cy="326" rx="56" ry="10" fill="url(#${id}-porcelain)"/>
+    <path d="M${CX - 24} 293C${CX - 16} 300 ${CX - 12} 304 ${CX - 12} 310C${CX - 12} 316 ${CX - 20} 320 ${CX - 34} 324H${CX + 34}C${CX + 20} 320 ${CX + 12} 316 ${CX + 12} 310C${CX + 12} 304 ${CX + 16} 300 ${CX + 24} 293Z" fill="url(#${id}-porcelain-side)"/>
+    <path d="${band(plateY, plateY + 7, 150, 33)}" fill="url(#${id}-porcelain-side)"/>
+    <ellipse cx="${CX}" cy="${plateY}" rx="150" ry="33" fill="url(#${id}-porcelain)"/>
+    <ellipse cx="${CX}" cy="${plateY}" rx="140" ry="30" fill="none" stroke="#e8b85a" stroke-width="1.6" opacity=".85"/>
+    <ellipse cx="${CX}" cy="${YB + 3}" rx="${R + 7}" ry="${RY + 3.5}" fill="#5a2032" opacity=".22"/>
+  </g>
+
+  <g class="ck-bodywrap"><g id="${id}-body">${layers}${cap}</g></g>
+
+  <g class="ck-faces" style="display:none">
+    <path d="M${n(l)} ${n(wy + HC)}L${CX} ${YB}L${n(r)} ${n(wy + HC)}A${R} ${RY} 0 0 1 ${n(l)} ${n(wy + HC)}Z" fill="#5a2032" opacity=".25"/>
+    ${cutFace(id, f, 'left', faceRand)}
+    ${cutFace(id, f, 'right', faceRand)}
+    <path d="M${CX} ${YT + 1}V${YB}" stroke="#000" stroke-opacity=".22" stroke-width="1"/>
+  </g>
+
+  <g class="ck-cutlines" style="display:none" fill="none" stroke="#fff8ee" stroke-width="2.2" stroke-linecap="round">
+    <path pathLength="100" d="M${n(l)} ${n(wy)}L${CX} ${YT}L${n(r)} ${n(wy)}"/>
+    <path pathLength="100" d="M${n(l)} ${n(wy)}V${n(wy + HC)}"/>
+    <path pathLength="100" d="M${n(r)} ${n(wy)}V${n(wy + HC)}"/>
+  </g>
+
+  <g class="ck-plate" style="display:none">
+    <ellipse cx="${PLATE.x}" cy="${PLATE.y + 7}" rx="66" ry="12" fill="url(#${id}-table)"/>
+    <path d="${band(PLATE.y, PLATE.y + 3.6, 60, 15, PLATE.x)}" fill="url(#${id}-porcelain-side)"/>
+    <ellipse cx="${PLATE.x}" cy="${PLATE.y}" rx="60" ry="15" fill="url(#${id}-porcelain)"/>
+    <ellipse cx="${PLATE.x}" cy="${PLATE.y + 0.6}" rx="42" ry="9.6" fill="#ead9e1" opacity=".75"/>
+    <ellipse cx="${PLATE.x}" cy="${PLATE.y}" rx="52" ry="12.6" fill="none" stroke="#e8b85a" stroke-width="1.2" opacity=".85"/>
+    <ellipse class="ck-plate__shadow" cx="${PLATE.x - 2}" cy="${PLATE.y + 0.8}" rx="40" ry="6.4" fill="#5a2032" opacity="0"/>
+  </g>
+
+  <g class="ck-slice" style="display:none">
+    <g class="ck-slice__front"><use href="#${id}-body" clip-path="url(#${id}-wedge)"/></g>
+    <g class="ck-slice__side" style="opacity:0">${sliceSide(id, f)}</g>
+  </g>
+</svg>`;
+}
+
+/* ------------------------------------------------------------------ candles */
+function candleSpecs(age, cake) {
+  const f = FLAVOURS[cake] || FLAVOURS.chocolate;
+  if (age && age < 1000) {
+    const digits = String(age).split('').map(Number);
+    const gap = digits.length === 3 ? 44 : 48;
+    return digits.map((d, i) => ({ kind: 'digit', d, x: CX + (i - (digits.length - 1) / 2) * gap, y: YT - 6, wax: WAX[f.wax[i % f.wax.length]] }));
+  }
+  const dx = [-80, -40, 0, 40, 80];
+  const dy = [2, -7, -10, -7, 2];
+  return dx.map((x, i) => ({ kind: 'thin', x: CX + x, y: YT + dy[i], wax: WAX[i] }));
+}
+
+/* Art box for each candle kind (stage units): x0, y0, w, h, and the point that stands on the cake. */
+const ART = {
+  digit: { x0: -9, y0: -18, w: 46, h: 70, baseX: 14, baseY: 50, flameW: 17, flameH: 30 },
+  thin: { x0: -14, y0: -18, w: 36, h: 70, baseX: 4, baseY: 50, flameW: 15, flameH: 27 },
+};
+
+function candleArt(id, spec, i) {
+  const [light, base, dark] = spec.wax;
+  const a = ART[spec.kind];
+  const grad = `<defs><linearGradient id="${id}-wax${i}" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="${light}"/><stop offset=".55" stop-color="${base}"/><stop offset="1" stop-color="${dark}"/></linearGradient>
+    <pattern id="${id}-stripes${i}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(36)"><rect width="2.8" height="7" fill="#fff"/></pattern></defs>`;
+  let body;
+  let wick;
+  if (spec.kind === 'digit') {
+    const p = DIGITS[spec.d];
+    const wx = DIGIT_WICK[spec.d];
+    body = `<ellipse cx="14" cy="50" rx="17" ry="3.4" fill="rgba(40, 12, 20, 0.3)"/>
+      <path d="${p}" fill="none" stroke="${dark}" stroke-width="13.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${p}" fill="none" stroke="url(#${id}-wax${i})" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${p}" fill="none" stroke="url(#${id}-stripes${i})" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity=".62"/>
+      <path d="${p}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".5" transform="translate(-2.2 -1.9)"/>`;
+    wick = { x: wx, y: -5, tip: -13 };
+  } else {
+    body = `<ellipse cx="4" cy="50" rx="8.6" ry="2.6" fill="rgba(40, 12, 20, 0.3)"/>
+      <rect x="0" y="4" width="8" height="46" rx="3" fill="url(#${id}-wax${i})" stroke="${dark}" stroke-width=".9"/>
+      <rect x="0" y="4" width="8" height="46" rx="3" fill="url(#${id}-stripes${i})" opacity=".6"/>
+      <rect x="1.5" y="6.5" width="1.7" height="40" rx=".85" fill="#fff" opacity=".55"/>`;
+    wick = { x: 4, y: 5, tip: -4 };
+  }
+  const svg = `<svg class="ck-candle__art" viewBox="${a.x0} ${a.y0} ${a.w} ${a.h}" aria-hidden="true" focusable="false">${grad}${body}
+    <path d="M${wick.x} ${wick.y}C${wick.x + 1.3} ${wick.y - 3} ${wick.x - 1} ${wick.y - 5.5} ${wick.x + 0.4} ${wick.tip}" fill="none" stroke="#3a2824" stroke-width="1.8" stroke-linecap="round"/>
+    <circle class="ck-ember" cx="${wick.x + 0.4}" cy="${wick.tip}" r="1.5" fill="#ff8a3d" opacity="0"/></svg>`;
+  return { svg, wick };
+}
+
+const FLAME_SVG = (id) => `<svg class="ck-flame__fire" viewBox="0 0 20 34" aria-hidden="true" focusable="false">
+  <path d="M10 1C13.6 7.6 18.6 13 18.6 21.2 18.6 28.4 14.8 33 10 33S1.4 28.4 1.4 21.2C1.4 13 6.4 7.6 10 1Z" fill="url(#${id}-fl-o)"/>
+  <path d="M10 10.6C12.1 14.6 14.6 18 14.6 23 14.6 27.6 12.6 30.6 10 30.6S5.4 27.6 5.4 23C5.4 18 7.9 14.6 10 10.6Z" fill="url(#${id}-fl-i)"/>
+  <ellipse cx="10" cy="29" rx="2.8" ry="3.4" fill="url(#${id}-fl-c)"/></svg>`;
+
+const FLAME_DEFS = (id) => `<svg class="ck-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+  <radialGradient id="${id}-fl-o" cx=".5" cy=".72" r=".62"><stop offset="0" stop-color="#fff1a8"/><stop offset=".42" stop-color="#ffb347"/><stop offset=".78" stop-color="#ff7a2e"/><stop offset="1" stop-color="#ff5a24" stop-opacity=".0"/></radialGradient>
+  <radialGradient id="${id}-fl-i" cx=".5" cy=".7" r=".6"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#fff6c8"/><stop offset="1" stop-color="#ffd76e"/></radialGradient>
+  <radialGradient id="${id}-fl-c" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="#8fb8ff" stop-opacity=".85"/><stop offset="1" stop-color="#8fb8ff" stop-opacity="0"/></radialGradient>
+</defs></svg>`;
+
+const SMOKE_SVG = `<svg class="ck-smoke" viewBox="0 0 24 50" aria-hidden="true" focusable="false" fill="none" stroke-linecap="round">
+  <path pathLength="100" d="M12 49C6.5 43 17.5 37 12 31 6.5 25 16.5 19 12 12.5 9.5 8.6 11.4 4.6 13.6 2" stroke="rgba(238, 230, 238, 0.7)" stroke-width="2.2"/>
+  <path pathLength="100" d="M12.6 49C18 44 8.4 38.4 13.4 32.4 18.4 26.4 9.6 21 13.8 14.6" stroke="rgba(238, 230, 238, 0.45)" stroke-width="1.6"/></svg>`;
+
+const STAR_PATH = 'M7 0C7.6 4.6 9.4 6.4 14 7 9.4 7.6 7.6 9.4 7 14 6.4 9.4 4.6 7.6 0 7 4.6 6.4 6.4 4.6 7 0Z';
+const WIND_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+  <path d="M3 8.5h10.5a2.6 2.6 0 1 0-2.6-2.6"/><path d="M3 12.5h15a2.8 2.8 0 1 1-2.8 2.8"/><path d="M3 16.5h7"/></svg>`;
+
+function graphemes(text, lang) {
+  if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+    return Array.from(new Intl.Segmenter(lang === 'hi' ? 'hi' : 'en', { granularity: 'grapheme' }).segment(text), (s) => s.segment);
+  }
+  return Array.from(text);
+}
+
+/** rAF tween that stops when the scene is torn down. fn(t) gets 0..1. */
+function tween(signal, ms, fn) {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) { reject(abortError()); return; }
+    if (ms <= 0) { fn(1); resolve(); return; }
+    let raf = 0;
+    const t0 = performance.now();
+    const onAbort = () => { cancelAnimationFrame(raf); reject(abortError()); };
+    signal.addEventListener('abort', onAbort, { once: true });
+    const step = (now) => {
+      const t = Math.min(1, (now - t0) / ms);
+      fn(t);
+      if (t < 1) raf = requestAnimationFrame(step);
+      else { signal.removeEventListener('abort', onAbort); resolve(); }
+    };
+    raf = requestAnimationFrame(step);
+  });
+}
+
+/* ------------------------------------------------------------------ scene */
+export default {
+  id: 'cake',
+  backdrop: 'night',
+  chrome: 'dark',
+
+  preload(gift, ctx) {
+    try { ctx.audio.preload('birthday'); } catch { /* best effort */ }
+  },
+
+  async play(stage, ctx) {
+    const reduced = prefersReducedMotion();
+    const id = `ck${Math.random().toString(36).slice(2, 8)}`;
+    const flavour = FLAVOURS[ctx.gift.cake] || FLAVOURS.chocolate;
+    const specs = candleSpecs(ctx.gift.age, ctx.gift.cake);
+    const total = specs.length;
+    let phase = 'build';
+    let litCount = 0;
+    let prompt = { key: 'cake.building', vars: {}, twinkle: false };
+    let promptVersion = 0;
+    const typing = { started: false, done: false };
+    let lastFreshKey = 0;
+    let cutArmedAt = 0;
+    let resolveLit = null;
+    let resolveCut = null;
+
+    try { ctx.audio.preload('birthday'); } catch { /* best effort */ }
+
+    const aborted = new Promise((_, reject) => {
+      const fail = () => reject(abortError());
+      if (ctx.signal.aborted) fail();
+      else ctx.signal.addEventListener('abort', fail, { once: true });
+    });
+    aborted.catch(() => {});
+    const guard = (p) => Promise.race([p, aborted]);
+
+    /* ---------- DOM */
+    const star = (cls) => fromHTML(`<svg class="ck-twinkle ${cls}" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="${STAR_PATH}" fill="currentColor"/></svg>`);
+    const title = h('h2', { class: 'scene-title ck-title' });
+    const promptText = h('span', { class: 'ck-prompt__text' });
+    const promptEl = h('p', { class: 'scene-sub ck-prompt' }, star('is-a'), promptText, star('is-b'));
+    const head = h('header', { class: 'ck-head' }, title, promptEl);
+
+    const art = fromHTML(cakeSvg(id, flavour));
+    const q = (sel) => art.querySelector(sel);
+    const stand = q('.ck-stand');
+    const layerEls = Array.from(art.querySelectorAll('.ck-layer'));
+    const drips = q('.ck-drips');
+    const pops = Array.from(art.querySelectorAll('.ck-pop'));
+    const bodyWrap = q('.ck-bodywrap');
+    const faces = q('.ck-faces');
+    const cutLines = q('.ck-cutlines');
+    const plate = q('.ck-plate');
+    const plateShadow = q('.ck-plate__shadow');
+    const slice = q('.ck-slice');
+    const sliceFront = q('.ck-slice__front');
+    const sliceSideEl = q('.ck-slice__side');
+
+    const light = h('div', { class: 'ck-light', attrs: { 'aria-hidden': 'true' } });
+    const hit = h('button', {
+      class: 'ck-hit',
+      type: 'button',
+      style: { left: pct(HIT.x0, W), top: pct(HIT.y0, H), width: pct(HIT.x1 - HIT.x0, W), height: pct(HIT.y1 - HIT.y0, H) },
+    });
+    const anchor = h('span', { class: 'ck-anchor', attrs: { 'aria-hidden': 'true' }, style: { left: pct(ANCHOR.x, W), top: pct(ANCHOR.y, H) } });
+    const ringFill = fromHTML('<circle class="ck-ring__fill" cx="50" cy="50" r="44" pathLength="100"/>');
+    const ringSvg = fromHTML('<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"><circle class="ck-ring__track" cx="50" cy="50" r="44"/></svg>');
+    ringSvg.appendChild(ringFill);
+    const ring = h('div', { class: 'ck-ring', attrs: { 'aria-hidden': 'true' } }, ringSvg, h('span', { class: 'ck-ring__icon' }, fromHTML(WIND_SVG)));
+
+    const candlesWrap = h('div', { class: 'ck-candles' });
+    const candles = specs.map((spec, i) => {
+      const a = ART[spec.kind];
+      const { svg, wick } = candleArt(id, spec, i);
+      const boxH = a.h + HEAD;
+      const fx = wick.x - a.flameW / 2 - a.x0;
+      const fy = wick.tip - a.flameH * 0.86 - (a.y0 - HEAD);
+      const flame = h('span', {
+        class: 'ck-flame',
+        attrs: { 'aria-hidden': 'true' },
+        style: { left: pct(fx, a.w), top: pct(fy, boxH), width: pct(a.flameW, a.w), height: pct(a.flameH, boxH), '--ck-lean': (0.8 + ((i * 37) % 5) * 0.1).toFixed(2) },
+      }, h('span', { class: 'ck-flame__pop' }, h('span', { class: 'ck-flame__glow' }), fromHTML(FLAME_SVG(id))));
+      const fire = flame.querySelector('.ck-flame__fire');
+      fire.style.animationDelay = `${-(i * 0.23 + 0.1).toFixed(2)}s`;
+      const smoke = fromHTML(SMOKE_SVG);
+      smoke.style.left = pct(wick.x - 6 - a.x0, a.w);
+      smoke.style.width = pct(12, a.w);
+      smoke.style.height = pct(25, boxH);
+      smoke.style.top = pct(wick.tip - 25 - (a.y0 - HEAD), boxH);
+      const artEl = fromHTML(svg);
+      artEl.style.top = pct(HEAD, boxH);
+      artEl.style.height = pct(a.h, boxH);
+      const inner = h('span', { class: 'ck-candle__in' }, artEl, smoke, flame);
+      const btn = h('button', {
+        class: ['ck-candle', `is-${spec.kind}`],
+        type: 'button',
+        style: {
+          left: pct(spec.x - (a.baseX - a.x0), W),
+          top: pct(spec.y - (a.baseY - a.y0) - HEAD, H),
+          width: pct(a.w, W),
+          height: pct(boxH, H),
+          zIndex: String(Math.round(spec.y)),
+        },
+      }, inner);
+      candlesWrap.appendChild(btn);
+      return { spec, i, btn, inner, flame, pop: flame.querySelector('.ck-flame__pop'), smoke, ember: artEl.querySelector('.ck-ember'), lit: false };
+    });
+
+    const stageEl = h('div', { class: 'ck-stage' }, fromHTML(FLAME_DEFS(id)), art, light, hit, anchor, candlesWrap, ring);
+    const wishGhost = h('span', { class: 'ck-wish__ghost', attrs: { 'aria-hidden': 'true' } });
+    const wishTyped = h('span', { class: 'ck-wish__typed', attrs: { 'aria-hidden': 'true' } });
+    const wishSr = h('span', { class: 'sr-only' });
+    const wish = h('p', { class: 'ck-wish' }, wishGhost, wishTyped, wishSr);
+    const layout = h('div', { class: 'ck-layout' }, head, h('div', { class: 'ck-stage-wrap' }, stageEl), wish, h('div', { class: 'ck-foot', attrs: { 'aria-hidden': 'true' } }));
+    const dim = h('div', { class: 'ck-dim', attrs: { 'aria-hidden': 'true' } });
+    stage.append(dim, layout);
+    stageEl.style.setProperty('--ck-lit', '0');
+    stageEl.style.setProperty('--ck-blow', '0');
+
+    /* ---------- text */
+    const wishText = () => (ctx.names.toFirst ? ctx.t('cake.happy', { name: ctx.names.toFirst }) : ctx.t('cake.happyAnon'));
+    const hitKey = () => ({ light: 'cake.hitLight', blow: 'cake.hitBlow', cut: 'cake.hitCut' }[phase] || 'cake.hitIdle');
+    function renderAria() {
+      hit.setAttribute('aria-label', ctx.t(hitKey()));
+      for (const c of candles) {
+        const vars = { i: c.i + 1, n: total, d: c.spec.kind === 'digit' ? c.spec.d : undefined };
+        c.btn.setAttribute('aria-label', ctx.t(c.lit ? 'cake.candleLit' : (c.spec.kind === 'digit' ? 'cake.candleDigit' : 'cake.candle'), vars));
+      }
+    }
+    function renderWish() {
+      const full = wishText();
+      wishGhost.textContent = full;
+      wish.dataset.long = charLength(full) > 24 ? (charLength(full) > 34 ? '2' : '1') : '0';
+      if (typing.started) {
+        wishSr.textContent = full;
+        if (!typing.done) typing.done = true;
+        wishTyped.textContent = full;
+      }
+    }
+    function renderAll() {
+      title.textContent = ctx.t('cake.title');
+      promptText.textContent = ctx.t(prompt.key, prompt.vars);
+      renderAria();
+      renderWish();
+    }
+    function setPrompt(key, vars = {}, { twinkle = false } = {}) {
+      prompt = { key, vars, twinkle };
+      const v = ++promptVersion;
+      const apply = () => {
+        promptText.textContent = ctx.t(key, vars);
+        promptEl.classList.toggle('is-twinkle', twinkle);
+      };
+      if (reduced || !promptText.textContent) { apply(); return; }
+      animate(promptEl, [{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-5px)' }], { duration: 150, easing: 'ease-in' }).then(() => {
+        if (v !== promptVersion || ctx.signal.aborted) return;
+        apply();
+        animate(promptEl, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 280 });
+      });
+    }
+    renderAll();
+    ctx.onLang(renderAll);
+
+    /* ---------- gesture hints after a short idle */
+    let hintTimer = 0;
+    let hintOff = null;
+    const clearHint = () => {
+      clearTimeout(hintTimer);
+      hintTimer = 0;
+      if (hintOff) { hintOff(); hintOff = null; }
+    };
+    const showHint = (el, kind, delay) => {
+      clearHint();
+      hintTimer = setTimeout(() => { if (!ctx.signal.aborted) hintOff = ctx.gestureHint(el, kind); }, delay);
+    };
+    ctx.cleanup(clearHint);
+
+    const focusHit = () => {
+      const a = document.activeElement;
+      if (!a || a === document.body || stage.contains(a)) {
+        try { hit.focus({ preventScroll: true }); } catch { /* ignore */ }
+      }
+    };
+
+    const clientPoint = (el, fx = 0.5, fy = 0.5) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width * fx, y: r.top + r.height * fy };
+    };
+
+    /* ---------- input */
+    ctx.listen(hit, 'keydown', (e) => {
+      if (e.key !== ' ' && e.key !== 'Enter') return;
+      if (!e.repeat) lastFreshKey = performance.now();
+      else if (phase !== 'light') e.preventDefault(); // a held key must not "click" the next step
+    });
+    ctx.listen(stageEl, 'click', (e) => {
+      if (phase === 'light') {
+        const btn = e.target.closest('.ck-candle');
+        let c = btn ? candles.find((k) => k.btn === btn) : null;
+        if (!c || c.lit) c = candles.find((k) => !k.lit);
+        if (c) ignite(c);
+      } else if (phase === 'cut') {
+        if (e.detail === 0 && lastFreshKey < cutArmedAt) return;
+        phase = 'slicing';
+        clearHint();
+        if (resolveCut) resolveCut();
+      }
+    });
+
+    /* ---------- 1. build the cake */
+    function hideForBuild() {
+      stand.style.opacity = '0';
+      for (const el of layerEls) el.style.opacity = '0';
+      drips.style.transform = 'scaleY(0)';
+      for (const el of pops) el.style.opacity = '0';
+      for (const c of candles) c.inner.style.opacity = '0';
+    }
+    async function buildIn() {
+      setPrompt('cake.building');
+      if (reduced) {
+        await Promise.all([stand, ...layerEls, ...pops, ...candles.map((c) => c.inner)].map((el) => animate(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, essential: true })));
+        drips.style.transform = '';
+        await ctx.sleep(500);
+        return;
+      }
+      animate(stand, [{ opacity: 0, transform: 'translateY(14px) scale(0.94)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }], { duration: 420 });
+      await ctx.sleep(140);
+      for (const el of layerEls) {
+        animate(el, [
+          { opacity: 0, transform: 'translateY(-96px) scale(1, 1)', easing: 'cubic-bezier(0.55, 0, 0.9, 0.55)' },
+          { opacity: 1, transform: 'translateY(0) scale(1, 1)', offset: 0.6 },
+          { opacity: 1, transform: 'translateY(0) scale(1.04, 0.9)', offset: 0.76 },
+          { opacity: 1, transform: 'translateY(0) scale(0.99, 1.03)', offset: 0.9 },
+          { opacity: 1, transform: 'translateY(0) scale(1, 1)' },
+        ], { duration: 430, easing: 'ease-out' });
+        await ctx.sleep(220);
+      }
+      await ctx.sleep(130);
+      animate(drips, [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 560, easing: 'cubic-bezier(0.3, 0.7, 0.35, 1)' });
+      await ctx.sleep(230);
+      pops.forEach((el, i) => {
+        animate(el, [
+          { opacity: 0, transform: 'scale(0.2)' },
+          { opacity: 1, transform: 'scale(1.18)', offset: 0.6 },
+          { opacity: 1, transform: 'scale(1)' },
+        ], { duration: 380, delay: i * 45 });
+      });
+      ctx.audio.sfx('pop', { pitch: 1.3 });
+      await ctx.sleep(120);
+      candles.forEach((c, i) => {
+        animate(c.inner, [
+          { opacity: 0, transform: 'translateY(-26%)' },
+          { opacity: 1, transform: 'translateY(3%)', offset: 0.7 },
+          { opacity: 1, transform: 'translateY(0)' },
+        ], { duration: 380, delay: i * 80, easing: 'cubic-bezier(0.3, 0.8, 0.4, 1)' });
+      });
+      await ctx.sleep(380 + total * 80);
+    }
+
+    /* ---------- 2. light the candles */
+    function ignite(c) {
+      if (c.lit || phase !== 'light') return;
+      c.lit = true;
+      litCount++;
+      c.btn.classList.add('is-lit');
+      c.btn.setAttribute('aria-disabled', 'true');
+      stageEl.style.setProperty('--ck-lit', (litCount / total).toFixed(3));
+      ctx.audio.sfx('light');
+      vibrate(8);
+      animate(c.pop, [
+        { opacity: 0, transform: 'scale(0.15)' },
+        { opacity: 1, transform: 'scale(1.35)', offset: 0.45 },
+        { opacity: 1, transform: 'scale(1)' },
+      ], { duration: 460, fill: 'none' });
+      const p = clientPoint(c.flame, 0.5, 0.75);
+      ctx.fx.sparkles({ x: p.x, y: p.y, count: 9, radius: 22, colors: ['#fff6c8', '#ffd166', '#ffb36b', '#ffffff'] });
+      renderAria();
+      clearHint();
+      if (litCount >= total) {
+        phase = 'wish';
+        renderAria();
+        if (resolveLit) resolveLit();
+      } else {
+        setPrompt('cake.light', { n: total - litCount, total });
+        showHint(candles.find((k) => !k.lit).btn, 'tap', 2600);
+      }
+    }
+
+    /* ---------- 4/5. blow them out */
+    function placeRing(pt) {
+      const r = stageEl.getBoundingClientRect();
+      let x = ANCHOR.x / W;
+      let y = ANCHOR.y / H;
+      if (pt && r.width) {
+        x = Math.min(0.85, Math.max(0.15, (pt.x - r.left) / r.width));
+        y = Math.min(0.85, Math.max(0.1, (pt.y - r.top) / r.height));
+      }
+      ring.style.left = `${n(x * 100)}%`;
+      ring.style.top = `${n(y * 100)}%`;
+    }
+
+    async function blowOut() {
+      ctx.audio.sfx('whoosh');
+      vibrate([20, 50, 30]);
+      ring.classList.remove('is-on');
+      for (const c of candles) {
+        animate(c.pop, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.1) translateY(20%)' }], { duration: 220, easing: 'ease-in' });
+      }
+      await ctx.sleep(reduced ? 0 : 200);
+      stageEl.classList.add('is-out');
+      for (const c of candles) {
+        c.btn.classList.remove('is-lit');
+        c.btn.classList.add('is-out');
+        animate(c.ember, [{ opacity: 1 }, { opacity: 0.8, offset: 0.3 }, { opacity: 0 }], { duration: 1500, fill: 'none' });
+        if (!reduced) {
+          animate(c.smoke, [
+            { opacity: 0, transform: 'translateY(10%) scaleY(0.7)' },
+            { opacity: 0.95, transform: 'translateY(-6%) scaleY(1)', offset: 0.3 },
+            { opacity: 0, transform: 'translateY(-34%) scaleY(1.15)' },
+          ], { duration: 1800, delay: c.i * 60, easing: 'ease-out', fill: 'none' });
+          for (const p of c.smoke.querySelectorAll('path')) {
+            animate(p, [{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 900, delay: c.i * 60, easing: 'ease-out', fill: 'none' });
+          }
+        }
+      }
+      stageEl.classList.remove('is-blowing');
+      stageEl.style.setProperty('--ck-blow', '0');
+      stageEl.style.setProperty('--ck-lit', '0');
+      await ctx.sleep(reduced ? 0 : 240);
+      ctx.audio.sfx('success');
+      ctx.fx.confettiCannons();
+      stage.classList.remove('is-dim');
+      setPrompt('cake.wished');
+    }
+
+    /* ---------- 6. cut the first slice */
+    function sliceTransform(px, py, rot, sx, sy) {
+      return `translate(${n(px)} ${n(py)}) rotate(${n(rot)}) scale(${n(sx)} ${n(sy)}) translate(${-PIVOT.x} ${-PIVOT.y})`;
+    }
+    async function cutSlice() {
+      ctx.audio.sfx('slice');
+      vibrate([12, 30, 12]);
+      cutLines.style.display = '';
+      const lines = Array.from(cutLines.querySelectorAll('path'));
+      if (!reduced) {
+        lines.forEach((p, i) => animate(p, [{ strokeDashoffset: 100, opacity: 1 }, { strokeDashoffset: 0, opacity: 1, offset: 0.55 }, { strokeDashoffset: 0, opacity: 0 }], { duration: 520, delay: i * 40, easing: 'ease-out', fill: 'none' }));
+        await ctx.sleep(170);
+      }
+      bodyWrap.setAttribute('clip-path', `url(#${id}-notch)`);
+      faces.style.display = '';
+      slice.style.display = '';
+      slice.setAttribute('transform', sliceTransform(PIVOT.x, PIVOT.y, 0, 1, 1));
+
+      const endX = PLATE.x + SIDE_CX * SLICE_SCALE;
+      const endY = PLATE.y - 1 - SIDE_HALF * SLICE_SCALE;
+      const endRot = -3;
+      let swapped = false;
+      const swap = () => {
+        if (swapped) return;
+        swapped = true;
+        sliceFront.style.display = 'none';
+        sliceSideEl.style.opacity = '1';
+      };
+      if (reduced) {
+        swap();
+        slice.setAttribute('transform', sliceTransform(endX, endY, endRot, SLICE_SCALE, SLICE_SCALE));
+        plateShadow.setAttribute('opacity', '0.3');
+        cutLines.style.display = 'none';
+        return;
+      }
+      const T = 1080;
+      const LIFT = 22;
+      await tween(ctx.signal, T, (t) => {
+        const ms = t * T;
+        let px; let py; let rot; let sx; let sy;
+        if (ms < 260) { // ease forward, out of the cake
+          const u = easeOut(ms / 260);
+          px = PIVOT.x;
+          py = PIVOT.y + 16 * u;
+          sx = sy = 1 + 0.05 * u;
+          rot = 0;
+        } else if (ms < 780) { // lift, turn to show the cut face, glide to the plate
+          const u = (ms - 260) / 520;
+          const e = easeInOut(u);
+          const s = lerp(1.05, SLICE_SCALE, e);
+          if (u >= 0.5) swap();
+          px = lerp(PIVOT.x, endX, e);
+          py = lerp(PIVOT.y + 16, endY - LIFT, e) - 26 * Math.sin(Math.PI * u);
+          rot = lerp(0, -9, e);
+          sx = s * Math.max(0.02, Math.abs(Math.cos(Math.PI * u)));
+          sy = s;
+        } else { // settle onto the plate with a soft squash
+          swap();
+          const u = (ms - 780) / (T - 780);
+          const drop = Math.min(1, u / 0.4);
+          const squash = u < 0.4 ? 0 : Math.sin(((u - 0.4) / 0.6) * Math.PI) * (1 - (u - 0.4) / 0.6) * 1.6;
+          px = endX;
+          rot = lerp(-9, endRot, easeOut(u));
+          sx = SLICE_SCALE * (1 + 0.05 * squash);
+          sy = SLICE_SCALE * (1 - 0.08 * squash);
+          py = lerp(endY - LIFT, endY, easeIn(drop)) + SIDE_HALF * SLICE_SCALE * 0.08 * squash;
+          if (u > 0.4) plateShadow.setAttribute('opacity', n(Math.min(0.3, (u - 0.4) * 0.75)));
+        }
+        slice.setAttribute('transform', sliceTransform(px, py, rot, sx, sy));
+      });
+      plateShadow.setAttribute('opacity', '0.3');
+      cutLines.style.display = 'none';
+    }
+
+    /* ---------- 7. the handwritten line */
+    async function typeWish() {
+      typing.started = true;
+      const full = wishText();
+      wishSr.textContent = full;
+      wish.classList.add('is-typing');
+      if (reduced) {
+        wishTyped.textContent = full;
+      } else {
+        const parts = graphemes(full, ctx.lang());
+        for (let i = 1; i <= parts.length && !typing.done; i++) {
+          wishTyped.textContent = parts.slice(0, i).join('');
+          await ctx.sleep(/[,،!।]/.test(parts[i - 1]) ? 170 : 45);
+        }
+      }
+      typing.done = true;
+      wishTyped.textContent = wishText();
+      wish.classList.remove('is-typing');
+      wish.classList.add('is-done');
+    }
+
+    /* ================================================================ run */
+    hideForBuild();
+    await buildIn();
+
+    // 2. light
+    phase = 'light';
+    renderAria();
+    setPrompt('cake.light', { n: total, total });
+    focusHit();
+    const lit = new Promise((resolve) => { resolveLit = resolve; });
+    showHint(candles[0].btn, 'tap', 1800);
+    await guard(lit);
+
+    // 3. all lit: song, dim the room, make a wish
+    await ctx.sleep(reduced ? 150 : 380);
+    ctx.audio.playMusic('birthday', { then: 'theme' });
+    ctx.audio.sfx('sparkle');
+    stage.classList.add('is-dim');
+    setPrompt('cake.allLit', {}, { twinkle: true });
+    {
+      const r = candlesWrap.getBoundingClientRect();
+      ctx.fx.sparkles({ x: r.left + r.width / 2, y: r.top + r.height * 0.22, count: 16, radius: 60, colors: ['#fff6c8', '#ffd166', '#ffffff', '#ffc2d4'] });
+    }
+    await ctx.sleep(2400);
+
+    // 4. press & hold to blow
+    phase = 'blow';
+    stageEl.classList.add('is-holdable');
+    renderAria();
+    setPrompt('cake.blow');
+    focusHit();
+    showHint(anchor, 'hold', 450);
+    let loop = null;
+    let lastPointer = null;
+    const stopLoop = () => { if (loop) { loop.stop(); loop = null; } };
+    ctx.cleanup(stopLoop);
+    ctx.listen(hit, 'pointerdown', (e) => { lastPointer = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+    await holdGesture(hit, {
+      ms: BLOW_MS,
+      signal: ctx.signal,
+      onStart() {
+        clearHint();
+        placeRing(lastPointer && performance.now() - lastPointer.t < 150 ? lastPointer : null);
+        stageEl.classList.add('is-blowing');
+        ring.classList.add('is-on');
+        ringFill.style.strokeDashoffset = '100';
+        stopLoop();
+        loop = ctx.audio.blowLoop();
+        setPrompt('cake.blowing');
+      },
+      onProgress(p) {
+        if (p === 0) stageEl.classList.remove('is-blowing'); // released: let the flames spring back
+        stageEl.style.setProperty('--ck-blow', p.toFixed(3));
+        ringFill.style.strokeDashoffset = String(n(100 - p * 100));
+        if (loop) loop.setLevel(p);
+      },
+      onCancel() {
+        stageEl.classList.remove('is-blowing');
+        ring.classList.remove('is-on');
+        stopLoop();
+        setPrompt('cake.blowAgain');
+        showHint(anchor, 'hold', 2400);
+      },
+    });
+    stopLoop();
+    clearHint();
+    phase = 'blown';
+    stageEl.classList.remove('is-holdable');
+    renderAria();
+    await blowOut();
+    await ctx.sleep(1400);
+
+    // 6. cut a slice
+    phase = 'cut';
+    cutArmedAt = performance.now();
+    renderAria();
+    setPrompt('cake.cut');
+    plate.style.display = '';
+    animate(plate, [{ opacity: 0, transform: 'translateY(10px) scale(0.9)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }], { duration: 420, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' });
+    focusHit();
+    showHint(anchor, 'tap', 700);
+    const cut = new Promise((resolve) => { resolveCut = resolve; });
+    await guard(cut);
+    renderAria();
+    await cutSlice();
+    ctx.audio.sfx('sparkle');
+    {
+      const r = stageEl.getBoundingClientRect();
+      ctx.fx.sparkles({ x: r.left + (PLATE.x / W) * r.width, y: r.top + ((PLATE.y - 40) / H) * r.height, count: 14, radius: 44 });
+    }
+
+    // 7. the first slice + handwritten line
+    phase = 'done';
+    renderAria();
+    setPrompt('cake.sliced');
+    await ctx.sleep(reduced ? 0 : 260);
+    await typeWish();
+    await ctx.sleep(reduced ? 0 : 350);
+
+    // 8. continue
+    await ctx.tapAnywhere();
+  },
+};

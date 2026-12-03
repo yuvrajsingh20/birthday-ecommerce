@@ -1,0 +1,409 @@
+/* Scene "archery": a glossy heart in a dawn sky, a bow to pull, then the letterboxed
+   "Happy Birthday" title card. Every rule is scoped to .scene--archery; keyframes use archery-. */
+
+.scene--archery {
+  --ar-heart-w: clamp(124px, min(40vw, 23vh), 212px);
+  --ar-heart-y: 36%;
+  --ar-bow-size: clamp(112px, min(32vw, 20.5vh), 184px);
+  --ar-bow-x: 25%;
+  --ar-bow-y: 72%;
+  --ar-bar: 14vh;
+  --ar-rose: var(--film-rose);
+  --ar-cream: #fff5ec;
+  isolation: isolate;
+}
+@media (max-width: 640px) {
+  .scene--archery { --ar-bow-x: 31%; --ar-bow-y: 71%; }
+}
+@media (max-height: 560px) and (min-width: 641px) {
+  .scene--archery { --ar-heart-w: clamp(90px, 25vh, 150px); --ar-heart-y: 44%; --ar-bow-y: 74%; --ar-bow-size: clamp(96px, 24vh, 150px); }
+}
+
+/* ---------------------------------------------------------------- the dawn world */
+.scene--archery .archery__world { position: absolute; inset: 0; z-index: 1; }
+
+.scene--archery .archery__motes { position: absolute; inset: 0; z-index: 0; opacity: 0; pointer-events: none; }
+.scene--archery .archery__mote {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(255, 186, 208, 0.6) 45%, rgba(255, 186, 208, 0) 72%);
+  opacity: var(--o1, 0.4);
+  animation: archery-drift var(--dur, 10s) ease-in-out var(--delay, 0s) infinite alternate;
+}
+.scene--archery .archery__mote.is-gold {
+  background: radial-gradient(circle, rgba(255, 253, 240, 0.95) 0%, rgba(255, 208, 138, 0.62) 45%, rgba(255, 208, 138, 0) 72%);
+}
+@keyframes archery-drift {
+  from { transform: translate3d(0, 0, 0); opacity: var(--o1, 0.4); }
+  to { transform: translate3d(var(--dx, 0px), var(--dy, -80px), 0); opacity: var(--o2, 0.8); }
+}
+
+.scene--archery .archery__glow {
+  position: absolute;
+  left: 50%;
+  top: var(--ar-heart-y);
+  width: calc(var(--ar-heart-w) * 3.3);
+  aspect-ratio: 1;
+  translate: -50% -47%;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+}
+.scene--archery .archery__glow-core {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(34% 30% at 50% 64%, rgba(255, 168, 136, 0.26), rgba(255, 168, 136, 0) 100%),
+    radial-gradient(closest-side, rgba(255, 110, 150, 0.46), rgba(255, 138, 170, 0.25) 42%, rgba(255, 168, 188, 0.08) 70%, rgba(255, 180, 192, 0) 100%);
+  animation: archery-glow 3s ease-in-out infinite;
+}
+@keyframes archery-glow {
+  0%, 100% { transform: scale(0.95); opacity: 0.8; }
+  50% { transform: scale(1.05); opacity: 1; }
+}
+
+/* ---------------------------------------------------------------- heart */
+.scene--archery .archery__heart {
+  position: absolute;
+  left: 50%;
+  top: var(--ar-heart-y);
+  width: var(--ar-heart-w);
+  aspect-ratio: 200 / 186;
+  translate: -50% -50%;
+  z-index: 4;
+  border-radius: 42%;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.scene--archery .archery__heart:focus-visible { outline: 2px dashed rgba(184, 69, 107, 0.6); outline-offset: 6px; border-radius: 42%; }
+.scene--archery .archery__heart-in,
+.scene--archery .archery__heart-bob,
+.scene--archery .archery__heart-squash { position: absolute; inset: 0; display: block; }
+.scene--archery .archery__heart-in { opacity: 0; }
+.scene--archery .archery__heart-bob { animation: archery-bob 3s ease-in-out infinite; }
+.scene--archery .archery__heart-squash { transform-origin: 50% 58%; }
+.scene--archery .archery__heart-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  overflow: visible;
+  filter: drop-shadow(0 16px 18px rgba(205, 40, 100, 0.26));
+}
+@keyframes archery-bob {
+  0%, 100% { transform: translateY(-5px); }
+  50% { transform: translateY(6px); }
+}
+
+.scene--archery .archery__stuck,
+.scene--archery .archery__stuck-wobble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  display: block;
+  transform-origin: 0 0;
+}
+.scene--archery .archery__stuck { visibility: hidden; }
+.scene--archery .archery__arrow-svg { position: absolute; display: block; max-width: none; overflow: visible; }
+
+.scene--archery .archery__pulse {
+  position: absolute;
+  left: 50%;
+  top: var(--ar-heart-y);
+  width: calc(var(--ar-heart-w) * 1.15);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  z-index: 5;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0) 56%, rgba(255, 238, 245, 0.92) 78%, rgba(255, 255, 255, 0) 100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------- bow (the button is the hit area) */
+.scene--archery .archery__bow {
+  position: absolute;
+  left: var(--ar-bow-x);
+  top: var(--ar-bow-y);
+  width: max(140px, calc(var(--ar-bow-size) * 1.05));
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  z-index: 2;
+  border-radius: 50%;
+  touch-action: none;
+  cursor: grab;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+.scene--archery.is-pulling .archery__bow { cursor: grabbing; }
+.scene--archery .archery__bow:focus-visible { outline: 2px dashed rgba(184, 69, 107, 0.6); outline-offset: 0; border-radius: 50%; }
+.scene--archery .archery__bow-in { position: absolute; inset: 0; display: block; opacity: 0; }
+.scene--archery .archery__bow-shadow {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: 92%;
+  height: 52%;
+  translate: -50% -50%;
+  display: block;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(150, 66, 58, 0.13), rgba(150, 66, 58, 0));
+}
+.scene--archery .archery__bow-svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--ar-bow-size) * 440 / 184);
+  height: auto;
+  aspect-ratio: 1;
+  max-width: none;
+  translate: -50% -50%;
+  overflow: visible;
+  pointer-events: none;
+}
+.scene--archery .archery__ruler {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--ar-bow-size);
+  height: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.scene--archery .archery__anchor { position: absolute; width: 2px; height: 2px; margin: -1px 0 0 -1px; pointer-events: none; }
+
+.scene--archery .archery__flight {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 3;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* ---------------------------------------------------------------- words on the dawn */
+.scene--archery .archery__eyebrow {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: calc(76px + var(--safe-top) + clamp(4px, 3.4vh, 40px));
+  z-index: 5;
+  font-family: var(--font-cine);
+  font-style: italic;
+  font-weight: 600;
+  font-size: clamp(1.05rem, 0.88rem + 0.75vw, 1.7rem);
+  line-height: 1.3;
+  letter-spacing: 0.035em;
+  text-align: center;
+  color: var(--ar-rose);
+  opacity: 0;
+  pointer-events: none;
+}
+.scene--archery .archery__hint {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(26px + var(--safe-bottom) + clamp(6px, 4.5vh, 60px));
+  z-index: 5;
+  font-family: var(--font-cine);
+  font-style: italic;
+  font-weight: 700;
+  font-size: clamp(0.8rem, 0.72rem + 0.32vw, 1rem);
+  line-height: 1.4;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  text-align: center;
+  color: rgba(184, 69, 107, 0.84);
+  opacity: 0;
+  pointer-events: none;
+}
+html[lang='hi'] .scene--archery .archery__eyebrow,
+html[lang='hi'] .scene--archery .archery__hint {
+  font-family: var(--font-display);
+  font-style: normal;
+  letter-spacing: 0.01em;
+}
+html[lang='hi'] .scene--archery .archery__hint { font-weight: 600; font-size: clamp(0.94rem, 0.86rem + 0.3vw, 1.1rem); }
+
+/* ---------------------------------------------------------------- title card (it is also the flood) */
+.scene--archery .archery__card {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  color: var(--ar-cream);
+}
+.scene--archery .archery__card-bg {
+  position: absolute;
+  inset: -4%;
+  background:
+    radial-gradient(130% 95% at 50% 50%, rgba(70, 0, 32, 0) 56%, rgba(70, 0, 32, 0.32) 100%),
+    radial-gradient(120% 80% at 50% 118%, rgba(98, 6, 48, 0.5), rgba(98, 6, 48, 0) 62%),
+    linear-gradient(158deg, #f4568d 0%, #e03174 36%, #c8195f 70%, #a70f4e 100%);
+}
+.scene--archery .archery__card-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 76px 76px;
+  background-position: center center;
+  -webkit-mask-image: radial-gradient(ellipse 72% 68% at 50% 50%, #000 35%, transparent 100%);
+  mask-image: radial-gradient(ellipse 72% 68% at 50% 50%, #000 35%, transparent 100%);
+}
+.scene--archery .archery__card-blob { position: absolute; border-radius: 50%; pointer-events: none; }
+.scene--archery .archery__card-blob.is-a {
+  left: -14%;
+  top: -20%;
+  width: 64vmax;
+  height: 64vmax;
+  background: radial-gradient(closest-side, rgba(255, 182, 214, 0.72), rgba(255, 182, 214, 0.18) 55%, rgba(255, 182, 214, 0) 100%);
+}
+.scene--archery .archery__card-blob.is-b {
+  right: -16%;
+  bottom: -24%;
+  width: 58vmax;
+  height: 58vmax;
+  background: radial-gradient(closest-side, rgba(255, 150, 200, 0.5), rgba(255, 150, 200, 0.12) 55%, rgba(255, 150, 200, 0) 100%);
+}
+.scene--archery .archery__card.is-on .archery__card-blob.is-a { animation: archery-blob-a 7s ease-in-out infinite alternate; }
+.scene--archery .archery__card.is-on .archery__card-blob.is-b { animation: archery-blob-b 8s ease-in-out infinite alternate; }
+@keyframes archery-blob-a { to { transform: translate3d(5%, 4%, 0) scale(1.06); } }
+@keyframes archery-blob-b { to { transform: translate3d(-6%, -3%, 0) scale(1.08); } }
+
+.scene--archery .archery__card-content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px;
+  text-align: center;
+}
+.scene--archery .archery__wish {
+  margin: 0 0 clamp(6px, 2.4vh, 24px);
+  font-style: italic;
+  font-weight: 600;
+  font-size: clamp(1rem, 0.86rem + 0.8vw, 1.65rem);
+  line-height: 1.3;
+  letter-spacing: 0.05em;
+  color: #ffc9dc;
+  opacity: 0;
+}
+.scene--archery .archery__title {
+  --ar-size: clamp(3.1rem, min(19vw, 18vh), 10.5rem);
+  margin: 0;
+  font-family: var(--font-cine);
+  font-weight: 800;
+  font-size: calc(var(--ar-size) * var(--ar-fit, 1));
+  line-height: 0.94;
+  letter-spacing: -0.035em;
+  color: var(--ar-cream);
+}
+.scene--archery .archery__line { display: block; }
+.scene--archery .archery__word {
+  display: inline-block;
+  padding: 0 0.04em;
+  white-space: nowrap;
+  opacity: 0;
+  text-shadow:
+    0 1px 0 #f8dde5,
+    0 2px 0 #efc2cf,
+    0 3px 0 #e3a5b9,
+    0 4px 0 #d58aa4,
+    0 12px 20px rgba(84, 4, 40, 0.34),
+    0 26px 44px rgba(84, 4, 40, 0.24);
+}
+.scene--archery .archery__swash {
+  display: block;
+  width: min(440px, 72vw);
+  height: auto;
+  max-width: none;
+  margin-top: clamp(2px, 1.4vh, 14px);
+  overflow: visible;
+  filter: drop-shadow(0 0 6px rgba(255, 206, 110, 0.55));
+}
+.scene--archery .archery__swash-path { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+.scene--archery .archery__sub {
+  max-width: 34ch;
+  margin: clamp(4px, 1.4vh, 16px) 0 0;
+  font-style: italic;
+  font-weight: 600;
+  font-size: clamp(0.98rem, 0.86rem + 0.6vw, 1.45rem);
+  line-height: 1.35;
+  letter-spacing: 0.025em;
+  color: rgba(255, 234, 241, 0.94);
+  opacity: 0;
+}
+html[lang='hi'] .scene--archery .archery__wish,
+html[lang='hi'] .scene--archery .archery__sub {
+  font-family: var(--font-display);
+  font-style: normal;
+  letter-spacing: 0.01em;
+}
+html[lang='hi'] .scene--archery .archery__title {
+  font-family: var(--font-display);
+  line-height: 1.16;
+  letter-spacing: 0;
+}
+
+/* ---------------------------------------------------------------- flood edge, letterbox, bloom */
+.scene--archery .archery__wave {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 200px;
+  height: 200px;
+  translate: -50% -50%;
+  z-index: 11;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0) 80%, rgba(255, 222, 236, 0.7) 92%, rgba(255, 255, 255, 0) 100%);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.scene--archery .archery__bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--ar-bar);
+  z-index: 12;
+  background: #13060f;
+  pointer-events: none;
+}
+.scene--archery .archery__bar.is-top {
+  top: 0;
+  transform: translateY(-101%);
+  box-shadow: 0 10px 28px rgba(34, 0, 16, 0.32), inset 0 -1px 0 rgba(255, 190, 215, 0.1);
+}
+.scene--archery .archery__bar.is-bottom {
+  bottom: 0;
+  transform: translateY(101%);
+  box-shadow: 0 -10px 28px rgba(34, 0, 16, 0.32), inset 0 1px 0 rgba(255, 190, 215, 0.1);
+}
+.scene--archery .archery__bloom {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 240px;
+  height: 240px;
+  margin: -120px 0 0 -120px;
+  z-index: 13;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fffdf7 0%, #fff7e6 34%, rgba(255, 236, 196, 0.96) 50%, rgba(255, 216, 160, 0.5) 72%, rgba(255, 216, 160, 0) 100%);
+  opacity: 0;
+  transform: scale(0.05);
+  pointer-events: none;
+  will-change: transform, opacity;
+}

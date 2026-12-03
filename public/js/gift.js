@@ -1,0 +1,91 @@
+/**
+ * Recipient entry (/g/:id): lock screen -> "Dear you" gate -> the film.
+ */
+import { register, t, setLang, hasExplicitLang, mountLangSwitch, onLangChange } from './core/i18n.js';
+import filmStrings from './i18n/film.js';
+import * as audio from './core/audio.js';
+import { h } from './core/dom.js';
+import { giftMeta, unlockGift, getConfig } from './core/api.js';
+import { showLock, showGate } from './film/lock.js';
+import { createPlayer, normaliseGift, firstName } from './film/player.js';
+import { loadScenes } from './film/scenes/index.js';
+
+register(filmStrings);
+
+const app = document.getElementById('app');
+const giftId = (location.pathname.match(/^\/g\/([A-Za-z0-9]{8,32})\/?$/) || [])[1] || '';
+
+/** Simple full-page message (expired / broken / pending / offline). */
+function showPage(kind, { onRetry } = {}) {
+  const emoji = { expired: '🎈', broken: '🔗', pending: '🎁', network: '📶' }[kind] || '🎁';
+  const title = h('h1', { class: 'gift-page__title' });
+  const text = h('p', { class: 'gift-page__text' });
+  const cta = h('a', { class: 'btn btn-primary gift-page__cta', attrs: { href: '/' } });
+  const retry = onRetry ? h('button', { class: 'btn btn-secondary gift-page__cta', type: 'button' }) : null;
+  const langHost = h('div', { class: 'gift-page__lang' });
+  const paint = () => {
+    const key = kind === 'network' ? 'lock.network' : null;
+    title.textContent = key ? t('lock.network') : t(`page.${kind}Title`);
+    text.textContent = key ? '' : t(`page.${kind}Text`);
+    cta.textContent = t('page.makeOwn');
+    if (retry) retry.textContent = t('page.retry');
+  };
+  paint();
+  onLangChange(paint);
+  if (retry) retry.addEventListener('click', onRetry);
+  app.className = 'gift-page';
+  app.replaceChildren(h('div', { class: 'gift-page__card' }, h('div', { class: 'gift-page__emoji', text: emoji, attrs: { 'aria-hidden': 'true' } }), title, text, retry, kind === 'network' ? null : cta), langHost);
+  mountLangSwitch(langHost);
+}
+
+async function boot() {
+  if (!giftId) { showPage('broken'); return; }
+  let meta;
+  try {
+    meta = await giftMeta(giftId);
+  } catch (err) {
+    if (err && err.status === 404) showPage('broken');
+    else showPage('network', { onRetry: () => location.reload() });
+    return;
+  }
+  if (!hasExplicitLang() && meta.lang) setLang(meta.lang, { persist: false });
+  if (meta.status === 'expired') { showPage('expired'); return; }
+  if (meta.status !== 'active') { showPage('pending'); return; }
+
+  getConfig().then((cfg) => { if (cfg.music && cfg.music.url) audio.configure({ musicUrl: cfg.music.url }); }).catch(() => {});
+  const names = { to: meta.recipient, toFirst: firstName(meta.recipient), from: meta.sender, fromFirst: firstName(meta.sender) };
+  document.title = `🎁 ${names.toFirst}`;
+  const scenesReady = loadScenes();
+
+  let gift = null;
+  app.replaceChildren();
+  const lock = showLock({
+    names,
+    pinLength: meta.pinLength,
+    hint: meta.hint,
+    preview: false,
+    verify: async (pin) => {
+      try {
+        const res = await unlockGift(giftId, pin);
+        gift = res.gift;
+        return { ok: true };
+      } catch (err) {
+        if (err && err.code === 'wrong_pin') return { ok: false, error: 'wrong', attemptsLeft: err.data.attemptsLeft };
+        if (err && err.code === 'locked') return { ok: false, error: 'locked', retryAfter: err.data.retryAfter };
+        if (err && err.code === 'expired') { lock.destroy(); showPage('expired'); return { ok: false, error: 'network' }; }
+        return { ok: false, error: 'network' };
+      }
+    },
+  });
+  await lock.done;
+
+  // Warm the photos and the music while the gate is showing.
+  for (const p of gift.photos || []) { const img = new Image(); img.decoding = 'async'; img.src = p.url; }
+  await showGate({ names });
+  audio.preload('theme');
+  const scenes = await scenesReady;
+  const player = createPlayer({ gift: normaliseGift(gift), scenes, preview: false });
+  player.start();
+}
+
+boot();

@@ -1,0 +1,13 @@
+{
+  "theme": {
+    "file": "theme.mp3",
+    "loopSeconds": 96,
+    "bpm": 80,
+    "title": "Paper Lanterns (original)"
+  },
+  "happyBirthday": {
+    "file": "happy-birthday.mp3",
+    "seconds": 37.66,
+    "title": "Happy Birthday to You (public domain melody), music-box arrangement"
+  }
+}

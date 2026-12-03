@@ -1,0 +1,15 @@
+{
+  "name": "birthday-surprise",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bilingual (English/Hindi) birthday surprise builder: cake, balloons, photos, a letter, a PIN-locked gift link and Razorpay checkout.",
+  "type": "module",
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch-path=server server/index.js",
+    "music": "node scripts/make-music.mjs"
+  }
+}
