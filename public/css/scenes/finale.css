@@ -1,4 +1,4 @@
-/* Scene "finale": HAPPY BIRTHDAY {name}!, the cake buddy, the by-line and the closing actions.
+/* Scene "finale": HAPPY BIRTHDAY {name}!, the party-hat cats, the by-line and the closing actions.
    Every rule is scoped to .scene--finale; keyframes are prefixed finale-. */
 
 /* ---------------------------------------------------------------- backdrop glow + scroller */
@@ -117,7 +117,7 @@ html[lang='hi'] .scene--finale .fn-title {
   50% { transform: scale(1) rotate(25deg); opacity: 1; }
 }
 
-/* ---------------------------------------------------------------- the cake buddy */
+/* ---------------------------------------------------------------- the party-hat cats */
 .scene--finale .fn-stage-mascot {
   --fn-m: clamp(130px, min(44vw, 27vh), 236px);
   position: relative;
@@ -145,19 +145,42 @@ html[lang='hi'] .scene--finale .fn-title {
   display: block;
 }
 .scene--finale .fn-hop { transform-origin: 45% 93%; }
-.scene--finale .fn-art,
-.scene--finale .fn-layer {
+.scene--finale .fn-art {
   position: absolute;
   inset: 0;
   display: block;
   pointer-events: none;
 }
-.scene--finale .fn-layer > svg {
-  display: block;
+
+/* The cats take turns in one spot: each slot is shown for 2.2 s, then the next one pops in.
+   Slots after the first start later (the delays below), so the cycle is 4 x 2.2 s = 8.8 s.
+   The slot itself only fades, scales and tilts as it turns; the cat's own wobble is on .fn-cat. */
+.scene--finale .fn-slot {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: finale-cat-turn 8.8s ease-out infinite;
+}
+.scene--finale .fn-slot:nth-child(2) { animation-delay: 2.2s; }
+.scene--finale .fn-slot:nth-child(3) { animation-delay: 4.4s; }
+.scene--finale .fn-slot:nth-child(4) { animation-delay: 6.6s; }
+@keyframes finale-cat-turn {
+  0% { opacity: 0; transform: scale(0.7) rotate(-10deg); }
+  3% { opacity: 1; transform: scale(1.07) rotate(4deg); }
+  6%, 22% { opacity: 1; transform: scale(1) rotate(0deg); }
+  25%, 100% { opacity: 0; transform: scale(0.92) rotate(0deg); }
+}
+.scene--finale .fn-cat {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  max-width: none;
-  overflow: visible;
+  object-fit: contain;
+  transform-origin: 50% 92%;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  animation: finale-cat-wobble 1.6s ease-in-out infinite;
 }
 .scene--finale .fn-shadow {
   position: absolute;
@@ -169,7 +192,7 @@ html[lang='hi'] .scene--finale .fn-title {
   background: radial-gradient(closest-side, rgba(12, 2, 10, 0.6), rgba(12, 2, 10, 0));
 }
 
-/* a soft sunburst behind the cake buddy (the rotation lives on ::before so the entrance
+/* a soft sunburst behind the cat (the rotation lives on ::before so the entrance
    animation on the element itself does not fight it). contain: paint clips the turning square
    to its own box: on narrow screens its corners would otherwise sweep past the viewport edge
    and change the scroller's overflow every frame (a repaint per frame on phones). The visible
@@ -199,7 +222,7 @@ html[lang='hi'] .scene--finale .fn-title {
 }
 @keyframes finale-spin { to { transform: rotate(360deg); } }
 
-/* idle life: bob, wave, balloon sway (outline and fill layers share the classes, so they move in step) */
+/* idle life: the whole cat bobs and its shadow breathes with it */
 .scene--finale .is-alive .fn-bob { animation: finale-bob 3.4s ease-in-out infinite; }
 .scene--finale .is-alive .fn-shadow { animation: finale-shadow 3.4s ease-in-out infinite; }
 @keyframes finale-bob {
@@ -210,25 +233,13 @@ html[lang='hi'] .scene--finale .fn-title {
   0%, 100% { transform: scale(1); opacity: 1; }
   50% { transform: scale(0.8); opacity: 0.66; }
 }
-/* pivots in % of the 240 x 260 art box: shoulder (58, 193), balloon hand (184, 189) */
-.scene--finale .fn-wave { transform-origin: 24.17% 74.23%; }
-.scene--finale .is-alive .fn-wave { animation: finale-wave 2.8s ease-in-out infinite; }
-@keyframes finale-wave {
-  0%, 56%, 100% { transform: rotate(0deg); }
-  9% { transform: rotate(14deg); }
-  19% { transform: rotate(-12deg); }
-  29% { transform: rotate(14deg); }
-  39% { transform: rotate(-12deg); }
-  48% { transform: rotate(8deg); }
-}
-.scene--finale .fn-sway { transform-origin: 76.67% 72.69%; }
-.scene--finale .is-alive .fn-sway { animation: finale-sway 3.6s ease-in-out infinite alternate; }
-@keyframes finale-sway {
-  from { transform: rotate(-5deg); }
-  to { transform: rotate(4deg); }
+/* and the cat wobbles on its own spot all the time (.fn-cat), like a head bobbing to music */
+@keyframes finale-cat-wobble {
+  0%, 100% { transform: rotate(-4deg) translateY(0); }
+  50% { transform: rotate(4deg) translateY(-5px); }
 }
 
-/* little hearts drifting up from the balloon */
+/* little hearts drifting up from the cat */
 .scene--finale .fn-floaters {
   position: absolute;
   left: 68%;
@@ -258,7 +269,7 @@ html[lang='hi'] .scene--finale .fn-title {
   100% { opacity: 0; transform: translateY(-64px) scale(1) rotate(12deg); }
 }
 
-/* twinkles around the cake buddy */
+/* twinkles around the cat */
 .scene--finale .fn-msparks { position: absolute; inset: 0; pointer-events: none; }
 .scene--finale .fn-mspark {
   position: absolute;
@@ -464,7 +475,7 @@ html[lang='hi'] .scene--finale .fn-hint { font-size: var(--fs-14); line-height: 
 }
 
 /* ---------------------------------------------------------------- short landscape (a phone on its side)
-   Side by side: the cake buddy on the left, the greeting and the panel on the right, so the
+   Side by side: the cat on the left, the greeting and the panel on the right, so the
    whole finale fits under the chrome instead of scrolling the title up behind it. */
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
   .scene--finale .fn-scroll {
@@ -501,4 +512,8 @@ html[lang='hi'] .scene--finale .fn-hint { font-size: var(--fs-14); line-height: 
   .scene--finale .fn-floaters,
   .scene--finale .fn-cta__ring,
   .scene--finale .fn-cta__sheen { display: none; }
+  /* no turning cats and no wobble: one still cat */
+  .scene--finale .fn-slot { animation: none; }
+  .scene--finale .fn-slot:first-child { opacity: 1; }
+  .scene--finale .fn-cat { animation: none; }
 }

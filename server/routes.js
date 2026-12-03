@@ -325,14 +325,42 @@ function giftPage(req, res, { id }) {
   });
 }
 
+function sendBuffer(req, res, { buffer, contentType }, cache) {
+  const etag = `W/"${buffer.length.toString(16)}-${Buffer.from(contentType).toString('hex').slice(0, 8)}"`;
+  if (req.headers['if-none-match'] === etag) {
+    res.writeHead(304, { ETag: etag, 'Cache-Control': cache });
+    res.end();
+    return;
+  }
+  res.writeHead(200, {
+    'Content-Type': contentType,
+    'Content-Length': buffer.length,
+    ETag: etag,
+    'Cache-Control': cache,
+  });
+  if (req.method === 'HEAD') { res.end(); return; }
+  res.end(buffer);
+}
+
 async function serveMedia(req, res, { id, file }) {
   const gift = await store.getGift(id);
   if (giftStatus(gift) !== 'active' || !/^[A-Za-z0-9]{12,32}\.(webp|jpg|png)$/.test(file)) throw new HttpError(404, 'not_found');
+  const hit = await store.readMedia(id, file);
+  if (hit) {
+    sendBuffer(req, res, hit, 'private, max-age=86400');
+    return;
+  }
   if (!serveFile(req, res, path.join(store.mediaDir, id), file, { cache: 'private, max-age=86400' })) throw new HttpError(404, 'not_found');
 }
 
-function serveUpload(req, res, { file }) {
-  if (!/^[A-Za-z0-9]{12,32}\.(webp|jpg|png)$/.test(file)) throw new HttpError(404, 'not_found');
+async function serveUpload(req, res, { file }) {
+  const m = /^([A-Za-z0-9]{12,32})\.(webp|jpg|png)$/.exec(file);
+  if (!m) throw new HttpError(404, 'not_found');
+  const hit = await store.readUpload(m[1], m[2]);
+  if (hit) {
+    sendBuffer(req, res, hit, 'private, max-age=3600');
+    return;
+  }
   if (!serveFile(req, res, store.uploadsDir, file, { cache: 'private, max-age=3600' })) throw new HttpError(404, 'not_found');
 }
 

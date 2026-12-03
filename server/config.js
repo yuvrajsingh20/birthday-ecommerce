@@ -69,6 +69,17 @@ export const config = Object.freeze({
   videoUrl: env.VIDEO_URL === 'off' ? '' : (env.VIDEO_URL || dropIn('video/birthday-wish.mp4')),
   supportWhatsApp: env.SUPPORT_WHATSAPP || '',
 
+  /**
+   * Supabase Storage for photos/videos. Enabled when SUPABASE_URL + SUPABASE_SECRET_KEY are set.
+   * New keys: sb_publishable_… (client) and sb_secret_… (server only).
+   */
+  supabase: Object.freeze({
+    url: (env.SUPABASE_URL || '').replace(/\/+$/, ''),
+    publishableKey: env.SUPABASE_PUBLISHABLE_KEY || '',
+    secretKey: env.SUPABASE_SECRET_KEY || '',
+    bucket: env.SUPABASE_BUCKET || 'gift-media',
+  }),
+
   razorpay: Object.freeze({
     keyId: razorpayKeyId,
     keySecret: razorpayKeySecret,

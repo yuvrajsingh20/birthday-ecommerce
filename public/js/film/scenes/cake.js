@@ -6,7 +6,8 @@
  *   3. All lit: the music-box song plays, the room dims, "make a wish".
  *   4. Press & hold the cake (1.2 s) to blow them out; the flames lean with the breath.
  *   5. Smoke, confetti, "wish locked in". Then tap the cake to cut the first slice onto a plate.
- *   6. "Happy Birthday, {name}" writes itself under the cake; tap anywhere to continue.
+ *   6. "Happy Birthday, {name}" writes itself under the cake.
+ *   7. Tap anywhere: the slice flies up at the viewer, like a bite being offered, then the film moves on.
  *
  * All art is inline SVG drawn here (no image files). The cake lives in one SVG whose user units
  * are the "stage units" below; the moving slice is a second SVG with the same viewBox on top (so it
@@ -38,6 +39,8 @@ const PLATE = { x: 246, y: 345 };             // the small plate on the table, i
 const SIDE_CX = 5.5;                          // centre of the side-view slice drawing (local units)
 const SIDE_HALF = 72.5;                       // half its height
 const SLICE_SCALE = 0.54;                     // size of the slice once it is on the plate
+const SLICE_REST = { x: PLATE.x + SIDE_CX * SLICE_SCALE, y: PLATE.y - 1 - SIDE_HALF * SLICE_SCALE, rot: -3 }; // centre + tilt of the slice on the plate
+const FEED_SCALE = 2.7;                       // how big the slice gets as it is held out to the viewer
 const HIT = { x0: CX - R - 8, y0: 8, x1: CX + R + 8, y1: YB + RY + 8 };   // candles + flames + cake
 const ANCHOR = { x: CX, y: YT + RY + 52 };    // centre of the cake's front, for gesture hints
 const HEAD = 24;               // room above a candle's art for its flame
@@ -948,9 +951,7 @@ export default {
       slice.style.transform = sliceTransform(PIVOT.x, PIVOT.y, 0, 1, 1);
       slice.classList.add('is-out');
 
-      const endX = PLATE.x + SIDE_CX * SLICE_SCALE;
-      const endY = PLATE.y - 1 - SIDE_HALF * SLICE_SCALE;
-      const endRot = -3;
+      const { x: endX, y: endY, rot: endRot } = SLICE_REST;
       let swapped = false;
       const swap = () => {
         if (swapped) return;
@@ -1027,6 +1028,64 @@ export default {
       wishTyped.textContent = wishText();
       wish.classList.remove('is-typing');
       wish.classList.add('is-done');
+    }
+
+    /* ---------- 8. feed the viewer: the slice flies at the screen, then the film moves on */
+    async function feedViewer() {
+      if (reduced) return;
+      const r = stageEl.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      // the viewer: the middle of the screen, a little below centre, in stage units
+      const aimPt = { x: window.innerWidth / 2, y: window.innerHeight * 0.78 };
+      const aimX = ((aimPt.x - r.left) / r.width) * W;
+      const aimY = ((aimPt.y - r.top) / r.height) * H;
+      const rest = { x: SLICE_REST.x, y: SLICE_REST.y, rot: SLICE_REST.rot, s: SLICE_SCALE };
+      const pull = { x: rest.x - 8, y: rest.y + 6, rot: -7, s: SLICE_SCALE * 0.92 }; // a small pull back, like a spoon
+      const T = 1500;
+      let shadow = 0.3;
+      let bit = false;
+      ctx.audio.sfx('whoosh');
+      slice.classList.add('is-moving', 'is-feeding');
+      await tween(ctx.signal, T, (t) => {
+        const ms = t * T;
+        // the shadow on the plate goes as the slice leaves it
+        const sh = Math.round(0.3 * (1 - Math.min(1, ms / 260)) * 20) / 20;
+        if (sh !== shadow) { shadow = sh; plateShadow.setAttribute('opacity', String(sh)); }
+        let px; let py; let rot; let sx; let sy; let op = 1;
+        if (ms < 160) { // pull back a touch
+          const u = easeOut(ms / 160);
+          px = lerp(rest.x, pull.x, u);
+          py = lerp(rest.y, pull.y, u);
+          rot = lerp(rest.rot, pull.rot, u);
+          sx = sy = lerp(rest.s, pull.s, u);
+        } else if (ms < 1000) { // fly in: swoop up and across, growing as it comes at the viewer
+          const u = (ms - 160) / 840;
+          const e = easeInOut(u);
+          px = lerp(pull.x, aimX, e);
+          py = lerp(pull.y, aimY, e) - 60 * Math.sin(Math.PI * u);
+          rot = lerp(pull.rot, 0, e);
+          sx = sy = lerp(pull.s, FEED_SCALE, easeIn(u));
+        } else if (ms < 1200) { // arrive: a small squash, like a bite
+          const u = (ms - 1000) / 200;
+          const k = Math.sin(Math.PI * u);
+          px = aimX;
+          py = aimY;
+          rot = 0;
+          sx = FEED_SCALE * (1 + 0.05 * k);
+          sy = FEED_SCALE * (1 - 0.07 * k);
+          if (!bit) { bit = true; ctx.fx.sparkles({ x: aimPt.x, y: aimPt.y, count: 16, radius: 70 }); }
+        } else { // pass the viewer and fade out
+          const u = (ms - 1200) / 300;
+          px = aimX;
+          py = aimY;
+          rot = 0;
+          sx = sy = FEED_SCALE * (1 + 0.15 * u);
+          op = 1 - u;
+        }
+        slice.style.transform = sliceTransform(px, py, rot, sx, sy);
+        if (op < 1) slice.style.opacity = String(op);
+      });
+      slice.classList.remove('is-out', 'is-moving', 'is-feeding');
     }
 
     /* ================================================================ run */
@@ -1152,7 +1211,8 @@ export default {
     await typeWish();
     await ctx.sleep(reduced ? 0 : 350);
 
-    // 8. continue
+    // 8. tap anywhere: the slice is fed to the viewer, then the film moves on
     await ctx.tapAnywhere();
+    await feedViewer();
   },
 };

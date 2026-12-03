@@ -7,6 +7,7 @@ import { securityHeaders } from './http.js';
 import { handle } from './routes.js';
 import { cleanup } from './store.js';
 import { provider } from './payments.js';
+import { supabaseEnabled, ensureBucket } from './supabase.js';
 
 const server = http.createServer((req, res) => {
   securityHeaders(res);
@@ -23,6 +24,12 @@ server.listen(config.port, config.host, () => {
   console.log(`[server] listening on http://localhost:${config.port}  (payments: ${provider()})`);
   if (provider() === 'demo') console.log('[server] DEMO payments are on: gifts activate without charging. Set RAZORPAY_KEY_ID/SECRET for real payments.');
   if (provider() === 'none') console.warn('[server] No payment provider configured: gift creation is disabled.');
+  if (supabaseEnabled) {
+    console.log(`[server] Supabase Storage on → bucket "${config.supabase.bucket}"`);
+    ensureBucket().catch((err) => console.error('[supabase] bucket setup failed:', err.message || err));
+  } else if (config.supabase.secretKey && !config.supabase.url) {
+    console.warn('[server] SUPABASE_SECRET_KEY set but SUPABASE_URL is empty — photos stay on local disk.');
+  }
 });
 
 const runCleanup = () => cleanup().then((n) => n && console.log(`[cleanup] removed ${n} stale item(s)`)).catch((err) => console.error('[cleanup]', err));

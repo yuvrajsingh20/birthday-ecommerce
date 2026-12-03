@@ -102,6 +102,7 @@ html[lang='hi'] .scene--cake .ck-prompt { font-weight: 600; line-height: 1.5; mi
 }
 .scene--cake .ck-slice-art.is-out { display: block; }
 .scene--cake .ck-slice-art.is-moving { will-change: transform; }
+.scene--cake .ck-slice-art.is-feeding { z-index: 5; } /* flies over the candles and the cake */
 
 /* SVG parts animated with transforms */
 .scene--cake .ck-layer,

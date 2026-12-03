@@ -30,7 +30,7 @@ export default {
     'finale.replayAria': 'Watch again, from the very start',
     'finale.makeOwn': 'Make one for someone 🎂',
     'finale.makeOwnAria': 'Make one for someone (opens in a new tab)',
-    'finale.mascot': 'Birthday cake buddy. Tap to make it dance',
+    'finale.mascot': 'Birthday party cat. Tap to make it dance',
   },
   hi: {
     'finale.happy': 'जन्मदिन',
@@ -46,6 +46,6 @@ export default {
     'finale.replayAria': 'फिर से देखें, बिल्कुल शुरू से',
     'finale.makeOwn': 'किसी अपने के लिए आप भी बनाइए 🎂',
     'finale.makeOwnAria': 'किसी अपने के लिए आप भी बनाइए (नए टैब में खुलेगा)',
-    'finale.mascot': 'जन्मदिन का नन्हा केक दोस्त। टैप करके इसे नचाइए',
+    'finale.mascot': 'जन्मदिन की नन्ही बिल्ली। टैप करके इसे नचाइए',
   },
 };
