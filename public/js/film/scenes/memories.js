@@ -282,8 +282,7 @@ export default {
       }
       if (dotsWrap) dotsWrap.setAttribute('aria-label', t('memories.dotsAria'));
       dots.forEach((b, i) => b.setAttribute('aria-label', t('memories.dotAria', { n: i + 1 })));
-      const cta = stage.querySelector('.film-cta');
-      if (cta) cta.textContent = t('memories.next');
+      // (the continue button relabels itself: it gets its label as a function, see the end)
     };
     renderText();
     ctx.onLang(renderText);
