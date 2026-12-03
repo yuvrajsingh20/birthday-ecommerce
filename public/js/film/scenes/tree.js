@@ -982,6 +982,7 @@ export default {
       const woken = new Promise((r) => { wake = r; });
       const offEarly = listenEarly(() => wake());
       await Promise.race([ctx.sleep(900), untilResolved(woken, signal)]);
+      wake(); // settles the race's other side, which also drops its abort listener
       offEarly();
       await waitForTap();
       return;
