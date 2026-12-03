@@ -15,8 +15,12 @@ export default {
       if (v.n === 1) return 'One more! Tap the last candle 🕯️';
       return `Tap the candles to light them (${v.n} left) 🕯️`;
     },
-    'cake.allLit': 'All lit! Close your eyes… and make a wish 🌠',
-    'cake.blow': 'Press & hold the cake to blow out the candles 💨',
+    'cake.allLit': (v) => (v.total === 1
+      ? 'It’s lit! Close your eyes… and make a wish 🌠'
+      : 'All lit! Close your eyes… and make a wish 🌠'),
+    'cake.blow': (v) => (v.total === 1
+      ? 'Press & hold the cake to blow out the candle 💨'
+      : 'Press & hold the cake to blow out the candles 💨'),
     'cake.blowing': 'Keep blowing… 💨',
     'cake.blowAgain': 'Almost! Hold a little longer 💨',
     'cake.wished': 'Wish locked in 🤞',
@@ -27,7 +31,9 @@ export default {
 
     'cake.hitIdle': 'Birthday cake',
     'cake.hitLight': 'Birthday cake. Light the next candle',
-    'cake.hitBlow': 'Birthday cake. Press and hold to blow out the candles',
+    'cake.hitBlow': (v) => (v.total === 1
+      ? 'Birthday cake. Press and hold to blow out the candle'
+      : 'Birthday cake. Press and hold to blow out the candles'),
     'cake.hitCut': 'Birthday cake. Cut the first slice',
     'cake.candle': 'Light candle {i} of {n}',
     'cake.candleDigit': 'Light the number {d} candle ({i} of {n})',
@@ -41,8 +47,12 @@ export default {
       if (v.n === 1) return 'बस एक और! आख़िरी मोमबत्ती पर टैप कीजिए 🕯️';
       return `मोमबत्तियों पर टैप करके उन्हें जलाइए (${v.n} बाकी) 🕯️`;
     },
-    'cake.allLit': 'सारी मोमबत्तियाँ जल उठीं ✨ आँखें बंद कीजिए… और दिल से एक ख़्वाहिश माँगिए 🌠',
-    'cake.blow': 'मोमबत्तियाँ बुझाने के लिए केक को दबाकर रखिए 💨',
+    'cake.allLit': (v) => (v.total === 1
+      ? 'मोमबत्ती जल उठी ✨ अब आँखें बंद करके एक ख़्वाहिश माँगिए 🌠'
+      : 'सारी मोमबत्तियाँ जल उठीं ✨ अब आँखें बंद करके एक ख़्वाहिश माँगिए 🌠'),
+    'cake.blow': (v) => (v.total === 1
+      ? 'मोमबत्ती बुझाने के लिए केक को दबाकर रखिए 💨'
+      : 'मोमबत्तियाँ बुझाने के लिए केक को दबाकर रखिए 💨'),
     'cake.blowing': 'फूँकते रहिए… 💨',
     'cake.blowAgain': 'बस थोड़ा और… दबाए रखिए 💨',
     'cake.wished': 'ख़्वाहिश पक्की हो गई 🤞',
@@ -53,7 +63,9 @@ export default {
 
     'cake.hitIdle': 'जन्मदिन का केक',
     'cake.hitLight': 'जन्मदिन का केक। अगली मोमबत्ती जलाइए',
-    'cake.hitBlow': 'जन्मदिन का केक। मोमबत्तियाँ बुझाने के लिए दबाकर रखिए',
+    'cake.hitBlow': (v) => (v.total === 1
+      ? 'जन्मदिन का केक। मोमबत्ती बुझाने के लिए दबाकर रखिए'
+      : 'जन्मदिन का केक। मोमबत्तियाँ बुझाने के लिए दबाकर रखिए'),
     'cake.hitCut': 'जन्मदिन का केक। पहला टुकड़ा काटिए',
     'cake.candle': 'मोमबत्ती {i} जलाइए ({n} में से)',
     'cake.candleDigit': 'अंक {d} वाली मोमबत्ती जलाइए ({n} में से {i})',

@@ -15,17 +15,17 @@ export default {
       : `${v.n} balloons. Each one holds a reason you’re loved. Pop them all 🎈`),
     'balloons.popAria': 'Pop balloon {n}',
     'balloons.chip': 'Reason No.{n} 💖',
-    'balloons.outro': 'Every one of them is true 💛',
+    'balloons.outro': (v) => (v.n === 1 ? 'Every word of it is true 💛' : 'Every one of them is true 💛'),
     'balloons.next': 'Keep going ✨',
   },
   hi: {
     'balloons.title': 'गुब्बारे फोड़िए 🎈',
     'balloons.sub': (v) => (v.n === 1
-      ? 'एक गुब्बारा, और उसमें आपसे प्यार की एक वजह। इसे फोड़िए 🎈'
-      : `${v.n} गुब्बारे, और हर एक में आपसे प्यार की एक वजह। सबको फोड़िए 🎈`),
+      ? 'एक गुब्बारा, उसमें छिपी है आपको चाहने की एक वजह। इसे फोड़िए 🎈'
+      : `${v.n} गुब्बारे, हर एक में छिपी है आपको चाहने की एक वजह। सारे फोड़ डालिए 🎈`),
     'balloons.popAria': 'गुब्बारा {n} फोड़ें',
     'balloons.chip': (v) => `${HI_ORDINALS[v.n - 1] || `${v.n}वीं`} वजह 💖`,
-    'balloons.outro': 'इनमें से हर एक वजह सच्ची है 💛',
+    'balloons.outro': (v) => (v.n === 1 ? 'इसका एक-एक शब्द सच है 💛' : 'इनमें से हर एक वजह सच्ची है 💛'),
     'balloons.next': 'आगे चलिए ✨',
   },
 };

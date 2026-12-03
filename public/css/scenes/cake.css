@@ -1,0 +1,327 @@
+/* Scene "cake": the interactive birthday cake. Every rule is scoped to .scene--cake. */
+
+.scene--cake {
+  padding-bottom: calc(18px + var(--safe-bottom));
+}
+
+/* "close your eyes" dimmer, behind the content */
+.scene--cake .ck-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 60% 54% at 50% 52%, rgba(14, 5, 16, 0.1) 0%, rgba(14, 5, 16, 0.6) 64%, rgba(9, 3, 11, 0.84) 100%);
+  opacity: 0;
+  transition: opacity 1.2s var(--ease-out);
+}
+.scene--cake.is-dim .ck-dim { opacity: 1; }
+
+/* ---------------------------------------------------------------- layout */
+.scene--cake .ck-layout {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.scene--cake .ck-head {
+  flex: none;
+  width: min(100%, 36rem);
+  text-align: center;
+}
+.scene--cake .ck-title { animation: cake-rise 0.7s var(--ease-out) both; }
+.scene--cake .ck-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+  min-height: 2.9em;
+  font-family: var(--font-ui);
+  font-weight: 700;
+  font-size: clamp(0.95rem, 1.45vw, 1.06rem);
+  line-height: 1.45;
+  color: rgba(255, 240, 230, 0.9);
+}
+html[lang='hi'] .scene--cake .ck-prompt { font-weight: 600; line-height: 1.5; min-height: 3em; }
+.scene--cake .ck-prompt__text { max-width: 30rem; text-wrap: balance; }
+.scene--cake .ck-twinkle {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: #ffd98a;
+  opacity: 0;
+  transform: scale(0.2);
+}
+.scene--cake .ck-prompt.is-twinkle .ck-twinkle { animation: cake-twinkle 1.7s ease-in-out infinite; }
+.scene--cake .ck-prompt.is-twinkle .ck-twinkle.is-b { animation-delay: -0.85s; }
+
+.scene--cake .ck-stage-wrap {
+  flex: 0 1 min(442px, calc(84vw * 372 / 340));
+  min-height: 0;
+  width: 100%;
+  margin-top: clamp(4px, 1.6vh, 16px);
+}
+.scene--cake .ck-stage {
+  position: relative;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 340 / 372;
+  margin: 0 auto;
+  --ck-lit: 0;
+  --ck-blow: 0;
+}
+.scene--cake .ck-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.scene--cake .ck-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* SVG parts animated with transforms */
+.scene--cake .ck-layer,
+.scene--cake .ck-drips,
+.scene--cake .ck-pop,
+.scene--cake .ck-stand,
+.scene--cake .ck-plate { transform-box: fill-box; }
+.scene--cake .ck-layer { transform-origin: 50% 100%; }
+.scene--cake .ck-drips { transform-origin: 50% 0; }
+.scene--cake .ck-pop { transform-origin: 50% 70%; }
+.scene--cake .ck-stand { transform-origin: 50% 100%; }
+.scene--cake .ck-plate { transform-origin: 50% 60%; }
+
+/* warm candle light over the cake */
+.scene--cake .ck-light {
+  position: absolute;
+  left: 4%;
+  top: -4%;
+  width: 92%;
+  height: 66%;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 190, 110, 0.5), rgba(255, 150, 80, 0.18) 55%, rgba(255, 140, 70, 0) 100%);
+  mix-blend-mode: screen;
+  opacity: calc(var(--ck-lit) * (1 - var(--ck-blow) * 0.65));
+  transition: opacity 0.5s var(--ease-out);
+}
+.scene--cake .ck-stage.is-blowing .ck-light { transition: none; }
+
+/* the whole cake is one big button */
+.scene--cake .ck-hit {
+  position: absolute;
+  z-index: 2;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 30% / 26%;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+.scene--cake .ck-hit:focus-visible {
+  outline: 2px dashed rgba(255, 228, 200, 0.5);
+  outline-offset: 2px;
+}
+.scene--cake .ck-stage.is-holdable .ck-hit { touch-action: none; }
+.scene--cake .ck-anchor {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  margin: -1px 0 0 -1px;
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------- candles */
+.scene--cake .ck-candles {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.scene--cake .ck-candle {
+  position: absolute;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  pointer-events: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.scene--cake .ck-stage.is-lighting .ck-candle { pointer-events: auto; }
+.scene--cake .ck-stage.is-lighting .ck-candle.is-lit { cursor: default; }
+.scene--cake .ck-candle:focus-visible {
+  outline: 2px solid rgba(255, 228, 200, 0.85);
+  outline-offset: 1px;
+}
+.scene--cake .ck-candle__in { position: absolute; inset: 0; display: block; }
+.scene--cake .ck-candle__art {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  overflow: visible;
+}
+
+/* flame: .ck-flame leans with the breath, .ck-flame__pop ignites, .ck-flame__fire flickers */
+.scene--cake .ck-flame {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform-origin: 50% 88%;
+  transform: rotate(calc(var(--ck-blow) * var(--ck-lean, 1) * 52deg))
+    skewX(calc(var(--ck-blow) * -14deg))
+    scale(calc(1 - var(--ck-blow) * 0.38), calc(1 - var(--ck-blow) * 0.58));
+  transition: transform 0.55s var(--ease-spring), opacity 0.25s ease;
+}
+.scene--cake .ck-candle.is-lit .ck-flame { opacity: 1; visibility: visible; }
+.scene--cake .ck-stage.is-blowing .ck-flame { transition: none; }
+.scene--cake .ck-flame__pop {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform-origin: 50% 88%;
+}
+.scene--cake .ck-flame__glow {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  width: 560%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(255, 196, 110, 0.5), rgba(255, 150, 70, 0.16) 45%, rgba(255, 140, 60, 0) 100%);
+  opacity: calc(1 - var(--ck-blow) * 0.7);
+}
+.scene--cake .ck-candle.is-lit .ck-flame__glow { animation: cake-glow 2.4s ease-in-out infinite; }
+.scene--cake .ck-flame__fire {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform-origin: 50% 88%;
+}
+.scene--cake .ck-candle.is-lit .ck-flame__fire { animation: cake-flicker 0.82s ease-in-out infinite; }
+
+.scene--cake .ck-smoke {
+  position: absolute;
+  display: block;
+  overflow: visible;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+}
+.scene--cake .ck-smoke path { stroke-dasharray: 100; stroke-dashoffset: 100; }
+
+/* ---------------------------------------------------------------- hold ring */
+.scene--cake .ck-ring {
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  z-index: 4;
+  width: 29%;
+  aspect-ratio: 1;
+  pointer-events: none;
+  color: #fff3e6;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.72);
+  transition: opacity 0.22s ease, transform 0.35s var(--ease-out);
+}
+.scene--cake .ck-ring.is-on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.scene--cake .ck-ring__svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform: rotate(-90deg);
+}
+.scene--cake .ck-ring__track { fill: rgba(24, 9, 20, 0.3); stroke: rgba(255, 240, 230, 0.26); stroke-width: 6; }
+.scene--cake .ck-ring__fill {
+  fill: none;
+  stroke: #ffd27a;
+  stroke-width: 6.5;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+.scene--cake .ck-ring__icon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 36%;
+  transform: translate(-50%, -50%);
+}
+.scene--cake .ck-ring__icon svg { width: 100%; height: auto; }
+
+/* ---------------------------------------------------------------- handwritten line */
+.scene--cake .ck-wish {
+  flex: none;
+  position: relative;
+  width: min(100%, 34rem);
+  margin-top: clamp(2px, 1.2vh, 12px);
+  font-family: var(--font-hand);
+  font-weight: 600;
+  font-size: clamp(1.45rem, 3vw, 2rem);
+  line-height: 1.3;
+  text-align: center;
+  color: #f8c560;
+  text-shadow: 0 0 22px rgba(248, 176, 76, 0.42), 0 2px 0 rgba(60, 20, 10, 0.35);
+  overflow-wrap: anywhere;
+}
+html[lang='hi'] .scene--cake .ck-wish { line-height: 1.45; }
+.scene--cake .ck-wish[data-long='1'] { font-size: clamp(1.25rem, 2.6vw, 1.7rem); }
+.scene--cake .ck-wish[data-long='2'] { font-size: clamp(1.1rem, 2.2vw, 1.45rem); }
+.scene--cake .ck-wish__ghost { display: block; visibility: hidden; }
+.scene--cake .ck-wish__typed { position: absolute; inset: 0; display: block; }
+.scene--cake .ck-wish.is-typing .ck-wish__typed::after {
+  content: '';
+  display: inline-block;
+  width: 2px;
+  height: 0.9em;
+  margin-left: 3px;
+  vertical-align: -0.08em;
+  border-radius: 2px;
+  background: currentColor;
+  animation: cake-caret 0.7s steps(1) infinite;
+}
+.scene--cake .ck-wish.is-done .ck-wish__typed { animation: cake-glint 1.4s ease-out; }
+.scene--cake .ck-foot { flex: none; height: 46px; }
+
+@media (max-width: 420px) {
+  .scene--cake .ck-prompt { gap: 6px; }
+}
+@media (max-height: 700px) {
+  .scene--cake .ck-prompt { margin-top: 4px; }
+}
+
+/* ---------------------------------------------------------------- keyframes */
+@keyframes cake-flicker {
+  0%, 100% { transform: scale(1, 1) skewX(0deg); }
+  22% { transform: scale(0.95, 1.07) skewX(1.8deg); }
+  46% { transform: scale(1.04, 0.95) skewX(-1.4deg); }
+  72% { transform: scale(0.97, 1.04) skewX(0.9deg); }
+}
+@keyframes cake-glow {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); }
+  50% { transform: translate(-50%, -50%) scale(1.1); }
+}
+@keyframes cake-twinkle {
+  0%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); }
+  40% { opacity: 1; transform: scale(1) rotate(45deg); }
+  70% { opacity: 0.55; transform: scale(0.7) rotate(75deg); }
+}
+@keyframes cake-caret { 50% { opacity: 0; } }
+@keyframes cake-rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes cake-glint {
+  0% { text-shadow: 0 0 22px rgba(248, 176, 76, 0.42), 0 2px 0 rgba(60, 20, 10, 0.35); }
+  30% { text-shadow: 0 0 30px rgba(255, 214, 140, 0.95), 0 2px 0 rgba(60, 20, 10, 0.35); }
+  100% { text-shadow: 0 0 22px rgba(248, 176, 76, 0.42), 0 2px 0 rgba(60, 20, 10, 0.35); }
+}

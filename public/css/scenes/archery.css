@@ -117,7 +117,7 @@
   width: calc(var(--ar-heart-w) * 1.15);
   aspect-ratio: 1;
   translate: -50% -50%;
-  z-index: 5;
+  z-index: 3;
   border-radius: 50%;
   background: radial-gradient(closest-side, rgba(255, 255, 255, 0) 56%, rgba(255, 238, 245, 0.92) 78%, rgba(255, 255, 255, 0) 100%);
   opacity: 0;
@@ -176,13 +176,20 @@
 }
 .scene--archery .archery__anchor { position: absolute; width: 2px; height: 2px; margin: -1px 0 0 -1px; pointer-events: none; }
 
+/* The shared gesture ring is drawn for dark scenes (cream on night); on the dawn sky it needs rose ink. */
+.scene--archery .film-gesture__ring {
+  border-color: rgba(196, 62, 106, 0.82);
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.12) 70%, rgba(255, 255, 255, 0) 100%);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.5), 0 6px 18px rgba(196, 62, 106, 0.28);
+}
+
 .scene--archery .archery__flight {
   position: absolute;
   left: 0;
   top: 0;
   width: 0;
   height: 0;
-  z-index: 3;
+  z-index: 5;   /* over the heart: it lands on the heart's face */
   visibility: hidden;
   pointer-events: none;
   will-change: transform;
@@ -327,7 +334,7 @@ html[lang='hi'] .scene--archery .archery__hint { font-weight: 600; font-size: cl
 }
 .scene--archery .archery__swash {
   display: block;
-  width: min(440px, 72vw);
+  width: min(440px, 72vw, 62vh);
   height: auto;
   max-width: none;
   margin-top: clamp(2px, 1.4vh, 14px);
@@ -363,12 +370,12 @@ html[lang='hi'] .scene--archery .archery__title {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 200px;
-  height: 200px;
+  width: 400px;
+  height: 400px;
   translate: -50% -50%;
   z-index: 11;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 255, 255, 0) 80%, rgba(255, 222, 236, 0.7) 92%, rgba(255, 255, 255, 0) 100%);
+  background: radial-gradient(closest-side, rgba(255, 236, 244, 0) 78%, rgba(255, 236, 244, 0.22) 92%, rgba(255, 242, 248, 0.7) 99%, rgba(255, 242, 248, 0) 100%);
   opacity: 0;
   pointer-events: none;
   will-change: transform, opacity;
@@ -380,6 +387,7 @@ html[lang='hi'] .scene--archery .archery__title {
   height: var(--ar-bar);
   z-index: 12;
   background: #13060f;
+  visibility: hidden;
   pointer-events: none;
 }
 .scene--archery .archery__bar.is-top {

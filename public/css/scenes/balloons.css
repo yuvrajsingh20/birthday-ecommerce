@@ -11,15 +11,30 @@
   overscroll-behavior: contain;
   scrollbar-width: none;
   padding: calc(80px + var(--safe-top)) 18px calc(24px + var(--safe-bottom));
-  transition: padding-bottom 0.6s var(--ease-out);
 }
 .scene--balloons .bl-scroll::-webkit-scrollbar { display: none; }
+/* Only when the column has to scroll (short screens): it dissolves under the top bar instead
+   of being cut, and at the end behind the pinned continue button too. */
+.scene--balloons .bl-scroll.is-scrollable {
+  -webkit-mask-image: linear-gradient(180deg, transparent calc(44px + var(--safe-top)), #000 calc(76px + var(--safe-top)));
+  mask-image: linear-gradient(180deg, transparent calc(44px + var(--safe-top)), #000 calc(76px + var(--safe-top)));
+}
+.scene--balloons.bl-cta-pinned .bl-scroll {
+  -webkit-mask-image: linear-gradient(180deg, transparent calc(44px + var(--safe-top)), #000 calc(76px + var(--safe-top)), #000 calc(100% - 104px - var(--safe-bottom)), transparent calc(100% - 56px - var(--safe-bottom)));
+  mask-image: linear-gradient(180deg, transparent calc(44px + var(--safe-top)), #000 calc(76px + var(--safe-top)), #000 calc(100% - 104px - var(--safe-bottom)), transparent calc(100% - 56px - var(--safe-bottom)));
+}
 
 .scene--balloons .bl-col {
   position: relative;
   width: min(100%, 440px);
   margin: 0 auto;
   will-change: transform;
+  /* Vertical rhythm follows the screen height: roomy from ~880px tall, tight at 640px, so the
+     finished column (heading, five cards, outro, button) fits on laptops and small phones. */
+  --bl-gap: clamp(6px, calc(2.5vh - 10px), 12px);         /* card to card */
+  --bl-pad: clamp(7px, calc(2.5vh - 9px), 13px);          /* card padding, top */
+  --bl-row: clamp(4px, calc(1.667vh - 6.67px), 8px);      /* chip to reason */
+  --bl-cta-gap: clamp(14px, calc(3.33vh - 7.3px), 22px);  /* outro to continue button */
 }
 
 /* ---------------------------------------------------------------- heading */
@@ -31,7 +46,7 @@
   text-wrap: balance;
   animation: balloons-rise 0.7s var(--ease-out) 0.18s backwards;
 }
-html[lang='hi'] .scene--balloons .bl-sub { line-height: 1.6; }
+html[lang='hi'] .scene--balloons .bl-sub { font-size: var(--fs-15); line-height: 1.6; }
 @keyframes balloons-rise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes balloons-fade { from { opacity: 0; } }
 
@@ -69,10 +84,10 @@ html[lang='hi'] .scene--balloons .bl-sub { line-height: 1.6; }
 .scene--balloons .bl-bow {
   position: absolute;
   z-index: 900;
-  left: calc(var(--u) * -0.3);
-  top: calc(var(--u) * -0.14);
-  width: calc(var(--u) * 0.6);
-  height: calc(var(--u) * 0.4);
+  left: calc(var(--u) * -0.33);
+  top: calc(var(--u) * -0.154);
+  width: calc(var(--u) * 0.66);
+  height: calc(var(--u) * 0.44);
   max-width: none;
   overflow: visible;
   pointer-events: none;
@@ -182,10 +197,10 @@ html[lang='hi'] .scene--balloons .bl-sub { line-height: 1.6; }
 .scene--balloons .bl-balloon:focus-visible::after {
   content: '';
   position: absolute;
-  inset: -5px -5px 6% -5px;
+  inset: -2px 0 7% 0;
   border-radius: inherit;
-  border: 2px solid rgba(255, 244, 236, 0.95);
-  box-shadow: 0 0 0 4px rgba(255, 160, 200, 0.32), 0 0 18px rgba(255, 190, 220, 0.45);
+  border: 2px solid rgba(255, 246, 238, 0.9);
+  box-shadow: 0 0 14px 2px rgba(255, 200, 225, 0.5);
   pointer-events: none;
 }
 
@@ -220,12 +235,12 @@ html[lang='hi'] .scene--balloons .bl-sub { line-height: 1.6; }
 .scene--balloons .bl-card-wrap { display: flow-root; }
 .scene--balloons .bl-card {
   position: relative;
-  margin-top: 12px;
+  margin-top: var(--bl-gap);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
-  gap: 8px 12px;
-  padding: 13px 16px 14px 20px;
+  gap: var(--bl-row) 12px;
+  padding: var(--bl-pad) 16px calc(var(--bl-pad) + 1px) 20px;
   border-radius: var(--r-20);
   overflow: hidden;
   background:
@@ -282,7 +297,7 @@ html[lang='hi'] .scene--balloons .bl-sub { line-height: 1.6; }
   background: rgba(255, 190, 100, 0.1);
   border: 1px solid rgba(255, 199, 115, 0.3);
 }
-html[lang='hi'] .scene--balloons .bl-chip { font-size: 12.5px; letter-spacing: 0.01em; }
+html[lang='hi'] .scene--balloons .bl-chip { font-size: 12.5px; line-height: 1.4; letter-spacing: 0.01em; }
 
 .scene--balloons .bl-text {
   font-family: var(--font-ui);
@@ -297,7 +312,7 @@ html[lang='hi'] .scene--balloons .bl-chip { font-size: 12.5px; letter-spacing: 0
   line-clamp: 3;
   overflow: hidden;
 }
-.scene--balloons .bl-text.is-deva { line-height: 1.62; font-weight: 600; }
+.scene--balloons .bl-text.is-deva { line-height: 1.55; font-weight: 600; }
 
 .scene--balloons .bl-spark {
   width: 20px;
@@ -315,7 +330,7 @@ html[lang='hi'] .scene--balloons .bl-chip { font-size: 12.5px; letter-spacing: 0
 /* ---------------------------------------------------------------- outro */
 .scene--balloons .bl-outro-wrap { display: flow-root; }
 .scene--balloons .bl-outro {
-  margin-top: 16px;
+  margin-top: clamp(8px, calc(2.5vh - 6px), 16px);
   text-align: center;
   font-family: var(--font-hand);
   font-weight: 600;
@@ -324,27 +339,29 @@ html[lang='hi'] .scene--balloons .bl-chip { font-size: 12.5px; letter-spacing: 0
   color: #ffd27a;
   text-shadow: 0 0 18px rgba(255, 190, 90, 0.35);
 }
-/* Space for the continue button (22px gap + 56px pill). When the column fits, the shared
-   button is lifted into this slot so it sits right under the outro; otherwise it stays
-   pinned to the bottom and the slot keeps the outro clear of it. */
-.scene--balloons .bl-cta-slot { height: 78px; }
+/* Space for the continue button (gap + the 56px pill). When the column fits, the shared
+   button is lifted into the bottom of this slot so it sits right under the outro; otherwise
+   it stays pinned to the bottom and the slot keeps the outro clear of it. */
+.scene--balloons .bl-cta-slot { height: calc(var(--bl-cta-gap) + 56px); }
 .scene--balloons.bl-cta-inline .film-cta-wrap { top: var(--bl-cta-y); bottom: auto; }
 
 /* ---------------------------------------------------------------- small + short screens */
 @media (max-width: 420px) {
   .scene--balloons .bl-scroll { padding-left: 14px; padding-right: 14px; }
-  .scene--balloons .bl-card { padding: 11px 14px 12px 17px; border-radius: var(--r-16); }
+  .scene--balloons .bl-card { padding-left: 17px; padding-right: 14px; border-radius: var(--r-16); }
 }
+/* Short screens: smaller type on top of the tighter rhythm above. */
 @media (max-height: 700px) {
   .scene--balloons .bl-scroll { padding-top: calc(76px + var(--safe-top)); }
   .scene--balloons .bl-sub { font-size: var(--fs-13); margin-top: 4px; }
-  .scene--balloons .bl-card { margin-top: 8px; padding: 8px 13px 9px 16px; gap: 5px 10px; border-radius: var(--r-14); }
+  html[lang='hi'] .scene--balloons .bl-sub { font-size: var(--fs-14); line-height: 1.5; }
+  .scene--balloons .bl-card { padding-left: 16px; padding-right: 13px; column-gap: 10px; border-radius: var(--r-14); }
   .scene--balloons .bl-chip { font-size: 10px; padding: 2px 8px 2px 9px; }
-  html[lang='hi'] .scene--balloons .bl-chip { font-size: 11.5px; }
+  html[lang='hi'] .scene--balloons .bl-chip { font-size: 11.5px; line-height: 1.35; }
   .scene--balloons .bl-text { font-size: 0.9rem; line-height: 1.36; }
-  .scene--balloons .bl-text.is-deva { line-height: 1.55; }
+  .scene--balloons .bl-text.is-deva { line-height: 1.5; }
   .scene--balloons .bl-spark { width: 17px; height: 17px; }
-  .scene--balloons .bl-outro { margin-top: 10px; font-size: 1.05rem; }
+  .scene--balloons .bl-outro { font-size: 1.05rem; }
 }
 
 /* ---------------------------------------------------------------- reduced motion */

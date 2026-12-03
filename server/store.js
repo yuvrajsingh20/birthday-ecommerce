@@ -3,7 +3,7 @@
  * without touching the routes.
  *
  *   data/uploads/<id>.<ext>          photos uploaded while building (deleted after UPLOAD_TTL)
- *   data/media/<giftId>/<photo>.<ext> photos copied into a gift when it is created
+ *   data/media/<giftId>/<photo>.<ext> photos hard-linked (or copied) into a gift when it is created
  *   data/gifts/<giftId>.json         one gift
  *   data/orders/<orderId>.json       payment order -> gift index (for webhooks)
  */
@@ -25,8 +25,11 @@ export const UPLOAD_TTL_MS = 7 * 24 * 3600 * 1000;
 const PENDING_TTL_MS = 7 * 24 * 3600 * 1000;
 export const EXT = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' };
 
+let tmpSeq = 0;
 async function writeJsonAtomic(file, data) {
-  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  // Unique per write: two saves of one gift in the same millisecond used to share a temp file
+  // (one rename then failed, or the file was left half-overwritten).
+  const tmp = `${file}.${process.pid}.${Date.now()}.${++tmpSeq}.tmp`;
   await fsp.writeFile(tmp, JSON.stringify(data, null, 1));
   await fsp.rename(tmp, file);
 }
@@ -65,21 +68,31 @@ export const mediaDir = DIRS.media;
 
 /* ------------------------------------------------------------------ gifts */
 const cache = new Map(); // giftId -> gift (small, hot: lock screens hit it often)
+const loading = new Map(); // giftId -> read in progress, so parallel requests share one object
+
+function remember(gift) {
+  cache.set(gift.id, gift);
+  while (cache.size > 500) cache.delete(cache.keys().next().value);
+}
 
 export async function getGift(id) {
   if (!isId(id)) return null;
   if (cache.has(id)) return cache.get(id);
-  const gift = await readJsonFile(path.join(DIRS.gifts, `${id}.json`));
-  if (gift) {
-    cache.set(id, gift);
-    if (cache.size > 500) cache.delete(cache.keys().next().value);
+  // Two requests reading the same gift at once used to get two copies, and both could activate it.
+  if (!loading.has(id)) {
+    loading.set(id, readJsonFile(path.join(DIRS.gifts, `${id}.json`))
+      .then((gift) => {
+        if (gift && !cache.has(id)) remember(gift);
+        return cache.get(id) || gift;
+      })
+      .finally(() => loading.delete(id)));
   }
-  return gift;
+  return loading.get(id);
 }
 
 export async function saveGift(gift) {
   await writeJsonAtomic(path.join(DIRS.gifts, `${gift.id}.json`), gift);
-  cache.set(gift.id, gift);
+  remember(gift);
   return gift;
 }
 
@@ -92,7 +105,10 @@ export async function giftExists(id) {
   }
 }
 
-/** Copy uploaded photos into the gift's own folder so upload cleanup never breaks a gift. */
+/**
+ * Link uploaded photos into the gift's own folder so upload cleanup never breaks a gift. A hard
+ * link shares the bytes on disk, so pending gifts that reuse the same uploads cost no extra space.
+ */
 export async function attachPhotos(giftId, photos) {
   const dir = path.join(DIRS.media, giftId);
   await fsp.mkdir(dir, { recursive: true });
@@ -101,10 +117,31 @@ export async function attachPhotos(giftId, photos) {
     const found = await findUpload(p.uploadId);
     if (!found) continue;
     const name = `${p.uploadId}.${found.ext}`;
-    await fsp.copyFile(found.file, path.join(dir, name));
+    try {
+      await linkOrCopy(found.file, path.join(dir, name));
+    } catch (err) {
+      if (err.code === 'ENOENT') continue; // the upload expired just now
+      throw err;
+    }
     out.push({ file: name, caption: p.caption, w: p.w || 0, h: p.h || 0 });
   }
   return out;
+}
+
+async function linkOrCopy(src, dest) {
+  try {
+    await fsp.link(src, dest);
+  } catch (err) {
+    if (err.code === 'EEXIST') return; // same photo listed twice
+    if (err.code === 'ENOENT') throw err;
+    await fsp.copyFile(src, dest); // e.g. a filesystem without hard links
+  }
+}
+
+/** Remove a gift's photo folder (used when the gift is never saved). */
+export async function removeGiftMedia(giftId) {
+  if (!isId(giftId)) return;
+  await fsp.rm(path.join(DIRS.media, giftId), { recursive: true, force: true });
 }
 
 /* ------------------------------------------------------------------ orders */
@@ -142,6 +179,8 @@ export async function cleanup() {
     if (abandoned) {
       await fsp.rm(path.join(DIRS.gifts, name), { force: true });
       await fsp.rm(path.join(DIRS.media, id), { recursive: true, force: true });
+      const orderId = gift.payment && gift.payment.orderId;
+      if (/^[A-Za-z0-9_]{6,64}$/.test(String(orderId))) await fsp.rm(path.join(DIRS.orders, `${orderId}.json`), { force: true });
       cache.delete(id);
       removed++;
     } else if (expired) {

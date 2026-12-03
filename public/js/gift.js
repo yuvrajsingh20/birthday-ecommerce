@@ -59,6 +59,18 @@ async function boot() {
 
   let gift = null;
   app.replaceChildren();
+  // A reload in the same tab shouldn't ask for the PIN again.
+  const memoKey = `bd.unlocked.${giftId}`;
+  let remembered = '';
+  try { remembered = sessionStorage.getItem(memoKey) || ''; } catch { /* ignore */ }
+  if (remembered) {
+    try { gift = (await unlockGift(giftId, remembered)).gift; } catch { gift = null; }
+    if (!gift) { try { sessionStorage.removeItem(memoKey); } catch { /* ignore */ } }
+  }
+  if (gift) {
+    await startFilm(gift, names, scenesReady);
+    return;
+  }
   const lock = showLock({
     names,
     pinLength: meta.pinLength,
@@ -68,6 +80,7 @@ async function boot() {
       try {
         const res = await unlockGift(giftId, pin);
         gift = res.gift;
+        try { sessionStorage.setItem(memoKey, pin); } catch { /* ignore */ }
         return { ok: true };
       } catch (err) {
         if (err && err.code === 'wrong_pin') return { ok: false, error: 'wrong', attemptsLeft: err.data.attemptsLeft };
@@ -78,7 +91,10 @@ async function boot() {
     },
   });
   await lock.done;
+  await startFilm(gift, names, scenesReady);
+}
 
+async function startFilm(gift, names, scenesReady) {
   // Warm the photos and the music while the gate is showing.
   for (const p of gift.photos || []) { const img = new Image(); img.decoding = 'async'; img.src = p.url; }
   await showGate({ names });

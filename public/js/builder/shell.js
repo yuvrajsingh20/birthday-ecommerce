@@ -29,7 +29,8 @@ const LAYOUT_DESKTOP = [
   ['balloon', 50, 2.5, -8, 1.1], ['star', 57, 8.5, 6, 0.95], ['gift', 70, 7.6, -4, 1.05], ['popper', 84, 14, 10, 0.85],
   ['cake', 64, 25, -14, 0.9], ['balloon', 35, 53, 4, 0.95], ['cake', 66, 57, 8, 0.95], ['star', 73, 54, -12, 0.85], ['gift', 86, 54, 12, 0.9],
 ];
-const LAYOUT_MOBILE = [['balloon', 74, 30, -8, 0.8], ['star', 86, 44, 8, 0.7], ['gift', 78, 66, -6, 0.75], ['heart', 92, 76, 10, 0.6]];
+// mobile: only beside the step number, where no text runs
+const LAYOUT_MOBILE = [['balloon', 58, 22, -8, 0.78], ['star', 71, 30, 8, 0.66], ['gift', 84, 21, -6, 0.72]];
 
 function renderDoodles(host, mobile) {
   host.replaceChildren();
@@ -71,7 +72,7 @@ export function createShell(root, { onBack, onCta }) {
 
   const tools = h('div', { class: 'es-tools' });
   mountLangSwitch(tools);
-  mountMuteButton(tools, () => ({ mute: t('common.mute'), unmute: t('common.unmute') }));
+  const muteBtn = mountMuteButton(tools, () => ({ mute: t('common.mute'), unmute: t('common.unmute') }));
 
   const es = h('div', { class: 'es' }, panel, main, foot, tools);
   root.replaceChildren(es);
@@ -107,6 +108,7 @@ export function createShell(root, { onBack, onCta }) {
     panelBack.setAttribute('aria-label', t('nav.back'));
     ctaLabel.textContent = cl;
     setCtaDisabled(ctaDisabled);
+    muteBtn.refreshLabel(); // its label follows the language too
   }
 
   function setCtaDisabled(disabled) {

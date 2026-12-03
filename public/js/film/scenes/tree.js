@@ -13,9 +13,11 @@
  * A tap or Enter/Space before that fast-forwards to full bloom and brings the hint in sooner.
  * Reduced motion: the finished tree is drawn at once and nothing falls.
  *
- * Rendering: one DPR-aware canvas. Branches are baked into an offscreen layer as they finish;
- * at full bloom the whole crown is baked, so later frames are a single blit plus the few
- * drifting hearts. Heart sprites are pre-rendered once per colour.
+ * Rendering: one DPR-aware canvas. Whatever has finished animating (back hearts, branches,
+ * front hearts) is baked into three offscreen layers over the crown, so each frame only draws
+ * the pieces still moving; at full bloom the layers merge and later frames are a single blit
+ * plus the drifting hearts. Heart sprites are pre-rendered once per colour. The light behind
+ * the tree (sun, rays, ground haze) is CSS, positioned from the crown's layout.
  */
 import { h, clamp, lerp, easeOutCubic, easeInOutCubic, easeOutBack, prefersReducedMotion, charLength, abortError } from '../../core/dom.js';
 import { register } from '../../core/i18n.js';
@@ -82,11 +84,11 @@ function rgb(hex) {
   const n = parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
-function mix(a, b, t, alpha = 1) {
+function mix(a, b, t) {
   const A = rgb(a);
   const B = rgb(b);
   const c = A.map((v, i) => Math.round(v + (B[i] - v) * t));
-  return `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${alpha})`;
+  return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
 }
 
 /** Small deterministic PRNG (xorshift32), so the tree is the same on every device and replay. */
@@ -117,7 +119,6 @@ function makeBranch(sx, sy, ex, ey, w0, w1, depth, t0, dur, bend) {
     cy: (sy + ey) / 2 + (dx / len) * bend,
     w0, w1, depth, t0, dur, len,
     seg: depth <= 0 ? 18 : depth <= 2 ? 10 : depth <= 4 ? 6 : 4,
-    baked: false,
   };
 }
 
@@ -210,12 +211,12 @@ function buildModel() {
   };
   const mirrored = new Map();
   for (const b of half) {
-    const m = { ...b };
-    [m.sx, m.sy] = mirrorPt(b.sx, b.sy);
-    [m.cx, m.cy] = mirrorPt(b.cx, b.cy);
-    [m.ex, m.ey] = mirrorPt(b.ex, b.ey);
-    m.t0 = b.t0 + 0.04;
-    mirrored.set(b, m);
+    const twin = { ...b };
+    [twin.sx, twin.sy] = mirrorPt(b.sx, b.sy);
+    [twin.cx, twin.cy] = mirrorPt(b.cx, b.cy);
+    [twin.ex, twin.ey] = mirrorPt(b.ex, b.ey);
+    twin.t0 = b.t0 + 0.04;
+    mirrored.set(b, twin);
   }
   const branches = [centre];
   for (const b of half) branches.push(b, mirrored.get(b));
@@ -317,9 +318,12 @@ function buildModel() {
   }
   for (const ht of hearts) ht.t0 = TL.bloom0 + ((ht.raw - lo) / (hi - lo || 1)) * (TL.bloom1 - TL.bloom0);
 
-  const byY = (a, b) => a.y - b.y;
-  const back = hearts.filter((ht) => ht.back).sort(byY);
-  const front = hearts.filter((ht) => !ht.back).sort(byY);
+  // Drawn in the order they open, so baking finished hearts one by one gives the same picture
+  // as drawing the whole crown at once.
+  hearts.forEach((ht, i) => { ht.id = i; });
+  const byBloom = (a, b) => a.t0 - b.t0;
+  const back = hearts.filter((ht) => ht.back).sort(byBloom);
+  const front = hearts.filter((ht) => !ht.back).sort(byBloom);
 
   // Half-width of the crown per row, for keeping it clear of the wish card.
   const rows = [];
@@ -340,6 +344,11 @@ function buildModel() {
     maxHeart: hearts.reduce((m, ht) => Math.max(m, ht.s), 0),
     limbStart,
   };
+}
+
+/** When a branch is fully grown (the trunk follows its own eased progress). */
+function endTime(b) {
+  return b.trunk ? TL.trunk + TL.trunkDur * b.g1 : b.t0 + b.dur;
 }
 
 function makeTrunk(groundY) {
@@ -510,14 +519,41 @@ function untilResolved(promise, signal) {
 
 const BARK = Array.from({ length: 10 }, (_, d) => mix(BARK_DARK, BARK_LIGHT, clamp((d - 0.5) / 6, 0, 1)));
 
+// A run of emoji: it starts with a pictograph or a flag letter, then may carry joiners, variation
+// selectors, skin tones and keycaps. A lone joiner (Devanagari uses them) never starts a run.
+let EMOJI_RUN = null;
+try {
+  EMOJI_RUN = new RegExp('(?:\\p{Extended_Pictographic}|\\p{Regional_Indicator})(?:\\p{Extended_Pictographic}|\\p{Emoji_Modifier}|\\p{Regional_Indicator}|\\u200d|\\ufe0f|\\u20e3)*', 'gu');
+} catch { /* an engine without Unicode property escapes: emoji simply take the name's gradient */ }
+
+/** Put `text` in `el` as plain text, with each emoji run in its own span: the name is painted
+ *  with a gradient clipped to its letters, which would turn colour emoji into flat silhouettes. */
+function setTextKeepingEmoji(el, text) {
+  el.textContent = '';
+  let at = 0;
+  if (EMOJI_RUN) {
+    for (const m of text.matchAll(EMOJI_RUN)) {
+      if (m.index > at) el.append(document.createTextNode(text.slice(at, m.index)));
+      el.append(h('span', { class: 'tree__emoji', text: m[0] }));
+      at = m.index + m[0].length;
+    }
+  }
+  if (at < text.length) el.append(document.createTextNode(text.slice(at)));
+}
+
 /* ------------------------------------------------------------------ the scene */
 export default {
   id: 'tree',
   backdrop: 'dawn',
   chrome: 'light',
 
-  preload() {
-    model();
+  preload(gift, ctx) {
+    // Building the tree takes a few tens of milliseconds (more on a phone). preload() runs just as
+    // the previous scene starts animating, so do it when the main thread is idle instead; play()
+    // builds it on the spot if the viewer gets here first.
+    const build = () => { if (!(ctx && ctx.signal && ctx.signal.aborted)) model(); };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(build, { timeout: 2500 });
+    else setTimeout(build, 1200);
     try {
       if (document.fonts && document.fonts.load) {
         document.fonts.load('600 40px "Shantell Sans"').catch(() => {});
@@ -534,7 +570,10 @@ export default {
     /* ---------------------------------------------------------------- DOM */
     const sun = h('div', { class: 'tree__sun' });
     const rays = h('div', { class: 'tree__rays' });
-    const sky = h('div', { class: 'tree__sky', attrs: { 'aria-hidden': 'true' } }, rays, sun);
+    const haze = h('div', { class: 'tree__haze' });
+    // rays above the sun, so they read as light streaming out past the glow
+    const sky = h('div', { class: 'tree__sky', attrs: { 'aria-hidden': 'true' } }, haze, sun, rays);
+    const anchor = h('span', { class: 'tree__anchor', attrs: { 'aria-hidden': 'true' } }); // gesture ring target
     const canvas = h('canvas', { class: 'tree__canvas', attrs: { role: 'img' } });
     const eyebrow = h('p', { class: 'tree__eyebrow' });
     const greet = h('span', { class: 'tree__greet' });
@@ -542,7 +581,7 @@ export default {
     const title = h('h2', { class: 'tree__title' }, greet, nameEl);
     const sub = h('p', { class: 'tree__sub' });
     const card = h('div', { class: 'tree__card' }, eyebrow, title, sub);
-    stage.append(sky, canvas, card);
+    stage.append(sky, canvas, anchor, card);
 
     const name = ctx.names.toFirst;
     const nameLen = charLength(name);
@@ -554,10 +593,10 @@ export default {
         const tpl = String(ctx.t('tree.title'));
         const at = tpl.indexOf('{name}');
         greet.textContent = at >= 0 ? tpl.slice(0, at) : tpl;
-        nameEl.textContent = name + (at >= 0 ? tpl.slice(at + 6) : '');
+        setTextKeepingEmoji(nameEl, name + (at >= 0 ? tpl.slice(at + 6) : ''));
       } else {
         greet.textContent = '';
-        nameEl.textContent = ctx.t('tree.titleNoName');
+        setTextKeepingEmoji(nameEl, ctx.t('tree.titleNoName'));
       }
       greet.hidden = !greet.textContent.trim();
       sub.textContent = ctx.gift.age ? ctx.t('tree.age', { n: ctx.gift.age }) : ctx.t('tree.noAge');
@@ -567,44 +606,54 @@ export default {
 
     /* ---------------------------------------------------------------- canvas state */
     const c = canvas.getContext('2d');
-    const layer = document.createElement('canvas');
-    const lc = layer.getContext('2d');
+    const screen = { cv: canvas, c, dx: 0, dy: 0 };
+    // Offscreen layers covering the crown and trunk, holding what has finished animating:
+    // back hearts, branches, front hearts. At full bloom they merge into the first one.
+    const layers = [0, 1, 2].map(() => {
+      const cv = document.createElement('canvas');
+      return { cv, c: cv.getContext('2d'), dx: 0, dy: 0 };
+    });
+    const [backLayer, branchLayer, frontLayer] = layers;
     let W = 0;
     let H = 0;
     let dpr = 1;
     let k = 1;   // px per crown unit
-    let ox = 0;  // screen position of the tree-space origin
+    let ox = 0;  // screen position (CSS px) of the tree-space origin
     let oy = 0;
     let small = false;
     let all = m.branches;
+    let branchDone = new Uint8Array(0);
+    let heartDone = new Uint8Array(0);
+    let merged = false;
     let trunkFill = new Map();
     let sprites = null;
     let spritePx = 0;
-    let layerState = 0; // 0: building (finished branches only), 2: whole crown baked
     const ambient = [];
     const falling = [];
     const glints = [];
 
-    function clearOfCard(cx, top, ch, card) {
-      if (!card) return true;
+    function clearOfCard(cx, top, ch, box) {
       const kk = ch / CROWN_H;
       const oyy = top - CROWN_TOP * kk;
-      if (cx - 0.07 * kk < card.right + 30) return false;
+      if (cx - 0.07 * kk < box.right + 30) return false;
       const pad = m.maxHeart * 0.6 * kk + 14;
       for (let i = 0; i < m.rows.length; i++) {
         const y = oyy + (CROWN_TOP + (i / (m.rows.length - 1)) * CROWN_H) * kk;
-        if (y < card.top - 8) continue;
-        if (cx - m.rows[i] * kk - pad < card.right) return false;
+        if (y < box.top - 8) continue;
+        if (cx - m.rows[i] * kk - pad < box.right) return false;
       }
       return true;
     }
 
     function layout() {
+      const prevW = W;
+      const prevH = H;
       W = Math.max(1, stage.clientWidth);
       H = Math.max(1, stage.clientHeight);
       dpr = Math.min(2, window.devicePixelRatio || 1);
       small = W < 560;
-      const side = W >= 760 && W / H >= 0.95;
+      // Landscape phones get the side layout too: stacked, the card would cover the whole tree.
+      const side = W / H >= 1.25 || (W >= 760 && W / H >= 0.95);
       stage.dataset.layout = side ? 'side' : 'stack';
       const padTop = parseFloat(getComputedStyle(stage).paddingTop) || 76;
       const top = padTop + clamp(H * 0.014, 6, 14);
@@ -630,22 +679,33 @@ export default {
       ox = cx;
       oy = crownTop - CROWN_TOP * k;
       stage.style.setProperty('--tree-x', `${ox.toFixed(1)}px`);
-      stage.style.setProperty('--tree-y', `${(oy + (MID_Y - 0.1) * k).toFixed(1)}px`);
+      stage.style.setProperty('--tree-y', `${(oy + MID_Y * 0.4 * k).toFixed(1)}px`);
       stage.style.setProperty('--tree-r', `${(ch * 0.62).toFixed(1)}px`);
 
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
-      layer.width = canvas.width;
-      layer.height = canvas.height;
-      layerState = 0;
+      const pad = 0.34 * k;
+      const x0 = Math.max(0, Math.floor((ox - CROWN_HALF_W * k - pad) * dpr));
+      const x1 = Math.min(canvas.width, Math.ceil((ox + CROWN_HALF_W * k + pad) * dpr));
+      const y0 = Math.max(0, Math.floor((oy + CROWN_TOP * k - pad) * dpr));
+      for (const L of layers) {
+        L.dx = x0;
+        L.dy = y0;
+        L.cv.width = Math.max(1, x1 - x0);
+        L.cv.height = Math.max(1, canvas.height - y0);
+      }
+      merged = false;
 
       const groundY = (H + 14 - oy) / k;
-      all = makeTrunk(groundY).concat(m.branches);
-      for (const b of all) b.baked = false;
-      trunkFill = new Map([c, lc].map((cx2) => {
-        const tg = cx2.createLinearGradient(0, groundY, 0, FORK_Y);
-        tg.addColorStop(0, '#4f2c3d');
-        tg.addColorStop(1, BARK[1]);
+      all = makeTrunk(groundY).concat(m.branches).sort((p, q) => endTime(p) - endTime(q));
+      branchDone = new Uint8Array(all.length);
+      heartDone = new Uint8Array(m.hearts.length);
+      // the trunk is lit from the left: light edge, plum-brown body, deeper shadow side
+      trunkFill = new Map([c, branchLayer.c].map((cx2) => {
+        const tg = cx2.createLinearGradient(-0.06, 0, 0.07, 0);
+        tg.addColorStop(0, BARK_LIGHT);
+        tg.addColorStop(0.42, BARK_DARK);
+        tg.addColorStop(1, '#45263a');
         return [cx2, tg];
       }));
 
@@ -661,8 +721,9 @@ export default {
         };
       }
 
-      falling.length = 0;
       glints.length = 0;
+      if (W === prevW && H === prevH && ambient.length) return; // e.g. a language switch: keep the air moving
+      falling.length = 0;
       ambient.length = 0;
       const nAmb = small ? 6 : 10;
       for (let i = 0; i < nAmb; i++) {
@@ -680,20 +741,26 @@ export default {
       }
     }
 
-    /** Draw `img` centred on screen point (X, Y) with a heart body `size` px wide. */
-    function blit(cx2, img, X, Y, size, rot, flipX, alpha) {
+    /** Draw `img` on surface `sf`, centred on screen point (X, Y) CSS px, heart body `size` px wide. */
+    function blit(sf, img, X, Y, size, rot, flipX, alpha) {
       if (size <= 0.5 || alpha <= 0.01) return;
       const box = size / BODY;
       const cs = Math.cos(rot) * dpr;
       const sn = Math.sin(rot) * dpr;
-      cx2.globalAlpha = alpha;
-      cx2.setTransform(cs * flipX, sn * flipX, -sn, cs, X * dpr, Y * dpr);
-      cx2.drawImage(img, -box / 2, -box / 2, box, box);
+      sf.c.globalAlpha = alpha;
+      sf.c.setTransform(cs * flipX, sn * flipX, -sn, cs, X * dpr - sf.dx, Y * dpr - sf.dy);
+      sf.c.drawImage(img, -box / 2, -box / 2, box, box);
     }
 
-    function treeTransform(cx2) {
-      cx2.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, dpr * oy);
-      cx2.globalAlpha = 1;
+    function blitLayer(L) {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalAlpha = 1;
+      c.drawImage(L.cv, L.dx, L.dy);
+    }
+
+    function treeTransform(sf) {
+      sf.c.setTransform(dpr * k, 0, 0, dpr * k, ox * dpr - sf.dx, oy * dpr - sf.dy);
+      sf.c.globalAlpha = 1;
     }
 
     function progress(b, t) {
@@ -704,34 +771,71 @@ export default {
       return easeOutCubic(clamp((t - b.t0) / b.dur, 0, 1));
     }
 
-    function fillBranch(cx2, b, g) {
-      branchPath(cx2, b, g, 1.1 / k); // twigs stay at least ~1px wide
-      cx2.fillStyle = b.trunk ? trunkFill.get(cx2) : BARK[Math.min(b.depth, BARK.length - 1)];
-      cx2.fill();
+    function fillBranch(sf, b, g) {
+      branchPath(sf.c, b, g, 1.1 / k); // twigs stay at least ~1px wide
+      sf.c.fillStyle = b.trunk ? trunkFill.get(sf.c) : BARK[Math.min(b.depth, BARK.length - 1)];
+      sf.c.fill();
     }
 
-    function drawHearts(cx2, list, t, final) {
-      const set = list === m.back ? sprites.back : sprites.front;
+    /** One blossom at opening progress p (0..1]: it sprouts from its twig and overshoots a little. */
+    function drawHeart(sf, ht, p) {
+      const grow = p >= 1 ? 1 : Math.max(0, easeOutBack(p));
+      const tr = p >= 1 ? 1 : easeOutCubic(p);
+      const x = ht.ax + (ht.x - ht.ax) * tr;
+      const y = ht.ay + (ht.y - ht.ay) * tr;
+      const alpha = Math.min(1, p * 3) * (ht.back ? 0.92 : 1);
+      const set = ht.back ? sprites.back : sprites.front;
+      blit(sf, set[ht.ci], ox + x * k, oy + y * k, ht.s * k * grow, ht.rot * (0.45 + 0.55 * tr), 1, alpha);
+    }
+
+    function bakeHearts(list, L, t) {
       for (const ht of list) {
-        let p = final ? 1 : (t - ht.t0) / TL.pop;
-        if (p <= 0) continue;
-        if (p > 1) p = 1;
-        const grow = p >= 1 ? 1 : Math.max(0, easeOutBack(p));
-        const tr = p >= 1 ? 1 : easeOutCubic(p);
-        const x = ht.ax + (ht.x - ht.ax) * tr;
-        const y = ht.ay + (ht.y - ht.ay) * tr;
-        const alpha = Math.min(1, p * 3) * (ht.back ? 0.92 : 1);
-        blit(cx2, set[ht.ci], ox + x * k, oy + y * k, ht.s * k * grow, ht.rot * (0.45 + 0.55 * tr), 1, alpha);
+        if (heartDone[ht.id] || t < ht.t0 + TL.pop) continue;
+        drawHeart(L, ht, 1);
+        heartDone[ht.id] = 1;
       }
     }
 
-    function drawCrownFinal(cx2) {
-      drawHearts(cx2, m.back, 0, true);
-      treeTransform(cx2);
-      for (const b of all) fillBranch(cx2, b, 1);
-      drawHearts(cx2, m.front, 0, true);
-      cx2.setTransform(1, 0, 0, 1, 0, 0);
-      cx2.globalAlpha = 1;
+    function drawOpening(list, t) {
+      for (const ht of list) {
+        if (heartDone[ht.id]) continue;
+        const p = (t - ht.t0) / TL.pop;
+        if (p > 0) drawHeart(screen, ht, Math.min(1, p));
+      }
+    }
+
+    function bakeBranches(t) {
+      let ready = false;
+      for (let i = 0; i < all.length; i++) {
+        if (branchDone[i] || progress(all[i], t) < 1) continue;
+        if (!ready) { treeTransform(branchLayer); ready = true; }
+        fillBranch(branchLayer, all[i], 1);
+        branchDone[i] = 1;
+      }
+    }
+
+    function drawGrowing(t) {
+      treeTransform(screen);
+      for (let i = 0; i < all.length; i++) {
+        if (branchDone[i]) continue;
+        const g = progress(all[i], t);
+        if (g > 0.002) fillBranch(screen, all[i], g);
+      }
+    }
+
+    /** Bake whatever is left and merge the three layers into one picture of the crown. */
+    function finishCrown() {
+      bakeHearts(m.back, backLayer, Infinity);
+      bakeBranches(Infinity);
+      bakeHearts(m.front, frontLayer, Infinity);
+      const bc = backLayer.c;
+      bc.setTransform(1, 0, 0, 1, 0, 0);
+      bc.globalAlpha = 1;
+      bc.drawImage(branchLayer.cv, 0, 0);
+      bc.drawImage(frontLayer.cv, 0, 0);
+      branchLayer.cv.width = 1; // release the memory; layout() sizes them again if needed
+      frontLayer.cv.width = 1;
+      merged = true;
     }
 
     function drawAmbient(t, dt, still) {
@@ -742,7 +846,7 @@ export default {
           if (a.y < -a.s) { a.y = H + a.s; a.x = Math.random() * W; }
         }
         const x = a.x + Math.sin(t * 0.45 + a.ph) * a.sw;
-        blit(c, sprites.soft[a.ci], x, a.y, a.s, a.rot + Math.sin(t * 0.3 + a.ph) * 0.12, 1, a.a * fade);
+        blit(screen, sprites.soft[a.ci], x, a.y, a.s, a.rot + Math.sin(t * 0.3 + a.ph) * 0.12, 1, a.a * fade);
       }
     }
 
@@ -781,23 +885,9 @@ export default {
         if (f.y > H + 40 || f.x < -60 || f.x > W + 60) { falling.splice(i, 1); continue; }
         let a = Math.min(1, f.age / 0.4);
         if (f.y > H - 40) a *= clamp(1 - (f.y - (H - 40)) / 70, 0, 1);
-        const flip = 0.3 + 0.7 * Math.abs(Math.cos(f.age * f.ff + f.ph));
-        blit(c, sprites.front[f.ci], f.x, f.y, f.s, f.rot, flip, a);
+        const flip = 0.3 + 0.7 * Math.abs(Math.cos(f.age * f.ff + f.ph)); // tumbling like a petal
+        blit(screen, sprites.front[f.ci], f.x, f.y, f.s, f.rot, flip, a);
       }
-    }
-
-    function drawGlints(dt) {
-      if (!glints.length) return;
-      c.globalCompositeOperation = 'lighter';
-      for (let i = glints.length - 1; i >= 0; i--) {
-        const g = glints[i];
-        g.age += dt;
-        const p = g.age / g.life;
-        if (p >= 1) { glints.splice(i, 1); continue; }
-        const a = Math.sin(p * Math.PI);
-        blit(c, sprites.glint, g.x, g.y, g.s * (0.55 + 0.45 * a) * BODY, g.rot + p * 0.9, 1, a * 0.9);
-      }
-      c.globalCompositeOperation = 'source-over';
     }
 
     function spawnGlint(t) {
@@ -813,6 +903,65 @@ export default {
       });
     }
 
+    function drawGlints(dt) {
+      if (!glints.length) return;
+      c.globalCompositeOperation = 'lighter';
+      for (let i = glints.length - 1; i >= 0; i--) {
+        const g = glints[i];
+        g.age += dt;
+        const p = g.age / g.life;
+        if (p >= 1) { glints.splice(i, 1); continue; }
+        const a = Math.sin(p * Math.PI);
+        blit(screen, sprites.glint, g.x, g.y, g.s * (0.55 + 0.45 * a) * BODY, g.rot + p * 0.9, 1, a * 0.9);
+      }
+      c.globalCompositeOperation = 'source-over';
+    }
+
+    /** Calls `fn` when the stage or the card changes size or place. The card matters too: when
+     *  the web fonts arrive or the language changes it gets wider or taller, and the crown has to
+     *  move to stay clear of it. */
+    function watchLayout(fn) {
+      const box = () => [stage.clientWidth, stage.clientHeight, card.offsetLeft, card.offsetTop, card.offsetWidth, card.offsetHeight];
+      let last = box();
+      const ro = new ResizeObserver(() => {
+        const now = box();
+        if (now.every((v, i) => Math.abs(v - last[i]) < 2)) return;
+        last = now;
+        fn();
+      });
+      ro.observe(stage);
+      ro.observe(card);
+      ctx.cleanup(() => ro.disconnect());
+      return () => { last = box(); }; // call after a layout so its own changes are not seen as new
+    }
+
+    ctx.audio.playMusic('theme'); // no-op when the theme is already playing
+
+    /** "tap anywhere", plus a pulsing ring over the crown if the viewer still waits after 5 s. */
+    async function waitForTap() {
+      let offRing = null;
+      const timer = setTimeout(() => { offRing = ctx.gestureHint(anchor, 'tap'); }, 5000);
+      ctx.cleanup(() => {
+        clearTimeout(timer);
+        if (offRing) offRing();
+      });
+      await ctx.tapAnywhere();
+    }
+
+    /** A tap, or Enter/Space anywhere but on a focused control (the top bar's buttons), before the
+     *  "tap anywhere" hint is up. Returns the function that stops listening. */
+    function listenEarly(fn) {
+      const offClick = ctx.listen(stage, 'click', fn);
+      const offKey = ctx.listen(document, 'keydown', (e) => {
+        if ((e.key !== 'Enter' && e.key !== ' ') || e.repeat) return;
+        const el = e.target;
+        if (el && el.closest && el.closest('button, a, input, textarea, select')) return;
+        e.preventDefault();
+        fn();
+      });
+      return () => { offClick(); offKey(); };
+    }
+
     /* ---------------------------------------------------------------- reduced motion */
     if (reduced) {
       const paint = () => {
@@ -820,23 +969,21 @@ export default {
         c.setTransform(1, 0, 0, 1, 0, 0);
         c.clearRect(0, 0, canvas.width, canvas.height);
         drawAmbient(0, 0, true);
-        drawCrownFinal(c);
+        finishCrown();
+        blitLayer(backLayer);
       };
       paint();
       stage.classList.add('is-glow', 'is-rays');
       card.classList.add('is-in');
-      let lastSize = `${W}x${H}`;
-      const ro = new ResizeObserver(() => {
-        const size = `${stage.clientWidth}x${stage.clientHeight}`;
-        if (size === lastSize) return;
-        lastSize = size;
-        paint();
-      });
-      ro.observe(stage);
-      ctx.cleanup(() => ro.disconnect());
-      ctx.onLang(() => { renderText(); paint(); });
-      await ctx.sleep(900);
-      await ctx.tapAnywhere();
+      const settled = watchLayout(() => { paint(); settled(); });
+      ctx.onLang(() => { renderText(); paint(); settled(); });
+      // the hint follows after a short pause, or straight away if the viewer taps first
+      let wake;
+      const woken = new Promise((r) => { wake = r; });
+      const offEarly = listenEarly(() => wake());
+      await Promise.race([ctx.sleep(900), untilResolved(woken, signal)]);
+      offEarly();
+      await waitForTap();
       return;
     }
 
@@ -857,8 +1004,6 @@ export default {
     const ready = new Promise((r) => { resolveReady = r; });
     const sfx = (n, o) => { if (!quiet) ctx.audio.sfx(n, o); };
 
-    ctx.audio.playMusic('theme');
-
     const cues = [
       [TL.trunk, () => { stage.classList.add('is-glow'); sfx('whoosh', { duration: 1.5 }); }],
       [TL.bloom0, () => { stage.classList.add('is-rays'); sfx('chime', { notes: 5, spread: 0.3 }); }],
@@ -873,36 +1018,21 @@ export default {
       c.clearRect(0, 0, canvas.width, canvas.height);
       drawAmbient(t, dt, false);
 
-      if (layerState !== 2 && t >= TL.full) {
-        lc.setTransform(1, 0, 0, 1, 0, 0);
-        lc.clearRect(0, 0, layer.width, layer.height);
-        drawCrownFinal(lc);
-        layerState = 2;
-      }
-      if (layerState === 2) {
-        c.setTransform(1, 0, 0, 1, 0, 0);
-        c.globalAlpha = 1;
-        c.drawImage(layer, 0, 0);
+      if (!merged && t >= TL.full) finishCrown();
+      if (merged) {
+        blitLayer(backLayer);
       } else {
-        drawHearts(c, m.back, t, false);
-        // bake branches that just finished, then draw the layer and the ones still growing
-        let touched = false;
-        for (const b of all) {
-          if (b.baked || progress(b, t) < 1) continue;
-          if (!touched) { treeTransform(lc); touched = true; }
-          fillBranch(lc, b, 1);
-          b.baked = true;
-        }
-        c.setTransform(1, 0, 0, 1, 0, 0);
-        c.globalAlpha = 1;
-        c.drawImage(layer, 0, 0);
-        treeTransform(c);
-        for (const b of all) {
-          if (b.baked) continue;
-          const g = progress(b, t);
-          if (g > 0.002) fillBranch(c, b, g);
-        }
-        drawHearts(c, m.front, t, false);
+        // bake what just finished, then: back hearts, branches, front hearts, each layer
+        // followed by the pieces of it that are still animating
+        bakeHearts(m.back, backLayer, t);
+        bakeBranches(t);
+        bakeHearts(m.front, frontLayer, t);
+        blitLayer(backLayer);
+        drawOpening(m.back, t);
+        blitLayer(branchLayer);
+        drawGrowing(t);
+        blitLayer(frontLayer);
+        drawOpening(m.front, t);
       }
 
       if (t >= nextFall) {
@@ -923,7 +1053,7 @@ export default {
       if (!running) return;
       raf = requestAnimationFrame(frame);
       if (document.hidden) { last = 0; return; }
-      if (needLayout) { needLayout = false; layout(); }
+      if (needLayout) { needLayout = false; layout(); settled(); }
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
       last = now;
       clock += dt * speed;
@@ -933,24 +1063,11 @@ export default {
       if (!readyFired && clock >= readyAt) { readyFired = true; resolveReady(); }
     }
 
-    let lastSize = `${W}x${H}`;
-    let lastCardTop = card.offsetTop;
-    const ro = new ResizeObserver(() => {
-      const size = `${stage.clientWidth}x${stage.clientHeight}`;
-      const cardTop = card.offsetTop;
-      if (size === lastSize && Math.abs(cardTop - lastCardTop) < 6) return;
-      lastSize = size;
-      lastCardTop = cardTop;
-      needLayout = true;
-    });
-    ro.observe(stage);
-    ro.observe(card);
-
+    const settled = watchLayout(() => { needLayout = true; });
     ctx.onLang(() => { renderText(); needLayout = true; });
     ctx.cleanup(() => {
       running = false;
       cancelAnimationFrame(raf);
-      ro.disconnect();
     });
 
     // A tap (or Enter/Space) before the hint fast-forwards to full bloom.
@@ -964,19 +1081,11 @@ export default {
         readyAt = Math.min(readyAt, clock + 0.25);
       }
     };
-    const offClick = ctx.listen(stage, 'click', skip);
-    const offKey = ctx.listen(document, 'keydown', (e) => {
-      if ((e.key !== 'Enter' && e.key !== ' ') || e.repeat) return;
-      const el = e.target;
-      if (el && el.closest && el.closest('button, a, input, textarea, select')) return;
-      e.preventDefault();
-      skip();
-    });
+    const offEarly = listenEarly(skip);
 
     raf = requestAnimationFrame(frame);
     await untilResolved(ready, signal);
-    offClick();
-    offKey();
-    await ctx.tapAnywhere();
+    offEarly();
+    await waitForTap();
   },
 };

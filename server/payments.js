@@ -41,7 +41,8 @@ export async function createOrder({ giftId, amountInr, notes = {} }) {
 }
 
 export function verifyCheckoutSignature({ orderId, paymentId, signature }) {
-  if (!orderId || !paymentId || !signature) return false;
+  // Without a secret the HMAC key would be '' and anyone could compute a valid signature.
+  if (!config.razorpay.keySecret || !orderId || !paymentId || !signature) return false;
   const expected = hmacHex(config.razorpay.keySecret, `${orderId}|${paymentId}`);
   return safeEqual(expected, String(signature));
 }

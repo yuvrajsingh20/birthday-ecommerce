@@ -71,6 +71,7 @@ html[lang='hi'] .eyebrow { letter-spacing: 0.02em; }
     background var(--t-base) var(--ease-out), color var(--t-base), opacity var(--t-base);
   user-select: none;
   -webkit-user-select: none;
+  text-decoration: none;
 }
 .btn:active:not(:disabled) { transform: translateY(1px) scale(0.99); }
 .btn .btn-icon { width: 16px; height: 16px; flex: none; }

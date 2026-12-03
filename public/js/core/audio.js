@@ -164,7 +164,6 @@ function playCustom(fade) {
     el.src = state.customMusicUrl;
     el.loop = true;
     el.preload = 'auto';
-    el.crossOrigin = 'anonymous';
     state.customEl = el;
   }
   const el = state.customEl;
@@ -249,7 +248,8 @@ export function onMuteChange(fn) {
 
 /**
  * Round mute toggle. `labels` = { mute: 'Mute sound', unmute: 'Unmute sound' } (already translated;
- * pass a function to re-read them on language change).
+ * pass a function and call btn.refreshLabel() on language change). btn.dispose() stops listening
+ * for mute changes (it also stops by itself once the button is no longer in the page).
  */
 export function mountMuteButton(container, labels = () => ({ mute: 'Mute sound', unmute: 'Unmute sound' })) {
   const btn = document.createElement('button');
@@ -269,9 +269,10 @@ export function mountMuteButton(container, labels = () => ({ mute: 'Mute sound',
     toggleMute();
     if (!state.muted && state.wantMusic && !state.current) playMusic(state.wantMusic);
   });
-  onMuteChange(sync);
+  const offMute = onMuteChange(() => { if (btn.isConnected) sync(); else offMute(); });
   sync();
   btn.refreshLabel = sync;
+  btn.dispose = offMute;
   container.appendChild(btn);
   return btn;
 }
@@ -350,10 +351,22 @@ function burst(ctx, out, { t, type = 'bandpass', freq = 1200, q = 0.8, peak = 0.
 
 const PENTA = [1046.5, 1174.7, 1318.5, 1568, 1760, 2093, 2349.3, 2637];
 
+// Quick repeated taps climb a pentatonic scale (and reset after a pause), so rapid presses sing.
+const TAP_STEPS = [0, 2, 4, 7, 9, 12, 14, 16];
+let tapIndex = 0;
+let lastTapAt = 0;
+
 const SFX = {
   tap(ctx, out) {
     const t = ctx.currentTime;
-    tone(ctx, out, { freq: 920, to: 640, t, peak: 0.12, attack: 0.002, decay: 0.05 });
+    const now = performance.now();
+    tapIndex = now - lastTapAt < 2500 ? (tapIndex + 1) % TAP_STEPS.length : 0;
+    lastTapAt = now;
+    const f = 523.25 * Math.pow(2, TAP_STEPS[tapIndex] / 12);
+    // soft kalimba-like pluck: sweet fundamental, a brief bright tine and a hint of octave
+    tone(ctx, out, { freq: f, t, peak: 0.1, attack: 0.002, decay: 0.45 });
+    tone(ctx, out, { freq: f * 5.4, t, peak: 0.012, attack: 0.001, decay: 0.05 });
+    tone(ctx, out, { freq: f * 2.01, t, peak: 0.01, attack: 0.002, decay: 0.16 });
   },
   pop(ctx, out, { pitch = 1 } = {}) {
     const t = ctx.currentTime;

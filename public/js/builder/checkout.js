@@ -4,12 +4,12 @@
  * openCheckout({ draft, photos, config }) -> Promise<{ status: 'paid', order } | { status: 'closed' }>
  * On success the order ({ giftId, ownerKey, url, pin, ... }) is saved with setOrder().
  */
-import { h, fromHTML, vibrate } from '../core/dom.js';
+import { h, fromHTML, vibrate, toAsciiDigits } from '../core/dom.js';
 import { firstName } from './steps.js';
 import { t } from '../core/i18n.js';
 import * as audio from '../core/audio.js';
 import { icon, toast, openModal, setBusy } from '../core/ui.js';
-import { createGift, confirmPayment, ApiError } from '../core/api.js';
+import { createGift, confirmPayment, ownerStatus, ApiError } from '../core/api.js';
 import { getOrder, setOrder } from '../core/store.js';
 import { cakeThumb } from '../art/cakes.js';
 
@@ -46,7 +46,7 @@ export function buildPayload(draft, photos) {
 
 /** Indian mobile validation. Returns { value, error } where error is an i18n key or ''. */
 function checkPhone(raw) {
-  let d = String(raw || '').replace(/\D/g, '');
+  let d = toAsciiDigits(raw).replace(/\D/g, '');
   if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
   if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
   if (!d) return { value: '', error: '' };
@@ -118,7 +118,7 @@ export function openCheckout({ draft, photos, config }) {
     const phoneBox = h('div', { class: 'pay-input' }, h('span', { class: 'pay-prefix', text: '+91' }), phone);
     const phoneErr = h('p', { class: 'pay-err', attrs: { role: 'alert' } });
     const email = h('input', { type: 'email', attrs: { autocomplete: 'email', placeholder: t('pay.emailPh'), maxlength: '120', 'aria-label': t('pay.email') } });
-    const emailBox = h('div', { class: 'pay-input' }, icon('link'), email);
+    const emailBox = h('div', { class: 'pay-input' }, icon('mail'), email);
     const emailErr = h('p', { class: 'pay-err', attrs: { role: 'alert' } });
     phoneErr.hidden = true;
     emailErr.hidden = true;
@@ -150,6 +150,12 @@ export function openCheckout({ draft, photos, config }) {
     content.style.display = 'contents';
     let paying = false;
     let done = false;
+    let closedWhilePaying = false;
+    // A payment attempt ended without success: give the button back, or settle if the sheet is gone.
+    const stopPaying = () => {
+      paying = false;
+      if (closedWhilePaying && !done) resolve({ status: 'closed' });
+    };
 
     const modal = openModal({
       content,
@@ -159,7 +165,8 @@ export function openCheckout({ draft, photos, config }) {
       dismissible: true,
       onClose: () => {
         if (done) return;
-        if (paying) return; // Razorpay modal took over; its handlers resolve
+        // Closed mid-payment: the attempt in flight settles the promise (paid, or closed on failure).
+        if (paying) { closedWhilePaying = true; return; }
         if (!nudgeShown) {
           nudgeShown = true;
           showNudge();
@@ -229,9 +236,9 @@ export function openCheckout({ draft, photos, config }) {
           await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
         }
       }
-      setOrder({ ...base, status: 'paid-unconfirmed' });
+      setOrder({ ...base, status: 'paid-unconfirmed', confirmBody: body });
       toast(t('pay.errPending'), { ms: 6000 });
-      paying = false;
+      stopPaying();
       setBusy(payBtn, false);
       payBtn.textContent = t('pay.cta', { price });
     }
@@ -248,6 +255,13 @@ export function openCheckout({ draft, photos, config }) {
       const snap = snapshot(payload);
       try {
         let base = getOrder();
+        // A payment that went through but wasn't confirmed: never charge again, just re-confirm.
+        if (base && base.snap === snap && base.status === 'paid-unconfirmed') {
+          if (base.confirmBody) { await confirmAndFinish(base, base.confirmBody); return; }
+          const st = await ownerStatus(base.giftId, base.ownerKey).catch(() => null);
+          if (st && st.status === 'active' && st.url) { finishPaid({ ...base, status: 'active', url: st.url, expiresAt: st.expiresAt }); return; }
+          throw new ApiError(202, 'pending');
+        }
         let payment = base && base.snap === snap && base.status === 'pending' ? base.payment : null;
         if (!payment) {
           const res = await createGift(payload);
@@ -290,19 +304,22 @@ export function openCheckout({ draft, photos, config }) {
             confirm_close: true,
             ondismiss: () => {
               if (done) return;
-              paying = false;
+              stopPaying();
               payBtn.disabled = false;
               payBtn.textContent = t('pay.cta', { price });
             },
           },
           handler: (resp) => {
             setBusy(payBtn, true);
-            confirmAndFinish(base, {
+            const body = {
               provider: 'razorpay',
               razorpay_order_id: resp.razorpay_order_id,
               razorpay_payment_id: resp.razorpay_payment_id,
               razorpay_signature: resp.razorpay_signature,
-            });
+            };
+            // Remember the proof of payment first, so a dropped connection can't lead to paying twice.
+            setOrder({ ...base, status: 'paid-unconfirmed', confirmBody: body });
+            confirmAndFinish(base, body);
           },
         });
         rzp.on('payment.failed', (resp) => {
@@ -312,12 +329,13 @@ export function openCheckout({ draft, photos, config }) {
         });
         rzp.open();
       } catch (err) {
-        paying = false;
+        stopPaying();
         setBusy(payBtn, false);
         payBtn.disabled = false;
         payBtn.textContent = demo ? t('pay.ctaDemo') : t('pay.cta', { price });
         const code = err instanceof ApiError ? err.code : err && err.message;
-        if (code === 'photo_missing') toast(t('pay.errPhoto'), { ms: 5000 });
+        if (code === 'pending') toast(t('pay.errPending'), { ms: 6000 });
+        else if (code === 'photo_missing') toast(t('pay.errPhoto'), { ms: 5000 });
         else if (code === 'payments_unavailable') toast(t('pay.errUnavailable'));
         else if (code === 'rate_limited') toast(t('pay.errRate'));
         else if (code === 'load' || code === 'network' || code === 'timeout') toast(t('pay.errLoad'));

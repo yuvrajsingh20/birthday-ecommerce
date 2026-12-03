@@ -147,7 +147,10 @@ export function bindText(el, key, vars) {
   return onLangChange(render);
 }
 
-/** EN | हिंदी segmented toggle. Returns the element. */
+/**
+ * EN | हिंदी segmented toggle. Returns the element; its dispose() stops listening for language
+ * changes (it also stops by itself once the toggle is no longer in the page).
+ */
 export function mountLangSwitch(container, { dark = false, onChange } = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'lang-switch' + (dark ? ' is-dark' : '');
@@ -167,8 +170,12 @@ export function mountLangSwitch(container, { dark = false, onChange } = {}) {
     });
     wrap.appendChild(b);
   }
-  const sync = () => wrap.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === current)));
-  onLangChange(sync);
+  const sync = () => {
+    if (!wrap.isConnected) { off(); return; } // its screen was closed (lock, film, gate)
+    wrap.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === current)));
+  };
+  const off = onLangChange(sync);
+  wrap.dispose = off;
   container.appendChild(wrap);
   return wrap;
 }

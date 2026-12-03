@@ -30,7 +30,9 @@
  *   cleanup(fn)     run fn when the scene ends or is aborted
  *   tapAnywhere({ label, delay })  shows the "tap anywhere to continue" hint; resolves on tap/Enter
  *   continueButton({ label, variant })  renders the bottom pill button; resolves on press
- *   gestureHint(el, 'tap' | 'hold' | 'drag')  pulsing ring over `el`; returns remove()
+ *                   (label: a string, or () => ctx.t(key) to follow language changes)
+ *   gestureHint(el, 'tap' | 'hold' | 'drag')  pulsing ring over `el`; returns remove() (also
+ *                   removed when the scene ends)
  *   setChrome('dark' | 'light')   change top bar contrast mid-scene
  *   setBackdrop('night' | 'dawn' | 'none')
  * }
@@ -101,8 +103,8 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
     right);
   const root = h('div', { class: ['film', preview && 'is-preview'], attrs: { role: 'region' } }, sky, stageHost, chrome);
 
-  i18n.mountLangSwitch(right, { dark: true });
-  audio.mountMuteButton(right, () => ({ mute: i18n.t('common.mute'), unmute: i18n.t('common.unmute') }));
+  const langSwitch = i18n.mountLangSwitch(right, { dark: true });
+  const muteBtn = audio.mountMuteButton(right, () => ({ mute: i18n.t('common.mute'), unmute: i18n.t('common.unmute') }));
 
   const renderChrome = () => {
     root.setAttribute('aria-label', i18n.t('film.region', { name: names.to }));
@@ -111,6 +113,7 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
       backBtn.setAttribute('aria-label', i18n.t('film.backAria'));
     }
     if (badge) badge.querySelector('.film-badge__label').textContent = i18n.t('film.previewBadge');
+    muteBtn.refreshLabel();
   };
   renderChrome();
   const offLang = i18n.onLangChange(renderChrome);
@@ -156,7 +159,8 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
       replay: () => replay(),
       tapAnywhere: (opts) => tapAnywhere(stage, signal, opts),
       continueButton: (opts) => continueButton(stage, signal, opts),
-      gestureHint: (el, kind) => gestureHint(el, kind),
+      // The ring (and its resize listeners) goes away with the scene even if the scene forgets it.
+      gestureHint: (el, kind) => { const off = gestureHint(el, kind); cleanups.push(off); return off; },
       _dispose() {
         for (const off of langOffs.splice(0)) off();
         for (const fn of cleanups.splice(0).reverse()) { try { fn(); } catch (err) { console.error(err); } }
@@ -176,6 +180,8 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
     const next = scenes.slice(index + 1).find((s) => !s.shouldPlay || s.shouldPlay(gift));
     if (next && next.preload) { try { next.preload(gift, ctx); } catch { /* best effort */ } }
     await animate(stage, [{ opacity: 0 }, { opacity: 1 }], { duration: 520, easing: 'ease-out' });
+    // Back / replay / destroy during the fade-in: don't let the scene start (music, confetti…).
+    if (signal.aborted) { ctx._dispose(); throw abortError(); }
     try {
       await scene.play(stage, ctx);
     } finally {
@@ -220,6 +226,8 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
     if (runAbort) runAbort.abort();
     stars.stop();
     offLang();
+    langSwitch.dispose();
+    muteBtn.dispose();
     fx.clearFx();
     audio.stopMusic({ fade: 0.5 });
     document.documentElement.classList.remove('film-open');
@@ -236,12 +244,21 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
 
 /* ------------------------------------------------------------------ shared scene helpers */
 
+/** A helper's label: a string, or a function so it follows language changes (default: `key`). */
+function liveLabel(el, label, key) {
+  const paint = () => { el.textContent = (typeof label === 'function' ? label() : label) || i18n.t(key); };
+  paint();
+  return i18n.onLangChange(paint);
+}
+
 function tapAnywhere(stage, signal, { label, delay = 0 } = {}) {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(abortError());
+    const text = h('span', { class: 'film-tap__label' });
     const hint = h('button', { class: 'film-tap', type: 'button' },
       h('span', { class: 'film-tap__dot', attrs: { 'aria-hidden': 'true' } }),
-      h('span', { class: 'film-tap__label', text: label || i18n.t('film.tapAnywhere') }));
+      text);
+    const offLang = liveLabel(text, label, 'film.tapAnywhere');
     let armed = false;
     const timer = setTimeout(() => { armed = true; stage.appendChild(hint); }, delay);
     const done = (e) => {
@@ -257,6 +274,7 @@ function tapAnywhere(stage, signal, { label, delay = 0 } = {}) {
     const onAbort = () => { cleanup(); hint.remove(); reject(abortError()); };
     const cleanup = () => {
       clearTimeout(timer);
+      offLang();
       stage.removeEventListener('click', done);
       document.removeEventListener('keydown', done);
       signal.removeEventListener('abort', onAbort);
@@ -270,13 +288,15 @@ function tapAnywhere(stage, signal, { label, delay = 0 } = {}) {
 function continueButton(stage, signal, { label, variant = 'primary', className = '' } = {}) {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(abortError());
-    const btn = h('button', { class: ['film-cta', `film-cta--${variant}`, className], type: 'button', text: label || i18n.t('film.continue') });
+    const btn = h('button', { class: ['film-cta', `film-cta--${variant}`, className], type: 'button' });
+    const offLang = liveLabel(btn, label, 'film.continue');
     const wrap = h('div', { class: 'film-cta-wrap' }, btn);
     stage.appendChild(wrap);
     requestAnimationFrame(() => wrap.classList.add('is-in'));
-    const onAbort = () => { wrap.remove(); reject(abortError()); };
+    const onAbort = () => { offLang(); wrap.remove(); reject(abortError()); };
     signal.addEventListener('abort', onAbort, { once: true });
     btn.addEventListener('click', () => {
+      offLang();
       signal.removeEventListener('abort', onAbort);
       audio.sfx('tap');
       btn.disabled = true;

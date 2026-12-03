@@ -33,8 +33,8 @@ const TL = {
   music: 260,
   flight: 420,
   chime: 130,      // after impact
-  inhale: 740,
-  flood: 880,
+  inhale: 700,     // the heart swells a little…
+  flood: 880,      // …then pops into the flood
   floodDur: 700,
   card: 1580,
   wish: 1660,
@@ -113,18 +113,22 @@ function arrowDefs(id) {
     </linearGradient>`;
 }
 
-/** The arrow, point at (0,0) facing +x, nock notch at (-151, 0). */
-function arrowArt(id) {
+/**
+ * The arrow, point at (0,0) facing +x, nock notch at (-151, 0). Without its head (the arrow left
+ * in the heart) the shaft runs on to the point, where it disappears into a small dimple.
+ */
+function arrowArt(id, head = true) {
   return `<g class="archery__arrow-art">
-    <rect x="-150" y="-1.6" width="132" height="3.2" rx="1.6" fill="url(#${id}-shaft)"/>
+    ${head ? '' : `<ellipse cx="0" cy="0" rx="7.5" ry="6" fill="url(#${id}-dimple)"/>`}
+    <rect x="-150" y="-1.6" width="${head ? 132 : 148}" height="3.2" rx="1.6" fill="url(#${id}-shaft)"/>
     <rect x="-116" y="-2.15" width="3" height="4.3" rx="1" fill="url(#${id}-gold)"/>
     <path d="M-124 -1.5C-129 -3.4-137 -8.6-144.5-10.6C-147.6-11.4-150-9.6-150-7.2L-150 -1.5Z" fill="url(#${id}-fa)"/>
     <path d="M-124 1.5C-129 3.4-137 8.6-144.5 10.6C-147.6 11.4-150 9.6-150 7.2L-150 1.5Z" fill="url(#${id}-fb)"/>
     <path d="M-131 -2.6l-4.6-4.4M-138 -2.4l-4.4-5.6M-144.6 -2.2l-2.6-6M-131 2.6l-4.6 4.4M-138 2.4l-4.4 5.6M-144.6 2.2l-2.6 6" stroke="#fff" stroke-opacity="0.5" stroke-width="0.6" stroke-linecap="round" fill="none"/>
     <rect x="-153" y="-2.4" width="6" height="4.8" rx="2" fill="#40200f"/>
-    <rect x="-21.2" y="-2.3" width="4.6" height="4.6" rx="1" fill="#5a2d16"/>
+    ${head ? `<rect x="-21.2" y="-2.3" width="4.6" height="4.6" rx="1" fill="#5a2d16"/>
     <path d="${HEAD_D}" fill="url(#${id}-gold)" stroke="#b5720f" stroke-width="0.5"/>
-    <path d="M-16 -6.2C-13.4-7.6-9.8-7-7-4.6" stroke="#fffbe8" stroke-opacity="0.9" stroke-width="1.2" stroke-linecap="round" fill="none"/>
+    <path d="M-16 -6.2C-13.4-7.6-9.8-7-7-4.6" stroke="#fffbe8" stroke-opacity="0.9" stroke-width="1.2" stroke-linecap="round" fill="none"/>` : ''}
   </g>`;
 }
 
@@ -135,10 +139,10 @@ function heartMarkup(id) {
       <stop offset="0" stop-color="#ffb3cd"/><stop offset="0.34" stop-color="#ff6e9f"/><stop offset="0.7" stop-color="#e5307a"/><stop offset="1" stop-color="#b3155a"/>
     </radialGradient>
     <radialGradient id="${id}-hs" cx="0.4" cy="0.33" r="0.76">
-      <stop offset="0.58" stop-color="#6e0031" stop-opacity="0"/><stop offset="1" stop-color="#6e0031" stop-opacity="0.42"/>
+      <stop offset="0.58" stop-color="#6e0031" stop-opacity="0"/><stop offset="1" stop-color="#6e0031" stop-opacity="0.36"/>
     </radialGradient>
     <linearGradient id="${id}-hr" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0.5" stop-color="#ffd6e5" stop-opacity="0"/><stop offset="1" stop-color="#ffd6e5" stop-opacity="0.8"/>
+      <stop offset="0.55" stop-color="#ffd6e5" stop-opacity="0"/><stop offset="1" stop-color="#ffd6e5" stop-opacity="0.42"/>
     </linearGradient>
     <radialGradient id="${id}-hg" cx="0.5" cy="0.5" r="0.5">
       <stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="0.6" stop-color="#fff" stop-opacity="0.85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
@@ -152,7 +156,7 @@ function heartMarkup(id) {
   <g clip-path="url(#${id}-hc)">
     <path d="${HEART_D}" fill="url(#${id}-hs)"/>
     <ellipse cx="86" cy="52" rx="78" ry="42" fill="url(#${id}-hw)" opacity="0.55"/>
-    <path d="${HEART_D}" fill="none" stroke="url(#${id}-hr)" stroke-width="7"/>
+    <path d="${HEART_D}" fill="none" stroke="url(#${id}-hr)" stroke-width="12"/>
   </g>
   <ellipse cx="50" cy="46" rx="18" ry="10.5" transform="rotate(-38 50 46)" fill="url(#${id}-hg)"/>
   <circle cx="73" cy="29" r="3.6" fill="#fff" opacity="0.8"/>
@@ -178,6 +182,7 @@ function bowMarkup(id) {
     <path d="M-5 -10.5l10-3.4M-5 -4.5l10-3.4M-5 1.5l10-3.4M-5 7.5l10-3.4M-5 13.5l10-3.4" stroke="#ffd3e2" stroke-opacity="0.4" stroke-width="0.9" fill="none"/>
     <rect x="-6.3" y="-19.6" width="12.6" height="3.2" rx="1.3" fill="url(#${id}-gold)"/>
     <rect x="-6.3" y="16.4" width="12.6" height="3.2" rx="1.3" fill="url(#${id}-gold)"/>
+    <line class="archery__aim" x1="0" y1="0" x2="0" y2="0" stroke="#c4466f" stroke-width="1.7" stroke-linecap="round" stroke-dasharray="0.1 7.5" opacity="0"/>
     <g class="archery__nocked">${arrowArt(id)}</g>
     <polyline class="archery__string" fill="none" stroke="#6b3f33" stroke-opacity="0.85" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
     <circle class="archery__loop" r="2.3" fill="url(#${id}-gold)"/>
@@ -186,15 +191,20 @@ function bowMarkup(id) {
 </svg>`;
 }
 
-/** Arrow on its own: the flying one (with a speed trail) and the one stuck in the heart. */
-function loneArrowMarkup(id, trail) {
-  const x0 = trail ? -330 : -158;
+/**
+ * Arrow on its own: the flying one (with a speed trail), or the one stuck in the heart (head
+ * buried, drawn over the heart so it reads from any angle the shot came from).
+ */
+function loneArrowMarkup(id, flying) {
+  const x0 = flying ? -290 : -158;
   return `<svg class="archery__arrow-svg" viewBox="${x0} -16 ${4 - x0} 32" aria-hidden="true" focusable="false" data-x0="${x0}">
-  <defs>${goldDefs(id)}${arrowDefs(id)}${trail ? `<linearGradient id="${id}-tr" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#ff9ec0" stop-opacity="0"/><stop offset="1" stop-color="#ff9ec0" stop-opacity="0.75"/>
-    </linearGradient>` : ''}</defs>
-  ${trail ? `<rect class="archery__trail" x="-330" y="-1.5" width="178" height="3" rx="1.5" fill="url(#${id}-tr)"/>` : ''}
-  ${arrowArt(id)}
+  <defs>${goldDefs(id)}${arrowDefs(id)}${flying ? `<linearGradient id="${id}-tr" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffa9c7" stop-opacity="0"/><stop offset="1" stop-color="#ffa9c7" stop-opacity="0.6"/>
+    </linearGradient>` : `<radialGradient id="${id}-dimple" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#6e0832" stop-opacity="0.62"/><stop offset="0.55" stop-color="#9c1450" stop-opacity="0.26"/><stop offset="1" stop-color="#9c1450" stop-opacity="0"/>
+    </radialGradient>`}</defs>
+  ${flying ? `<rect class="archery__trail" x="-290" y="-1.1" width="138" height="2.2" rx="1.1" fill="url(#${id}-tr)"/>` : ''}
+  ${arrowArt(id, flying)}
 </svg>`;
 }
 
@@ -367,7 +377,7 @@ export default {
     const stuckSvg = fromHTML(loneArrowMarkup(`${uid}s`, false));
     const stuckWobble = h('span', { class: 'archery__stuck-wobble' }, stuckSvg);
     const stuck = h('span', { class: 'archery__stuck', attrs: { 'aria-hidden': 'true' } }, stuckWobble);
-    const squash = h('span', { class: 'archery__heart-squash' }, stuck, heartSvg);
+    const squash = h('span', { class: 'archery__heart-squash' }, heartSvg, stuck);
     const bob = h('span', { class: 'archery__heart-bob' }, squash);
     const heartIn = h('span', { class: 'archery__heart-in' }, bob);
     const heartBtn = h('button', { class: 'archery__heart', type: 'button', attrs: { tabindex: '-1' } }, heartIn);
@@ -447,6 +457,7 @@ export default {
     const loops = bowSvg.querySelectorAll('.archery__loop');
     const bowString = bowSvg.querySelector('.archery__string');
     const nocked = bowSvg.querySelector('.archery__nocked');
+    const aimLine = bowSvg.querySelector('.archery__aim');
 
     const geo = { s: 1, gx: 0, gy: 0, hx: 0, hy: 0, nx: 0, ny: 0, base: 0, maxPx: FULL_DRAW };
     const pose = { pull: 0, aim: 0, kick: 0, arrow: true };
@@ -489,6 +500,13 @@ export default {
       bowString.setAttribute('points', `${fmt(top.loop)} ${(-BRACE - p).toFixed(1)} 0 ${fmt(bottom.loop)}`);
       nocked.setAttribute('transform', `translate(${(ARROW - BRACE - p).toFixed(1)} 0)`);
       nocked.style.visibility = pose.arrow ? '' : 'hidden';
+      // a dotted aim guide grows out of the arrowhead as the string is drawn; the heart's glow swells
+      const draw = clamp(p / FULL_DRAW, 0, 1);
+      const tip = ARROW - BRACE - p + 9;
+      aimLine.setAttribute('x1', tip.toFixed(1));
+      aimLine.setAttribute('x2', (tip + 40 + 150 * draw).toFixed(1));
+      aimLine.setAttribute('opacity', (pose.arrow ? 0.6 * draw : 0).toFixed(3));
+      glow.style.scale = (1 + 0.14 * draw).toFixed(3);
       rig.setAttribute('transform', `rotate(${(pose.aim * DEG).toFixed(2)}) translate(${pose.kick.toFixed(2)} 0)`);
     }
 
@@ -512,20 +530,26 @@ export default {
       if (cancelIdle) cancelIdle();
       cancelIdle = later(ms, () => {
         cancelIdle = null;
-        if (state !== 'idle' || removeGesture) return;
-        removeGesture = ctx.gestureHint(anchor, 'drag');
-        // the shared ring drags down-left; turn it so it pulls straight away from the heart
-        const ring = stage.lastElementChild;
-        if (ring && ring.classList.contains('film-gesture')) ring.style.rotate = `${(geo.base * DEG + 180 - 139).toFixed(1)}deg`;
+        if (state !== 'idle') return;
+        if (!removeGesture) {
+          removeGesture = ctx.gestureHint(anchor, 'drag');
+          // the shared ring drags down-left; turn it so it pulls straight away from the heart
+          const ring = stage.lastElementChild;
+          if (ring && ring.classList.contains('film-gesture')) ring.style.rotate = `${(geo.base * DEG + 180 - 139).toFixed(1)}deg`;
+        }
+        // Still untouched a little later: draw and shoot by itself so nobody gets stuck on the first screen.
+        cancelIdle = later(3500, () => { cancelIdle = null; if (state === 'idle') autoShoot(); });
       });
     };
     ctx.cleanup(dismissGesture);
 
+    // the latest request always wins; each swap fades out from wherever the hint currently is
     let hintToken = 0;
+    let hintWant = hintKey;
     const swapHint = (key) => {
       const token = ++hintToken;
-      if (hintKey === key) return;
-      animate(hint, [{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: 'ease-in' }).then(() => {
+      hintWant = key;
+      animate(hint, [{ opacity: getComputedStyle(hint).opacity }, { opacity: 0 }], { duration: 140, easing: 'ease-in' }).then(() => {
         if (token !== hintToken || state === 'released') return;
         hintKey = key;
         hint.textContent = ctx.t(key);
@@ -541,7 +565,7 @@ export default {
     const showFurther = () => {
       swapHint('archery.further');
       if (cancelHintReset) cancelHintReset();
-      cancelHintReset = later(2600, () => { cancelHintReset = null; if (state === 'idle') swapHint('archery.hint'); });
+      cancelHintReset = later(2600, () => { cancelHintReset = null; if (state === 'idle' && hintWant !== 'archery.hint') swapHint('archery.hint'); });
     };
 
     const warmAudio = () => {
@@ -624,7 +648,7 @@ export default {
       state = 'pulling';
       atFull = false;
       stage.classList.add('is-pulling');
-      if (hintKey !== 'archery.hint') swapHint('archery.hint');
+      if (hintWant !== 'archery.hint') swapHint('archery.hint');
     });
 
     ctx.listen(bowBtn, 'pointermove', (e) => {
@@ -713,10 +737,11 @@ export default {
     }
 
     function fadeOutIntroText() {
-      for (const el of [eyebrow, hint]) animate(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out', essential: true });
+      hintToken++;   // drop any hint swap still in flight
+      for (const el of [eyebrow, hint]) animate(el, [{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: 260, easing: 'ease-out', essential: true });
     }
 
-    /** Put the arrow in the heart (inside the squash layer, behind the heart art) with its tip at x,y. */
+    /** Put the arrow in the heart (inside the squash layer, over the heart art) with its buried tip at x,y. */
     function lodgeArrow(x, y, angle, wr) {
       const sr = squash.getBoundingClientRect();
       stuck.style.left = `${(x - (sr.left - wr.left)).toFixed(1)}px`;
@@ -728,8 +753,9 @@ export default {
     function burst(to) {
       const vx = to.wr.left + to.x;
       const vy = to.wr.top + to.y;
-      ctx.fx.hearts({ x: vx, y: vy, count: 14 });
-      ctx.fx.sparkles({ x: vx, y: vy, count: 18, radius: Math.max(60, to.w * 0.45) });
+      // light pinks and gold stay luminous over the magenta card and the dark letterbox alike
+      ctx.fx.hearts({ x: vx, y: vy, count: 12, colors: ['#ff8fb4', '#ffb8cf', '#ffd47e', '#ff79a6'] });
+      ctx.fx.sparkles({ x: vx, y: vy, count: 18, radius: Math.max(80, to.w * 0.75) });
     }
 
     function snapString(p0) {
@@ -744,13 +770,12 @@ export default {
       const dx = to.x - from.x;
       const dy = to.y - from.y;
       const dist = Math.hypot(dx, dy) || 1;
-      // the curve leaves along the bow's aim and homes in on the heart, lifted a touch for an arc
+      // the curve leaves along the bow's aim and homes in on the heart's centre, lifted a touch for an arc
       const lift = Math.min(56, Math.abs(dx) * 0.12 + 6);
       const cx = from.x + Math.cos(from.angle) * dist * 0.5;
       const cy = from.y + Math.sin(from.angle) * dist * 0.5 - lift;
-      const pen = to.w * 0.07;
-      const ex = to.x + (dx / dist) * pen;
-      const ey = to.y + (dy / dist) * pen;
+      const ex = to.x;
+      const ey = to.y;
       const end = { x: ex, y: ey, angle: from.angle };
       flight.style.transform = `translate(${from.x.toFixed(1)}px, ${from.y.toFixed(1)}px) rotate(${from.angle.toFixed(4)}rad)`;
       if (trail) trail.style.opacity = '0';
@@ -763,7 +788,7 @@ export default {
         if (k < 0.25) ang = from.angle + angleDiff(ang, from.angle) * easeOutCubic(k / 0.25);
         const stretch = 1 + 0.16 * Math.sin(Math.PI * k);
         flight.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${ang.toFixed(4)}rad) scaleX(${stretch.toFixed(3)})`;
-        if (trail) trail.style.opacity = (0.9 * Math.sin(Math.PI * Math.min(1, k * 1.15))).toFixed(3);
+        if (trail) trail.style.opacity = (0.75 * Math.sin(Math.PI * Math.min(1, k * 1.12))).toFixed(3);
         end.x = x; end.y = y; end.angle = ang;
       });
       return tw.then(() => end);
@@ -801,25 +826,47 @@ export default {
       ], { duration: 360, easing: 'linear' });
     }
 
+    /** The heart (and the arrow in it) bursts: a last swell, then gone, as the flood rings out of it. */
+    function popHeart() {
+      animate(heartIn, [
+        { transform: 'scale(1.1)', opacity: 1 },
+        { transform: 'scale(1.2)', opacity: 1, offset: 0.4 },
+        { transform: 'scale(1.3)', opacity: 0 },
+      ], { duration: 200, easing: 'ease-out' });
+      animate(glow, [{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-out' });
+    }
+
+    /** The flood: a clip-path circle opening out of the heart, with a soft light ring riding its edge.
+        Both are set from the same frame so the ring never drifts off the edge. */
     function startFlood(to) {
       fitTitle();
       const W = stage.clientWidth;
       const H = stage.clientHeight;
       const R = Math.hypot(Math.max(to.x, W - to.x), Math.max(to.y, H - to.y)) + 24;
       const at = `at ${to.x.toFixed(1)}px ${to.y.toFixed(1)}px`;
-      const ease = 'cubic-bezier(0.65, 0, 0.35, 1)';
       card.style.clipPath = `circle(0px ${at})`;
       card.style.visibility = 'visible';
       card.classList.add('is-on');
       wave.style.left = `${to.x.toFixed(1)}px`;
       wave.style.top = `${to.y.toFixed(1)}px`;
-      animate(wave, [{ opacity: 1, transform: 'scale(0.01)' }, { opacity: 0.15, transform: `scale(${(R / 92).toFixed(3)})` }], { duration: TL.floodDur, easing: ease })
-        .then(() => { wave.style.opacity = '0'; });
-      return animate(card, [{ clipPath: `circle(0px ${at})` }, { clipPath: `circle(${R.toFixed(1)}px ${at})` }], { duration: TL.floodDur, easing: ease });
+      const ringR = wave.offsetWidth / 2 || 200;
+      return ticker.tween(TL.floodDur, (k) => {
+        const e = easeInOutCubic(k);
+        card.style.clipPath = `circle(${(R * e).toFixed(1)}px ${at})`;
+        wave.style.transform = `scale(${Math.max(0.001, (R * e) / ringR).toFixed(4)})`;
+        // the light rim is brightest while the disc is small (the burst), then thins out
+        wave.style.opacity = (clamp(k / 0.05, 0, 1) * (1 - 0.82 * e)).toFixed(3);
+      }).then((done) => {
+        if (!done) return;
+        card.style.clipPath = 'none';
+        wave.style.opacity = '0';
+      });
     }
 
     function barsIn() {
       ctx.setChrome('dark');
+      barTop.style.visibility = 'visible';
+      barBottom.style.visibility = 'visible';
       animate(barTop, [{ transform: 'translateY(-101%)' }, { transform: 'translateY(0)' }], { duration: 600, easing: EASE_OUT });
       animate(barBottom, [{ transform: 'translateY(101%)' }, { transform: 'translateY(0)' }], { duration: 600, easing: EASE_OUT });
     }
@@ -866,8 +913,9 @@ export default {
 
       impact(to, end);
       await at(TL.inhale);
-      animate(heartIn, [{ transform: 'scale(1)' }, { transform: 'scale(1.1)' }], { duration: 180, easing: 'ease-in' });
+      animate(heartIn, [{ transform: 'scale(1)' }, { transform: 'scale(1.1)' }], { duration: TL.flood - TL.inhale, easing: 'ease-in' });
       await at(TL.flood);
+      popHeart();
       await guard(startFlood(to));
       card.style.clipPath = 'none';
       world.style.visibility = 'hidden';
@@ -889,7 +937,7 @@ export default {
 
       await at(TL.bloom);
       barsOut();
-      animate(bloom, [{ opacity: 0.35, transform: 'scale(0.05)' }, { opacity: 1, transform: `scale(${bloomScale().toFixed(2)})` }], { duration: TL.bloomDur, easing: 'cubic-bezier(0.5, 0, 0.75, 0)' });
+      animate(bloom, [{ opacity: 0.35, transform: 'scale(0.05)' }, { opacity: 1, transform: `scale(${bloomScale().toFixed(2)})` }], { duration: TL.bloomDur, easing: 'cubic-bezier(0.42, 0.02, 0.7, 0.4)' });
       await at(TL.bloom + 200);
       ctx.setChrome('light');
       await at(TL.bloom + TL.bloomDur + 60);
@@ -909,8 +957,7 @@ export default {
 
       await at(TL_REDUCED.hit);
       const to = heartTarget();
-      const back = to.w * 0.07;
-      lodgeArrow(to.x + Math.cos(geo.base) * back, to.y + Math.sin(geo.base) * back, geo.base, to.wr);
+      lodgeArrow(to.x, to.y, geo.base, to.wr);
       fade(stuck, 0, 1, 240);
       ctx.audio.sfx('thud');
       later(TL_REDUCED.chime, () => ctx.audio.sfx('chime'));
@@ -924,7 +971,7 @@ export default {
 
       await at(TL_REDUCED.bars);
       ctx.setChrome('dark');
-      for (const bar of [barTop, barBottom]) { bar.style.transform = 'none'; fade(bar, 0, 1, 400); }
+      for (const bar of [barTop, barBottom]) { bar.style.transform = 'none'; bar.style.visibility = 'visible'; fade(bar, 0, 1, 400); }
       await at(TL_REDUCED.wish);
       fade(wish, 0, 1, 450);
       await at(TL_REDUCED.words);

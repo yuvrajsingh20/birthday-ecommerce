@@ -61,6 +61,7 @@ async function getConfig(req, res) {
     price: { amount: config.priceInr, mrp: config.mrpInr > config.priceInr ? config.mrpInr : 0, currency: 'INR' },
     payments: { provider: payments.provider(), keyId: payments.provider() === 'razorpay' ? config.razorpay.keyId : null },
     music: { url: config.musicUrl || null },
+    video: { url: config.videoUrl || null },
     limits: config.limits,
     linkExpiryDays: config.linkExpiryDays,
     supportWhatsApp: config.supportWhatsApp || null,
@@ -102,7 +103,10 @@ async function postGift(req, res) {
   while (await store.giftExists(id)) id = randomId(10);
   const ownerKey = secretToken();
   const photos = await store.attachPhotos(id, data.photos);
-  if (photos.length < data.photos.length) throw new HttpError(409, 'photo_missing', { missing: data.photos.length - photos.length });
+  if (photos.length < data.photos.length) {
+    await store.removeGiftMedia(id); // no gift file will point at them, so cleanup would never find them
+    throw new HttpError(409, 'photo_missing', { missing: data.photos.length - photos.length });
+  }
 
   const gift = {
     id,
@@ -174,7 +178,8 @@ async function getOwner(req, res, { id }, url) {
   limit(req, 'owner', 120, 600 * 1000);
   const gift = await store.getGift(id);
   if (!gift) throw new HttpError(404, 'not_found');
-  if (!ownerOk(gift, url.searchParams.get('key'))) throw new HttpError(403, 'forbidden');
+  // The header keeps the key out of proxy access logs; ?key= still works for older clients.
+  if (!ownerOk(gift, req.headers['x-owner-key'] || url.searchParams.get('key'))) throw new HttpError(403, 'forbidden');
   if (gift.status === 'pending' && gift.payment.provider === 'razorpay') {
     const paid = await payments.fetchOrderPaid(gift.payment.orderId);
     if (paid) await activate(gift, { paymentId: paid.paymentId, via: 'reconcile' });
@@ -211,30 +216,38 @@ async function getGiftMeta(req, res, { id }) {
 
 const PIN_PER_IP = 6;           // wrong tries per device per 10 minutes
 const PIN_PER_GIFT = 30;        // wrong tries per gift per hour, across everyone
+const UNLOCKS_PER_IP = 60;      // any tries, right or wrong, per device per 10 minutes (scrypt is costly)
 
 async function postUnlock(req, res, { id }) {
+  const any = limiter.hit(`unlock:${clientIp(req)}`, UNLOCKS_PER_IP, 600 * 1000);
+  if (!any.ok) throw new HttpError(429, 'locked', { retryAfter: any.retryAfter });
   const gift = await store.getGift(id);
   const status = giftStatus(gift);
   if (status === 'missing') throw new HttpError(404, 'not_found');
   if (status === 'expired') throw new HttpError(410, 'expired');
   if (status !== 'active') throw new HttpError(409, 'not_ready');
 
-  const ipKey = `pin:${id}:${clientIp(req)}`;
-  const giftKey = `pin:${id}`;
-  const a = limiter.peek(ipKey, PIN_PER_IP);
-  const b = limiter.peek(giftKey, PIN_PER_GIFT);
-  if (!a.ok || !b.ok) throw new HttpError(429, 'locked', { retryAfter: Math.max(a.retryAfter, b.retryAfter) });
-
   const body = await readJson(req, 4096);
   const pin = String(body.pin || '');
+
+  // Count the try before checking it (and give it back if the PIN is right). Checking first and
+  // counting afterwards let hundreds of parallel requests through while their hashes were computed.
+  const ipKey = `pin:${id}:${clientIp(req)}`;
+  const giftKey = `pin:${id}`;
+  const a = limiter.hit(ipKey, PIN_PER_IP, 600 * 1000);
+  if (!a.ok) throw new HttpError(429, 'locked', { retryAfter: a.retryAfter });
+  const b = limiter.hit(giftKey, PIN_PER_GIFT, 3600 * 1000);
+  if (!b.ok) {
+    limiter.refund(ipKey);
+    throw new HttpError(429, 'locked', { retryAfter: b.retryAfter });
+  }
   if (!/^\d{4,6}$/.test(pin) || !(await verifyPin(pin, gift.pin))) {
-    const r1 = limiter.hit(ipKey, PIN_PER_IP, 600 * 1000);
-    const r2 = limiter.hit(giftKey, PIN_PER_GIFT, 3600 * 1000);
-    const attemptsLeft = Math.min(r1.remaining, r2.remaining);
-    if (attemptsLeft <= 0) throw new HttpError(429, 'locked', { retryAfter: Math.max(r1.retryAfter, r2.retryAfter) });
+    const attemptsLeft = Math.min(a.remaining, b.remaining);
+    if (attemptsLeft <= 0) throw new HttpError(429, 'locked', { retryAfter: Math.max(a.remaining ? 0 : a.retryAfter, b.remaining ? 0 : b.retryAfter) });
     throw new HttpError(401, 'wrong_pin', { attemptsLeft });
   }
   limiter.reset(ipKey);
+  limiter.refund(giftKey);
   const c = gift.content;
   sendJson(res, 200, {
     gift: {
@@ -257,6 +270,7 @@ async function postWebhook(req, res) {
   if (!payments.verifyWebhookSignature(raw, req.headers['x-razorpay-signature'])) throw new HttpError(400, 'bad_signature');
   let evt;
   try { evt = JSON.parse(raw.toString('utf8')); } catch { throw new HttpError(400, 'invalid_json'); }
+  if (!evt || typeof evt !== 'object') throw new HttpError(400, 'invalid_json');
   if (evt.event === 'payment.captured' || evt.event === 'order.paid') {
     const pay = evt.payload && evt.payload.payment && evt.payload.payment.entity;
     const orderId = (pay && pay.order_id) || (evt.payload && evt.payload.order && evt.payload.order.entity && evt.payload.order.entity.id);
@@ -285,10 +299,11 @@ function giftPage(req, res, { id }) {
       `<meta property="og:title" content="${escapeHtml(title)}">`,
       `<meta property="og:description" content="${escapeHtml(desc)}">`,
       `<meta property="og:type" content="website">`,
-      `<meta property="og:image" content="${escapeHtml(baseUrl(req))}/img/og-gift.png">`,
+      `<meta property="og:image" content="${escapeHtml(baseUrl(req))}/img/og-gift.jpg">`,
       '<meta name="robots" content="noindex, nofollow">',
     ].join('\n  ');
-    const html = giftTemplate.replace('<!--OG-->', og);
+    // A function replacer: with a string, "$`" or "$&" in a name would splice template markup in.
+    const html = giftTemplate.replace('<!--OG-->', () => og);
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
     res.end(html);
   }).catch((err) => {
@@ -312,6 +327,7 @@ function serveUpload(req, res, { file }) {
 /* ------------------------------------------------------------------ router */
 const ROUTES = [
   ['GET', /^\/api\/health$/, (req, res) => sendJson(res, 200, { ok: true })],
+  ['GET', /^\/favicon\.ico$/, (req, res) => { res.writeHead(204, { 'Cache-Control': 'public, max-age=86400' }); res.end(); }],
   ['GET', /^\/api\/config$/, getConfig],
   ['POST', /^\/api\/uploads$/, postUpload],
   ['POST', /^\/api\/gifts$/, postGift],
@@ -326,7 +342,14 @@ const ROUTES = [
 ];
 
 export async function handle(req, res) {
-  const url = new URL(req.url, 'http://local');
+  let url;
+  try {
+    url = new URL(req.url, 'http://local');
+  } catch {
+    // e.g. "GET //[ HTTP/1.1": left unhandled, this rejection used to crash the process.
+    sendJson(res, 400, { error: 'bad_request' });
+    return;
+  }
   const method = req.method === 'HEAD' ? 'GET' : req.method;
   try {
     for (const [m, re, fn] of ROUTES) {
@@ -342,6 +365,12 @@ export async function handle(req, res) {
     if (config.isProd && url.pathname.startsWith('/dev/')) throw new HttpError(404, 'not_found');
     const rel = url.pathname === '/' || url.pathname === '/birthday' || url.pathname === '/birthday/' ? '/index.html' : url.pathname;
     if (serveFile(req, res, PUBLIC, rel)) return;
+    // Missing assets get a plain 404; unknown page paths go home.
+    if (/\.[a-z0-9]{1,8}$/i.test(url.pathname)) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end('Not found');
+      return;
+    }
     res.writeHead(302, { Location: '/' });
     res.end();
   } catch (err) {

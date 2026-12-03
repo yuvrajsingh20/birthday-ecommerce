@@ -1,0 +1,471 @@
+/* Scene "finale": HAPPY BIRTHDAY {name}!, the cake buddy, the by-line and the closing actions.
+   Every rule is scoped to .scene--finale; keyframes are prefixed finale-. */
+
+/* ---------------------------------------------------------------- backdrop glow + scroller */
+.scene--finale .fn-glow {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(1100px, 160vw);
+  aspect-ratio: 1.2;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 178, 120, 0.17), rgba(255, 112, 150, 0.08) 52%, rgba(255, 112, 150, 0) 100%);
+  pointer-events: none;
+}
+
+.scene--finale .fn-scroll {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: calc(76px + var(--safe-top)) 18px calc(22px + var(--safe-bottom));
+}
+.scene--finale .fn-scroll::-webkit-scrollbar { display: none; }
+
+/* Centred while it fits; scrolls from the top when it does not (margin:auto collapses). */
+.scene--finale .fn-col {
+  margin: auto;
+  width: min(100%, 780px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  container-type: inline-size;
+}
+
+/* ---------------------------------------------------------------- greeting */
+.scene--finale .fn-head {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+}
+.scene--finale .fn-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.scene--finale .fn-title {
+  display: block;
+  font-family: var(--font-cine);
+  font-weight: 800;
+  font-size: clamp(2.3rem, min(11.6vw, 7.6vh), 3.7rem);
+  line-height: 1.02;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+  color: #fff1e2;
+  text-shadow:
+    0 0 34px rgba(255, 207, 150, 0.42),
+    0 0 3px rgba(255, 236, 214, 0.45),
+    0 3px 0 rgba(58, 12, 38, 0.38);
+}
+.scene--finale .fn-line { display: block; }
+@media (min-width: 640px) {
+  .scene--finale .fn-title { font-size: clamp(2.6rem, min(6vw, 9.2vh), 4.9rem); }
+  .scene--finale .fn-line { display: inline-block; }
+}
+html[lang='hi'] .scene--finale .fn-title {
+  font-family: var(--font-display);
+  letter-spacing: 0;
+  line-height: 1.24;
+  text-transform: none;
+}
+
+.scene--finale .fn-name {
+  --fn-len: 8;
+  --fn-k: 0.6;
+  display: block;
+  max-width: 100%;
+  margin-top: 0.06em;
+  font-family: var(--font-hand);
+  font-weight: 600;
+  font-size: clamp(2.3rem, min(10.6vw, 8vh), 4.4rem);
+  /* long names shrink to the column width (100cqi) before they would wrap */
+  font-size: max(1.4rem, min(clamp(2.3rem, min(10.6vw, 8vh), 4.4rem), 100cqi / (var(--fn-len) * var(--fn-k))));
+  line-height: 1.18;
+  color: #f6b84b;
+  text-shadow: 0 0 26px rgba(246, 184, 75, 0.55), 0 0 4px rgba(246, 184, 75, 0.3);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.scene--finale .fn-name.is-deva { --fn-k: 0.82; font-weight: 700; line-height: 1.5; }
+
+/* twinkles around the greeting */
+.scene--finale .fn-sparks {
+  position: absolute;
+  inset: -8% -9%;
+  pointer-events: none;
+}
+.scene--finale .fn-spark {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  fill: #ffd36e;
+  filter: drop-shadow(0 0 6px rgba(255, 205, 100, 0.65));
+  animation: finale-twinkle 2.6s ease-in-out infinite;
+}
+.scene--finale .fn-spark--1 { left: 0; top: 14%; width: 20px; height: 20px; animation-delay: -0.4s; }
+.scene--finale .fn-spark--2 { right: 4%; top: 0; width: 13px; height: 13px; fill: #ffc2d4; animation-delay: -1.3s; }
+.scene--finale .fn-spark--3 { right: -1%; top: 52%; width: 22px; height: 22px; animation-delay: -2s; }
+.scene--finale .fn-spark--4 { left: 4%; top: 72%; width: 12px; height: 12px; fill: #fff3d6; animation-delay: -0.9s; }
+.scene--finale .fn-spark--5 { right: 20%; bottom: -2%; width: 11px; height: 11px; fill: #ffd9a0; animation-delay: -1.7s; }
+@keyframes finale-twinkle {
+  0%, 100% { transform: scale(0.55) rotate(0deg); opacity: 0.45; }
+  50% { transform: scale(1) rotate(25deg); opacity: 1; }
+}
+
+/* ---------------------------------------------------------------- the cake buddy */
+.scene--finale .fn-stage-mascot {
+  --fn-m: clamp(130px, min(44vw, 27vh), 236px);
+  position: relative;
+  flex: none;
+  width: var(--fn-m);
+  height: calc(var(--fn-m) * 1.0833);
+  margin-top: clamp(4px, 1.6vh, 16px);
+}
+.scene--finale .fn-mascot {
+  position: absolute;
+  inset: 0;
+  display: block;
+  padding: 0;
+  border-radius: 38%;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.scene--finale .fn-mascot:focus-visible { outline: 2px dashed rgba(255, 227, 200, 0.8); outline-offset: 4px; }
+.scene--finale .fn-pop,
+.scene--finale .fn-bob,
+.scene--finale .fn-hop {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.scene--finale .fn-hop { transform-origin: 45% 93%; }
+.scene--finale .fn-art,
+.scene--finale .fn-layer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+.scene--finale .fn-layer > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  overflow: visible;
+}
+.scene--finale .fn-shadow {
+  position: absolute;
+  left: 18%;
+  width: 54%;
+  bottom: 0;
+  height: 8%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(12, 2, 10, 0.6), rgba(12, 2, 10, 0));
+}
+
+/* a soft sunburst behind the cake buddy (the rotation lives on ::before so the entrance
+   animation on the element itself does not fight it) */
+.scene--finale .fn-rays {
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  width: 190%;
+  aspect-ratio: 1;
+  margin-left: -95%;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+.scene--finale .fn-rays::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, rgba(255, 196, 130, 0.2), rgba(255, 196, 130, 0) 70%),
+    repeating-conic-gradient(from 4deg, rgba(255, 220, 160, 0.13) 0deg 7deg, rgba(255, 220, 160, 0) 7deg 20deg);
+  -webkit-mask-image: radial-gradient(closest-side, #000 22%, rgba(0, 0, 0, 0.55) 52%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 22%, rgba(0, 0, 0, 0.55) 52%, transparent 100%);
+  animation: finale-spin 48s linear infinite;
+}
+@keyframes finale-spin { to { transform: rotate(360deg); } }
+
+/* idle life: bob, wave, balloon sway (outline and fill layers share the classes, so they move in step) */
+.scene--finale .is-alive .fn-bob { animation: finale-bob 3.4s ease-in-out infinite; }
+.scene--finale .is-alive .fn-shadow { animation: finale-shadow 3.4s ease-in-out infinite; }
+@keyframes finale-bob {
+  0%, 100% { transform: translateY(0) rotate(-1.2deg); }
+  50% { transform: translateY(-7px) rotate(1.2deg); }
+}
+@keyframes finale-shadow {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.8); opacity: 0.66; }
+}
+/* pivots in % of the 240 x 260 art box: shoulder (58, 193), balloon hand (184, 189) */
+.scene--finale .fn-wave { transform-origin: 24.17% 74.23%; }
+.scene--finale .is-alive .fn-wave { animation: finale-wave 2.8s ease-in-out infinite; }
+@keyframes finale-wave {
+  0%, 56%, 100% { transform: rotate(0deg); }
+  9% { transform: rotate(14deg); }
+  19% { transform: rotate(-12deg); }
+  29% { transform: rotate(14deg); }
+  39% { transform: rotate(-12deg); }
+  48% { transform: rotate(8deg); }
+}
+.scene--finale .fn-sway { transform-origin: 76.67% 72.69%; }
+.scene--finale .is-alive .fn-sway { animation: finale-sway 3.6s ease-in-out infinite alternate; }
+@keyframes finale-sway {
+  from { transform: rotate(-5deg); }
+  to { transform: rotate(4deg); }
+}
+
+/* little hearts drifting up from the balloon */
+.scene--finale .fn-floaters {
+  position: absolute;
+  left: 68%;
+  top: -16%;
+  width: 26%;
+  height: 32%;
+  pointer-events: none;
+}
+.scene--finale .fn-floater {
+  position: absolute;
+  bottom: 0;
+  left: 44%;
+  width: 13px;
+  height: 12px;
+  fill: #ff8fb1;
+  opacity: 0;
+}
+.scene--finale .fn-floater--2 { left: 12%; width: 9px; height: 8px; fill: #ffc2d4; }
+.scene--finale .fn-floater--3 { left: 76%; width: 11px; height: 10px; fill: #ff6f97; }
+.scene--finale .is-alive .fn-floater { animation: finale-float 4.8s ease-out 0.6s infinite; }
+.scene--finale .is-alive .fn-floater--2 { animation-delay: 2.2s; }
+.scene--finale .is-alive .fn-floater--3 { animation-delay: 3.8s; }
+@keyframes finale-float {
+  0% { opacity: 0; transform: translateY(0) scale(0.5) rotate(-10deg); }
+  14% { opacity: 0.95; }
+  70% { opacity: 0.6; }
+  100% { opacity: 0; transform: translateY(-64px) scale(1) rotate(12deg); }
+}
+
+/* twinkles around the cake buddy */
+.scene--finale .fn-msparks { position: absolute; inset: 0; pointer-events: none; }
+.scene--finale .fn-mspark {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  fill: #ffd36e;
+  filter: drop-shadow(0 0 5px rgba(255, 205, 100, 0.6));
+  animation: finale-twinkle 2.2s ease-in-out infinite;
+}
+.scene--finale .fn-mspark--1 { left: -6%; top: 22%; animation-delay: -0.6s; }
+.scene--finale .fn-mspark--2 { right: -12%; top: 58%; width: 12px; height: 12px; fill: #fff3d6; animation-delay: -1.5s; }
+.scene--finale .fn-mspark--3 { left: -15%; top: 78%; width: 10px; height: 10px; fill: #ffc2d4; animation-delay: -1s; }
+
+/* ---------------------------------------------------------------- panel */
+.scene--finale .fn-panel {
+  width: min(100%, 440px);
+  margin-top: clamp(12px, 3vh, 30px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  visibility: hidden;
+}
+.scene--finale .fn-panel.is-shown { visibility: visible; }
+.scene--finale .fn-by {
+  max-width: 100%;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: clamp(0.96rem, 0.9rem + 0.25vw, 1.06rem);
+  line-height: 1.5;
+  color: #f2dcbc;
+  text-wrap: balance;
+}
+html[lang='hi'] .scene--finale .fn-by { font-size: clamp(1rem, 0.95rem + 0.25vw, 1.1rem); line-height: 1.6; }
+.scene--finale .fn-from {
+  font-weight: 800;
+  color: #f6b84b;
+  white-space: nowrap;
+  text-shadow: 0 0 12px rgba(246, 184, 75, 0.35);
+}
+.scene--finale .fn-from.is-long { white-space: normal; overflow-wrap: anywhere; }
+
+.scene--finale .fn-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* preview: the big "Send it" pill */
+.scene--finale .fn-cta {
+  position: relative;
+  width: min(100%, 340px);
+  margin-top: 16px;
+  padding: 0;
+  border-radius: var(--r-pill);
+  font-family: var(--font-ui);
+  font-weight: 800;
+  font-size: 1.19rem;
+  line-height: 1.2;
+  color: #fff;
+  -webkit-tap-highlight-color: transparent;
+}
+.scene--finale .fn-cta.is-long { font-size: 1.05rem; }
+.scene--finale .fn-cta.is-xlong { font-size: 0.96rem; }
+.scene--finale .fn-cta__face {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 66px;
+  padding: 10px 26px;
+  border-radius: inherit;
+  overflow: hidden;
+  background: linear-gradient(135deg, #ff6b5a 0%, #ff8d62 52%, #ffb56d 100%);
+  box-shadow:
+    0 14px 34px -8px rgba(255, 108, 82, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    inset 0 -2px 0 rgba(150, 40, 20, 0.16);
+  text-shadow: 0 1px 1px rgba(150, 40, 20, 0.28);
+  transition: filter var(--t-base), transform var(--t-fast) var(--ease-out);
+}
+.scene--finale .fn-cta__label { position: relative; overflow-wrap: anywhere; text-wrap: balance; }
+.scene--finale .fn-cta__halo {
+  position: absolute;
+  inset: -20px -12px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 128, 92, 0.5), rgba(255, 128, 92, 0.14) 60%, rgba(255, 128, 92, 0));
+  pointer-events: none;
+}
+.scene--finale .fn-cta__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-pill);
+  border: 2px solid rgba(255, 150, 112, 0.85);
+  opacity: 0;
+  pointer-events: none;
+}
+.scene--finale .fn-cta__sheen {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -40%;
+  width: 40%;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.36) 50%, rgba(255, 255, 255, 0) 100%);
+  transform: translateX(0) skewX(-18deg);
+  pointer-events: none;
+}
+.scene--finale .fn-cta.is-pulse { animation: finale-pulse 2s ease-in-out infinite; }
+.scene--finale .fn-cta.is-pulse .fn-cta__ring { animation: finale-ring 2s ease-out infinite; }
+.scene--finale .fn-cta.is-pulse .fn-cta__sheen { animation: finale-sheen 4s ease-in-out 0.4s infinite; }
+@keyframes finale-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035); }
+}
+@keyframes finale-ring {
+  0% { opacity: 0.8; transform: scale(1, 1); }
+  70%, 100% { opacity: 0; transform: scale(1.08, 1.42); }
+}
+@keyframes finale-sheen {
+  0% { transform: translateX(0) skewX(-18deg); }
+  38%, 100% { transform: translateX(390%) skewX(-18deg); }
+}
+@media (hover: hover) {
+  .scene--finale .fn-cta:hover .fn-cta__face { filter: brightness(1.06) saturate(1.06); }
+}
+.scene--finale .fn-cta:active .fn-cta__face { transform: scale(0.97); }
+.scene--finale .fn-cta:focus-visible { outline: none; }
+.scene--finale .fn-cta:focus-visible .fn-cta__face {
+  box-shadow:
+    0 0 0 3px #3a1527,
+    0 0 0 5px #ffe3c8,
+    0 14px 34px -8px rgba(255, 108, 82, 0.7);
+}
+
+.scene--finale .fn-hint {
+  max-width: 340px;
+  margin-top: 12px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-13);
+  font-weight: 600;
+  line-height: 1.45;
+  color: rgba(255, 236, 222, 0.74);
+  text-wrap: balance;
+}
+html[lang='hi'] .scene--finale .fn-hint { font-size: var(--fs-14); line-height: 1.55; }
+
+/* recipient: watch again + make your own */
+.scene--finale .fn-again {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: min(100%, 230px);
+  min-height: 54px;
+  margin-top: 18px;
+  padding: 0 28px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-ui);
+  font-weight: 800;
+  font-size: var(--fs-16);
+  color: #fff6ee;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.06));
+  border: 1px solid rgba(255, 236, 222, 0.4);
+  box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: background var(--t-base), border-color var(--t-base), transform var(--t-fast) var(--ease-out);
+}
+.scene--finale .fn-again__icon { flex: none; width: 20px; height: 20px; color: #ffc98a; }
+@media (hover: hover) {
+  .scene--finale .fn-again:hover { background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 236, 222, 0.62); }
+}
+.scene--finale .fn-again:active { transform: scale(0.97); }
+.scene--finale .fn-again:disabled { opacity: 0.6; cursor: default; }
+.scene--finale .fn-again:focus-visible { outline: 2px solid #ffe3c8; outline-offset: 3px; }
+.scene--finale .fn-make {
+  margin-top: 12px;
+  padding: 6px 10px;
+  border-radius: var(--r-8);
+  font-family: var(--font-ui);
+  font-weight: 700;
+  font-size: var(--fs-15);
+  color: #ffd9a0;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: rgba(255, 217, 160, 0.45);
+  text-underline-offset: 4px;
+  transition: color var(--t-base), text-decoration-color var(--t-base);
+}
+@media (hover: hover) {
+  .scene--finale .fn-make:hover { color: #ffe8c6; text-decoration-color: currentColor; }
+}
+.scene--finale .fn-make:focus-visible { outline: 2px solid #ffe3c8; outline-offset: 2px; }
+
+/* ---------------------------------------------------------------- short screens */
+@media (max-height: 700px) {
+  .scene--finale .fn-stage-mascot { --fn-m: clamp(112px, min(38vw, 24vh), 190px); }
+  .scene--finale .fn-panel { margin-top: 10px; }
+  .scene--finale .fn-cta { margin-top: 12px; }
+  .scene--finale .fn-cta__face { min-height: 58px; }
+  .scene--finale .fn-hint { margin-top: 8px; }
+  .scene--finale .fn-again { min-height: 50px; margin-top: 12px; }
+  .scene--finale .fn-make { margin-top: 6px; }
+}
+
+/* ---------------------------------------------------------------- reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .scene--finale .fn-floaters,
+  .scene--finale .fn-cta__ring,
+  .scene--finale .fn-cta__sheen { display: none; }
+}

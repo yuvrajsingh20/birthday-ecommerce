@@ -46,8 +46,10 @@ const BOX = 1.2;        // balloon box height / width (viewBox 100 x 120)
 const TILT = 0.4;       // how far a balloon leans along its string
 const TOP_PAD = 10;     // px kept free above the highest balloon (bobbing)
 const BOW_SPACE = 0.3;  // room under the bow, x balloon width (matches .bl-anchor in CSS)
-const CTA_GAP = 22;     // outro -> continue button (matches .bl-cta-slot in CSS)
-const DEVANAGARI = /[ऀ-ॿ]/;
+const CTA_H = 56;       // height of the shared continue pill (.film-cta min-height)
+const MIN_FIT = 0.6;    // the bouquet never shrinks below this to make room for the cards
+const FIT_SLACK = 8;    // px of air kept when fitting the bouquet above the cards
+const DEVANAGARI = /[\u0900-\u097F]/;
 
 const T = {
   enter: 260,    // first balloon starts rising
@@ -58,7 +60,7 @@ const T = {
   regroup: 280,  // tap -> bouquet re-forms
   outro: 1600,   // last tap -> outro line
   cta: 2200,     // last tap -> continue button
-  hint: 3000,    // idle before the first gesture hint
+  hint: 3000,    // nothing popped this long after the scene starts -> gesture hint
   rehint: 7000,  // idle before a reminder once some are popped
 };
 
@@ -84,14 +86,16 @@ function rgba(hex, alpha) {
 function balloonArt(id, base) {
   const lighter = mix(base, '#ffffff', 0.78);
   const light = mix(base, '#ffffff', 0.42);
-  const deep = mix(base, '#3a0f2e', 0.45);
-  const knot = mix(base, '#3a0f2e', 0.28);
+  const shade = mix(base, '#2a0a26', 0.2);
+  const deep = mix(base, '#2a0a26', 0.52);
+  const knot = mix(base, '#2a0a26', 0.3);
   return fromHTML(`<svg class="bl-art" viewBox="0 0 100 120" aria-hidden="true" focusable="false">
     <defs>
-      <radialGradient id="${id}-b" cx="0.38" cy="0.32" r="0.8" fx="0.3" fy="0.22">
+      <radialGradient id="${id}-b" cx="0.36" cy="0.3" r="0.84" fx="0.29" fy="0.21">
         <stop offset="0" stop-color="${lighter}"/>
-        <stop offset="0.2" stop-color="${light}"/>
-        <stop offset="0.56" stop-color="${base}"/>
+        <stop offset="0.18" stop-color="${light}"/>
+        <stop offset="0.52" stop-color="${base}"/>
+        <stop offset="0.84" stop-color="${shade}"/>
         <stop offset="1" stop-color="${deep}"/>
       </radialGradient>
       <radialGradient id="${id}-h" cx="0.5" cy="0.5" r="0.5">
@@ -105,8 +109,8 @@ function balloonArt(id, base) {
     </defs>
     <ellipse cx="50" cy="56" rx="64" ry="66" fill="url(#${id}-g)"/>
     <path d="${BODY}" fill="url(#${id}-b)"/>
-    <path d="${RIM}" fill="none" stroke="${lighter}" stroke-opacity="0.5" stroke-width="2.6" stroke-linecap="round"/>
-    <ellipse cx="34" cy="31" rx="12" ry="18.5" transform="rotate(-28 34 31)" fill="url(#${id}-h)" opacity="0.72"/>
+    <path d="${RIM}" fill="none" stroke="${lighter}" stroke-opacity="0.36" stroke-width="3.2" stroke-linecap="round"/>
+    <ellipse cx="34" cy="31" rx="13" ry="20" transform="rotate(-28 34 31)" fill="url(#${id}-h)" opacity="0.8"/>
     <ellipse cx="30" cy="23.5" rx="3.4" ry="6.2" transform="rotate(-32 30 23.5)" fill="#ffffff" opacity="0.9"/>
     <ellipse cx="76" cy="46" rx="3.6" ry="11" transform="rotate(14 76 46)" fill="#ffffff" opacity="0.13"/>
     <path d="${KNOT}" fill="${knot}"/>
@@ -206,7 +210,8 @@ export default {
     const field = h('div', { class: 'bl-field is-entering' },
       h('div', { class: 'bl-glow', attrs: { 'aria-hidden': 'true' } }), anchor);
     const stack = h('div', { class: 'bl-stack', attrs: { role: 'list' } });
-    const col = h('div', { class: 'bl-col' }, h('header', { class: 'bl-head' }, title, sub), field, stack);
+    const head = h('header', { class: 'bl-head' }, title, sub);
+    const col = h('div', { class: 'bl-col' }, head, field, stack);
     const scroller = h('div', { class: 'bl-scroll' }, col);
     stage.appendChild(scroller);
     const scrollStyle = getComputedStyle(scroller);
@@ -233,25 +238,26 @@ export default {
     let resolveAll;
     const allPopped = new Promise((r) => { resolveAll = r; });
 
-    /* ---- strings (re-rendered on language change) ---- */
+    /* ---- strings (re-rendered on language change; the continue pill follows by itself) ---- */
     const render = () => {
       title.textContent = t('balloons.title');
       sub.textContent = t('balloons.sub', { n: total });
       for (const b of balloons) b.btn.setAttribute('aria-label', t('balloons.popAria', { n: b.i + 1 }));
       for (const c of cards) c.chip.textContent = t('balloons.chip', { n: c.n });
-      if (outroEl) outroEl.textContent = t('balloons.outro');
-      const cta = stage.querySelector('.film-cta');
-      if (cta) cta.textContent = t('balloons.next');
+      if (outroEl) outroEl.textContent = t('balloons.outro', { n: total });
     };
     render();
     ctx.onLang(render);
 
     /* ---- geometry ---- */
-    let u = 80; // balloon width in px
+    let u = 80;   // balloon width in px (from the screen size)
+    let fit = 1;  // < 1 when the bouquet shrinks so the growing card stack still fits on screen
+    const padT = () => parseFloat(scrollStyle.paddingTop) || 0;
+    const padB = () => parseFloat(scrollStyle.paddingBottom) || 0;
 
     function computeU() {
       const w = Math.min(col.clientWidth || scroller.clientWidth, 440);
-      const avail = scroller.clientHeight - (parseFloat(scrollStyle.paddingTop) || 0) - 24;
+      const avail = scroller.clientHeight - padT() - 24;
       return clamp(Math.min(w / 4.7, (avail * 0.42) / 3.75), 46, 90);
     }
 
@@ -260,11 +266,27 @@ export default {
       const ang = (Math.atan2(kx, -ky) * 180) / Math.PI;
       b.geo = { len, ang };
       b.unit.style.zIndex = String(Math.round(500 + (ky / u) * 100));
-      b.pos.style.transform = `translate(${kx.toFixed(1)}px, ${ky.toFixed(1)}px) rotate(${(ang * TILT).toFixed(2)}deg)`;
+      // the balloon scales around its knot, so its string still ends at the knot
+      b.pos.style.transform = `translate(${kx.toFixed(1)}px, ${ky.toFixed(1)}px) rotate(${(ang * TILT).toFixed(2)}deg) scale(${fit.toFixed(3)})`;
       b.str.style.transform = `rotate(${ang.toFixed(2)}deg) scaleY(${((len + 6) / 100).toFixed(4)})`;
     }
 
-    /** Arrange the remaining balloons into a bouquet and size the field to fit it. */
+    /** Height the bouquet may use so the heading, the bouquet and every card fit without scrolling. */
+    function roomForField() {
+      let stackH = 0;
+      for (const wrap of stack.children) {
+        const card = wrap.firstElementChild; // its full height, even while the wrap is still growing
+        stackH += card.offsetHeight + (parseFloat(getComputedStyle(card).marginTop) || 0);
+      }
+      const gap = parseFloat(getComputedStyle(field).marginTop) || 0;
+      return scroller.clientHeight - padT() - padB() - head.offsetHeight - gap - stackH - FIT_SLACK;
+    }
+
+    /**
+     * Arrange the remaining balloons into a bouquet and size the field to fit it. As cards pile up
+     * on short screens the bouquet shrinks (down to MIN_FIT) instead of pushing the column into a
+     * scroll; only very long reasons on very short screens still need the scroll fallback.
+     */
     function layout() {
       const k = remaining.length;
       if (!k) {
@@ -273,15 +295,17 @@ export default {
         return;
       }
       const slots = LAYOUTS[k];
-      let up = 0;
+      let up = 0; // bouquet height above the bow at full size
+      remaining.forEach((b, j) => { up = Math.max(up, -slots[j][1] * u + BOX * u * b.size); });
+      const base = TOP_PAD + u * BOW_SPACE;
+      fit = clamp((roomForField() - base) / up, MIN_FIT, 1);
+      const s = u * fit;
       remaining.forEach((b, j) => {
-        const [sx, sy] = slots[j];
         b.unit.style.setProperty('--bw', `${(u * b.size).toFixed(1)}px`);
-        up = Math.max(up, -sy * u + BOX * u * b.size);
-        if (b.entered) place(b, sx * u, sy * u);
-        else place(b, 0, -0.25 * u); // waiting at the bow, hidden
+        if (b.entered) place(b, slots[j][0] * s, slots[j][1] * s);
+        else place(b, 0, -0.25 * s); // waiting at the bow, hidden
       });
-      field.style.height = `${Math.ceil(up + TOP_PAD + u * BOW_SPACE)}px`;
+      field.style.height = `${Math.ceil(up * fit + base)}px`;
     }
 
     function setU(next) {
@@ -298,15 +322,19 @@ export default {
      */
     let ctaSlot = null;
     function recentre() {
-      const padT = parseFloat(scrollStyle.paddingTop) || 0;
-      const avail = scroller.clientHeight - padT - (parseFloat(scrollStyle.paddingBottom) || 0);
+      const top = padT();
+      const avail = scroller.clientHeight - top - padB();
       const colH = col.offsetHeight;
       const off = Math.max(0, (avail - colH) * 0.46);
       col.style.transform = `translate3d(0, ${off.toFixed(1)}px, 0)`;
+      scroller.classList.toggle('is-scrollable', colH > avail + 0.5);
       if (ctaSlot) {
         const fits = colH <= avail + 0.5;
         stage.classList.toggle('bl-cta-inline', fits);
-        if (fits) stage.style.setProperty('--bl-cta-y', `${(padT + off + ctaSlot.offsetTop + CTA_GAP).toFixed(1)}px`);
+        stage.classList.toggle('bl-cta-pinned', !fits);
+        // the pill sits at the bottom of the slot (the slot's height is gap + pill, set in CSS)
+        const y = top + off + ctaSlot.offsetTop + ctaSlot.offsetHeight - CTA_H;
+        if (fits) stage.style.setProperty('--bl-cta-y', `${y.toFixed(1)}px`);
       }
     }
 
@@ -315,7 +343,7 @@ export default {
       if (scroller.scrollHeight <= scroller.clientHeight + 1) return;
       const sr = scroller.getBoundingClientRect();
       const r = el.getBoundingClientRect();
-      const over = r.bottom - (sr.bottom - (parseFloat(scrollStyle.paddingBottom) || 0) + 8);
+      const over = r.bottom - (sr.bottom - padB() + 8);
       if (over > 1) scroller.scrollBy({ top: over, behavior: reduced ? 'auto' : 'smooth' });
     }
 
@@ -327,7 +355,9 @@ export default {
     ctx.listen(window, 'resize', () => {
       const next = computeU();
       if (Math.abs(next - u) > 0.5) setU(next);
+      else layout(); // the room for the bouquet may have changed even if its size did not
     });
+    ctx.onLang(() => layout()); // headings and chips change height with the language
 
     /* ---- entrance: balloons float up from the bow, centre first ---- */
     const order = balloons.slice().sort((a, b) => Math.abs(LAYOUTS[total][a.i][0]) - Math.abs(LAYOUTS[total][b.i][0]));
@@ -359,7 +389,7 @@ export default {
       }, ms);
     };
     ctx.cleanup(clearHint);
-    armHint(enterEnd + T.hint);
+    armHint(T.hint); // nothing popped 3 s into the scene (the bouquet is up by ~1.9 s)
 
     /* ---- popping ---- */
     let regroupTimer = 0;
@@ -416,12 +446,15 @@ export default {
       clearHint();
       if (!isLast) armHint(T.rehint);
 
-      // Keyboard users keep their place: focus moves on to the next balloon.
+      // Keyboard users keep their place: focus moves on to the next balloon (before this one is
+      // hidden from assistive tech, so focus never sits inside an aria-hidden element).
       const hadFocus = document.activeElement === b.btn;
+      const next = remaining.find((x) => x.entered);
+      if ((hadFocus || via === 'key') && next) next.btn.focus({ preventScroll: true });
+      else if (hadFocus) b.btn.blur();
       b.unit.classList.add('is-popping');
       b.btn.tabIndex = -1;
       b.btn.setAttribute('aria-hidden', 'true');
-      if ((hadFocus || via === 'key') && remaining.length) remaining[0].btn.focus({ preventScroll: true });
 
       later(() => addCard(b, n, isLast), T.card);
       cancel(regroupTimer);
@@ -471,7 +504,7 @@ export default {
     clearHint();
     await ctx.sleep(T.outro - T.card);
 
-    outroEl = h('p', { class: 'bl-outro', text: t('balloons.outro') });
+    outroEl = h('p', { class: 'bl-outro', text: t('balloons.outro', { n: total }) });
     ctaSlot = h('div', { class: 'bl-cta-slot', attrs: { 'aria-hidden': 'true' } });
     const outroWrap = h('div', { class: 'bl-outro-wrap' }, outroEl, ctaSlot);
     col.appendChild(outroWrap);
@@ -479,12 +512,18 @@ export default {
     animate(outroEl, [
       { opacity: 0, transform: 'translateY(10px)' },
       { opacity: 1, transform: 'none' },
-    ], { duration: 700, delay: 80 });
+    ], { duration: 700, delay: 80, fill: 'both' });
     ctx.audio.sfx('success');
-    later(() => reveal(outroWrap), 640);
+    // When the column scrolls, show its very end so the outro clears the pinned button.
+    later(() => {
+      const end = scroller.scrollHeight - scroller.clientHeight;
+      if (end > scroller.scrollTop + 1) scroller.scrollTo({ top: end, behavior: reduced ? 'auto' : 'smooth' });
+    }, 640);
 
     await ctx.sleep(T.cta - T.outro);
-    const pressed = ctx.continueButton({ label: t('balloons.next') });
+    // a function label, so the pill follows a language switch (a plain string stays as it was)
+    const pressed = ctx.continueButton({ label: () => t('balloons.next') });
+    recentre();
     if (lastVia === 'key') {
       const cta = stage.querySelector('.film-cta');
       if (cta) cta.focus({ preventScroll: true });

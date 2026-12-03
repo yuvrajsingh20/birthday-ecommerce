@@ -20,7 +20,7 @@ register(strings);
 
 /* ------------------------------------------------------------------ geometry (stage units) */
 const W = 340;                 // viewBox width
-const H = 362;                 // viewBox height
+const H = 372;                 // viewBox height
 const CX = 170;                // cake centre line
 const R = 120;                 // cake radius (half the drawn width)
 const RY = 28;                 // vertical radius of the top ellipse (seen from a little above)
@@ -33,11 +33,11 @@ const WEDGE_W = R * Math.sin(ALPHA);          // half-width of the slice at the 
 const WEDGE_DY = RY * Math.cos(ALPHA);        // rim corners sit this far below the centre
 const SKEW = (Math.atan2(WEDGE_DY, WEDGE_W) * 180) / Math.PI;
 const PIVOT = { x: CX, y: 214 };              // visual centre of the slice while it is in the cake
-const PLATE = { x: 230, y: 334 };             // the small plate in front of the stand
-const SIDE_CX = 4.5;                          // centre of the side-view slice drawing (local units)
-const SIDE_HALF = 68.5;                       // half its height
-const SLICE_SCALE = 0.6;                      // size of the slice once it is on the plate
-const HIT = { x0: CX - R - 8, y0: 38, x1: CX + R + 8, y1: YB + RY + 8 };
+const PLATE = { x: 246, y: 345 };             // the small plate on the table, in front of the stand
+const SIDE_CX = 5.5;                          // centre of the side-view slice drawing (local units)
+const SIDE_HALF = 72.5;                       // half its height
+const SLICE_SCALE = 0.54;                     // size of the slice once it is on the plate
+const HIT = { x0: CX - R - 8, y0: 8, x1: CX + R + 8, y1: YB + RY + 8 };   // candles + flames + cake
 const ANCHOR = { x: CX, y: YT + RY + 52 };    // centre of the cake's front, for gesture hints
 const HEAD = 24;               // room above a candle's art for its flame
 const BLOW_MS = 1200;
@@ -215,8 +215,8 @@ function cherry(id, f) {
     <path d="M-8.4 1.6C-6.4-2.8 5.8-3 8.2 1.2M-6 3.4C-3.4 0 4 0 6 3.2" fill="none" stroke="${f.cream.dark}" stroke-width="1.1" stroke-linecap="round" opacity=".8"/>
     <circle cx="0" cy="-5.2" r="7" fill="url(#${id}-cherry)"/>
     <ellipse cx="-2.6" cy="-8" rx="2" ry="1.3" fill="#fff" opacity=".75" transform="rotate(-25 -2.6 -8)"/>
-    <path d="M.8-11.6C1.8-16.6 4.4-20 8.2-21.6" fill="none" stroke="#5d3a1f" stroke-width="1.5" stroke-linecap="round"/>
-    <path d="M6.2-20.4C8.8-23.6 12.6-23.4 14.4-21.4 11.6-19.4 8.6-19.4 6.2-20.4Z" fill="#4fa35a"/>`;
+    <path d="M.8-11.6C2-14.8 4.6-17.2 8.4-18" fill="none" stroke="#5d3a1f" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M6.6-17.6C9.4-20.6 13-20.2 14.6-18 11.8-16.2 8.8-16.4 6.6-17.6Z" fill="#4fa35a"/>`;
 }
 
 function dragee(id, x, y, r = 2.3) {
@@ -259,8 +259,8 @@ function toppingsMarkup(id, f) {
     }
   } else {
     items.push(`<g class="ck-pop">${sprinkles(rand, ['#ff7fa6', '#6cc7f2', '#ffd166', '#8edb9f', '#b896ff'], 34)}</g>`);
-    const p = at(0, 0.55);
-    items.push(`<g transform="translate(${n(p.x)} ${n(p.y - 2)})"><g class="ck-pop">${cherry(id, f)}</g></g>`);
+    const p = at(0, 0.8);
+    items.push(`<g transform="translate(${n(p.x)} ${n(p.y - 2.5)})"><g class="ck-pop">${cherry(id, f)}</g></g>`);
   }
   return items.join('');
 }
@@ -313,18 +313,19 @@ function sliceSide(id, f) {
     for (let i = 0; i < 12; i++) dots += `<circle cx="${n(-L + 4 + rand() * (2 * L - 8))}" cy="${n(-HC + a + 3 + rand() * (b - a - 6))}" r="${n(0.7 + rand() * 0.9)}" fill="${f.inner.crumb}" opacity="${n(0.3 + rand() * 0.3)}"/>`;
   }
   let crust = '';
-  for (const [kind, a, b] of BANDS) crust += `<rect x="0" y="${-HC + a}" width="9" height="${b - a}" fill="${f[kind].mid}"/>`;
-  const topD = `M${-L} ${-HC}L${L} ${-HC}L${L + 9} ${-HC - 2.75}Q${L - 4} ${-HC - 19} 16 ${-HC - 22}Z`;
+  for (const [kind, a, b] of BANDS) crust += `<rect x="0" y="${-HC + a}" width="11" height="${b - a}" fill="${f[kind].mid}"/>`;
+  const cy = -HC - 11 * Math.tan((24 * Math.PI) / 180);
+  const topD = `M${-L} ${-HC}L${L} ${-HC}L${L + 11} ${n(cy)}Q${L + 2} ${-HC - 27} 8 ${-HC - 30}Z`;
   let topping = '';
-  if (f.topping === 'strawberry') topping = `<g transform="translate(36 ${-HC - 9}) scale(1.05)">${strawberry(id)}</g>`;
-  else if (f.topping === 'cherry') topping = `<g transform="translate(34 ${-HC - 8})">${cherry(id, f)}</g>`;
+  if (f.topping === 'strawberry') topping = `<g transform="translate(34 ${-HC - 11}) scale(1.05)">${strawberry(id)}</g>`;
+  else if (f.topping === 'cherry') topping = `<g transform="translate(32 ${-HC - 9})">${cherry(id, f)}</g>`;
   else {
-    topping = `<g>${dragee(id, 26, -HC - 9, 2.6)}${dragee(id, 36, -HC - 7, 2.3)}${dragee(id, 31, -HC - 13, 2.1)}</g>
+    topping = `<g>${dragee(id, 24, -HC - 11, 2.6)}${dragee(id, 35, -HC - 9, 2.3)}${dragee(id, 29, -HC - 16, 2.1)}</g>
       <g fill="#f7cf63"><rect x="-2.6" y="-.85" width="5.2" height="1.7" rx=".85" transform="translate(8 ${-HC - 8}) rotate(20)"/><rect x="-2.6" y="-.85" width="5.2" height="1.7" rx=".85" transform="translate(-14 ${-HC - 4}) rotate(-35)"/><rect x="-2.6" y="-.85" width="5.2" height="1.7" rx=".85" transform="translate(48 ${-HC - 5}) rotate(70)" fill="#ffe39a"/><rect x="-2.6" y="-.85" width="5.2" height="1.7" rx=".85" transform="translate(-30 ${-HC - 2}) rotate(10)" fill="#e3a737"/></g>`;
   }
   return `<g transform="translate(${n(PIVOT.x - SIDE_CX)} ${n(PIVOT.y + SIDE_HALF)})">
-    <g transform="translate(${L} 0) skewY(-17)">${crust}<rect x="0" y="${-HC}" width="9" height="${HC}" fill="rgba(0,0,0,.16)"/>
-      <rect x="2.4" y="${-HC + 3}" width="4.6" height="21" rx="2.3" fill="${f.cream.mid}"/></g>
+    <g transform="translate(${L} 0) skewY(-24)">${crust}<rect x="0" y="${-HC}" width="11" height="${HC}" fill="rgba(0,0,0,.16)"/>
+      <rect x="2.6" y="${-HC + 3}" width="5.2" height="23" rx="2.6" fill="${f.cream.mid}"/><rect x="0" y="${-HC}" width="11" height="${CREAM}" fill="${f.cream.mid}"/></g>
     ${face}${dots}
     <rect x="${-L}" y="${-HC}" width="${2 * L}" height="${HC}" fill="url(#${id}-sideshade)"/>
     <path d="${topD}" fill="url(#${id}-top)"/>
@@ -352,7 +353,7 @@ function cakeSvg(id, f) {
 
   const cap = `<g class="ck-layer ck-cap">
       <g class="ck-drips"><path d="${dripPath()}" fill="url(#${id}-cream)"/>
-        <path d="${dripGloss()}" fill="none" stroke="${f.gloss}" stroke-width="1.8" stroke-linecap="round" opacity=".7"/></g>
+        <path d="${dripGloss()}" fill="none" stroke="${f.gloss}" stroke-width="1.7" stroke-linecap="round" opacity=".5"/></g>
       <ellipse cx="${CX}" cy="${YT}" rx="${R + 1}" ry="${RY + 0.6}" fill="url(#${id}-top)"/>
       <path d="M${lip.join('L')}" fill="none" stroke="${f.lip}" stroke-width="2.2" stroke-linecap="round"/>
       <path d="M${CX - 82} ${YT - 8}Q${CX - 34} ${YT - 24} ${CX + 30} ${YT - 21.5}" fill="none" stroke="${f.gloss}" stroke-width="3" stroke-linecap="round" opacity=".42"/>
@@ -380,17 +381,18 @@ function cakeSvg(id, f) {
     <radialGradient id="${id}-gold" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff3bf"/><stop offset=".5" stop-color="#f3c14d"/><stop offset="1" stop-color="#b8801c"/></radialGradient>
     <radialGradient id="${id}-porcelain" cx=".45" cy=".38" r=".7"><stop offset="0" stop-color="#fffdfd"/><stop offset=".7" stop-color="#f6ebf0"/><stop offset="1" stop-color="#e3d0da"/></radialGradient>
     <linearGradient id="${id}-porcelain-side" x1="0" x2="1"><stop offset="0" stop-color="#cdb2c0"/><stop offset=".3" stop-color="#f7eef3"/><stop offset=".62" stop-color="#e9dbe3"/><stop offset="1" stop-color="#bfa2b2"/></linearGradient>
+    <radialGradient id="${id}-blush" cx=".45" cy=".38" r=".72"><stop offset="0" stop-color="#fff8fa"/><stop offset=".65" stop-color="#fbe3ea"/><stop offset="1" stop-color="#eec3d0"/></radialGradient>
+    <linearGradient id="${id}-blush-side" x1="0" x2="1"><stop offset="0" stop-color="#d79bb0"/><stop offset=".3" stop-color="#f8dfe7"/><stop offset=".65" stop-color="#efc9d6"/><stop offset="1" stop-color="#c98aa1"/></linearGradient>
     <radialGradient id="${id}-table" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#0d0309" stop-opacity=".55"/><stop offset="1" stop-color="#0d0309" stop-opacity="0"/></radialGradient>
-    <linearGradient id="${id}-wax" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".0"/></linearGradient>
     <clipPath id="${id}-wedge"><path d="${wedgePath()}"/></clipPath>
     <clipPath id="${id}-notch"><path clip-rule="evenodd" d="M-20 -20H${W + 20}V${H + 20}H-20Z${wedgePath()}"/></clipPath>
   </defs>
 
   <g class="ck-stand">
-    <ellipse cx="${CX}" cy="343" rx="118" ry="11" fill="url(#${id}-table)"/>
-    <path d="${band(326, 330, 56, 10)}" fill="url(#${id}-porcelain-side)"/>
-    <ellipse cx="${CX}" cy="326" rx="56" ry="10" fill="url(#${id}-porcelain)"/>
-    <path d="M${CX - 24} 293C${CX - 16} 300 ${CX - 12} 304 ${CX - 12} 310C${CX - 12} 316 ${CX - 20} 320 ${CX - 34} 324H${CX + 34}C${CX + 20} 320 ${CX + 12} 316 ${CX + 12} 310C${CX + 12} 304 ${CX + 16} 300 ${CX + 24} 293Z" fill="url(#${id}-porcelain-side)"/>
+    <ellipse cx="${CX}" cy="331" rx="116" ry="11" fill="url(#${id}-table)"/>
+    <path d="${band(316, 320, 54, 9.5)}" fill="url(#${id}-porcelain-side)"/>
+    <ellipse cx="${CX}" cy="316" rx="54" ry="9.5" fill="url(#${id}-porcelain)"/>
+    <path d="M${CX - 24} 293C${CX - 16} 298 ${CX - 12} 301 ${CX - 12} 305C${CX - 12} 309 ${CX - 20} 312 ${CX - 33} 314H${CX + 33}C${CX + 20} 312 ${CX + 12} 309 ${CX + 12} 305C${CX + 12} 301 ${CX + 16} 298 ${CX + 24} 293Z" fill="url(#${id}-porcelain-side)"/>
     <path d="${band(plateY, plateY + 7, 150, 33)}" fill="url(#${id}-porcelain-side)"/>
     <ellipse cx="${CX}" cy="${plateY}" rx="150" ry="33" fill="url(#${id}-porcelain)"/>
     <ellipse cx="${CX}" cy="${plateY}" rx="140" ry="30" fill="none" stroke="#e8b85a" stroke-width="1.6" opacity=".85"/>
@@ -406,25 +408,32 @@ function cakeSvg(id, f) {
     <path d="M${CX} ${YT + 1}V${YB}" stroke="#000" stroke-opacity=".22" stroke-width="1"/>
   </g>
 
-  <g class="ck-cutlines" style="display:none" fill="none" stroke="#fff8ee" stroke-width="2.2" stroke-linecap="round">
+  <g class="ck-cutlines" style="display:none" fill="none" stroke="#fff8ee" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="100 120" stroke-dashoffset="100">
     <path pathLength="100" d="M${n(l)} ${n(wy)}L${CX} ${YT}L${n(r)} ${n(wy)}"/>
     <path pathLength="100" d="M${n(l)} ${n(wy)}V${n(wy + HC)}"/>
     <path pathLength="100" d="M${n(r)} ${n(wy)}V${n(wy + HC)}"/>
   </g>
 
   <g class="ck-plate" style="display:none">
-    <ellipse cx="${PLATE.x}" cy="${PLATE.y + 7}" rx="66" ry="12" fill="url(#${id}-table)"/>
-    <path d="${band(PLATE.y, PLATE.y + 3.6, 60, 15, PLATE.x)}" fill="url(#${id}-porcelain-side)"/>
-    <ellipse cx="${PLATE.x}" cy="${PLATE.y}" rx="60" ry="15" fill="url(#${id}-porcelain)"/>
-    <ellipse cx="${PLATE.x}" cy="${PLATE.y + 0.6}" rx="42" ry="9.6" fill="#ead9e1" opacity=".75"/>
-    <ellipse cx="${PLATE.x}" cy="${PLATE.y}" rx="52" ry="12.6" fill="none" stroke="#e8b85a" stroke-width="1.2" opacity=".85"/>
-    <ellipse class="ck-plate__shadow" cx="${PLATE.x - 2}" cy="${PLATE.y + 0.8}" rx="40" ry="6.4" fill="#5a2032" opacity="0"/>
+    <ellipse cx="${PLATE.x}" cy="${PLATE.y + 9}" rx="74" ry="13" fill="url(#${id}-table)"/>
+    <path d="${band(PLATE.y, PLATE.y + 4, 64, 16, PLATE.x)}" fill="url(#${id}-blush-side)"/>
+    <ellipse cx="${PLATE.x}" cy="${PLATE.y}" rx="64" ry="16" fill="url(#${id}-blush)"/>
+    <ellipse cx="${PLATE.x}" cy="${PLATE.y + 0.8}" rx="45" ry="10.4" fill="#f1cbd6" opacity=".7"/>
+    <ellipse cx="${PLATE.x}" cy="${PLATE.y}" rx="56" ry="13.6" fill="none" stroke="#e8b85a" stroke-width="1.3" opacity=".9"/>
+    <ellipse class="ck-plate__shadow" cx="${PLATE.x - 2}" cy="${PLATE.y + 0.6}" rx="36" ry="6" fill="#5a2032" opacity="0"/>
   </g>
+</svg>`;
+}
 
-  <g class="ck-slice" style="display:none">
-    <g class="ck-slice__front"><use href="#${id}-body" clip-path="url(#${id}-wedge)"/></g>
-    <g class="ck-slice__side" style="opacity:0">${sliceSide(id, f)}</g>
-  </g>
+/**
+ * The first slice lives in its own SVG laid exactly over the cake (same viewBox), so moving it is a
+ * compositor transform on that element instead of a repaint of the whole cake every frame. It
+ * reuses the cake's body, clip paths and gradients by id (ids are document-wide).
+ */
+function sliceSvg(id, f) {
+  return `<svg class="ck-slice-art" viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false">
+  <g class="ck-slice__front"><use href="#${id}-body" clip-path="url(#${id}-wedge)"/></g>
+  <g class="ck-slice__side" style="opacity:0">${sliceSide(id, f)}</g>
 </svg>`;
 }
 
@@ -433,12 +442,13 @@ function candleSpecs(age, cake) {
   const f = FLAVOURS[cake] || FLAVOURS.chocolate;
   if (age && age < 1000) {
     const digits = String(age).split('').map(Number);
-    const gap = digits.length === 3 ? 44 : 48;
-    return digits.map((d, i) => ({ kind: 'digit', d, x: CX + (i - (digits.length - 1) / 2) * gap, y: YT - 6, wax: WAX[f.wax[i % f.wax.length]] }));
+    const k = [1.42, 1.3, 1.06][digits.length - 1];
+    const gap = 40 * k + 5;
+    return digits.map((d, i) => ({ kind: 'digit', d, k, x: CX + (i - (digits.length - 1) / 2) * gap, y: YT - 6, wax: WAX[f.wax[i % f.wax.length]] }));
   }
   const dx = [-80, -40, 0, 40, 80];
   const dy = [2, -7, -10, -7, 2];
-  return dx.map((x, i) => ({ kind: 'thin', x: CX + x, y: YT + dy[i], wax: WAX[i] }));
+  return dx.map((x, i) => ({ kind: 'thin', k: 1, x: CX + x, y: YT + dy[i], wax: WAX[i] }));
 }
 
 /* Art box for each candle kind (stage units): x0, y0, w, h, and the point that stands on the cake. */
@@ -488,8 +498,9 @@ const FLAME_DEFS = (id) => `<svg class="ck-defs" width="0" height="0" aria-hidde
 </defs></svg>`;
 
 const SMOKE_SVG = `<svg class="ck-smoke" viewBox="0 0 24 50" aria-hidden="true" focusable="false" fill="none" stroke-linecap="round">
-  <path pathLength="100" d="M12 49C6.5 43 17.5 37 12 31 6.5 25 16.5 19 12 12.5 9.5 8.6 11.4 4.6 13.6 2" stroke="rgba(238, 230, 238, 0.7)" stroke-width="2.2"/>
-  <path pathLength="100" d="M12.6 49C18 44 8.4 38.4 13.4 32.4 18.4 26.4 9.6 21 13.8 14.6" stroke="rgba(238, 230, 238, 0.45)" stroke-width="1.6"/></svg>`;
+  <path pathLength="100" d="M12 49C6.5 43 17.5 37 12 31 6.5 25 16.5 19 12 12.5 9.5 8.6 11.4 4.6 13.6 2" stroke="rgba(236, 228, 238, 0.22)" stroke-width="7"/>
+  <path pathLength="100" d="M12 49C6.5 43 17.5 37 12 31 6.5 25 16.5 19 12 12.5 9.5 8.6 11.4 4.6 13.6 2" stroke="rgba(246, 240, 246, 0.92)" stroke-width="2.6"/>
+  <path pathLength="100" d="M12.6 49C18 44 8.4 38.4 13.4 32.4 18.4 26.4 9.6 21 13.8 14.6" stroke="rgba(240, 232, 240, 0.6)" stroke-width="1.8"/></svg>`;
 
 const STAR_PATH = 'M7 0C7.6 4.6 9.4 6.4 14 7 9.4 7.6 7.6 9.4 7 14 6.4 9.4 4.6 7.6 0 7 4.6 6.4 6.4 4.6 7 0Z';
 const WIND_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -551,8 +562,10 @@ export default {
 
     const aborted = new Promise((_, reject) => {
       const fail = () => reject(abortError());
-      if (ctx.signal.aborted) fail();
-      else ctx.signal.addEventListener('abort', fail, { once: true });
+      if (ctx.signal.aborted) { fail(); return; }
+      ctx.signal.addEventListener('abort', fail, { once: true });
+      // The signal belongs to the whole film run and outlives this scene: let go of it when done.
+      ctx.cleanup(() => ctx.signal.removeEventListener('abort', fail));
     });
     aborted.catch(() => {});
     const guard = (p) => Promise.race([p, aborted]);
@@ -561,7 +574,8 @@ export default {
     const star = (cls) => fromHTML(`<svg class="ck-twinkle ${cls}" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="${STAR_PATH}" fill="currentColor"/></svg>`);
     const title = h('h2', { class: 'scene-title ck-title' });
     const promptText = h('span', { class: 'ck-prompt__text' });
-    const promptEl = h('p', { class: 'scene-sub ck-prompt' }, star('is-a'), promptText, star('is-b'));
+    // The stars sit inline with the words, so they stay beside the text when it wraps on phones.
+    const promptEl = h('p', { class: 'scene-sub ck-prompt' }, h('span', { class: 'ck-prompt__line' }, star('is-a'), promptText, star('is-b')));
     const head = h('header', { class: 'ck-head' }, title, promptEl);
 
     const art = fromHTML(cakeSvg(id, flavour));
@@ -575,9 +589,10 @@ export default {
     const cutLines = q('.ck-cutlines');
     const plate = q('.ck-plate');
     const plateShadow = q('.ck-plate__shadow');
-    const slice = q('.ck-slice');
-    const sliceFront = q('.ck-slice__front');
-    const sliceSideEl = q('.ck-slice__side');
+    const slice = fromHTML(sliceSvg(id, flavour));
+    slice.style.transformOrigin = `${pct(PIVOT.x, W)} ${pct(PIVOT.y, H)}`;
+    const sliceFront = slice.querySelector('.ck-slice__front');
+    const sliceSideEl = slice.querySelector('.ck-slice__side');
 
     const light = h('div', { class: 'ck-light', attrs: { 'aria-hidden': 'true' } });
     const hit = h('button', {
@@ -586,30 +601,34 @@ export default {
       style: { left: pct(HIT.x0, W), top: pct(HIT.y0, H), width: pct(HIT.x1 - HIT.x0, W), height: pct(HIT.y1 - HIT.y0, H) },
     });
     const anchor = h('span', { class: 'ck-anchor', attrs: { 'aria-hidden': 'true' }, style: { left: pct(ANCHOR.x, W), top: pct(ANCHOR.y, H) } });
-    const ringFill = fromHTML('<circle class="ck-ring__fill" cx="50" cy="50" r="44" pathLength="100"/>');
-    const ringSvg = fromHTML('<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"><circle class="ck-ring__track" cx="50" cy="50" r="44"/></svg>');
-    ringSvg.appendChild(ringFill);
+    const ringSvg = fromHTML('<svg class="ck-ring__svg" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><circle class="ck-ring__track" cx="50" cy="50" r="44"/><circle class="ck-ring__fill" cx="50" cy="50" r="44" pathLength="100"/></svg>');
+    const ringFill = ringSvg.querySelector('.ck-ring__fill');
     const ring = h('div', { class: 'ck-ring', attrs: { 'aria-hidden': 'true' } }, ringSvg, h('span', { class: 'ck-ring__icon' }, fromHTML(WIND_SVG)));
 
     const candlesWrap = h('div', { class: 'ck-candles' });
     const candles = specs.map((spec, i) => {
       const a = ART[spec.kind];
       const { svg, wick } = candleArt(id, spec, i);
+      const k = spec.k;
       const boxH = a.h + HEAD;
-      const fx = wick.x - a.flameW / 2 - a.x0;
-      const fy = wick.tip - a.flameH * 0.86 - (a.y0 - HEAD);
+      const flameW = a.flameW / Math.sqrt(k);   // big number candles get only slightly bigger flames
+      const flameH = a.flameH / Math.sqrt(k);
+      const fx = wick.x - flameW / 2 - a.x0;
+      const fy = wick.tip - flameH * 0.86 - (a.y0 - HEAD);
       const flame = h('span', {
         class: 'ck-flame',
         attrs: { 'aria-hidden': 'true' },
-        style: { left: pct(fx, a.w), top: pct(fy, boxH), width: pct(a.flameW, a.w), height: pct(a.flameH, boxH), '--ck-lean': (0.8 + ((i * 37) % 5) * 0.1).toFixed(2) },
+        style: { left: pct(fx, a.w), top: pct(fy, boxH), width: pct(flameW, a.w), height: pct(flameH, boxH), '--ck-lean': (0.8 + ((i * 37) % 5) * 0.1).toFixed(2) },
       }, h('span', { class: 'ck-flame__pop' }, h('span', { class: 'ck-flame__glow' }), fromHTML(FLAME_SVG(id))));
       const fire = flame.querySelector('.ck-flame__fire');
       fire.style.animationDelay = `${-(i * 0.23 + 0.1).toFixed(2)}s`;
       const smoke = fromHTML(SMOKE_SVG);
-      smoke.style.left = pct(wick.x - 6 - a.x0, a.w);
-      smoke.style.width = pct(12, a.w);
-      smoke.style.height = pct(25, boxH);
-      smoke.style.top = pct(wick.tip - 25 - (a.y0 - HEAD), boxH);
+      const smokeW = 19 / Math.sqrt(k);
+      const smokeH = smokeW * (50 / 24);
+      smoke.style.left = pct(wick.x - smokeW / 2 - a.x0, a.w);
+      smoke.style.width = pct(smokeW, a.w);
+      smoke.style.height = pct(smokeH, boxH);
+      smoke.style.top = pct(wick.tip - smokeH + 1 - (a.y0 - HEAD), boxH);
       const artEl = fromHTML(svg);
       artEl.style.top = pct(HEAD, boxH);
       artEl.style.height = pct(a.h, boxH);
@@ -618,10 +637,10 @@ export default {
         class: ['ck-candle', `is-${spec.kind}`],
         type: 'button',
         style: {
-          left: pct(spec.x - (a.baseX - a.x0), W),
-          top: pct(spec.y - (a.baseY - a.y0) - HEAD, H),
-          width: pct(a.w, W),
-          height: pct(boxH, H),
+          left: pct(spec.x - (a.baseX - a.x0) * k, W),
+          top: pct(spec.y - (a.baseY - a.y0 + HEAD) * k, H),
+          width: pct(a.w * k, W),
+          height: pct(boxH * k, H),
           zIndex: String(Math.round(spec.y)),
         },
       }, inner);
@@ -629,7 +648,7 @@ export default {
       return { spec, i, btn, inner, flame, pop: flame.querySelector('.ck-flame__pop'), smoke, ember: artEl.querySelector('.ck-ember'), lit: false };
     });
 
-    const stageEl = h('div', { class: 'ck-stage' }, fromHTML(FLAME_DEFS(id)), art, light, hit, anchor, candlesWrap, ring);
+    const stageEl = h('div', { class: 'ck-stage' }, fromHTML(FLAME_DEFS(id)), art, slice, light, hit, anchor, candlesWrap, ring);
     const wishGhost = h('span', { class: 'ck-wish__ghost', attrs: { 'aria-hidden': 'true' } });
     const wishTyped = h('span', { class: 'ck-wish__typed', attrs: { 'aria-hidden': 'true' } });
     const wishSr = h('span', { class: 'sr-only' });
@@ -637,8 +656,12 @@ export default {
     const layout = h('div', { class: 'ck-layout' }, head, h('div', { class: 'ck-stage-wrap' }, stageEl), wish, h('div', { class: 'ck-foot', attrs: { 'aria-hidden': 'true' } }));
     const dim = h('div', { class: 'ck-dim', attrs: { 'aria-hidden': 'true' } });
     stage.append(dim, layout);
-    stageEl.style.setProperty('--ck-lit', '0');
-    stageEl.style.setProperty('--ck-blow', '0');
+    // Only the candles and the light read these, so set them there (keeps the cake SVG out of
+    // the per-frame style work while the viewer is blowing).
+    const setBlow = (v) => { candlesWrap.style.setProperty('--ck-blow', v); light.style.setProperty('--ck-blow', v); };
+    const setLit = (v) => light.style.setProperty('--ck-lit', v);
+    setBlow('0');
+    setLit('0');
 
     /* ---------- text */
     const wishText = () => (ctx.names.toFirst ? ctx.t('cake.happy', { name: ctx.names.toFirst }) : ctx.t('cake.happyAnon'));
@@ -654,9 +677,9 @@ export default {
       const full = wishText();
       wishGhost.textContent = full;
       wish.dataset.long = charLength(full) > 24 ? (charLength(full) > 34 ? '2' : '1') : '0';
-      if (typing.started) {
+      if (typing.started) { // language changed mid-way: show the whole line in the new language
+        typing.done = true;
         wishSr.textContent = full;
-        if (!typing.done) typing.done = true;
         wishTyped.textContent = full;
       }
     }
@@ -697,9 +720,17 @@ export default {
     };
     ctx.cleanup(clearHint);
 
+    // Keyboard users get the cake focused for them; mouse and touch users never see a focus ring.
+    let keyboardMode = false;
+    ctx.listen(document, 'keydown', (e) => {
+      if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ' || e.key.startsWith('Arrow')) keyboardMode = true;
+    }, true);
+    ctx.listen(document, 'pointerdown', () => { keyboardMode = false; }, true);
+    const nothingFocused = () => !document.activeElement || document.activeElement === document.body;
     const focusHit = () => {
       const a = document.activeElement;
-      if (!a || a === document.body || stage.contains(a)) {
+      const inside = a && a !== document.body && stage.contains(a);
+      if (inside || (keyboardMode && nothingFocused())) {
         try { hit.focus({ preventScroll: true }); } catch { /* ignore */ }
       }
     };
@@ -715,6 +746,12 @@ export default {
       if (!e.repeat) lastFreshKey = performance.now();
       else if (phase !== 'light') e.preventDefault(); // a held key must not "click" the next step
     });
+    const tryCut = () => {
+      if (phase !== 'cut') return;
+      phase = 'slicing';
+      clearHint();
+      if (resolveCut) resolveCut();
+    };
     ctx.listen(stageEl, 'click', (e) => {
       if (phase === 'light') {
         const btn = e.target.closest('.ck-candle');
@@ -723,10 +760,23 @@ export default {
         if (c) ignite(c);
       } else if (phase === 'cut') {
         if (e.detail === 0 && lastFreshKey < cutArmedAt) return;
-        phase = 'slicing';
-        clearHint();
-        if (resolveCut) resolveCut();
+        tryCut();
       }
+    });
+    // Space / Enter with nothing focused still works: it focuses the cake and acts on it.
+    ctx.listen(document, 'keydown', (e) => {
+      if ((e.key !== ' ' && e.key !== 'Enter') || !nothingFocused()) return;
+      if (phase !== 'light' && phase !== 'blow' && phase !== 'cut') return;
+      e.preventDefault();
+      try { hit.focus({ preventScroll: true }); } catch { /* ignore */ }
+      if (e.repeat) return;
+      lastFreshKey = performance.now();
+      if (phase === 'light') {
+        const c = candles.find((k) => !k.lit);
+        if (c) ignite(c);
+      } else if (phase === 'blow') {
+        hit.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, bubbles: true, cancelable: true }));
+      } else tryCut();
     });
 
     /* ---------- 1. build the cake */
@@ -746,7 +796,7 @@ export default {
         return;
       }
       animate(stand, [{ opacity: 0, transform: 'translateY(14px) scale(0.94)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }], { duration: 420 });
-      await ctx.sleep(140);
+      await ctx.sleep(100);
       for (const el of layerEls) {
         animate(el, [
           { opacity: 0, transform: 'translateY(-96px) scale(1, 1)', easing: 'cubic-bezier(0.55, 0, 0.9, 0.55)' },
@@ -757,9 +807,9 @@ export default {
         ], { duration: 430, easing: 'ease-out' });
         await ctx.sleep(220);
       }
-      await ctx.sleep(130);
-      animate(drips, [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 560, easing: 'cubic-bezier(0.3, 0.7, 0.35, 1)' });
-      await ctx.sleep(230);
+      await ctx.sleep(90);
+      animate(drips, [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 540, easing: 'cubic-bezier(0.3, 0.7, 0.35, 1)' });
+      await ctx.sleep(220);
       pops.forEach((el, i) => {
         animate(el, [
           { opacity: 0, transform: 'scale(0.2)' },
@@ -768,7 +818,7 @@ export default {
         ], { duration: 380, delay: i * 45 });
       });
       ctx.audio.sfx('pop', { pitch: 1.3 });
-      await ctx.sleep(120);
+      await ctx.sleep(100);
       candles.forEach((c, i) => {
         animate(c.inner, [
           { opacity: 0, transform: 'translateY(-26%)' },
@@ -776,7 +826,7 @@ export default {
           { opacity: 1, transform: 'translateY(0)' },
         ], { duration: 380, delay: i * 80, easing: 'cubic-bezier(0.3, 0.8, 0.4, 1)' });
       });
-      await ctx.sleep(380 + total * 80);
+      await ctx.sleep(320 + (total - 1) * 80);
     }
 
     /* ---------- 2. light the candles */
@@ -786,7 +836,7 @@ export default {
       litCount++;
       c.btn.classList.add('is-lit');
       c.btn.setAttribute('aria-disabled', 'true');
-      stageEl.style.setProperty('--ck-lit', (litCount / total).toFixed(3));
+      setLit((litCount / total).toFixed(3));
       ctx.audio.sfx('light');
       vibrate(8);
       animate(c.pop, [
@@ -823,36 +873,35 @@ export default {
 
     async function blowOut() {
       ctx.audio.sfx('whoosh');
+      setPrompt('cake.wished');
       vibrate([20, 50, 30]);
       ring.classList.remove('is-on');
       for (const c of candles) {
         animate(c.pop, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.1) translateY(20%)' }], { duration: 220, easing: 'ease-in' });
       }
       await ctx.sleep(reduced ? 0 : 200);
-      stageEl.classList.add('is-out');
       for (const c of candles) {
         c.btn.classList.remove('is-lit');
-        c.btn.classList.add('is-out');
         animate(c.ember, [{ opacity: 1 }, { opacity: 0.8, offset: 0.3 }, { opacity: 0 }], { duration: 1500, fill: 'none' });
         if (!reduced) {
+          const drift = c.i % 2 ? -10 : 12;
           animate(c.smoke, [
-            { opacity: 0, transform: 'translateY(10%) scaleY(0.7)' },
-            { opacity: 0.95, transform: 'translateY(-6%) scaleY(1)', offset: 0.3 },
-            { opacity: 0, transform: 'translateY(-34%) scaleY(1.15)' },
-          ], { duration: 1800, delay: c.i * 60, easing: 'ease-out', fill: 'none' });
+            { opacity: 0, transform: 'translate(0, 12%) scale(0.8, 0.7)' },
+            { opacity: 1, transform: 'translate(0, -4%) scale(1, 1)', offset: 0.28 },
+            { opacity: 0, transform: `translate(${drift}%, -38%) scale(1.25, 1.2)` },
+          ], { duration: 2000, delay: c.i * 70, easing: 'ease-out', fill: 'none' });
           for (const p of c.smoke.querySelectorAll('path')) {
             animate(p, [{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 900, delay: c.i * 60, easing: 'ease-out', fill: 'none' });
           }
         }
       }
       stageEl.classList.remove('is-blowing');
-      stageEl.style.setProperty('--ck-blow', '0');
-      stageEl.style.setProperty('--ck-lit', '0');
+      setBlow('0');
+      setLit('0');
       await ctx.sleep(reduced ? 0 : 240);
       ctx.audio.sfx('success');
       ctx.fx.confettiCannons();
       stage.classList.remove('is-dim');
-      setPrompt('cake.wished');
     }
 
     /* ---------- 6. cut the first slice */
@@ -861,11 +910,13 @@ export default {
     }
     async function cutSlice() {
       ctx.audio.sfx('slice');
+      const hideLines = setTimeout(() => { cutLines.style.display = 'none'; }, reduced ? 0 : 560);
+      ctx.cleanup(() => clearTimeout(hideLines));
       vibrate([12, 30, 12]);
       cutLines.style.display = '';
       const lines = Array.from(cutLines.querySelectorAll('path'));
       if (!reduced) {
-        lines.forEach((p, i) => animate(p, [{ strokeDashoffset: 100, opacity: 1 }, { strokeDashoffset: 0, opacity: 1, offset: 0.55 }, { strokeDashoffset: 0, opacity: 0 }], { duration: 520, delay: i * 40, easing: 'ease-out', fill: 'none' }));
+        lines.forEach((p, i) => animate(p, [{ strokeDashoffset: 100, opacity: 1 }, { strokeDashoffset: 0, opacity: 1, offset: 0.5 }, { strokeDashoffset: 0, opacity: 0 }], { duration: 400, delay: i * 35, easing: 'ease-out', fill: 'none' }));
         await ctx.sleep(170);
       }
       bodyWrap.setAttribute('clip-path', `url(#${id}-notch)`);
@@ -926,7 +977,6 @@ export default {
         slice.setAttribute('transform', sliceTransform(px, py, rot, sx, sy));
       });
       plateShadow.setAttribute('opacity', '0.3');
-      cutLines.style.display = 'none';
     }
 
     /* ---------- 7. the handwritten line */
@@ -956,12 +1006,16 @@ export default {
 
     // 2. light
     phase = 'light';
+    stageEl.classList.add('is-lighting');
     renderAria();
     setPrompt('cake.light', { n: total, total });
     focusHit();
     const lit = new Promise((resolve) => { resolveLit = resolve; });
     showHint(candles[0].btn, 'tap', 1800);
     await guard(lit);
+    stageEl.classList.remove('is-lighting');
+    for (const c of candles) c.btn.tabIndex = -1;
+    candlesWrap.setAttribute('aria-hidden', 'true'); // from here on the whole cake is the control
 
     // 3. all lit: song, dim the room, make a wish
     await ctx.sleep(reduced ? 150 : 380);
@@ -984,6 +1038,8 @@ export default {
     showHint(anchor, 'hold', 450);
     let loop = null;
     let lastPointer = null;
+    let lastP = 0;
+    let maxP = 0;
     const stopLoop = () => { if (loop) { loop.stop(); loop = null; } };
     ctx.cleanup(stopLoop);
     ctx.listen(hit, 'pointerdown', (e) => { lastPointer = { x: e.clientX, y: e.clientY, t: performance.now() }; });
@@ -996,13 +1052,17 @@ export default {
         stageEl.classList.add('is-blowing');
         ring.classList.add('is-on');
         ringFill.style.strokeDashoffset = '100';
+        lastP = 0;
+        maxP = 0;
         stopLoop();
         loop = ctx.audio.blowLoop();
         setPrompt('cake.blowing');
       },
       onProgress(p) {
-        if (p === 0) stageEl.classList.remove('is-blowing'); // released: let the flames spring back
-        stageEl.style.setProperty('--ck-blow', p.toFixed(3));
+        if (p === 0 && lastP > 0) stageEl.classList.remove('is-blowing'); // released: let the flames spring back
+        lastP = p;
+        maxP = Math.max(maxP, p);
+        setBlow(p.toFixed(3));
         ringFill.style.strokeDashoffset = String(n(100 - p * 100));
         if (loop) loop.setLevel(p);
       },
@@ -1010,8 +1070,14 @@ export default {
         stageEl.classList.remove('is-blowing');
         ring.classList.remove('is-on');
         stopLoop();
-        setPrompt('cake.blowAgain');
-        showHint(anchor, 'hold', 2400);
+        // a quick tap gets the instruction again; a real attempt gets encouragement
+        if (maxP < 0.18) {
+          setPrompt('cake.blow');
+          showHint(anchor, 'hold', 300);
+        } else {
+          setPrompt('cake.blowAgain');
+          showHint(anchor, 'hold', 2400);
+        }
       },
     });
     stopLoop();
@@ -1043,6 +1109,8 @@ export default {
 
     // 7. the first slice + handwritten line
     phase = 'done';
+    if (document.activeElement === hit) hit.blur();
+    hit.hidden = true; // nothing left to do with the cake; "tap anywhere" takes over
     renderAria();
     setPrompt('cake.sliced');
     await ctx.sleep(reduced ? 0 : 260);

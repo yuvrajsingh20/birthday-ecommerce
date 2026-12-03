@@ -87,6 +87,12 @@ export class RateLimiter {
     this.windows.delete(key);
   }
 
+  /** Give back one hit (e.g. a try that was counted up front and turned out to be fine). */
+  refund(key) {
+    const w = this.windows.get(key);
+    if (w && w.count > 0) w.count -= 1;
+  }
+
   prune() {
     const now = Date.now();
     for (const [k, w] of this.windows) if (w.resetAt <= now) this.windows.delete(k);

@@ -45,14 +45,19 @@ const state = {
   pinViewed: false,   // the creator has opened their own lock screen once
   player: null,
   busy: false,
+  previewing: false,  // crafting / lock screen / film is over the wizard
+  sheet: null,        // the open checkout or share sheet (a promise), one at a time
 };
 
 const FACTORIES = { 1: stepStar, 2: stepCake, 3: stepBalloons, 4: stepPhotos, 5: stepLetter, 6: stepLock };
 
 /* ------------------------------------------------------------------ wizard */
 function go(step) {
+  setPreviewing(false);
   if (state.view && state.view.destroy) state.view.destroy();
   clearToasts();
+  // The focused input is removed with the old step without a focusout, so reset typing mode.
+  state.shell.setTyping(false);
   state.step = clamp(step, 1, 6);
   const opts = { onChange: refresh };
   if (state.step === 4) Object.assign(opts, { photos: state.photos, onSkip: () => go(5) });
@@ -82,8 +87,17 @@ function refresh() {
   document.title = name ? t('doc.titleFor', { name }) : t('doc.title');
 }
 
+/**
+ * The wizard stays in the page under the preview (crafting, lock screen, film). Keep it out of
+ * reach meanwhile, so Tab + Enter can't press its CTA and start a second preview on top.
+ */
+function setPreviewing(on) {
+  state.previewing = on;
+  if (state.shell) state.shell.root.inert = on;
+}
+
 async function next() {
-  if (state.busy) return;
+  if (state.busy || state.previewing) return;
   audio.unlock();
   if (!state.view.validate()) { audio.sfx('tap'); return; }
   audio.sfx('tap');
@@ -104,15 +118,21 @@ async function next() {
 }
 
 function back() {
+  if (state.busy || state.previewing) return;
   audio.sfx('tap');
-  if (state.step === 6 && state.pinMode === 'back') { state.pinMode = 'preview'; startPreview({ quick: true }); return; }
+  if (state.step === 6 && state.pinMode === 'back') {
+    state.pinMode = 'preview';
+    // Back to the preview's lock screen, unless the PIN was left unfinished (it could never open).
+    if (state.view.isValid()) { startPreview({ quick: true }); return; }
+  }
   if (state.step > 1) go(state.step === 6 ? 5 : state.step - 1);
 }
 
 /* ------------------------------------------------------------------ preview */
 async function startPreview({ quick = false } = {}) {
-  if (state.busy) return;
+  if (state.busy || state.previewing) return;
   state.busy = true;
+  setPreviewing(true);
   saveNow();
   const draft = getDraft();
   const photos = state.photos.toDraft();
@@ -145,20 +165,32 @@ async function startPreview({ quick = false } = {}) {
 }
 
 function launchFilm(gift, scenes) {
+  if (state.player) state.player.destroy(); // never two films on top of each other
   const name = firstName(gift.recipient);
   const paid = currentPaidOrder();
-  state.player = createPlayer({
+  const player = createPlayer({
     gift,
     scenes,
     preview: true,
-    onExit: () => { state.player = null; go(5); },
+    onExit: () => { if (state.player === player) state.player = null; go(5); },
     finaleCta: {
-      label: paid ? t('finale.open') : (name ? t('finale.send', { name }) : t('finale.sendAnon')),
-      hint: paid ? '' : t('finale.sendHint'),
+      // functions, so the finale re-reads them when the language changes mid-film
+      label: () => (paid ? t('finale.open') : (name ? t('finale.send', { name }) : t('finale.sendAnon'))),
+      hint: () => (paid ? '' : t('finale.sendHint')),
       onClick: () => onFinaleCta(),
     },
   });
-  state.player.start();
+  state.player = player;
+  player.start();
+}
+
+/** Open the checkout / share sheet unless one is already open (the finale CTA can fire again). */
+function openSheet(open) {
+  if (state.sheet) return null;
+  const p = Promise.resolve().then(open);
+  state.sheet = p;
+  p.catch(() => {}).then(() => { if (state.sheet === p) state.sheet = null; });
+  return p;
 }
 
 /** The paid order for exactly this draft, if any. */
@@ -169,9 +201,10 @@ function currentPaidOrder() {
 }
 
 async function onFinaleCta() {
+  if (state.sheet) return;
   audio.sfx('tap');
   const paid = currentPaidOrder();
-  if (paid) { await openShare({ order: paid, config: state.config, onAnother: startOver }); return; }
+  if (paid) { await openSheet(() => openShare({ order: paid, config: state.config, onAnother: startOver })); return; }
   const d = getDraft();
   if (!new RegExp(`^\\d{${d.pinLength}}$`).test(d.pin || '')) {
     if (state.player) { state.player.destroy(); state.player = null; }
@@ -184,8 +217,8 @@ async function onFinaleCta() {
 
 async function startCheckout() {
   const draft = getDraft();
-  const res = await openCheckout({ draft, photos: state.photos.toDraft(), config: state.config });
-  if (res.status !== 'paid') return;
+  const res = await openSheet(() => openCheckout({ draft, photos: state.photos.toDraft(), config: state.config }));
+  if (!res || res.status !== 'paid') return;
   if (state.player) { state.player.destroy(); state.player = null; }
   showSealed(res.order);
   openShare({ order: res.order, config: state.config, onAnother: startOver });
@@ -231,7 +264,8 @@ function showSealed(order) {
 function startOver() {
   setOrder(null);
   resetDraft();
-  location.href = '/';
+  // Same page and query (keeps ?lang=, and the path if the app lives under e.g. /birthday/).
+  location.assign(location.pathname + location.search);
 }
 
 /* ------------------------------------------------------------------ boot */
@@ -302,6 +336,9 @@ async function boot() {
   window.addEventListener('beforeunload', (e) => {
     if (state.photos && state.photos.busy()) { e.preventDefault(); e.returnValue = ''; }
   });
+  // Autosave waits for a pause in typing: write it out now if the tab is hidden, reloaded or closed.
+  window.addEventListener('pagehide', () => saveNow());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
 
   const startStep = clamp(Number(draft.step) || 1, 1, 6);
   go(startStep === 6 && !draft.recipient ? 1 : startStep);

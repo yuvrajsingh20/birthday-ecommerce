@@ -1,0 +1,584 @@
+/* Scene "letter": a cream envelope floats up, opens in 3D, and the sender's letter is revealed
+   line by line on warm ruled paper. Every rule is scoped to .scene--letter; keyframes are
+   prefixed "letter-". Colours that only exist here (paper, ink, wax) are local custom properties. */
+
+.scene--letter {
+  /* envelope (art drawn on a 300 x 190 grid); it never crowds a short landscape screen */
+  --ew: min(clamp(232px, 74vw, 352px), calc((100vh - 240px) * 1.45));
+  --eh: calc(var(--ew) * 0.6333);
+  --seal: calc(var(--ew) * 0.18);
+
+  /* the letter */
+  --paper-w: min(460px, 92vw);
+  --fs: 18px;
+  --lh-base: 32px;
+  --pad-l: 52px;
+  --pad-r: 30px;
+  --ink: #3a2a21;
+  --ink-glow: #d98f38;
+  --ink-gold: #93561b;
+  --ink-sign: #a2652a;
+  --rule: rgba(176, 122, 70, 0.24);
+  --margin-line: rgba(224, 96, 128, 0.3);
+}
+@supports (height: 100dvh) {
+  .scene--letter { --ew: min(clamp(232px, 74vw, 352px), calc((100dvh - 240px) * 1.45)); }
+}
+
+/* ================================================================ the envelope view */
+.scene--letter .lt-intro {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: calc(80px + var(--safe-top)) 20px calc(60px + var(--safe-bottom));
+}
+.scene--letter .lt-head { max-width: min(34em, 100%); text-align: center; }
+.scene--letter .lt-title {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  animation: letter-rise 0.7s var(--ease-out) 0.08s backwards;
+}
+.scene--letter .lt-sub {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  animation: letter-rise 0.7s var(--ease-out) 0.24s backwards;
+}
+html[lang='hi'] .scene--letter .lt-sub { font-size: var(--fs-15); line-height: 1.6; }
+@keyframes letter-rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes letter-fade { from { opacity: 0; } }
+
+.scene--letter .lt-envwrap {
+  position: relative;
+  flex: none;
+  width: var(--ew);
+  height: var(--eh);
+  margin-top: clamp(34px, 6.5vh, 60px);
+  animation: letter-env-in 1s cubic-bezier(0.2, 0.8, 0.25, 1) 0.15s backwards;
+}
+@keyframes letter-env-in {
+  from { opacity: 0; transform: translateY(min(34vh, 260px)) rotate(-6deg) scale(0.9); }
+  55% { opacity: 1; }
+}
+
+/* warm halo behind the envelope (the outer span sinks away with it, the inner light breathes) */
+.scene--letter .lt-glow {
+  position: absolute;
+  inset: -85% -42%;
+  pointer-events: none;
+}
+.scene--letter .lt-glow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 178, 120, 0.3), rgba(255, 122, 150, 0.11) 55%, rgba(255, 122, 150, 0));
+  animation: letter-glow 3.6s ease-in-out infinite alternate;
+}
+@keyframes letter-glow {
+  from { opacity: 0.6; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1.05); }
+}
+
+/* gentle drift: a slow bob plus a slight sway, on separate properties so both stay smooth */
+.scene--letter .lt-float {
+  position: absolute;
+  inset: 0;
+  animation:
+    letter-bob 3.1s ease-in-out 1.15s infinite alternate,
+    letter-sway 5.2s linear 1.15s infinite;
+}
+.scene--letter .lt-float.is-still { animation: none; }
+@keyframes letter-bob { to { translate: 0 -7px; } }
+@keyframes letter-sway {
+  0% { rotate: 0deg; animation-timing-function: cubic-bezier(0.33, 0.66, 0.66, 1); }
+  25% { rotate: 1.1deg; animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  75% { rotate: -1.1deg; animation-timing-function: cubic-bezier(0.33, 0, 0.66, 0.33); }
+  100% { rotate: 0deg; }
+}
+
+.scene--letter .lt-env {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: 12px;
+  perspective: 1100px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.2s var(--ease-out);
+}
+.scene--letter .lt-env:active { transform: scale(0.975); }
+.scene--letter .lt-env:focus-visible { outline: 2px solid rgba(255, 236, 214, 0.9); outline-offset: 7px; border-radius: 14px; }
+@media (hover: hover) {
+  .scene--letter .lt-env:hover .lt-seal__art { filter: drop-shadow(0 3px 3px rgba(60, 5, 20, 0.45)) brightness(1.07); }
+}
+.scene--letter .lt-env > span {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}
+.scene--letter .lt-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  overflow: visible;
+}
+
+/* stacking inside the envelope: back 0 < open flap 1 < letter 2 < front pocket 3 < closed flap 4 < seal 5 */
+.scene--letter .lt-env__back {
+  inset: 0;
+  z-index: 0;
+  border-radius: 10px;
+  box-shadow: 0 26px 48px -20px rgba(8, 2, 6, 0.85), 0 10px 22px -10px rgba(120, 44, 24, 0.5);
+}
+.scene--letter .lt-env__front { inset: 0; z-index: 3; }
+.scene--letter .lt-env__flap {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 63.16%;
+  z-index: 4;
+  transform-origin: 50% 0;
+  transform-style: preserve-3d;
+}
+.scene--letter .lt-env__flap.is-under { z-index: 1; }
+.scene--letter .lt-flap__face {
+  position: absolute;
+  inset: 0;
+  display: block;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.scene--letter .lt-flap__face:first-child .lt-svg { filter: drop-shadow(0 2px 2px rgba(110, 60, 25, 0.24)); }
+.scene--letter .lt-flap__face--in { transform: rotateX(180deg); }
+
+/* the letter waiting inside */
+.scene--letter .lt-env__card {
+  left: 8%;
+  top: 8%;
+  width: 84%;
+  height: 84%;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #fffbf4 0%, #f9eedc 100%);
+  box-shadow: 0 0 0 1px rgba(196, 150, 96, 0.42), 0 -4px 12px -6px rgba(70, 25, 10, 0.3);
+}
+.scene--letter .lt-peek__in {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 7% 9% 0;
+}
+.scene--letter .lt-peek {
+  font-family: var(--font-letter);
+  font-weight: 600;
+  font-size: calc(var(--ew) * 0.054);
+  line-height: 1.5;
+  color: var(--ink-gold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scene--letter .lt-peek__line {
+  display: block;
+  height: max(2px, calc(var(--ew) * 0.009));
+  margin-top: calc(var(--ew) * 0.05);
+  border-radius: 3px;
+  background: rgba(150, 100, 60, 0.22);
+}
+.scene--letter .lt-peek__line:nth-of-type(1) { margin-top: calc(var(--ew) * 0.035); }
+.scene--letter .lt-peek__line:nth-of-type(2) { width: 92%; }
+.scene--letter .lt-peek__line:nth-of-type(3) { width: 97%; }
+.scene--letter .lt-peek__line:nth-of-type(4) { width: 56%; }
+.scene--letter .lt-peek__line--sign {
+  align-self: flex-end;
+  width: 30%;
+  margin-top: auto;
+  margin-bottom: 9%;
+  background: rgba(162, 101, 42, 0.32);
+}
+
+/* wax seal (also used, smaller, as the sticker on the letter) */
+.scene--letter .lt-seal {
+  left: 50%;
+  top: 59%;
+  width: var(--seal);
+  height: var(--seal);
+  margin: calc(var(--seal) * -0.5) 0 0 calc(var(--seal) * -0.5);
+  z-index: 5;
+}
+.scene--letter .lt-seal__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  overflow: visible;
+  filter: drop-shadow(0 3px 3px rgba(60, 5, 20, 0.45));
+  transition: filter 0.2s ease;
+}
+.scene--letter .lt-seal__mark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-top: 0.08em;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: calc(var(--seal) * 0.42);
+  line-height: 1;
+  color: #84132f;
+  text-shadow: 0 1px 0 rgba(255, 168, 188, 0.55), 0 -1px 0 rgba(70, 0, 18, 0.35);
+}
+.scene--letter .lt-seal__mark.is-deva { padding-top: 0; font-size: calc(var(--seal) * 0.38); }
+.scene--letter .lt-seal__heart,
+.scene--letter .lt-sticker__heart {
+  position: absolute;
+  left: 30%;
+  top: 30%;
+  width: 40%;
+  height: 40%;
+  max-width: none;
+}
+
+/* the shared tap ring sits on cream paper here: give it the wax colour so it reads */
+.scene--letter .film-gesture__ring {
+  border-color: rgba(214, 58, 96, 0.9);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5), 0 0 16px rgba(226, 72, 112, 0.5), inset 0 0 10px rgba(226, 72, 112, 0.3);
+}
+
+/* "Tap to open" */
+.scene--letter .lt-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: clamp(26px, 4.6vh, 42px);
+  font-family: var(--font-ui);
+  font-weight: 700;
+  font-size: var(--fs-15);
+  letter-spacing: 0.02em;
+  color: rgba(255, 238, 228, 0.86);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.5s var(--ease-out), transform 0.5s var(--ease-out);
+}
+html[lang='hi'] .scene--letter .lt-hint { font-size: var(--fs-16); letter-spacing: 0; }
+.scene--letter .lt-hint.is-in { opacity: 1; transform: none; }
+.scene--letter .lt-hint__spark {
+  width: 14px;
+  height: 14px;
+  fill: #ffd27a;
+  filter: drop-shadow(0 0 4px rgba(255, 200, 110, 0.6));
+  animation: letter-twinkle 1.8s ease-in-out infinite alternate;
+}
+@keyframes letter-twinkle {
+  from { transform: scale(0.8) rotate(-12deg); opacity: 0.7; }
+  to { transform: scale(1.1) rotate(8deg); opacity: 1; }
+}
+
+/* ================================================================ the letter view */
+.scene--letter .lt-letter {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: calc(86px + var(--safe-top)) 14px calc(24px + var(--safe-bottom));
+  visibility: hidden;
+  pointer-events: none;
+}
+.scene--letter .lt-letter.is-on { visibility: visible; pointer-events: auto; }
+.scene--letter .lt-letter::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(150vw, 980px);
+  height: min(110vh, 820px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 176, 120, 0.16), rgba(255, 120, 150, 0.06) 55%, rgba(255, 120, 150, 0));
+  opacity: 0;
+  transition: opacity 1.2s ease;
+  pointer-events: none;
+}
+.scene--letter .lt-letter.is-landed::before { opacity: 1; }
+/* room for the continue button (20 px gap + 56 px pill), so the letter never moves */
+.scene--letter .lt-slot { flex: none; height: 76px; }
+
+.scene--letter .lt-paper {
+  --lh: calc(var(--lh-base) + var(--lh-plus, 0px));
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  width: var(--paper-w);
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 60%),
+    linear-gradient(172deg, #fffbf3 0%, #fbf2e1 55%, #f6e7cd 100%);
+  box-shadow: 0 0 0 1px rgba(198, 150, 92, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  isolation: isolate;
+  transform-origin: 50% 50%;
+  outline: none;
+}
+@supports (height: 100dvh) {
+  .scene--letter .lt-paper { max-height: 70dvh; }
+}
+/* Devanagari has marks above and below the line: give it a little more room */
+.scene--letter .lt-paper.is-deva { --lh-plus: 4px; }
+/* the big soft shadow settles in once the letter has landed */
+.scene--letter .lt-paper::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: 0 34px 70px -22px rgba(6, 1, 6, 0.85), 0 14px 30px -14px rgba(120, 50, 20, 0.45);
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+.scene--letter .lt-paper.is-landed::before { opacity: 1; }
+/* one sweep of light across the paper as it lands */
+.scene--letter .lt-paper::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(105deg, rgba(255, 255, 255, 0) 42%, rgba(255, 255, 255, 0.5) 50%, rgba(255, 255, 255, 0) 58%) no-repeat;
+  background-size: 260% 100%;
+  background-position: 130% 0;
+}
+.scene--letter .lt-paper.is-landed::after { animation: letter-sheen 1.4s ease-out 0.05s both; }
+@keyframes letter-sheen {
+  from { background-position: 130% 0; }
+  to { background-position: -30% 0; }
+}
+
+/* a strip of washi tape holding the letter */
+.scene--letter .lt-tape {
+  position: absolute;
+  left: 50%;
+  top: -11px;
+  z-index: 4;
+  width: 96px;
+  height: 24px;
+  margin-left: -48px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 45%, rgba(120, 40, 60, 0.07)),
+    repeating-linear-gradient(-45deg, rgba(247, 170, 194, 0.92) 0 6px, rgba(252, 210, 222, 0.92) 6px 12px);
+  clip-path: polygon(0 0, 100% 0, 97% 18%, 100% 36%, 97% 54%, 100% 72%, 97% 90%, 100% 100%, 0 100%, 3% 82%, 0 64%, 3% 46%, 0 28%, 3% 10%);
+  opacity: 0;
+  transform: rotate(-3deg);
+  pointer-events: none;
+}
+.scene--letter .lt-paper.is-landed .lt-tape {
+  opacity: 0.95;
+  animation: letter-tape 0.55s var(--ease-out) 0.25s backwards;
+}
+@keyframes letter-tape {
+  from { opacity: 0; transform: translateY(-8px) rotate(-9deg) scale(1.12); }
+}
+
+.scene--letter .lt-scroll {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: inherit;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(160, 110, 60, 0.42) transparent;
+}
+.scene--letter .lt-scroll:focus-visible {
+  outline: 2px solid rgba(214, 58, 96, 0.55);
+  outline-offset: -5px;
+  border-radius: inherit;
+}
+.scene--letter .lt-scroll[data-fade='top'] {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 30px);
+  mask-image: linear-gradient(180deg, transparent 0, #000 30px);
+}
+.scene--letter .lt-scroll[data-fade='bottom'] {
+  -webkit-mask-image: linear-gradient(0deg, transparent 0, #000 30px);
+  mask-image: linear-gradient(0deg, transparent 0, #000 30px);
+}
+.scene--letter .lt-scroll[data-fade='both'] {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 30px, #000 calc(100% - 30px), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 30px, #000 calc(100% - 30px), transparent 100%);
+}
+
+/* Everything sits on one vertical rhythm of --lh, so the ruling runs under every line. */
+.scene--letter .lt-content {
+  position: relative;
+  padding: var(--lh) var(--pad-r) calc(var(--lh) * 1.7) var(--pad-l);
+}
+.scene--letter .lt-content::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(90deg,
+      transparent calc(var(--pad-l) - 17px), var(--margin-line) calc(var(--pad-l) - 17px),
+      var(--margin-line) calc(var(--pad-l) - 16px), transparent calc(var(--pad-l) - 16px),
+      transparent calc(var(--pad-l) - 13px), var(--margin-line) calc(var(--pad-l) - 13px),
+      var(--margin-line) calc(var(--pad-l) - 12px), transparent calc(var(--pad-l) - 12px)),
+    linear-gradient(180deg, transparent calc(var(--lh) - 1px), var(--rule) calc(var(--lh) - 1px));
+  background-size: 100% 100%, 100% var(--lh);
+  background-repeat: no-repeat, repeat-y;
+  background-position: 0 0, 0 calc(var(--rule-y, 52px) - var(--lh) + 1px);
+  opacity: 0;
+  transition: opacity 0.7s ease 0.1s;
+}
+.scene--letter .lt-paper.is-ruled .lt-content::before { opacity: 1; }
+.scene--letter .lt-content > * { position: relative; z-index: 1; }
+
+.scene--letter .lt-greet {
+  font-family: var(--font-letter);
+  font-weight: 600;
+  font-size: calc(var(--fs) * 1.12);
+  line-height: var(--lh);
+  color: var(--ink-gold);
+  overflow-wrap: anywhere;
+  opacity: 0;
+  transform: translateY(5px);
+  transition: opacity 0.6s var(--ease-out), transform 0.7s var(--ease-out);
+}
+.scene--letter .lt-greet.is-on { opacity: 1; transform: none; }
+
+.scene--letter .lt-body {
+  font-family: var(--font-letter);
+  font-weight: 400;
+  font-size: var(--fs);
+  line-height: var(--lh);
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+}
+/* Kalam's Devanagari reads a little small next to the Latin hand at the same size */
+.scene--letter .lt-paper.is-deva .lt-body { font-size: calc(var(--fs) * 1.06); }
+html[lang='hi'] .scene--letter .lt-signoff { font-size: calc(var(--fs) * 1.04); }
+/* zero-size marker on the first line: its offsetTop is the baseline (for the ruling) */
+.scene--letter .lt-probe { display: inline-block; width: 0; height: 0; vertical-align: baseline; }
+
+/* Each word appears as warm glowing ink and settles into dark ink. --d staggers a line's words. */
+.scene--letter .lt-w { display: inline-block; opacity: 0; }
+.scene--letter .lt-w.is-on { opacity: 1; }
+.scene--letter .lt-w.is-on:not(.is-instant) { animation: letter-ink 1.3s var(--ease-out) var(--d, 0ms) backwards; }
+@keyframes letter-ink {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0.38em, 0);
+    filter: blur(3px);
+    color: var(--ink-glow);
+    text-shadow: 0 0 12px rgba(255, 186, 96, 0.8);
+  }
+  45% {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+    color: var(--ink-glow);
+    text-shadow: 0 0 10px rgba(255, 186, 96, 0.55);
+  }
+  100% { color: var(--ink); text-shadow: 0 0 10px rgba(255, 186, 96, 0); }
+}
+@keyframes letter-ink-soft {
+  0% { opacity: 0; color: var(--ink-glow); }
+  40% { opacity: 1; color: var(--ink-glow); }
+  100% { color: var(--ink); }
+}
+
+.scene--letter .lt-sign {
+  margin-top: var(--lh);
+  text-align: end;
+  font-family: var(--font-letter);
+  color: var(--ink-sign);
+}
+.scene--letter .lt-signoff,
+.scene--letter .lt-signature {
+  line-height: var(--lh);
+  overflow-wrap: anywhere;
+  opacity: 0;
+  transform: translateY(5px);
+  transition: opacity 0.6s var(--ease-out), transform 0.7s var(--ease-out);
+}
+.scene--letter .lt-signoff { font-style: italic; font-size: calc(var(--fs) * 0.98); }
+.scene--letter .lt-signature { font-weight: 600; font-size: calc(var(--fs) * 1.06); }
+html[lang='hi'] .scene--letter .lt-signoff { font-style: normal; }
+.scene--letter .lt-signoff.is-on,
+.scene--letter .lt-signature.is-on { opacity: 1; transform: none; }
+
+/* tiny wax-seal sticker, pressed on after the signature */
+.scene--letter .lt-sticker {
+  position: absolute;
+  right: calc(var(--pad-r) - 8px);
+  bottom: calc(var(--lh) * 0.26);
+  z-index: 2;
+  width: calc(var(--lh) * 1.2);
+  height: calc(var(--lh) * 1.2);
+  opacity: 0;
+  transform: rotate(-12deg);
+}
+.scene--letter .lt-sticker .lt-seal__art { filter: drop-shadow(0 2px 2px rgba(60, 5, 20, 0.35)); }
+.scene--letter .lt-sticker.is-on { animation: letter-sticker 0.65s var(--ease-spring) forwards; }
+@keyframes letter-sticker {
+  from { opacity: 0; transform: rotate(-32deg) scale(1.7); }
+  55% { opacity: 1; }
+  to { opacity: 1; transform: rotate(-12deg) scale(1); }
+}
+
+/* the shared continue button, lifted to sit right under the letter */
+.scene--letter.lt-cta-inline .film-cta-wrap { top: var(--lt-cta-y); bottom: auto; }
+
+/* while a long name is being fitted (see fitText): measure words whole, optionally on one line */
+.scene--letter .lt-fitting { overflow-wrap: normal; word-break: normal; }
+.scene--letter .lt-oneline { white-space: nowrap; }
+
+/* ================================================================ smaller + shorter screens */
+@media (max-width: 559px) {
+  .scene--letter { --fs: 16.5px; --lh-base: 29px; --pad-l: 42px; --pad-r: 20px; }
+  .scene--letter .lt-paper { border-radius: 14px; }
+  .scene--letter .lt-letter { padding-left: 10px; padding-right: 10px; }
+}
+@media (max-height: 700px) {
+  .scene--letter { --fs: 16px; --lh-base: 28px; }
+  .scene--letter .lt-intro { padding-bottom: calc(40px + var(--safe-bottom)); }
+  .scene--letter .lt-envwrap { margin-top: clamp(26px, 5vh, 40px); }
+  .scene--letter .lt-hint { margin-top: clamp(20px, 3.6vh, 30px); }
+  .scene--letter .lt-letter { padding-top: calc(82px + var(--safe-top)); padding-bottom: calc(16px + var(--safe-bottom)); }
+}
+
+/* ================================================================ reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .scene--letter .lt-title,
+  .scene--letter .lt-sub,
+  .scene--letter .lt-envwrap { animation-name: letter-fade; }
+  .scene--letter .lt-float,
+  .scene--letter .lt-glow::before,
+  .scene--letter .lt-hint__spark,
+  .scene--letter .lt-paper.is-landed::after { animation: none; }
+  .scene--letter .lt-hint,
+  .scene--letter .lt-greet,
+  .scene--letter .lt-signoff,
+  .scene--letter .lt-signature { transform: none; }
+  .scene--letter .lt-w.is-on:not(.is-instant) { animation-name: letter-ink-soft; animation-duration: 0.9s; }
+  .scene--letter .lt-paper.is-landed .lt-tape { animation-name: letter-fade; }
+  .scene--letter .lt-sticker.is-on { opacity: 1; animation: letter-fade 0.5s ease both; }
+}

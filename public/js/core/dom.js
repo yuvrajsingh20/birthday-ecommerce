@@ -215,7 +215,11 @@ export function holdGesture(el, { ms = 1200, onStart, onProgress, onCancel, sign
 }
 
 export function vibrate(pattern) {
-  try { if (navigator.vibrate) navigator.vibrate(pattern); } catch { /* ignore */ }
+  try {
+    // Browsers refuse (and log) vibration before the first tap on the page.
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    if (navigator.vibrate) navigator.vibrate(pattern);
+  } catch { /* ignore */ }
 }
 
 export function uid(len = 12) {
@@ -229,9 +233,21 @@ export function uid(len = 12) {
 
 export function debounce(fn, ms) {
   let id = 0;
-  const d = (...args) => { clearTimeout(id); id = setTimeout(() => fn(...args), ms); };
-  d.flush = (...args) => { clearTimeout(id); fn(...args); };
-  d.cancel = () => clearTimeout(id);
+  let pending = null; // args of the call that is waiting, if any
+  const d = (...args) => {
+    clearTimeout(id);
+    pending = args;
+    id = setTimeout(() => { pending = null; fn(...args); }, ms);
+  };
+  /** Run the waiting call now (no-op when nothing is waiting). */
+  d.flush = () => {
+    clearTimeout(id);
+    if (!pending) return;
+    const args = pending;
+    pending = null;
+    fn(...args);
+  };
+  d.cancel = () => { clearTimeout(id); pending = null; };
   return d;
 }
 
@@ -260,6 +276,13 @@ export function clipChars(str, max) {
     return out;
   }
   return Array.from(str).slice(0, max).join('');
+}
+
+/** Turn Devanagari (०-९) and other common native digits into ASCII 0-9 (Hindi keyboards type them). */
+export function toAsciiDigits(str) {
+  return String(str || '')
+    .replace(/[\u0966-\u096F]/g, (d) => String(d.charCodeAt(0) - 0x0966))
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660));
 }
 
 /** Collapse runs of whitespace, trim. Used for names. */

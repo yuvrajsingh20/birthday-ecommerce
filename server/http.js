@@ -3,6 +3,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { pipeline } from 'node:stream';
 import { config } from './config.js';
 
 export class HttpError extends Error {
@@ -28,6 +29,8 @@ const MIME = {
   '.gif': 'image/gif',
   '.ico': 'image/x-icon',
   '.mp3': 'audio/mpeg',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
   '.ogg': 'audio/ogg',
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
@@ -38,16 +41,40 @@ export function mimeFor(file) {
   return MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
 }
 
+/**
+ * The client's address, used as the rate-limit key. Behind TRUST_PROXY=n proxies it is the n-th
+ * X-Forwarded-For entry from the right: each proxy appends the address it saw, so entries further
+ * left were sent by the client and can be forged. IPv6 addresses are grouped by /64, because one
+ * machine can usually pick any address in its /64.
+ */
 export function clientIp(req) {
+  let ip = req.socket.remoteAddress || 'unknown';
   if (config.trustProxy) {
-    const fwd = req.headers['x-forwarded-for'];
-    if (typeof fwd === 'string' && fwd) return fwd.split(',')[0].trim();
+    const fwd = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean);
+    if (fwd.length) ip = fwd[Math.max(0, fwd.length - config.trustProxy)];
   }
-  return req.socket.remoteAddress || 'unknown';
+  return addressKey(ip);
 }
 
+function addressKey(ip) {
+  const v4 = /^(?:::ffff:)?(\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?$/i.exec(ip); // a.b.c.d, ::ffff:a.b.c.d, a.b.c.d:port
+  if (v4) return v4[1];
+  const v6 = ip.replace(/^\[([^\]]*)\](?::\d+)?$/, '$1').split('%')[0].toLowerCase();
+  if (!v6.includes(':')) return v6;
+  const [head, tail] = v6.split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const groups = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
+  return `${groups.slice(0, 4).map((g) => (parseInt(g, 16) || 0).toString(16)).join(':')}::/64`;
+}
+
+/** Origins of configured external media (music / video on a CDN), allowed by the CSP. */
 function musicOrigin() {
-  try { return config.musicUrl ? new URL(config.musicUrl).origin : ''; } catch { return ''; }
+  const origins = new Set();
+  for (const u of [config.musicUrl, config.videoUrl]) {
+    try { if (u && /^https?:\/\//i.test(u)) origins.add(new URL(u).origin); } catch { /* relative or invalid */ }
+  }
+  return [...origins].join(' ');
 }
 
 export function securityHeaders(res) {
@@ -106,13 +133,16 @@ export function readBody(req, limit) {
       chunks.push(chunk);
     });
     req.on('end', () => { if (!done) { done = true; resolve(Buffer.concat(chunks)); } });
-    req.on('error', (err) => { if (!done) { done = true; reject(err); } });
+    // The client went away mid-body: answer quietly instead of logging a stack trace per request.
+    req.on('error', () => { if (!done) { done = true; reject(new HttpError(400, 'aborted')); } });
   });
 }
 
 export async function readJson(req, limit = 64 * 1024) {
-  const type = String(req.headers['content-type'] || '');
-  if (!type.includes('application/json')) throw new HttpError(415, 'unsupported_media_type');
+  // Exactly application/json: other sites can only send it after a CORS preflight, which we never
+  // allow. ("text/plain; application/json" would pass a substring check without one.)
+  const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+  if (type !== 'application/json') throw new HttpError(415, 'unsupported_media_type');
   const buf = await readBody(req, limit);
   try {
     return JSON.parse(buf.toString('utf8') || '{}');
@@ -159,13 +189,22 @@ export function serveFile(req, res, root, relPath, { cache } = {}) {
     }
     res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${stat.size}`, 'Content-Length': end - start + 1 });
     if (req.method === 'HEAD') { res.end(); return true; }
-    fs.createReadStream(full, { start, end }).pipe(res);
+    stream(fs.createReadStream(full, { start, end }), res);
     return true;
   }
   res.writeHead(200, { ...headers, 'Content-Length': stat.size });
   if (req.method === 'HEAD') { res.end(); return true; }
-  fs.createReadStream(full).on('error', () => res.destroy()).pipe(res);
+  stream(fs.createReadStream(full), res);
   return true;
+}
+
+/**
+ * pipeline() closes the file when the client goes away early and handles read errors; a bare
+ * .pipe() kept one file descriptor open per aborted download, and an unhandled read error
+ * (e.g. EMFILE) crashed the process.
+ */
+function stream(file, res) {
+  pipeline(file, res, () => { /* aborted download or read error: both streams are destroyed */ });
 }
 
 function safeDecode(p) {

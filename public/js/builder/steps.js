@@ -3,7 +3,7 @@
  *   { el, isValid(): boolean, validate(): boolean (shows errors), focus(), destroy() }.
  * They read/write the draft through core/store.js; the controller (main.js) handles navigation.
  */
-import { h, fromHTML, clipChars, charLength, cleanName, vibrate } from '../core/dom.js';
+import { h, fromHTML, clipChars, charLength, cleanName, vibrate, toAsciiDigits } from '../core/dom.js';
 import { t, onLangChange, getLang } from '../core/i18n.js';
 import * as audio from '../core/audio.js';
 import { icon, toast } from '../core/ui.js';
@@ -24,17 +24,22 @@ function field({ label, optional, control, error }) {
   err.hidden = true;
   const wrap = h('div', { class: 'field' }, lab, control, err);
   if (control.id) lab.setAttribute('for', control.id);
+  let errFn = null;
+  /** msg: '' clears; a function (() => t(key)) keeps the error in the current language. */
   wrap.setError = (msg) => {
-    wrap.classList.toggle('is-invalid', !!msg);
-    err.textContent = msg || '';
-    err.hidden = !msg;
-    control.setAttribute('aria-invalid', msg ? 'true' : 'false');
-    if (msg) {
+    errFn = typeof msg === 'function' ? msg : msg ? () => msg : null;
+    const text = errFn ? errFn() : '';
+    wrap.classList.toggle('is-invalid', !!text);
+    err.textContent = text;
+    err.hidden = !text;
+    control.setAttribute('aria-invalid', text ? 'true' : 'false');
+    if (text) {
       wrap.classList.remove('shake');
       void wrap.offsetWidth;
       wrap.classList.add('shake');
     }
   };
+  wrap.refreshError = () => { if (errFn) err.textContent = errFn(); };
   wrap.setLabel = (text, opt) => {
     lab.firstChild.textContent = text;
     if (lab.querySelector('small')) lab.querySelector('small').textContent = opt || '';
@@ -75,6 +80,7 @@ export function stepStar() {
     fName.setLabel(t('s1.name'));
     fFrom.setLabel(t('s1.from'));
     fAge.setLabel(t('s1.age'), t('s1.ageOptional'));
+    [fName, fFrom, fAge].forEach((f) => f.refreshError());
     name.placeholder = t('s1.namePh');
     from.placeholder = t('s1.fromPh');
     age.placeholder = t('s1.agePh');
@@ -89,7 +95,7 @@ export function stepStar() {
   name.addEventListener('input', () => { fName.setError(''); updateDraft({ recipient: name.value }); });
   from.addEventListener('input', () => { fFrom.setError(''); updateDraft({ sender: from.value }); });
   age.addEventListener('input', () => {
-    const digits = age.value.replace(/\D/g, '').slice(0, 3).replace(/^0+/, '');
+    const digits = toAsciiDigits(age.value).replace(/\D/g, '').slice(0, 3).replace(/^0+/, '');
     if (digits !== age.value) age.value = digits;
     fAge.setError('');
     updateDraft({ age: digits });
@@ -102,9 +108,9 @@ export function stepStar() {
     isValid: () => Boolean(cleanName(name.value) && cleanName(from.value) && ageOk()),
     validate() {
       let first = null;
-      if (!cleanName(name.value)) { fName.setError(t('s1.errName')); first = first || name; }
-      if (!cleanName(from.value)) { fFrom.setError(t('s1.errFrom')); first = first || from; }
-      if (!ageOk()) { fAge.setError(t('s1.errAge')); first = first || age; }
+      if (!cleanName(name.value)) { fName.setError(() => t('s1.errName')); first = first || name; }
+      if (!cleanName(from.value)) { fFrom.setError(() => t('s1.errFrom')); first = first || from; }
+      if (!ageOk()) { fAge.setError(() => t('s1.errAge')); first = first || age; }
       if (first) { first.focus(); return false; }
       updateDraft({ recipient: cleanName(name.value), sender: cleanName(from.value) });
       return true;
@@ -315,7 +321,8 @@ export function stepPhotos({ photos, onSkip, onChange } = {}) {
     caption.value = item.caption;
     const media = h('div', { class: 'photo-media' }, img, progress, badge);
     c = h('div', { class: 'photo-card' }, media, remove, caption);
-    Object.assign(c, { img, badge, progress, remove, caption, media });
+    // Not `remove`: that would shadow Element#remove(), which paint() uses to drop the card.
+    Object.assign(c, { img, badge, progress, removeBtn: remove, caption, media });
     remove.addEventListener('click', () => { audio.sfx('tap'); photos.remove(item.localId); });
     badge.addEventListener('click', () => photos.retry(item.localId));
     media.addEventListener('click', () => { if (item.status === 'error') photos.retry(item.localId); });
@@ -336,7 +343,7 @@ export function stepPhotos({ photos, onSkip, onChange } = {}) {
     c.badge.setAttribute('role', item.status === 'error' ? 'button' : 'status');
     c.progress.style.width = item.status === 'uploading' ? `${Math.round(item.progress * 100)}%` : '0';
     c.progress.hidden = item.status !== 'uploading';
-    c.remove.setAttribute('aria-label', t('s4.remove'));
+    c.removeBtn.setAttribute('aria-label', t('s4.remove'));
     c.caption.placeholder = t('s4.caption');
     c.caption.setAttribute('aria-label', t('s4.caption'));
   }
@@ -432,19 +439,22 @@ export function stepLetter({ onChange } = {}) {
   }));
   L.on(() => {
     fLetter.setLabel(t('s5.label'));
+    fLetter.refreshError();
     ta.placeholder = t('s5.ph');
     sparkTitle.textContent = t('s5.spark');
     starters.forEach((b) => { b.textEl.textContent = t(`s5.starter${b.dataset.n}`); });
     paint();
   });
 
-  const ok = () => ta.value.trim().length >= LIMITS.letterMin;
+  // Count like the server: characters as people see them (a Hindi conjunct or an emoji is one),
+  // after it squeezes blank lines. A UTF-16 length lets e.g. "जन्मदिन मुबारक" (9) through.
+  const ok = () => charLength(ta.value.replace(/\n{3,}/g, '\n\n').trim()) >= LIMITS.letterMin;
   return {
     el,
     isValid: ok,
     validate() {
       if (ok()) return true;
-      fLetter.setError(t('s5.errShort'));
+      fLetter.setError(() => t('s5.errShort'));
       ta.focus();
       return false;
     },
@@ -529,24 +539,28 @@ export function stepLock({ onChange } = {}) {
     langEn.setAttribute('aria-pressed', String(gl === 'en'));
     langHi.setAttribute('aria-pressed', String(gl === 'hi'));
     langHelp.textContent = t('s6.langHelp');
+    if (msgFn) msg.textContent = msgFn();
+    fHint.refreshError();
     cells();
   }
-  function setMsg(text) {
-    msg.textContent = text || '';
-    cellsHost.classList.toggle('is-error', !!text);
+  let msgFn = null; // the PIN error, re-rendered on language change
+  function setMsg(fn) {
+    msgFn = fn || null;
+    msg.textContent = msgFn ? msgFn() : '';
+    cellsHost.classList.toggle('is-error', !!msgFn);
   }
   function save() {
     updateDraft({ pin: input.value, pinLength: len, hint: clipChars(hint.value.replace(/\s+/g, ' '), LIMITS.hint) });
     if (onChange) onChange();
   }
 
-  seg4.addEventListener('click', () => { len = 4; input.value = input.value.slice(0, 4); setMsg(''); save(); paint(); audio.sfx('tap'); });
-  seg6.addEventListener('click', () => { len = 6; setMsg(''); save(); paint(); audio.sfx('tap'); input.focus(); });
+  seg4.addEventListener('click', () => { len = 4; input.value = input.value.slice(0, 4); setMsg(null); save(); paint(); audio.sfx('tap'); });
+  seg6.addEventListener('click', () => { len = 6; setMsg(null); save(); paint(); audio.sfx('tap'); input.focus(); });
   eye.addEventListener('click', () => { visible = !visible; paint(); });
   input.addEventListener('input', () => {
-    const v = input.value.replace(/\D/g, '').slice(0, len);
+    const v = toAsciiDigits(input.value).replace(/\D/g, '').slice(0, len);
     if (v !== input.value) input.value = v;
-    setMsg('');
+    setMsg(null);
     save();
     cells();
     if (v.length === len) hint.focus();
@@ -564,14 +578,14 @@ export function stepLock({ onChange } = {}) {
 
   L.on(paint);
   const pinOk = () => new RegExp(`^\\d{${len}}$`).test(input.value);
-  const hintOk = () => !(hint.value && pinOk() && hint.value.replace(/\D/g, '').includes(input.value));
+  const hintOk = () => !(hint.value && pinOk() && toAsciiDigits(hint.value).replace(/\D/g, '').includes(input.value));
 
   return {
     el,
     isValid: () => pinOk() && hintOk(),
     validate() {
       if (!pinOk()) {
-        setMsg(t('s6.errDigits', { n: len }));
+        setMsg(() => t('s6.errDigits', { n: len }));
         cellsHost.classList.remove('shake');
         void cellsHost.offsetWidth;
         cellsHost.classList.add('shake');
@@ -579,7 +593,7 @@ export function stepLock({ onChange } = {}) {
         return false;
       }
       if (!hintOk()) {
-        fHint.setError(t('s6.errHint'));
+        fHint.setError(() => t('s6.errHint'));
         hint.focus();
         return false;
       }

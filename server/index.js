@@ -10,7 +10,11 @@ import { provider } from './payments.js';
 
 const server = http.createServer((req, res) => {
   securityHeaders(res);
-  handle(req, res);
+  // An unhandled rejection would take the whole server down, so never leave one behind.
+  handle(req, res).catch((err) => {
+    console.error('[error]', req.method, err);
+    if (!res.headersSent) { res.writeHead(500); res.end(); } else res.destroy();
+  });
 });
 server.requestTimeout = 120_000;
 server.headersTimeout = 30_000;

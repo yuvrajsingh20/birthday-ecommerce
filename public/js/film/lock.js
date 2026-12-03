@@ -8,7 +8,7 @@
  *   onBackToEdit, onChangePin,
  * }) -> { el, done: Promise<void>, destroy() }
  */
-import { h, fromHTML, animate, sleep, vibrate } from '../core/dom.js';
+import { h, fromHTML, animate, sleep, vibrate, toAsciiDigits } from '../core/dom.js';
 import * as i18n from '../core/i18n.js';
 import * as audio from '../core/audio.js';
 import { icon } from '../core/ui.js';
@@ -69,11 +69,13 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
       openBtn,
       preview ? h('div', { class: 'lock__links' }, backLink, changeLink) : null));
 
-  i18n.mountLangSwitch(langHost);
+  const langSwitch = i18n.mountLangSwitch(langHost);
 
   let defaultMsg = '';
+  let msgFn = null; // the message under the cells (null = the default "ask {from}" line)
   let state = 'idle'; // idle | checking | ok | locked
   let lockTimer = 0;
+  let destroyed = false;
 
   function render() {
     const from = names.fromFirst;
@@ -81,7 +83,7 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
     title.textContent = names.toFirst ? i18n.t('lock.for', { name: names.toFirst }) : i18n.t('lock.forYou');
     sub.textContent = from ? i18n.t('lock.sub', { from, n }) : i18n.t('lock.subAnon', { n });
     defaultMsg = from ? i18n.t('lock.ask', { from }) : i18n.t('lock.askAnon');
-    if (!msg.classList.contains('is-error') && !msg.classList.contains('is-ok')) msg.textContent = defaultMsg;
+    msg.textContent = msgFn ? msgFn() : defaultMsg;
     if (hintBox) {
       hintText.replaceChildren(h('b', { text: from ? i18n.t('lock.hint', { from }) : i18n.t('lock.hint', { from: '' }) }), ' ', document.createTextNode(hint));
     }
@@ -103,8 +105,10 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
     });
   }
 
-  function setMsg(text, kind = '') {
-    msg.textContent = text;
+  /** fn() returns the text, so a language switch can re-render it; null shows the default line. */
+  function setMsg(fn, kind = '') {
+    msgFn = fn;
+    msg.textContent = fn ? fn() : defaultMsg;
     msg.className = `lock__msg${kind ? ` is-${kind}` : ''}`;
     cellRow.classList.toggle('is-error', kind === 'error');
     cellRow.classList.toggle('is-ok', kind === 'ok');
@@ -114,11 +118,11 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
   const done = new Promise((r) => { resolveDone = r; });
 
   async function submit() {
-    if (state !== 'idle') return;
+    if (state !== 'idle' || destroyed) return;
     audio.unlock();
     const pin = input.value;
     if (pin.length !== n) {
-      setMsg(i18n.t('lock.typeAll', { n }), 'error');
+      setMsg(() => i18n.t('lock.typeAll', { n }), 'error');
       shake();
       input.focus();
       return;
@@ -131,14 +135,17 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
     } catch {
       res = { ok: false, error: 'network' };
     }
+    // Closed meanwhile ("Back to edit", Escape, or the gift turned out to be expired).
+    if (destroyed) return;
     openBtn.classList.remove('is-loading');
     if (res && res.ok) {
       state = 'ok';
-      setMsg(i18n.t('lock.opening'), 'ok');
+      setMsg(() => i18n.t('lock.opening'), 'ok');
       audio.sfx('success');
       vibrate(12);
       await sleep(450);
       await animate(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 380 });
+      if (destroyed) return;
       destroy();
       resolveDone();
       return;
@@ -149,13 +156,13 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
       return;
     }
     if (res && res.error === 'network') {
-      setMsg(i18n.t('lock.network'), 'error');
+      setMsg(() => i18n.t('lock.network'), 'error');
       return;
     }
     input.value = '';
     paint();
     const left = res && Number.isFinite(res.attemptsLeft) ? res.attemptsLeft : null;
-    setMsg(left != null && left <= 3 ? i18n.t('lock.wrongLeft', { n: left }) : i18n.t('lock.wrong'), 'error');
+    setMsg(() => (left != null && left <= 3 ? i18n.t('lock.wrongLeft', { n: left }) : i18n.t('lock.wrong')), 'error');
     shake();
     vibrate([30, 40, 30]);
     input.focus();
@@ -172,10 +179,10 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
         state = 'idle';
         input.disabled = false;
         openBtn.disabled = false;
-        setMsg(defaultMsg);
+        setMsg(null);
         return;
       }
-      setMsg(i18n.t('lock.locked', { min: Math.ceil(left / 60000) }), 'error');
+      setMsg(() => i18n.t('lock.locked', { min: Math.max(1, Math.ceil((until - Date.now()) / 60000)) }), 'error');
       lockTimer = setTimeout(tick, 15000);
     };
     tick();
@@ -188,9 +195,9 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
   }
 
   input.addEventListener('input', () => {
-    const digits = input.value.replace(/\D/g, '').slice(0, n);
+    const digits = toAsciiDigits(input.value).replace(/\D/g, '').slice(0, n);
     if (digits !== input.value) input.value = digits;
-    if (msg.classList.contains('is-error') && state === 'idle') setMsg(defaultMsg);
+    if (msg.classList.contains('is-error') && state === 'idle') setMsg(null);
     paint();
     if (digits.length === n) setTimeout(() => { if (input.value.length === n) submit(); }, 160);
   });
@@ -203,8 +210,11 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
   el.addEventListener('keydown', (e) => { if (e.key === 'Escape' && preview && onBackToEdit) { destroy(); onBackToEdit(); } });
 
   function destroy() {
+    if (destroyed) return;
+    destroyed = true;
     clearTimeout(lockTimer);
     offLang();
+    langSwitch.dispose();
     el.remove();
   }
 
@@ -236,7 +246,7 @@ export function showGate({ names, mount = document.body }) {
     floats,
     langHost,
     h('div', { class: 'gate__card' }, dear, text, from, cta, sound));
-  i18n.mountLangSwitch(langHost);
+  const langSwitch = i18n.mountLangSwitch(langHost);
   const render = () => {
     dear.textContent = i18n.t('gate.dear', { name: names.toFirst || names.to });
     text.textContent = i18n.t('gate.text');
@@ -255,6 +265,7 @@ export function showGate({ names, mount = document.body }) {
       vibrate(10);
       await animate(el, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.04)' }], { duration: 520 });
       off();
+      langSwitch.dispose();
       el.remove();
       resolve();
     }, { once: true });
