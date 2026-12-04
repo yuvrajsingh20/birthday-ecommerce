@@ -219,6 +219,14 @@ export function serveFile(req, res, root, relPath, { cache, headers: extra = {} 
     stream(fs.createReadStream(full, { start, end }), res);
     return true;
   }
+  // Tiny binaries (favicon.ico, small PNGs): buffer so the Web adapter settles
+  // with a real body. Streaming is for larger media / range requests.
+  if (stat.size <= 64 * 1024) {
+    const buf = fs.readFileSync(full);
+    res.writeHead(200, { ...headers, 'Content-Length': buf.length });
+    res.end(req.method === 'HEAD' ? undefined : buf);
+    return true;
+  }
   res.writeHead(200, { ...headers, 'Content-Length': stat.size });
   if (req.method === 'HEAD') { res.end(); return true; }
   stream(fs.createReadStream(full), res);

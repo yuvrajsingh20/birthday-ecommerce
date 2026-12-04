@@ -15,10 +15,11 @@ export async function handleWeb(request) {
   try {
     await handle(req, res);
     // Handlers that never call end() (shouldn't happen) — still settle.
-    if (!res.writableEnded && !res.destroyed) {
-      // giftPage and most handlers end the response; static 404 paths end too.
-      // If somehow still open after handle returns, end empty.
-      if (!res.headersSent) res.writeHead(res.statusCode || 200);
+    // If headers were already sent (e.g. serveFile started a pipeline), do NOT
+    // call end() early: that truncates the body to empty and is what made small
+    // binary assets look like 200 OK with 0 bytes through this adapter.
+    if (!res.writableEnded && !res.destroyed && !res.headersSent) {
+      res.writeHead(res.statusCode || 200);
       res.end();
     }
   } catch (err) {

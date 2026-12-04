@@ -67,6 +67,11 @@ const nextConfig = {
     }));
     return [
       ...versioned,
+      // Browsers hit /favicon.ico on every page; keep it on the CDN, not a serverless function.
+      {
+        source: '/favicon.ico',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=86400' }],
+      },
       { source: '/dev/:path*', headers: noindex },
       { source: '/invoice.html', headers: noindex },
     ];

@@ -12,10 +12,11 @@ async function call(path, { method = 'GET', headers } = {}) {
 }
 
 describe('web-adapter null-body statuses', () => {
-  it('returns 204 for /favicon.ico without hanging', async () => {
-    const { status, body } = await call('/favicon.ico');
-    assert.equal(status, 204);
-    assert.equal(body.length, 0);
+  it('serves /favicon.ico as a static icon without hanging', async () => {
+    const { status, body, headers } = await call('/favicon.ico');
+    assert.equal(status, 200);
+    assert.ok(body.length > 0);
+    assert.match(String(headers.get('content-type') || ''), /image\/(x-icon|vnd\.microsoft\.icon|png)/i);
   });
 
   it('returns 304 with empty body when If-None-Match matches', async () => {

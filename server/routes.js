@@ -513,7 +513,6 @@ async function serveUpload(req, res, { file }) {
 /* ------------------------------------------------------------------ router */
 const ROUTES = [
   ['GET', /^\/api\/health$/, (req, res) => sendJson(res, 200, { ok: true })],
-  ['GET', /^\/favicon\.ico$/, (req, res) => { res.writeHead(204, { 'Cache-Control': 'public, max-age=86400' }); res.end(); }],
   ['GET', /^\/api\/config$/, getConfig],
   ['POST', /^\/api\/uploads$/, postUpload],
   ['POST', /^\/api\/gifts$/, postGift],
