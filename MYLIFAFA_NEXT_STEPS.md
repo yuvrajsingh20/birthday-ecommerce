@@ -16,7 +16,7 @@ robots.txt:  Sitemap: https://birthday-ecommerce.vercel.app/sitemap.xml
 sitemap.xml: all 20 <loc> URLs on https://birthday-ecommerce.vercel.app/
 ```
 
-The code builds all of these from the `SITE_URL` environment variable. Your local `.env` has `SITE_URL=https://birthday-ecommerce.vercel.app`, and production shows the same value. No code change can override it; it has to be changed in Vercel.
+The code builds all of these from the `SITE_URL` environment variable. Your local `.env` has `SITE_URL=https://birthday-ecommerce.vercel.app`, and production shows the same value. Since the domain-migration fix (see `MYLIFAFA_DOMAIN_MIGRATION_AUDIT.md`), the production deployment ignores a `*.vercel.app` `SITE_URL` and uses `https://mylifafa.co`, so the next deploy corrects canonicals even before the variable changes. Set it in Vercel anyway to make it explicit.
 
 **Step 1: choose one host.** Today `https://mylifafa.co/` answers `308 -> https://www.mylifafa.co/`, so Vercel treats **www** as primary. `SITE_URL` must be the host that answers **200**, never one that redirects.
 

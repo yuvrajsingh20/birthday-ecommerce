@@ -15,6 +15,10 @@ import * as orders from './orders.js';
 import * as ledger from './ledger.js';
 import { publicBusinessConfig, policy } from './business.js';
 import { sampleInvoice, invoiceView } from './invoices.js';
+// Business/policy {{tokens}} for content pages. Imported here, not only in server/index.js: on
+// Vercel the entry is app/route-handler.js -> web-adapter.js -> this file, and without it every
+// policy page and /pricing went out with raw {{polPrice}}, {{bizLegalName}}... tokens.
+import './policy-tokens.js';
 
 const PUBLIC = path.join(ROOT, 'public');
 const limiter = new RateLimiter();
