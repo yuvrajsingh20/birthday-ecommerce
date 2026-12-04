@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "next dev -p 3000",
     "dev:node": "node --watch-path=server server/index.js",
-    "build": "prisma generate && next build --webpack",
+    "build": "prisma generate && next build --webpack && node -e \"import('node:fs').then(fs=>fs.writeFileSync('.next/lock',''))\"",
     "start": "next start -p ${PORT:-3000}",
     "start:node": "node server/index.js",
     "postinstall": "prisma generate",
