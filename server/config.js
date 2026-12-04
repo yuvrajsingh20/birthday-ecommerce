@@ -6,13 +6,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/**
+ * Project root. Under Next.js (NEXT_RUNTIME is set) this module is bundled, and import.meta.url then
+ * names the build machine's path, not the deployed one; Next runs with the project root as cwd.
+ */
+// turbopackIgnore: paths built from ROOT are runtime data (DATA_DIR, drop-in media); without it the
+// bundler traces the whole project into every server function. next.config.mjs lists what ships.
+export const ROOT = process.env.NEXT_RUNTIME
+  ? path.join(/* turbopackIgnore: true */ process.cwd())
+  : path.resolve(/* turbopackIgnore: true */ path.dirname(fileURLToPath(import.meta.url)), '..');
 
-loadDotEnv(path.join(ROOT, '.env'));
+loadDotEnv(path.join(/* turbopackIgnore: true */ ROOT, '.env'));
 
 function loadDotEnv(file) {
   let text;
-  try { text = fs.readFileSync(file, 'utf8'); } catch { return; }
+  try { text = fs.readFileSync(/* turbopackIgnore: true */ file, 'utf8'); } catch { return; }
   for (const line of text.split(/\r?\n/)) {
     const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line);
     if (!m || line.trim().startsWith('#')) continue;
@@ -26,7 +34,7 @@ const env = process.env;
 
 /** '/<rel>' if public/<rel> exists, else '' — lets media be added by dropping a file in place. */
 function dropIn(rel) {
-  try { return fs.statSync(path.join(ROOT, 'public', rel)).isFile() ? `/${rel}` : ''; } catch { return ''; }
+  try { return fs.statSync(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ ROOT, 'public', rel)).isFile() ? `/${rel}` : ''; } catch { return ''; }
 }
 const int = (v, d) => (v === undefined || v === '' || Number.isNaN(Number(v)) ? d : Math.round(Number(v)));
 const bool = (v, d) => (v === undefined || v === '' ? d : /^(1|true|yes|on)$/i.test(v));
@@ -34,6 +42,9 @@ const bool = (v, d) => (v === undefined || v === '' ? d : /^(1|true|yes|on)$/i.t
 const proxyHops = (v) => (/^(true|yes|on)$/i.test(String(v || '')) ? 1 : Math.max(0, int(v, 0)));
 
 const isProd = env.NODE_ENV === 'production';
+/** Serverless hosts (Vercel) have a read-only, per-instance disk: gifts and photos must live elsewhere. */
+const serverless = Boolean(env.VERCEL || env.AWS_LAMBDA_FUNCTION_NAME);
+const databaseUrl = env.DATABASE_URL || '';
 const razorpayKeyId = env.RAZORPAY_KEY_ID || '';
 const razorpayKeySecret = env.RAZORPAY_KEY_SECRET || '';
 const hasRazorpay = Boolean(razorpayKeyId && razorpayKeySecret);
@@ -44,13 +55,20 @@ export const config = Object.freeze({
   host: env.HOST || '0.0.0.0',
   /** Public origin used in share links, e.g. https://gifts.example.com (no trailing slash). */
   baseUrl: (env.BASE_URL || '').replace(/\/+$/, ''),
-  dataDir: path.resolve(ROOT, env.DATA_DIR || 'data'),
+  dataDir: path.resolve(/* turbopackIgnore: true */ ROOT, env.DATA_DIR || 'data'),
   /**
    * Number of trusted proxies (0 = none). The client address is read that many entries from the
    * right of X-Forwarded-For, so a forged value sent by the client is never used. Use 2 when a
    * CDN sits in front of the host's proxy.
    */
-  trustProxy: proxyHops(env.TRUST_PROXY),
+  // Vercel overwrites X-Forwarded-For with the client's address, so one hop is right there by default.
+  trustProxy: env.TRUST_PROXY === undefined || env.TRUST_PROXY === '' ? (env.VERCEL ? 1 : 0) : proxyHops(env.TRUST_PROXY),
+  serverless,
+
+  /** Postgres (Prisma) for gifts + orders. The .env.example placeholder password counts as unset. */
+  database: Object.freeze({
+    enabled: /^postgres(ql)?:\/\//.test(databaseUrl) && !databaseUrl.includes('[YOUR-PASSWORD]'),
+  }),
 
   brandName: env.BRAND_NAME || 'Birthday Surprise',
   priceInr: int(env.PRICE_INR, 199),

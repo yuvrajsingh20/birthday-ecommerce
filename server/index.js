@@ -1,18 +1,17 @@
 /**
- * Entry point:  node server/index.js   (or npm start)
+ * Plain Node entry point:  node server/index.js   (npm run start:node)
+ * Same routes as the Next.js app (npm run dev / start), for hosts with a persistent process and disk.
  */
 import http from 'node:http';
 import { config } from './config.js';
-import { securityHeaders } from './http.js';
-import { handle } from './routes.js';
+import { handleNode } from './node.js';
 import { cleanup } from './store.js';
 import { provider } from './payments.js';
 import { supabaseEnabled, ensureBucket } from './supabase.js';
 
 const server = http.createServer((req, res) => {
-  securityHeaders(res);
   // An unhandled rejection would take the whole server down, so never leave one behind.
-  handle(req, res).catch((err) => {
+  handleNode(req, res).catch((err) => {
     console.error('[error]', req.method, err);
     if (!res.headersSent) { res.writeHead(500); res.end(); } else res.destroy();
   });

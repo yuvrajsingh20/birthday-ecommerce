@@ -1,29 +1,29 @@
 /**
- * API + page routes.
+ * API + page routes, shared by both hosts: dispatch() takes a request and returns a response
+ * (see server/http.js for both shapes). server/web.js adapts it to Next.js route handlers,
+ * server/node.js to the plain Node server.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { config, ROOT } from './config.js';
-import { HttpError, sendJson, readBody, readJson, serveFile, clientIp } from './http.js';
+import { HttpError, json, empty, errorResponse, readBody, readJson } from './http.js';
 import { RateLimiter, randomId, secretToken, sha256, hashPin, verifyPin, safeEqual } from './security.js';
 import * as store from './store.js';
 import * as payments from './payments.js';
 import { validateGiftPayload, ValidationError } from './validate.js';
 import { publicCatalog, addOnsTotal, addOnLines, exteriorFlags } from './addons.js';
 
-const PUBLIC = path.join(ROOT, 'public');
 const limiter = new RateLimiter();
 const DAY = 24 * 3600 * 1000;
 
 /* ------------------------------------------------------------------ helpers */
 function baseUrl(req) {
   if (config.baseUrl) return config.baseUrl;
-  const proto = config.trustProxy && req.headers['x-forwarded-proto'] ? String(req.headers['x-forwarded-proto']).split(',')[0] : (req.socket.encrypted ? 'https' : 'http');
-  return `${proto}://${req.headers.host || `localhost:${config.port}`}`;
+  return `${req.proto}://${req.headers.host || `localhost:${config.port}`}`;
 }
 
 function limit(req, bucket, max, windowMs) {
-  const r = limiter.hit(`${bucket}:${clientIp(req)}`, max, windowMs);
+  const r = limiter.hit(`${bucket}:${req.ip}`, max, windowMs);
   if (!r.ok) throw new HttpError(429, 'rate_limited', { retryAfter: r.retryAfter });
 }
 
@@ -56,8 +56,8 @@ function ownerOk(gift, key) {
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* ------------------------------------------------------------------ API handlers */
-async function getConfig(req, res) {
-  sendJson(res, 200, {
+async function getConfig() {
+  return json(200, {
     brand: config.brandName,
     price: { amount: config.priceInr, mrp: config.mrpInr > config.priceInr ? config.mrpInr : 0, currency: 'INR' },
     payments: { provider: payments.provider(), keyId: payments.provider() === 'razorpay' ? config.razorpay.keyId : null },
@@ -77,7 +77,7 @@ function sniffImage(buf) {
   return null;
 }
 
-async function postUpload(req, res) {
+async function postUpload(req) {
   limit(req, 'upload', 60, 3600 * 1000);
   const declared = String(req.headers['content-type'] || '').split(';')[0].trim();
   if (!store.EXT[declared]) throw new HttpError(415, 'unsupported_type');
@@ -87,10 +87,10 @@ async function postUpload(req, res) {
   const id = randomId(20);
   const ext = store.EXT[actual];
   await store.saveUpload(id, ext, buf);
-  sendJson(res, 201, { id, url: `/u/${id}.${ext}` });
+  return json(201, { id, url: `/u/${id}.${ext}` });
 }
 
-async function postGift(req, res) {
+async function postGift(req) {
   limit(req, 'gift', 20, 3600 * 1000);
   if (payments.provider() === 'none') throw new HttpError(503, 'payments_unavailable');
   const body = await readJson(req);
@@ -147,7 +147,7 @@ async function postGift(req, res) {
   await store.saveGift(gift);
   await store.saveOrderIndex(order.orderId, id);
 
-  sendJson(res, 201, {
+  return json(201, {
     giftId: id,
     ownerKey,
     payment: {
@@ -162,7 +162,7 @@ async function postGift(req, res) {
   });
 }
 
-async function postConfirm(req, res, { id }) {
+async function postConfirm(req, { id }) {
   limit(req, 'confirm', 30, 600 * 1000);
   const gift = await store.getGift(id);
   if (!gift) throw new HttpError(404, 'not_found');
@@ -184,21 +184,21 @@ async function postConfirm(req, res, { id }) {
       await activate(gift, { paymentId: String(body.razorpay_payment_id), via: 'checkout' });
     }
   }
-  sendJson(res, 200, { status: 'active', url: shareUrl(req, gift), expiresAt: gift.expiresAt });
+  return json(200, { status: 'active', url: shareUrl(req, gift), expiresAt: gift.expiresAt });
 }
 
-async function getOwner(req, res, { id }, url) {
+async function getOwner(req, { id }) {
   limit(req, 'owner', 120, 600 * 1000);
   const gift = await store.getGift(id);
   if (!gift) throw new HttpError(404, 'not_found');
   // The header keeps the key out of proxy access logs; ?key= still works for older clients.
-  if (!ownerOk(gift, req.headers['x-owner-key'] || url.searchParams.get('key'))) throw new HttpError(403, 'forbidden');
+  if (!ownerOk(gift, req.headers['x-owner-key'] || req.url.searchParams.get('key'))) throw new HttpError(403, 'forbidden');
   if (gift.status === 'pending' && gift.payment.provider === 'razorpay') {
     const paid = await payments.fetchOrderPaid(gift.payment.orderId);
     if (paid) await activate(gift, { paymentId: paid.paymentId, via: 'reconcile' });
   }
   const status = giftStatus(gift);
-  sendJson(res, 200, {
+  return json(200, {
     status,
     url: status === 'active' ? shareUrl(req, gift) : null,
     expiresAt: gift.expiresAt || null,
@@ -206,16 +206,15 @@ async function getOwner(req, res, { id }, url) {
   });
 }
 
-async function getGiftMeta(req, res, { id }) {
+async function getGiftMeta(req, { id }) {
   limit(req, 'meta', 240, 600 * 1000);
   const gift = await store.getGift(id);
   const status = giftStatus(gift);
   if (status === 'missing') throw new HttpError(404, 'not_found');
   if (status !== 'active') {
-    sendJson(res, 200, { id, status, lang: gift.lang });
-    return;
+    return json(200, { id, status, lang: gift.lang });
   }
-  sendJson(res, 200, {
+  return json(200, {
     id,
     status,
     recipient: gift.content.recipient,
@@ -235,8 +234,8 @@ const PIN_PER_GIFT = 30;        // wrong tries per gift per hour, across everyon
 const PIN_PER_GIFT_DAY = 40;    // wrong tries per gift per day: a full 4-digit sweep would outlast the link
 const UNLOCKS_PER_IP = 60;      // any tries, right or wrong, per device per 10 minutes (scrypt is costly)
 
-async function postUnlock(req, res, { id }) {
-  const any = limiter.hit(`unlock:${clientIp(req)}`, UNLOCKS_PER_IP, 600 * 1000);
+async function postUnlock(req, { id }) {
+  const any = limiter.hit(`unlock:${req.ip}`, UNLOCKS_PER_IP, 600 * 1000);
   if (!any.ok) throw new HttpError(429, 'locked', { retryAfter: any.retryAfter });
   const gift = await store.getGift(id);
   const status = giftStatus(gift);
@@ -249,7 +248,7 @@ async function postUnlock(req, res, { id }) {
 
   // Count the try before checking it (and give it back if the PIN is right). Checking first and
   // counting afterwards let hundreds of parallel requests through while their hashes were computed.
-  const ipKey = `pin:${id}:${clientIp(req)}`;
+  const ipKey = `pin:${id}:${req.ip}`;
   const giftKey = `pin:${id}`;
   const a = limiter.hit(ipKey, PIN_PER_IP, 600 * 1000);
   if (!a.ok) throw new HttpError(429, 'locked', { retryAfter: a.retryAfter });
@@ -277,7 +276,7 @@ async function postUnlock(req, res, { id }) {
   limiter.refund(giftKey);
   limiter.refund(dayKey);
   const c = gift.content;
-  sendJson(res, 200, {
+  return json(200, {
     gift: {
       id,
       recipient: c.recipient,
@@ -294,7 +293,7 @@ async function postUnlock(req, res, { id }) {
   });
 }
 
-async function postWebhook(req, res) {
+async function postWebhook(req) {
   const raw = await readBody(req, 256 * 1024);
   if (!payments.verifyWebhookSignature(raw, req.headers['x-razorpay-signature'])) throw new HttpError(400, 'bad_signature');
   let evt;
@@ -307,84 +306,71 @@ async function postWebhook(req, res) {
     const gift = giftId ? await store.getGift(giftId) : null;
     if (gift && gift.payment.orderId === orderId) await activate(gift, { paymentId: pay ? pay.id : '', via: 'webhook' });
   }
-  sendJson(res, 200, { ok: true });
+  return json(200, { ok: true });
+}
+
+/** Daily cleanup for hosts without a long-running process (Vercel Cron sends the CRON_SECRET). */
+async function getCleanup(req) {
+  const secret = process.env.CRON_SECRET || '';
+  if (!secret || !safeEqual(String(req.headers.authorization || ''), `Bearer ${secret}`)) throw new HttpError(404, 'not_found');
+  const removed = await store.cleanup();
+  if (removed) console.log(`[cleanup] removed ${removed} stale item(s)`);
+  return json(200, { ok: true, removed });
 }
 
 /* ------------------------------------------------------------------ pages + media */
+const PUBLIC = path.join(ROOT, 'public');
 let giftTemplate = null;
-function giftPage(req, res, { id }) {
+async function giftPage(req, { id }) {
   if (!giftTemplate || !config.isProd) giftTemplate = fs.readFileSync(path.join(PUBLIC, 'gift.html'), 'utf8');
   // Link previews (WhatsApp etc.) show who the box is for. Names are escaped.
-  store.getGift(id).then((gift) => {
-    const name = gift && gift.content && giftStatus(gift) === 'active' ? gift.content.recipient : '';
-    const hi = gift && gift.lang === 'hi';
-    const title = hi
-      ? (name ? `${name} के लिए जन्मदिन का पिटारा` : 'जन्मदिन का पिटारा')
-      : (name ? `A birthday box for ${name}` : 'A birthday box');
-    const desc = hi
-      ? 'किसी ने आपके लिए कुछ ख़ास बनाया है। आराम से, आवाज़ चालू करके खोलिए।'
-      : 'Someone made you something special. Open it when you have a quiet minute, with sound on.';
-    const og = [
-      `<meta property="og:title" content="${escapeHtml(title)}">`,
-      `<meta property="og:description" content="${escapeHtml(desc)}">`,
-      `<meta property="og:type" content="website">`,
-      `<meta property="og:image" content="${escapeHtml(baseUrl(req))}/img/og-gift.jpg">`,
-      '<meta name="robots" content="noindex, nofollow">',
-    ].join('\n  ');
-    // A function replacer: with a string, "$`" or "$&" in a name would splice template markup in.
-    const html = giftTemplate.replace('<!--OG-->', () => og);
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
-    res.end(html);
-  }).catch((err) => {
-    console.error(err);
-    res.writeHead(500);
-    res.end();
-  });
+  const gift = await store.getGift(id);
+  const name = gift && gift.content && giftStatus(gift) === 'active' ? gift.content.recipient : '';
+  const hi = gift && gift.lang === 'hi';
+  const title = hi
+    ? (name ? `${name} के लिए जन्मदिन का पिटारा` : 'जन्मदिन का पिटारा')
+    : (name ? `A birthday box for ${name}` : 'A birthday box');
+  const desc = hi
+    ? 'किसी ने आपके लिए कुछ ख़ास बनाया है। आराम से, आवाज़ चालू करके खोलिए।'
+    : 'Someone made you something special. Open it when you have a quiet minute, with sound on.';
+  const og = [
+    `<meta property="og:title" content="${escapeHtml(title)}">`,
+    `<meta property="og:description" content="${escapeHtml(desc)}">`,
+    `<meta property="og:type" content="website">`,
+    `<meta property="og:image" content="${escapeHtml(baseUrl(req))}/img/og-gift.jpg">`,
+    '<meta name="robots" content="noindex, nofollow">',
+  ].join('\n  ');
+  // A function replacer: with a string, "$`" or "$&" in a name would splice template markup in.
+  const html = giftTemplate.replace('<!--OG-->', () => og);
+  return { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }, body: html };
 }
 
-function sendBuffer(req, res, { buffer, contentType }, cache) {
+function sendBuffer(req, { buffer, contentType }, cache) {
   const etag = `W/"${buffer.length.toString(16)}-${Buffer.from(contentType).toString('hex').slice(0, 8)}"`;
-  if (req.headers['if-none-match'] === etag) {
-    res.writeHead(304, { ETag: etag, 'Cache-Control': cache });
-    res.end();
-    return;
-  }
-  res.writeHead(200, {
-    'Content-Type': contentType,
-    'Content-Length': buffer.length,
-    ETag: etag,
-    'Cache-Control': cache,
-  });
-  if (req.method === 'HEAD') { res.end(); return; }
-  res.end(buffer);
+  if (req.headers['if-none-match'] === etag) return empty(304, { ETag: etag, 'Cache-Control': cache });
+  return { status: 200, headers: { 'Content-Type': contentType, ETag: etag, 'Cache-Control': cache }, body: buffer };
 }
 
-async function serveMedia(req, res, { id, file }) {
+async function serveMedia(req, { id, file }) {
   const gift = await store.getGift(id);
   if (giftStatus(gift) !== 'active' || !/^[A-Za-z0-9]{12,32}\.(webp|jpg|png)$/.test(file)) throw new HttpError(404, 'not_found');
   const hit = await store.readMedia(id, file);
-  if (hit) {
-    sendBuffer(req, res, hit, 'private, max-age=86400');
-    return;
-  }
-  if (!serveFile(req, res, path.join(store.mediaDir, id), file, { cache: 'private, max-age=86400' })) throw new HttpError(404, 'not_found');
+  if (!hit) throw new HttpError(404, 'not_found');
+  return sendBuffer(req, hit, 'private, max-age=86400');
 }
 
-async function serveUpload(req, res, { file }) {
+async function serveUpload(req, { file }) {
   const m = /^([A-Za-z0-9]{12,32})\.(webp|jpg|png)$/.exec(file);
   if (!m) throw new HttpError(404, 'not_found');
   const hit = await store.readUpload(m[1], m[2]);
-  if (hit) {
-    sendBuffer(req, res, hit, 'private, max-age=3600');
-    return;
-  }
-  if (!serveFile(req, res, store.uploadsDir, file, { cache: 'private, max-age=3600' })) throw new HttpError(404, 'not_found');
+  if (!hit) throw new HttpError(404, 'not_found');
+  return sendBuffer(req, hit, 'private, max-age=3600');
 }
 
 /* ------------------------------------------------------------------ router */
 const ROUTES = [
-  ['GET', /^\/api\/health$/, (req, res) => sendJson(res, 200, { ok: true })],
-  ['GET', /^\/favicon\.ico$/, (req, res) => { res.writeHead(204, { 'Cache-Control': 'public, max-age=86400' }); res.end(); }],
+  ['GET', /^\/api\/health$/, () => json(200, { ok: true })],
+  ['GET', /^\/favicon\.ico$/, () => empty(204, { 'Cache-Control': 'public, max-age=86400' })],
   ['GET', /^\/api\/config$/, getConfig],
   ['POST', /^\/api\/uploads$/, postUpload],
   ['POST', /^\/api\/gifts$/, postGift],
@@ -393,51 +379,36 @@ const ROUTES = [
   ['GET', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})$/, getGiftMeta],
   ['POST', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/unlock$/, postUnlock],
   ['POST', /^\/api\/payments\/razorpay\/webhook$/, postWebhook],
+  ['GET', /^\/api\/cron\/cleanup$/, getCleanup],
   ['GET', /^\/g\/(?<id>[A-Za-z0-9]{8,32})\/?$/, giftPage],
   ['GET', /^\/m\/(?<id>[A-Za-z0-9]{8,32})\/(?<file>[^/]+)$/, serveMedia],
   ['GET', /^\/u\/(?<file>[^/]+)$/, serveUpload],
 ];
 
-export async function handle(req, res) {
-  let url;
-  try {
-    url = new URL(req.url, 'http://local');
-  } catch {
-    // e.g. "GET //[ HTTP/1.1": left unhandled, this rejection used to crash the process.
-    sendJson(res, 400, { error: 'bad_request' });
-    return;
-  }
+/**
+ * Route one request. Returns the response, or null when no route matches a non-API path (the host
+ * then serves a static file from public/, or pageFallback()). Never throws.
+ */
+export async function dispatch(req) {
   const method = req.method === 'HEAD' ? 'GET' : req.method;
+  const { pathname } = req.url;
   try {
     for (const [m, re, fn] of ROUTES) {
       if (m !== method) continue;
-      const match = re.exec(url.pathname);
-      if (match) {
-        await fn(req, res, match.groups || {}, url);
-        return;
-      }
+      const match = re.exec(pathname);
+      if (match) return await fn(req, match.groups || {});
     }
-    if (url.pathname.startsWith('/api/')) throw new HttpError(404, 'not_found');
-    if (method !== 'GET') throw new HttpError(405, 'method_not_allowed');
-    if (config.isProd && url.pathname.startsWith('/dev/')) throw new HttpError(404, 'not_found');
-    const rel = url.pathname === '/' || url.pathname === '/birthday' || url.pathname === '/birthday/' ? '/index.html' : url.pathname;
-    if (serveFile(req, res, PUBLIC, rel)) return;
-    // Missing assets get a plain 404; unknown page paths go home.
-    if (/\.[a-z0-9]{1,8}$/i.test(url.pathname)) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end('Not found');
-      return;
-    }
-    res.writeHead(302, { Location: '/' });
-    res.end();
+    if (pathname.startsWith('/api/') || pathname === '/api') throw new HttpError(404, 'not_found');
+    return null;
   } catch (err) {
-    if (res.headersSent) { res.destroy(); return; }
-    if (err instanceof HttpError) {
-      if (err.status === 429 && err.extra.retryAfter) res.setHeader('Retry-After', String(err.extra.retryAfter));
-      sendJson(res, err.status, { error: err.code, ...err.extra });
-      return;
-    }
-    console.error('[error]', req.method, url.pathname, err);
-    sendJson(res, 500, { error: 'server_error' });
+    return errorResponse(err, req);
   }
+}
+
+/** No route and no static file: missing assets get a plain 404, unknown page paths go home. */
+export function pageFallback(pathname) {
+  if (/\.[a-z0-9]{1,8}$/i.test(pathname)) {
+    return { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }, body: 'Not found' };
+  }
+  return empty(302, { Location: '/' });
 }

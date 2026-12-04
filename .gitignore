@@ -8,3 +8,5 @@ data/
 tests/output/
 /Bday-Wish.mp4
 *.md
+.next/
+.vercel/
