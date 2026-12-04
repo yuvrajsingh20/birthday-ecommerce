@@ -4,6 +4,8 @@
   --c-peach-50: #fff8f3;
   --c-peach-100: #fef1e8;
   --c-peach-200: #fde8dc;   /* builder left panel */
+  --c-panel-grad: linear-gradient(180deg, #fdece2 0%, #fce2d5 100%); /* same peach, a little depth */
+  --c-panel-line: #f0d3c2;  /* panel edge + step list rules */
   --c-peach-300: #f9d9c7;
   --c-peach-400: #f3c4ab;
   --c-line: #f1dccf;        /* hairlines + field borders */
@@ -12,9 +14,10 @@
   --c-brand-600: #c2401c;   /* giant step numbers, label text, accents */
   --c-brand-500: #cf4a22;
   --c-brand-700: #a93617;
-  --c-brand-grad: linear-gradient(135deg, #d14b22 0%, #b8391a 100%);
-  --c-brand-grad-hover: linear-gradient(135deg, #db5428 0%, #c23f1d 100%);
+  --c-brand-grad: linear-gradient(160deg, #d9552a 0%, #c2401c 55%, #b0361a 100%);
+  --c-brand-grad-hover: linear-gradient(160deg, #e2602f 0%, #ca4720 55%, #b93b1c 100%);
   --c-brand-soft: #fde7de;  /* tab labels, selected chips */
+  --c-brand-tint: #fff6f1;  /* selected card fill */
 
   --c-ink-900: #34201c;     /* headings */
   --c-ink-700: #4e3a35;     /* body */
@@ -85,7 +88,9 @@
   --sh-sm: 0 2px 8px rgba(74, 38, 26, 0.08);
   --sh-md: 0 8px 24px rgba(74, 38, 26, 0.10);
   --sh-lg: 0 18px 48px rgba(74, 38, 26, 0.16);
-  --sh-btn: 0 8px 18px rgba(194, 64, 28, 0.28);
+  --sh-btn: 0 1px 2px rgba(140, 40, 15, 0.22), 0 10px 22px -8px rgba(194, 64, 28, 0.55);
+  --sh-btn-hover: 0 2px 4px rgba(140, 40, 15, 0.2), 0 14px 28px -10px rgba(194, 64, 28, 0.62);
+  --hl-inset: inset 0 1px 0 rgba(255, 255, 255, 0.2); /* top edge highlight on filled buttons */
   --sh-focus: 0 0 0 3px rgba(207, 74, 34, 0.22);
 
   /* ---- motion ---- */

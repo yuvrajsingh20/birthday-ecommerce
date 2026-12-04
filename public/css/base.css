@@ -72,6 +72,7 @@ html[lang='hi'] .eyebrow { letter-spacing: 0.02em; }
   user-select: none;
   -webkit-user-select: none;
   text-decoration: none;
+  isolation: isolate; /* keeps the hover layer below the label */
 }
 .btn:active:not(:disabled) { transform: translateY(1px) scale(0.99); }
 .btn .btn-icon { width: 16px; height: 16px; flex: none; }
@@ -79,10 +80,25 @@ html[lang='hi'] .eyebrow { letter-spacing: 0.02em; }
 .btn-primary {
   color: #fff;
   background: var(--c-brand-grad);
-  box-shadow: var(--sh-btn);
+  box-shadow: var(--hl-inset), var(--sh-btn);
   min-width: 220px;
 }
-.btn-primary:hover:not(:disabled) { background: var(--c-brand-grad-hover); }
+/* Gradients can't be transitioned, so the hover shade fades in as a layer behind the label. */
+.btn-primary::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--c-brand-grad-hover);
+  opacity: 0;
+  transition: opacity var(--t-base) var(--ease-out);
+}
+@media (hover: hover) {
+  .btn-primary:hover:not(:disabled):not([aria-disabled='true']) { transform: translateY(-1px); box-shadow: var(--hl-inset), var(--sh-btn-hover); }
+  .btn-primary:hover:not(:disabled):not([aria-disabled='true'])::before { opacity: 1; }
+}
+.btn-primary:active:not(:disabled):not([aria-disabled='true']) { transform: translateY(1px) scale(0.99); box-shadow: var(--hl-inset), var(--sh-btn); }
 .btn-primary:disabled,
 .btn-primary[aria-disabled='true'] {
   background: var(--c-disabled-bg);
@@ -96,7 +112,7 @@ html[lang='hi'] .eyebrow { letter-spacing: 0.02em; }
   padding: 0 20px;
   font-weight: 600;
 }
-.btn-secondary:hover:not(:disabled) { border-color: var(--c-brand-500); }
+.btn-secondary:hover:not(:disabled) { border-color: var(--c-brand-500); background: var(--c-peach-50); }
 .btn-ghost { color: var(--c-ink-700); padding: 0 14px; font-weight: 600; }
 .btn-link {
   min-height: 0;
@@ -143,7 +159,10 @@ html[lang='hi'] .eyebrow { letter-spacing: 0.02em; }
   border-bottom: 0;
   border-radius: var(--r-8) var(--r-8) 0 0;
   margin-bottom: -1px;
+  transition: border-color var(--t-base), color var(--t-base);
 }
+/* the tab follows its input's focus colour */
+.field:not(.is-invalid):focus-within > .field-label { border-color: var(--c-brand-500); }
 .field-label small { font-size: 11px; color: var(--c-ink-500); font-weight: 600; }
 .field-input,
 .field-textarea,

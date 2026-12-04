@@ -88,8 +88,17 @@ export function createShell(root, { onBack, onCta }) {
 
   let last = null;
   function render(state) {
+    const stepChanged = last && last.step !== state.step;
     last = state;
     const { step, total, title: tt, sub: ss, listCount, ctaLabel: cl, ctaDisabled, showBack } = state;
+    if (stepChanged) {
+      // Replay the panel's entrance; render() also runs on every keystroke, so only on a new step.
+      for (const node of [big.parentElement, title, sub]) {
+        node.classList.remove('is-entering');
+        void node.offsetWidth;
+        node.classList.add('is-entering');
+      }
+    }
     es.classList.toggle('is-first', !showBack);
     brand.textContent = t('brand.product');
     big.textContent = String(step).padStart(2, '0');
