@@ -20,7 +20,9 @@ import { renderPage, renderBlogIndex, renderNotFound, asset, CREATE_PATH, fillTo
 import { siteOrigin, absUrl, robotsFor, isIndexable, sitemapEntries, sitemapFiles, sitemapXml, robotsTxt, llmsTxt, OG_IMAGE } from './seo.js';
 
 const PUBLIC = path.join(ROOT, 'public');
-const PAGE_CACHE = 'public, max-age=300, stale-while-revalidate=600';
+// Longer CDN TTL: marketing HTML is static content; shorter TTLs force
+// cache-miss function invocations across every edge region (expensive).
+const PAGE_CACHE = 'public, max-age=3600, stale-while-revalidate=86400';
 const memos = new Map(); // response cache entries for sendText (compressed copies + ETag)
 const memo = (key) => { if (!memos.has(key)) memos.set(key, {}); return memos.get(key); };
 
