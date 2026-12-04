@@ -33,10 +33,10 @@ Never pitch: video upload, custom songs, scheduled or midnight unlock, edits aft
 
 | Asset | URL | Ready? |
 |---|---|---|
-| Free demo (best for editors: they can see it without paying) | https://www.mylifafa.co/demo | Live: 200 (the apex https://mylifafa.co/demo 308-redirects to www). Served `noindex, follow`, and at verification time the live canonical on this and other pages pointed to `https://birthday-ecommerce.vercel.app/…`. OWNER ACTION REQUIRED: fix the canonical host before any outreach |
-| Long-distance pillar | https://mylifafa.co/blog/digital-birthday-gifts-long-distance | DRAFT being written today. Do not pitch until published. OWNER ACTION REQUIRED |
-| Last-minute / online ideas pillar | https://mylifafa.co/blog/online-birthday-surprise-ideas | DRAFT. Same rule |
-| Girlfriend pillar | https://mylifafa.co/blog/digital-birthday-surprise-for-girlfriend | DRAFT. Same rule |
+| Free demo (best for editors: they can see it without paying) | https://www.wishora.store/demo | Live: 200 (the apex https://mylifafa.co/demo 308-redirects to www). Served `noindex, follow`, and at verification time the live canonical on this and other pages pointed to `https://birthday-ecommerce.vercel.app/…`. OWNER ACTION REQUIRED: fix the canonical host before any outreach |
+| Long-distance pillar | https://www.wishora.store/blog/digital-birthday-gifts-long-distance | DRAFT being written today. Do not pitch until published. OWNER ACTION REQUIRED |
+| Last-minute / online ideas pillar | https://www.wishora.store/blog/online-birthday-surprise-ideas | DRAFT. Same rule |
+| Girlfriend pillar | https://www.wishora.store/blog/digital-birthday-surprise-for-girlfriend | DRAFT. Same rule |
 | Existing posts | /blog/long-distance-birthday-surprise-ideas, /blog/midnight-birthday-surprise-ideas, /blog/what-to-write-in-a-birthday-letter, /blog/how-to-write-reasons-why-i-love-you | In repo as published content (live indexing NOT VERIFIED) |
 | Recipient pages | /birthday-surprise-for-girlfriend, /birthday-surprise-for-boyfriend, /birthday-surprise-for-best-friend, /birthday-surprise-for-husband, /birthday-surprise-for-wife | In repo |
 

@@ -47,7 +47,7 @@ Every INCORRECT and UNSUPPORTED finding in a document was corrected, removed or 
 
 ## 4. Production and repository
 
-**The sprint's SEO work is not live.** Production still runs older code, and it tells search engines that the site is `birthday-ecommerce.vercel.app`. Until the owner fixes the domain settings and deploys, none of the local improvements can be indexed under mylifafa.co: titles, FAQ, canonical, sitemap and the token fix. The exact steps, in order, are in [MYLIFAFA_OWNER_ACTION_REQUIRED.md](MYLIFAFA_OWNER_ACTION_REQUIRED.md) (P0).
+**The sprint's SEO work is not live.** Production still runs older code, and it tells search engines that the site is `birthday-ecommerce.vercel.app`. Until the owner fixes the domain settings and deploys, none of the local improvements can be indexed under wishora.store: titles, FAQ, canonical, sitemap and the token fix. The exact steps, in order, are in [MYLIFAFA_OWNER_ACTION_REQUIRED.md](MYLIFAFA_OWNER_ACTION_REQUIRED.md) (P0).
 
 **Three Claude sessions edited this working tree at the same time:** this sprint, `58d8d4b3` ("birthday-ecommerce-ca": brand, tagline, redirects, the token fix) and `bf1822e2` ("birthday-ecommerce-47": domain migration, `.env`). Who wrote what was traced from their logs (check 13). Before committing:
 1. Wait until both other sessions say they are done.

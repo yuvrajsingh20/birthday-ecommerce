@@ -205,9 +205,9 @@ through `AWS_LAMBDA_FUNCTION_NAME` + `cwd` (config.js uses `process.cwd()` as RO
 
 ### Left to do
 
-- OWNER ACTION REQUIRED: choose the canonical host. Live today: `mylifafa.co` 308 → `www.mylifafa.co`, and the live canonical,
-  `og:url` and sitemap say `https://birthday-ecommerce.vercel.app/`. Either make the apex primary in Vercel Domains and set
-  `SITE_URL=https://mylifafa.co`, or set `SITE_URL=https://www.mylifafa.co`. Then redeploy.
+- OWNER ACTION REQUIRED: the canonical host is `https://www.wishora.store`. Live today: `mylifafa.co` 308 → `www.mylifafa.co`, and the live canonical,
+  `og:url` and sitemap say `https://birthday-ecommerce.vercel.app/`. Set
+  `SITE_URL=https://www.wishora.store`. Then redeploy.
 - OWNER ACTION REQUIRED: check `BRAND_NAME` on Vercel (live llms.txt says `# mylifafa`); use `MyLifafa` or leave it unset.
 - NOT VERIFIED ON VERCEL: the new `next.config.mjs` cache rule (below) only takes effect after a deploy; check with
   `curl -sI 'https://<host>/img/site/scene-cake-600.webp?v=<hash>'` that `cache-control` is `public, max-age=31536000, immutable`.

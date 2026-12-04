@@ -1,5 +1,7 @@
 # MyLifafa domain migration audit: birthday-ecommerce.vercel.app → mylifafa.co
 
+> **Superseded later on 2026-12-04:** the production domain changed again. The canonical origin is now `https://www.wishora.store` (`PRODUCTION_SITE_URL` in `server/config.js`). `mylifafa.co`, `www.mylifafa.co` and `birthday-ecommerce.vercel.app` are legacy hosts whose public pages 301 to it. Read each `mylifafa.co` target below as the earlier target, and the live observations as a record from before the switch. The current owner steps are in `MYLIFAFA_NEXT_STEPS.md`.
+
 Date: 2026-12-04. Scope: canonical, sitemap, robots.txt, Open Graph, structured data and redirects for the production domain `https://mylifafa.co`.
 
 **Status in one line:** the repository is fixed and tested locally. **Production has not been redeployed**, so the live site still shows the old host. Nothing was deployed, no Vercel setting or DNS record was changed, and no external form was submitted.

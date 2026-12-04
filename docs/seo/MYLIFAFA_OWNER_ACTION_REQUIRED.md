@@ -16,20 +16,20 @@ Live checks on 2026-12-04 between 15:27 and 15:34 UTC (evidence: `docs/seo/evide
 
 | # | Action |
 |---|---|
-| 1 | Choose one host. Either (a) make `mylifafa.co` the primary domain in Vercel → Domains, so www redirects to the apex, and set `SITE_URL=https://mylifafa.co`; or (b) keep www as primary and set `SITE_URL=https://www.mylifafa.co`. `SITE_URL` must be the host that answers 200. |
+| 1 | Keep www as the primary domain (`wishora.store` redirects to it) and set `SITE_URL=https://www.wishora.store`. `SITE_URL` must be the host that answers 200. |
 | 2 | Make `birthday-ecommerce.vercel.app` redirect (308) to the chosen host. |
 | 3 | In Vercel Production, set `BRAND_NAME=MyLifafa` or delete it so the code default applies. Check your local `.env` too. |
 | 4 | Review the working-tree changes, then commit and deploy them yourself. Another Claude session ("birthday-ecommerce-47") was fixing the code side of the domain migration in this same working tree during the sprint. Check that its work is finished, and read its `MYLIFAFA_DOMAIN_MIGRATION_AUDIT.md`, before you commit. |
 | 5 | After deploying, re-check with curl: the canonical tag on `/`; the host in sitemap `<loc>`; no `{{` in `/pricing` or `/llms.txt`; and `cache-control: public, max-age=31536000, immutable` on a `?v=` image. |
 | 6 | Git index: 29 files are staged (`A`/`M`), including unreviewed drafts and early skeleton versions of docs. No Claude session's log shows a `git add`, so who staged them is unknown (perhaps your editor's source control). The staged set differs from the tested working tree. After both other sessions report done, run `git restore --staged .`, review `git diff`, and stage deliberately. |
 | 6b | Your local `.env` was modified at 15:39:41 UTC by another Claude session (`bf1822e2`, "birthday-ecommerce-47"), which changed its `SITE_URL` line. Confirm you want that change. Vercel's variables are separate and unchanged. |
-| 6a | Deploy order: the other session's working-tree change (`resolveSiteUrl()` in `server/config.js`) makes production canonical URLs default to `https://mylifafa.co`. While Vercel still redirects the apex to www, those canonicals would point at a redirect. Switch the Vercel primary domain to the apex first, or in the same release. |
+| 6a | Deploy order: the other session's working-tree change (`resolveSiteUrl()` in `server/config.js`) makes production canonical URLs default to `https://mylifafa.co`. While Vercel still redirects the apex to www, those canonicals would point at a redirect. Keep www as the Vercel primary domain (`wishora.store` redirects to it), and change the production default in `server/config.js` to `https://www.wishora.store` before deploying. |
 
 ## P1: search consoles
 
 | # | Action |
 |---|---|
-| 7 | Verify a Google Search Console Domain property for `mylifafa.co` (DNS TXT), following [SEARCH_CONSOLE_SETUP.md](SEARCH_CONSOLE_SETUP.md). Submit the sitemap only after P0 is fixed. Use URL Inspection on `/`, `/pricing`, `/birthday-website`, `/digital-birthday-gifts` and `/birthday-surprise-for-girlfriend`, and on each pillar once it is published. |
+| 7 | Verify a Google Search Console Domain property for `wishora.store` (DNS TXT), following [SEARCH_CONSOLE_SETUP.md](SEARCH_CONSOLE_SETUP.md). Submit the sitemap only after P0 is fixed. Use URL Inspection on `/`, `/pricing`, `/birthday-website`, `/digital-birthday-gifts` and `/birthday-surprise-for-girlfriend`, and on each pillar once it is published. |
 | 8 | Set up Bing Webmaster Tools by importing from Search Console ([BING_WEBMASTER_SETUP.md](BING_WEBMASTER_SETUP.md)) and set `INDEXNOW_KEY`. |
 | 9 | After 2–4 weeks, export GSC Performance (queries, pages, countries) as the first real ranking baseline. Until then rankings, impressions, clicks and indexing are NOT VERIFIED. |
 

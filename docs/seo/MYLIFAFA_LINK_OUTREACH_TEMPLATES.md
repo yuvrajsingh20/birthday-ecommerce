@@ -19,7 +19,7 @@ Short product description (paste as is):
 
 ## Merge fields
 
-`{{first_name}}` editor's first name (only if shown on the site; otherwise "Hi {{publication}} team") · `{{publication}}` · `{{article_title}}` · `{{article_url}}` · `{{specific_detail}}` one real, specific thing you read in their article · `{{reader_problem}}` e.g. partner in another city, forgot until the last day · `{{our_page_url}}` the most useful MyLifafa page for their readers (a published guide, /demo, or a recipient page) · `{{demo_url}}` https://mylifafa.co/demo · `{{test_offer}}` the free test surprise (OWNER ACTION REQUIRED: decide how to provide it; nothing like a voucher exists in code today) · `{{short product description}}` the paragraph above · `{{guidelines_url}}` the site's public contributor page · `{{working_title}}` · `{{original_subject}}` · `{{sender_name}}`, `{{sender_role}}` (owner fills in; never automated).
+`{{first_name}}` editor's first name (only if shown on the site; otherwise "Hi {{publication}} team") · `{{publication}}` · `{{article_title}}` · `{{article_url}}` · `{{specific_detail}}` one real, specific thing you read in their article · `{{reader_problem}}` e.g. partner in another city, forgot until the last day · `{{our_page_url}}` the most useful MyLifafa page for their readers (a published guide, /demo, or a recipient page) · `{{demo_url}}` https://www.wishora.store/demo · `{{test_offer}}` the free test surprise (OWNER ACTION REQUIRED: decide how to provide it; nothing like a voucher exists in code today) · `{{short product description}}` the paragraph above · `{{guidelines_url}}` the site's public contributor page · `{{working_title}}` · `{{original_subject}}` · `{{sender_name}}`, `{{sender_role}}` (owner fills in; never automated).
 
 ## Template 1: product feature / editorial mention
 
@@ -45,7 +45,7 @@ Body:
 > Happy to answer questions or share screenshots. If it isn't a fit, no reply is needed.
 >
 > {{sender_name}}
-> mylifafa.co
+> wishora.store
 
 ## Template 2: gift-guide inclusion
 

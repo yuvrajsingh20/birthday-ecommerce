@@ -53,9 +53,9 @@ export function canonicalRedirect(req, res, url) {
 }
 
 /**
- * Public pages asked for on a former production host (config.legacyHosts, by default
- * birthday-ecommerce.vercel.app) 301 to the same path on the canonical origin, so search engines
- * fold the old host into the real domain. Only page-like paths move: API calls (webhooks, cron),
+ * Public pages asked for on a former production host (config.legacyHosts: birthday-ecommerce.vercel.app,
+ * mylifafa.co, www.mylifafa.co by default) 301 to the same path on the canonical origin, so search
+ * engines fold the old hosts into the real domain. Only page-like paths move: API calls (webhooks, cron),
  * gift links, media, the builder, the demo and static files keep answering on the old host.
  * Called from handleSite, which only sees GET/HEAD requests that no app route answered.
  */

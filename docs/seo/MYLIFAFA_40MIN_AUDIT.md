@@ -85,7 +85,7 @@ always 19900 paise in tests. Demo payments are refused in production unless expl
 
 | # | Gap | Priority | Status |
 |---|---|---|---|
-| 1 | Live canonical, og:url and sitemap point to `birthday-ecommerce.vercel.app`; apex redirects to `www`. Pick ONE host: either make `mylifafa.co` primary in Vercel Domains (redirect `www` → apex) and set `SITE_URL=https://mylifafa.co`, or keep `www` primary and set `SITE_URL=https://www.mylifafa.co`. A canonical that redirects is a conflicting signal. | P0 | OWNER ACTION REQUIRED |
+| 1 | Live canonical, og:url and sitemap point to `birthday-ecommerce.vercel.app`; apex redirects to `www`. Pick ONE host: keep `www` primary (`wishora.store` redirects to it) and set `SITE_URL=https://www.wishora.store`. Confirm in Vercel Domains that `www` is primary before setting it. A canonical that redirects is a conflicting signal. | P0 | OWNER ACTION REQUIRED |
 | 2 | `BRAND_NAME` on Vercel appears to be `mylifafa`; set `MyLifafa` (or delete it to use the default) so the entity name is identical everywhere. | P1 | OWNER ACTION REQUIRED (NOT VERIFIED which env var is set; inferred from live llms.txt) |
 | 3 | llms.txt showed raw `{{polPrice}}` / `{{brand}}` tokens | P1 | FIXED + unit test |
 | 4 | Homepage FAQ did not answer "What is MyLifafa?", features, preview, sharing-link questions directly | P1 | FIXED (content/pages/home.html) |

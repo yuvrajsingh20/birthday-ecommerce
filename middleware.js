@@ -5,8 +5,12 @@
  */
 import { NextResponse } from 'next/server';
 
-/** Fresh / unused hosts that domain bots hammer (Domdex, monitord, etc.). */
-const PARKED = new Set(['wishora.store', 'www.wishora.store']);
+/**
+ * Retired hosts that serve nothing, so domain bots can be answered at the Edge. Only add a host here
+ * once it no longer serves the site. wishora.store is the live production domain and must not be
+ * parked (a parked host returns 404 for every request).
+ */
+const PARKED = new Set([]);
 
 /** Paths bots probe on every public host. Plain 404 — no HTML, no DB. */
 const PROBE =
