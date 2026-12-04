@@ -56,6 +56,8 @@ export function policyTokens() {
     bizAddress: or(b.address, 'business address'),
     bizEmail: or(b.email, 'support email address'),
     bizPhone: or(b.phone, 'support phone number'),
+    // For tel: links (digits and +), e.g. <a href="tel:{{bizPhoneHref}}">{{bizPhone}}</a>
+    bizPhoneHref: b.phone ? b.phone.replace(/[^\d+]/g, '') : '',
     bizSupportHours: or(b.supportHours, 'customer support hours'),
     bizCountry: or(b.country, 'country where the business is based'),
     bizJurisdiction: or(b.jurisdictionCity, 'city for the courts clause'),

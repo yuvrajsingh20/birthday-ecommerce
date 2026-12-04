@@ -23,11 +23,11 @@ html[lang='hi'] .pay-title { font-family: var(--font-display); }
 .pay-bill { margin-top: 12px; padding: 14px 16px; border-radius: var(--r-14); background: #fff6ef; border: 1px solid #f6e2d4; }
 .pay-bill-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .pay-bill-row + .pay-bill-row { margin-top: 8px; }
-.pay-launch { color: #1f7a4c; font-weight: 700; font-size: var(--fs-14); }
-.pay-mrp { color: var(--c-ink-400); text-decoration: line-through; font-size: var(--fs-14); }
-.pay-save { color: #1f7a4c; font-weight: 700; font-size: var(--fs-14); margin-left: 6px; }
+.pay-regular { color: var(--c-ink-500); font-size: var(--fs-14); }
+.pay-mrp { color: var(--c-ink-500); text-decoration: line-through; font-size: var(--fs-14); }
 .pay-total-label { font-weight: 700; color: var(--c-ink-900); }
 .pay-total { font-family: var(--font-cine); font-weight: 800; font-size: 26px; color: var(--c-ink-900); }
+.pay-tax { margin-top: 6px; font-size: 12.5px; line-height: 1.45; color: var(--c-ink-700); }
 .pay-fields { margin-top: 18px; display: grid; gap: 14px; }
 .pay-label { display: block; margin-bottom: 6px; font-weight: 700; font-size: var(--fs-14); color: var(--c-ink-900); }
 .pay-label small { font-weight: 600; color: var(--c-ink-500); }
@@ -53,7 +53,13 @@ html[lang='hi'] .pay-title { font-family: var(--font-display); }
 .pay-demo { margin-top: 14px; padding: 10px 12px; border-radius: var(--r-10); background: #fff8e1; border: 1px dashed #e6b84a; font-size: var(--fs-13); color: #7a5a12; }
 .pay-iab { margin-top: 12px; padding: 10px 12px; border-radius: var(--r-10); background: #eef6ff; font-size: var(--fs-13); color: #234a7a; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
 .pay-foot { margin-top: auto; padding-top: 18px; }
+.pay-foot .pay-demo { margin: 0 0 10px; padding: 8px 12px; text-align: center; }
+.pay-demo a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .pay-btn { width: 100%; min-height: 56px; font-size: var(--fs-16); }
+/* seller, terms consent, refund summary and support: quiet, but right under the button */
+.pay-legal { margin-top: 10px; display: grid; gap: 4px; font-size: 12.5px; line-height: 1.45; color: var(--c-ink-700); text-align: center; }
+.pay-legal a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.pay-legal a:hover { color: var(--c-brand-600); }
 .pay-trust { margin-top: 10px; display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--c-ink-500); }
 .pay-trust span { display: inline-flex; align-items: center; gap: 5px; }
 .pay-trust svg { width: 14px; height: 14px; }
@@ -126,6 +132,21 @@ html[lang='hi'] .share-label { letter-spacing: 0.02em; font-size: 12px; }
 .btn-outline { color: var(--c-brand-600); background: #fff; border: 1.5px solid var(--c-brand-500); }
 .share-sealed { margin-top: 14px; font-size: var(--fs-13); color: var(--c-ink-500); text-align: center; }
 .share-another { margin-top: 10px; }
+.share-save { margin-top: 12px; display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r-12); background: #fff3ea; font-size: var(--fs-13); line-height: 1.45; color: var(--c-ink-700); }
+.share-save svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--c-brand-600); }
+/* the order itself: invoice, help & refunds, delete, references (quiet, at the very bottom) */
+.share-tools { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--c-line); display: grid; gap: 6px; text-align: center; font-size: var(--fs-13); line-height: 1.45; color: var(--c-ink-700); }
+.share-tools-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 8px; }
+.share-tool { padding: 2px 0; font-size: var(--fs-13); font-weight: 600; color: var(--c-ink-700); text-decoration: underline; text-underline-offset: 3px; border-radius: 4px; }
+.share-tool:hover { color: var(--c-brand-600); }
+.share-sep { color: var(--c-ink-400); }
+.share-support a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.share-ref { font-size: 12px; color: var(--c-ink-500); overflow-wrap: anywhere; }
+.share-del-text { margin-top: 10px; color: var(--c-ink-700); }
+.share-del-err { margin-top: 12px; font-size: var(--fs-13); font-weight: 600; color: #b3261e; }
+.share-del-actions { margin-top: 18px; display: grid; gap: 10px; }
+.share-del-yes { color: #fff; background: #b3261e; box-shadow: none; }
+.share-del-yes:hover { background: #9c2019; }
 .share-pulse { position: relative; }
 .share-pulse::after {
   content: '';

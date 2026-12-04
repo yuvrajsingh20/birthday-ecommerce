@@ -343,6 +343,11 @@ html[lang='hi'] .lock__eyebrow { letter-spacing: 0.04em; font-size: 13px; }
 .lock__open { width: 100%; margin-top: 18px; min-height: 56px; font-size: var(--fs-18); }
 .lock__links { display: flex; justify-content: center; gap: 36px; margin-top: 22px; }
 .lock__links .btn-link { color: var(--c-ink-900); font-size: var(--fs-14); }
+/* "{brand} · Privacy · Report a problem" (recipient lock screen and gift pages) */
+.svc-foot { margin-top: 30px; font-size: 12.5px; line-height: 1.6; color: var(--c-ink-500); text-align: center; }
+.svc-foot a { color: var(--c-ink-700); text-decoration: none; border-radius: 3px; white-space: nowrap; }
+.svc-foot a:hover, .svc-foot a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.svc-foot__sep { margin: 0 7px; }
 
 /* ---------------------------------------------------------------- gate ("Dear you") */
 .gate {

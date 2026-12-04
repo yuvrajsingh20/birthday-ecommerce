@@ -6,7 +6,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { startMockRazorpay, PAYER } from './helpers/mock-razorpay.mjs';
-import { startApp, KEYS, PRICE_PAISE, ROOT_SKIP, events, newEventId, hmac } from './helpers/app.mjs';
+import { startApp, KEYS, PRICE_PAISE, ROOT_SKIP, GIFT_TEXT, events, newEventId, hmac } from './helpers/app.mjs';
 
 const T = { timeout: 60_000 };
 let rzp;
@@ -338,6 +338,17 @@ test('after a failed webhook and its retry the gift has exactly one invoice', { 
   assert.ok(webhookFailure, 'the previous test ran');
   const mine = webhookFailure.invoices.filter((i) => i.record && i.record.giftId === webhookFailure.giftId);
   assert.deepEqual(mine.map((i) => i.number), [webhookFailure.invoiceNo]);
+});
+
+test('the ledger holds ids and amounts only: no names, messages, contact details, payer details or secrets', () => {
+  const text = app.ledgerText();
+  assert.ok(text.length > 0);
+  const forbidden = [GIFT_TEXT.recipient, GIFT_TEXT.sender, GIFT_TEXT.letter, GIFT_TEXT.reason, GIFT_TEXT.hint, GIFT_TEXT.email, GIFT_TEXT.phone, ...Object.values(PAYER), KEYS.keySecret, KEYS.webhookSecret];
+  for (const s of forbidden) assert.ok(!text.includes(s), `ledger contains "${s}"`);
+  for (const line of text.split('\n').filter(Boolean)) {
+    const e = JSON.parse(line);
+    for (const k of Object.keys(e)) assert.ok(['at', 'type', 'giftId', 'orderId', 'paymentId', 'refundId', 'invoiceNo', 'amount', 'currency', 'status', 'method', 'via', 'eventId', 'event', 'code', 'note'].includes(k), `unexpected ledger field ${k}`);
+  }
 });
 
 test('hermetic: no request left the machine (fetch guard never fired)', () => {

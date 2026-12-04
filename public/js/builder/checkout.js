@@ -2,18 +2,109 @@
  * Checkout: the paywall card, Razorpay (or demo) payment, and the one-time exit nudge.
  *
  * openCheckout({ draft, photos, config }) -> Promise<{ status: 'paid', order } | { status: 'closed' }>
- * On success the order ({ giftId, ownerKey, url, pin, ... }) is saved with setOrder().
+ * On success the order ({ giftId, ownerKey, url, pin, invoiceNo, ... }) is saved with setOrder().
+ *
+ * The caller's config can be a fallback (its /api/config request failed), so the live config is
+ * fetched again before the sheet opens: demo-vs-real always comes from the server.
+ *
+ * Also exports the small helpers the share sheet and the shell reuse for policy and support links.
  */
 import { h, fromHTML, vibrate, toAsciiDigits } from '../core/dom.js';
 import { firstName } from './steps.js';
 import { t } from '../core/i18n.js';
 import * as audio from '../core/audio.js';
 import { icon, toast, openModal, setBusy } from '../core/ui.js';
-import { createGift, confirmPayment, ownerStatus, ApiError } from '../core/api.js';
+import { getConfig, createGift, confirmPayment, ownerStatus, ApiError } from '../core/api.js';
 import { getOrder, setOrder } from '../core/store.js';
 import { cakeThumb } from '../art/cakes.js';
 
+/* ------------------------------------------------------------------ policy + support links */
+/** The public business and policy pages (server/business.js POLICY_PATHS; they are stable). */
+export const POLICY_PATHS = Object.freeze({
+  about: '/about',
+  contact: '/contact',
+  pricing: '/pricing',
+  terms: '/terms-and-conditions',
+  privacy: '/privacy-policy',
+  refunds: '/cancellation-and-refund-policy',
+  delivery: '/shipping-and-delivery-policy',
+});
+
+export function policyPath(business, key) {
+  const p = business && business.policies && business.policies[key];
+  return typeof p === 'string' && /^\/[a-z0-9\-/]*$/.test(p) ? p : POLICY_PATHS[key];
+}
+
+/** A link to one of our pages, in a new tab so the open sheet (and the draft) stay where they are. */
+export function pageLink(href, text, className) {
+  return h('a', { class: className, text, attrs: { href, target: '_blank', rel: 'noopener' } });
+}
+
+/**
+ * A translated sentence with nodes in it, without innerHTML: the string is split on its
+ * {placeholders} and each one is replaced by parts[name] (a string, a node or an array of them).
+ */
+export function richText(key, parts = {}) {
+  const s = t(key);
+  const out = [];
+  const re = /\{(\w+)\}/g;
+  let last = 0;
+  let m;
+  while ((m = re.exec(s))) {
+    if (m.index > last) out.push(s.slice(last, m.index));
+    const v = parts[m[1]];
+    if (Array.isArray(v)) out.push(...v);
+    else out.push(v == null ? m[0] : v);
+    last = re.lastIndex;
+  }
+  if (last < s.length) out.push(s.slice(last));
+  return out;
+}
+
+/** a · b · c */
+export const joinDots = (items) => items.flatMap((x, i) => (i ? [' · ', x] : [x]));
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/** SUPPORT_WHATSAPP as international digits (as server/site/seo.js does), or ''. */
+function waDigits(raw) {
+  const d = String(raw || '').replace(/\D/g, '');
+  if (/^[6-9]\d{9}$/.test(d)) return `91${d}`;
+  return d.length >= 11 && d.length <= 15 ? d : '';
+}
+
+/** The support email and WhatsApp the business set (an empty list when neither is set). */
+export function contactLinks(business) {
+  const out = [];
+  const email = business && business.email;
+  if (email) out.push(EMAIL_RE.test(email) ? h('a', { text: email, attrs: { href: `mailto:${email}` } }) : email);
+  const wa = business && business.whatsapp;
+  if (wa) {
+    const d = waDigits(wa);
+    const shown = d.length === 12 && d.startsWith('91') ? `+91 ${d.slice(2, 7)} ${d.slice(7)}` : String(wa);
+    const label = t('pay.whatsapp', { n: shown });
+    out.push(d ? h('a', { text: label, attrs: { href: `https://wa.me/${d}`, target: '_blank', rel: 'noopener' } }) : label);
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ helpers */
+// The exit nudge shows once per browser tab session, and never after a Razorpay attempt the
+// shopper closed or that failed (they know where the button is).
+const NUDGE_KEY = 'bd.nudge.v1';
 let nudgeShown = false;
+function nudgeSeen() {
+  if (nudgeShown) return true;
+  try { return sessionStorage.getItem(NUDGE_KEY) === '1'; } catch { return false; }
+}
+function markNudge() {
+  nudgeShown = true;
+  try { sessionStorage.setItem(NUDGE_KEY, '1'); } catch { /* storage blocked: this page load only */ }
+}
+
+// Razorpay's own answer that this payment did not go through (or isn't for this gift): there is
+// nothing to confirm later, so the proof of payment is not kept.
+const NOT_PAID = new Set(['payment_not_captured', 'payment_mismatch', 'payment_not_found']);
 
 function snapshot(payload) {
   const { contact, ...rest } = payload;
@@ -81,13 +172,41 @@ function loadRazorpay() {
   return razorpayLoading;
 }
 
+let logoCheck = null;
+/** Our logo for the Razorpay modal, only if the file is really there (checked once). */
+function logoUrl() {
+  if (!logoCheck) {
+    const url = `${location.origin}/img/site/logo-512.png`;
+    logoCheck = fetch(url, { method: 'HEAD', cache: 'no-store' }).then((r) => (r.ok ? url : null), () => null);
+  }
+  return logoCheck;
+}
+
 export function openCheckout({ draft, photos, config }) {
+  // getConfig() asks the server again if its last try failed; without the real settings we can't
+  // know whether a press would charge money, so the sheet doesn't open.
+  return getConfig().then(
+    (live) => paywall({ draft, photos, config: { ...config, ...live } }),
+    () => {
+      toast(t('pay.errLoad'));
+      return { status: 'closed' };
+    },
+  );
+}
+
+function paywall({ draft, photos, config }) {
   return new Promise((resolve) => {
     const name = firstName(draft.recipient);
     const price = config.price.amount;
     const mrp = config.price.mrp;
     const days = config.linkExpiryDays || 90;
-    const demo = config.payments.provider === 'demo';
+    const provider = config.payments && config.payments.provider;
+    const demo = provider === 'demo';
+    const paused = provider === 'none'; // no payment keys on the server
+    const business = config.business || {};
+    const tax = business.tax || null;
+    const ctaText = () => (demo ? t('pay.ctaDemo') : t('pay.cta', { price }));
+    const link = (key, text) => pageLink(policyPath(business, key), text);
 
     /* ---------- left column: what you get */
     const feats = [
@@ -95,11 +214,15 @@ export function openCheckout({ draft, photos, config }) {
       t('pay.f2'),
       t('pay.f3'),
       t('pay.f4', { days }),
+      t('pay.f5'),
     ].map((text) => h('li', {}, icon('check'), h('span', { text })));
+    // Focus lands here when the sheet opens (not on the optional phone field, which would pop the
+    // keyboard over the price on phones).
+    const heading = h('h2', { class: 'pay-heading', text: name ? t('pay.heading', { name }) : t('pay.headingAnon'), attrs: { tabindex: '-1', autofocus: true } });
     const left = h('div', { class: 'pay-left' },
       h('div', { class: 'pay-head' },
         h('span', { class: 'pay-icon' }, icon('cake')),
-        h('div', {}, h('p', { class: 'pay-eyebrow', text: t('pay.eyebrow') }), h('h2', { class: 'pay-heading', text: name ? t('pay.heading', { name }) : t('pay.headingAnon') }))),
+        h('div', {}, h('p', { class: 'pay-eyebrow', text: t('pay.eyebrow') }), heading)),
       h('ul', { class: 'pay-feats' }, feats),
       h('div', { class: 'pay-preview' },
         h('span', { class: 'cake-thumb' }, fromHTML(cakeThumb(draft.cake))),
@@ -107,19 +230,22 @@ export function openCheckout({ draft, photos, config }) {
 
     /* ---------- right column: bill + contact + pay */
     const bill = h('div', { class: 'pay-bill' },
+      // A struck-through regular price only when the owner configured a real one (MRP_INR).
       mrp ? h('div', { class: 'pay-bill-row' },
-        h('span', { class: 'pay-launch', text: t('pay.launch') }),
-        h('span', {}, h('span', { class: 'pay-mrp', text: `₹${mrp}` }), h('span', { class: 'pay-save', text: t('pay.save', { n: mrp - price }) }))) : null,
+        h('span', { class: 'pay-regular', text: t('pay.regular') }),
+        h('span', { class: 'pay-mrp', text: `₹${mrp}` })) : null,
       h('div', { class: 'pay-bill-row' },
         h('span', { class: 'pay-total-label', text: t('pay.total') }),
-        h('span', { class: 'pay-total', text: `₹${price}` })));
+        h('span', { class: 'pay-total', text: `₹${price}` })),
+      tax ? h('p', { class: 'pay-tax', text: tax.gstRegistered ? t('pay.taxIncl', { rate: tax.ratePercent }) : t('pay.taxNone') }) : null);
 
-    const phone = h('input', { type: 'tel', attrs: { inputmode: 'numeric', autocomplete: 'tel-national', placeholder: t('pay.phonePh'), maxlength: '16', 'aria-label': t('pay.phone') } });
+    const uid = `pay${Math.random().toString(36).slice(2, 8)}`;
+    const phoneErr = h('p', { class: 'pay-err', attrs: { role: 'alert', id: `${uid}-phone-err` } });
+    const phone = h('input', { type: 'tel', attrs: { id: `${uid}-phone`, inputmode: 'numeric', autocomplete: 'tel-national', placeholder: t('pay.phonePh'), maxlength: '16', 'aria-describedby': phoneErr.id, 'aria-invalid': 'false' } });
     const phoneBox = h('div', { class: 'pay-input' }, h('span', { class: 'pay-prefix', text: '+91' }), phone);
-    const phoneErr = h('p', { class: 'pay-err', attrs: { role: 'alert' } });
-    const email = h('input', { type: 'email', attrs: { autocomplete: 'email', placeholder: t('pay.emailPh'), maxlength: '120', 'aria-label': t('pay.email') } });
+    const emailErr = h('p', { class: 'pay-err', attrs: { role: 'alert', id: `${uid}-email-err` } });
+    const email = h('input', { type: 'email', attrs: { id: `${uid}-email`, autocomplete: 'email', placeholder: t('pay.emailPh'), maxlength: '120', 'aria-describedby': emailErr.id, 'aria-invalid': 'false' } });
     const emailBox = h('div', { class: 'pay-input' }, icon('mail'), email);
-    const emailErr = h('p', { class: 'pay-err', attrs: { role: 'alert' } });
     phoneErr.hidden = true;
     emailErr.hidden = true;
 
@@ -129,18 +255,33 @@ export function openCheckout({ draft, photos, config }) {
       email.value = order.contact.email || '';
     }
 
-    const payBtn = h('button', { class: 'btn btn-primary pay-btn', type: 'button', text: demo ? t('pay.ctaDemo') : t('pay.cta', { price }) });
+    const payBtn = h('button', { class: 'btn btn-primary pay-btn', type: 'button', text: paused ? t('pay.pausedCta') : ctaText() });
+    if (paused) payBtn.disabled = true;
+    const hours = Number(business.cancellationWindowHours) || 0;
+    const legal = h('div', { class: 'pay-legal' },
+      h('p', {}, richText('pay.legal', {
+        seller: business.legalName || business.brandName || config.brand || '',
+        terms: link('terms', t('pay.termsLink')),
+        refunds: link('refunds', t('pay.refundsLink')),
+        privacy: link('privacy', t('pay.privacyLink')),
+      })),
+      hours > 0 ? h('p', {}, richText('pay.refundLine', { hours, link: link('refunds', t('pay.refundLink')) })) : null,
+      h('p', {}, richText('pay.help', { contact: link('contact', t('pay.contactUs')) }), contactLinks(business).flatMap((x) => [' · ', x])));
     const right = h('div', { class: 'pay-right' },
       h('h3', { class: 'pay-title', text: t('pay.title') }),
       bill,
+      h('p', { class: 'pay-info pay-next' }, icon('link'), h('span', { text: t('pay.next') })),
       h('div', { class: 'pay-fields' },
-        h('div', {}, h('label', { class: 'pay-label' }, t('pay.phone'), ' ', h('small', { text: t('pay.phoneOptional') })), phoneBox, phoneErr),
-        h('div', {}, h('label', { class: 'pay-label' }, t('pay.email'), ' ', h('small', { text: t('pay.emailOptional') })), emailBox, emailErr)),
+        h('div', {}, h('label', { class: 'pay-label', attrs: { for: phone.id } }, t('pay.phone'), ' ', h('small', { text: t('pay.phoneOptional') })), phoneBox, phoneErr),
+        h('div', {}, h('label', { class: 'pay-label', attrs: { for: email.id } }, t('pay.email'), ' ', h('small', { text: t('pay.emailOptional') })), emailBox, emailErr)),
       h('p', { class: 'pay-info' }, icon('lock'), h('span', { text: t('pay.info') })),
-      demo ? h('p', { class: 'pay-demo', text: t('pay.demo') }) : null,
-      !demo && isInAppBrowser() ? h('p', { class: 'pay-iab', text: t('pay.iab') }) : null,
+      provider === 'razorpay' ? h('p', { class: 'pay-info' }, icon('lock'), h('span', { text: t('pay.rzp') })) : null,
+      !demo && !paused && isInAppBrowser() ? h('p', { class: 'pay-iab', text: t('pay.iab') }) : null,
       h('div', { class: 'pay-foot' },
+        demo ? h('p', { class: 'pay-demo', text: t('pay.demo') }) : null,
+        paused ? h('p', { class: 'pay-demo' }, richText('pay.pausedNote', { contact: link('contact', t('pay.contactUsInline')) })) : null,
         payBtn,
+        legal,
         h('div', { class: 'pay-trust' },
           h('span', {}, icon('lock'), t('pay.trust1')),
           h('span', {}, icon('clock'), t('pay.trust2')),
@@ -156,6 +297,11 @@ export function openCheckout({ draft, photos, config }) {
       paying = false;
       if (closedWhilePaying && !done) resolve({ status: 'closed' });
     };
+    const resetButton = () => {
+      setBusy(payBtn, false);
+      payBtn.disabled = false;
+      payBtn.textContent = ctaText();
+    };
 
     const modal = openModal({
       content,
@@ -163,12 +309,13 @@ export function openCheckout({ draft, photos, config }) {
       className: 'pay-modal',
       sheet: true,
       dismissible: true,
+      closeLabel: t('pay.close'),
       onClose: () => {
         if (done) return;
         // Closed mid-payment: the attempt in flight settles the promise (paid, or closed on failure).
         if (paying) { closedWhilePaying = true; return; }
-        if (!nudgeShown) {
-          nudgeShown = true;
+        if (!paused && !nudgeSeen()) {
+          markNudge();
           showNudge();
         } else resolve({ status: 'closed' });
       },
@@ -186,7 +333,7 @@ export function openCheckout({ draft, photos, config }) {
           h('div', { class: 'nudge-price' }, mrp ? h('s', { text: `₹${mrp}` }) : null, `₹${price}`)),
         h('p', { class: 'nudge-sub', text: t('nudge.sub') }),
         h('div', { class: 'nudge-actions' }, finish, later));
-      const n = openModal({ content: content2, className: 'nudge', sheet: false, label: t('nudge.eyebrow'), onClose: (r) => { if (r !== 'finish') resolve({ status: 'closed' }); } });
+      const n = openModal({ content: content2, className: 'nudge', sheet: false, label: t('nudge.eyebrow'), closeLabel: t('pay.close'), onClose: (r) => { if (r !== 'finish') resolve({ status: 'closed' }); } });
       finish.addEventListener('click', () => {
         n.close('finish');
         openCheckout({ draft, photos, config }).then(resolve);
@@ -194,22 +341,24 @@ export function openCheckout({ draft, photos, config }) {
       later.addEventListener('click', () => n.close());
     }
 
+    function showFieldError(input, box, errEl, error) {
+      errEl.textContent = error ? t(error) : '';
+      errEl.hidden = !error;
+      box.classList.toggle('is-bad', !!error);
+      input.setAttribute('aria-invalid', error ? 'true' : 'false');
+    }
+
     function validateContact() {
       const p = checkPhone(phone.value);
       const e = checkEmail(email.value);
-      phoneErr.textContent = p.error ? t(p.error) : '';
-      phoneErr.hidden = !p.error;
-      phoneBox.classList.toggle('is-bad', !!p.error);
+      showFieldError(phone, phoneBox, phoneErr, p.error);
       phoneBox.classList.toggle('is-ok', !p.error && !!p.value);
-      emailErr.textContent = e.error ? t(e.error) : '';
-      emailErr.hidden = !e.error;
-      emailBox.classList.toggle('is-bad', !!e.error);
+      showFieldError(email, emailBox, emailErr, e.error);
       return !p.error && !e.error ? { phone: p.value, email: e.value } : null;
     }
     phone.addEventListener('blur', () => { if (phone.value) validateContact(); });
     phone.addEventListener('input', () => {
-      phoneBox.classList.remove('is-bad');
-      phoneErr.hidden = true;
+      showFieldError(phone, phoneBox, phoneErr, '');
       const p = checkPhone(phone.value);
       phoneBox.classList.toggle('is-ok', !p.error && p.value.length === 10);
     });
@@ -226,25 +375,41 @@ export function openCheckout({ draft, photos, config }) {
 
     async function confirmAndFinish(base, body) {
       payBtn.textContent = t('pay.confirming');
+      let lastErr = null;
       for (let attempt = 0; attempt < 4; attempt++) {
         try {
           const res = await confirmPayment(base.giftId, { ownerKey: base.ownerKey, ...body });
-          finishPaid({ ...base, status: 'active', url: res.url, expiresAt: res.expiresAt });
+          // The Razorpay proof isn't needed once the gift is active.
+          const { confirmBody, ...rest } = base;
+          void confirmBody;
+          finishPaid({ ...rest, status: 'active', url: res.url, expiresAt: res.expiresAt, invoiceNo: res.invoiceNo || null });
           return;
         } catch (err) {
+          lastErr = err;
+          // A 4xx (except 429) is final. Network errors, 5xx and 503 'gateway_unavailable'
+          // (Razorpay didn't answer the server) are temporary: wait and try again.
           if (err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 429) break;
           await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
         }
       }
-      setOrder({ ...base, status: 'paid-unconfirmed', confirmBody: body });
-      toast(t('pay.errPending'), { ms: 6000 });
+      if (lastErr instanceof ApiError && NOT_PAID.has(lastErr.code)) {
+        // Razorpay says this payment didn't go through: keep the gift pending at its Razorpay order,
+        // so the next press pays again instead of re-sending a proof that will never pass.
+        const { confirmBody, ...rest } = base;
+        void confirmBody;
+        setOrder({ ...rest, status: 'pending' });
+        toast(t('pay.errNotConfirmed'), { ms: 9000 });
+      } else {
+        // Maybe paid, not confirmed yet: keep the proof, so the next press re-confirms and never charges twice.
+        setOrder({ ...base, status: 'paid-unconfirmed', confirmBody: body });
+        toast(t('pay.errPending'), { ms: 6000 });
+      }
       stopPaying();
-      setBusy(payBtn, false);
-      payBtn.textContent = t('pay.cta', { price });
+      resetButton();
     }
 
     payBtn.addEventListener('click', async () => {
-      if (paying) return;
+      if (paying || paused) return;
       audio.unlock();
       audio.sfx('tap');
       const contact = validateContact();
@@ -259,7 +424,7 @@ export function openCheckout({ draft, photos, config }) {
         if (base && base.snap === snap && base.status === 'paid-unconfirmed') {
           if (base.confirmBody) { await confirmAndFinish(base, base.confirmBody); return; }
           const st = await ownerStatus(base.giftId, base.ownerKey).catch(() => null);
-          if (st && st.status === 'active' && st.url) { finishPaid({ ...base, status: 'active', url: st.url, expiresAt: st.expiresAt }); return; }
+          if (st && st.status === 'active' && st.url) { finishPaid({ ...base, status: 'active', url: st.url, expiresAt: st.expiresAt, invoiceNo: st.invoiceNo || null }); return; }
           throw new ApiError(202, 'pending');
         }
         let payment = base && base.snap === snap && base.status === 'pending' ? base.payment : null;
@@ -285,7 +450,7 @@ export function openCheckout({ draft, photos, config }) {
           await confirmAndFinish(base, { provider: 'demo' });
           return;
         }
-        const ok = await loadRazorpay();
+        const [ok, logo] = await Promise.all([loadRazorpay(), logoUrl()]);
         if (!ok) throw new Error('load');
         setBusy(payBtn, false);
         payBtn.textContent = t('pay.wait');
@@ -295,7 +460,9 @@ export function openCheckout({ draft, photos, config }) {
           amount: payment.amount,
           currency: payment.currency,
           name: payment.name || config.brand,
-          description: name ? t('pay.heading', { name }) : t('pay.headingAnon'),
+          // What the product is, never whom it is for: this text is kept in Razorpay's records.
+          description: t('pay.rzpDescription', { days }),
+          ...(logo ? { image: logo } : {}),
           order_id: payment.orderId,
           prefill: { contact: contact.phone ? `+91${contact.phone}` : '', email: contact.email || '' },
           notes: { giftId: base.giftId },
@@ -304,9 +471,9 @@ export function openCheckout({ draft, photos, config }) {
             confirm_close: true,
             ondismiss: () => {
               if (done) return;
+              markNudge();
               stopPaying();
-              payBtn.disabled = false;
-              payBtn.textContent = t('pay.cta', { price });
+              resetButton();
             },
           },
           handler: (resp) => {
@@ -323,6 +490,7 @@ export function openCheckout({ draft, photos, config }) {
           },
         });
         rzp.on('payment.failed', (resp) => {
+          markNudge();
           const code = resp && resp.error && resp.error.code;
           const reason = resp && resp.error && resp.error.reason;
           toast(code === 'GATEWAY_ERROR' || reason === 'payment_timeout' ? t('pay.errBank') : t('pay.errFailed'), { ms: 4500 });
@@ -330,9 +498,7 @@ export function openCheckout({ draft, photos, config }) {
         rzp.open();
       } catch (err) {
         stopPaying();
-        setBusy(payBtn, false);
-        payBtn.disabled = false;
-        payBtn.textContent = demo ? t('pay.ctaDemo') : t('pay.cta', { price });
+        resetButton();
         const code = err instanceof ApiError ? err.code : err && err.message;
         if (code === 'pending') toast(t('pay.errPending'), { ms: 6000 });
         else if (code === 'photo_missing') toast(t('pay.errPhoto'), { ms: 5000 });

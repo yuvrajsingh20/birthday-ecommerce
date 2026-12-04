@@ -99,7 +99,7 @@ test('the sample invoice is clearly marked, priced at 19900 paise, carries the s
   assert.deepEqual(inv.tax, TAX_SPLIT);
   assert.equal(inv.tax.taxablePaise + inv.tax.gstPaise, inv.totalPaise);
   assert.equal(inv.tax.cgstPaise + inv.tax.sgstPaise + inv.tax.igstPaise, inv.tax.gstPaise);
-  assert.deepEqual(inv.payment, { status: 'paid', refundedPaise: 0, refunds: [] });
+  assert.deepEqual(inv.payment, { status: 'paid', refundedPaise: 0, refundPendingPaise: 0, refunds: [] });
   assert.equal(app.invoices().length, 0, 'the sample is never written to the invoice series');
 });
 

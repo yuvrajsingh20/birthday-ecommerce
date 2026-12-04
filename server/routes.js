@@ -13,7 +13,7 @@ import { handleSite, notFoundPage, canonicalRedirect } from './site/index.js';
 import { cleanAttribution } from './analytics.js';
 import * as orders from './orders.js';
 import * as ledger from './ledger.js';
-import { publicBusinessConfig } from './business.js';
+import { publicBusinessConfig, policy } from './business.js';
 import { sampleInvoice, invoiceView } from './invoices.js';
 
 const PUBLIC = path.join(ROOT, 'public');
@@ -116,6 +116,9 @@ async function postGift(req, res) {
     payment: { provider: payments.provider(), amount: config.priceInr * 100, currency: 'INR' },
     // Where the buyer came from (landing page, traffic type, GA client id). No personal data.
     analytics: cleanAttribution(body.analytics),
+    // The checkout states that paying accepts the Terms and the Refund policy: keep which version was
+    // in force (evidence for disputes, which can be raised up to 120 days later).
+    consent: { policiesVersion: policy.lastUpdated, at: Date.now() },
   };
   await store.saveGift(gift);
 
@@ -132,7 +135,7 @@ async function postGift(req, res) {
   gift.payment.orderId = order.orderId;
   await store.saveGift(gift);
   await store.saveOrderIndex(order.orderId, id);
-  await ledger.record('order_created', { giftId: id, orderId: order.orderId, amount: order.amount, currency: order.currency, via: order.provider });
+  await ledger.record('order_created', { giftId: id, orderId: order.orderId, amount: order.amount, currency: order.currency, via: order.provider, note: `policies ${policy.lastUpdated}` });
 
   sendJson(res, 201, {
     giftId: id,

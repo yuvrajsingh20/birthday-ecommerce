@@ -34,6 +34,8 @@
 }
 .es-badge svg { width: 18px; height: 18px; }
 .es-brand { font-weight: 600; font-size: var(--fs-15); color: var(--c-ink-900); }
+a.es-brand { position: relative; text-decoration: none; border-radius: 4px; }
+a.es-brand:hover { text-decoration: underline; text-underline-offset: 3px; }
 .es-num { position: relative; display: flex; align-items: baseline; gap: 10px; }
 .es-big {
   font-family: var(--font-display);
@@ -102,7 +104,13 @@ html[lang='hi'] .es-title { line-height: 1.3; }
 }
 .es-foot .btn-secondary { min-width: 96px; }
 .es-cta[aria-disabled='true'],
-.es-cta[aria-disabled='true']:hover { background: var(--c-disabled-bg); color: var(--c-disabled-ink); box-shadow: none; }
+.es-cta[aria-disabled='true']:hover { background: var(--c-disabled-bg); color: #6f5852; box-shadow: none; } /* still pressable: needs 4.5:1 */
+
+/* policy links: one quiet line (the panel copy on desktop, the form-column copy on phones) */
+.es-legal { position: relative; font-size: 12.5px; line-height: 1.7; color: var(--c-ink-700); }
+.es-legal a { color: inherit; text-decoration: none; border-radius: 3px; white-space: nowrap; }
+.es-legal a:hover, .es-legal a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.es-legal-sep { margin: 0 7px; color: var(--c-ink-500); }
 
 /* desktop / tablet: two columns */
 @media (min-width: 768px) {
@@ -156,6 +164,13 @@ html[lang='hi'] .es-title { line-height: 1.3; }
   /* while typing on a phone the footer scrolls with the form instead of covering it */
   .es.is-typing .es-foot { position: static; padding: 18px 0 0; border: 0; background: none; box-shadow: none; }
   .es.is-typing .es-main { padding-bottom: 32px; }
+  /* policy links end the form column; .es-main's bottom padding keeps them clear of the fixed footer */
+  .es-legal--panel { display: none; }
+  .es-legal--main { max-width: var(--form-max); margin: 32px auto 0; text-align: center; }
+}
+@media (min-width: 768px) {
+  .es-legal--main { display: none; }
+  .es-legal--panel { margin-top: 18px; }
 }
 
 /* ---------------------------------------------------------------- step 1 */

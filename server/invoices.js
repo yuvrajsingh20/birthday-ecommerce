@@ -65,6 +65,13 @@ async function createComplete(target, data) {
 
 const byGiftFile = (giftId) => path.join(BY_GIFT_DIR, `${giftId}.json`);
 
+/** Mark a number we took but won't use as void, so the series shows an honest gap, never a 2nd invoice. */
+async function voidSlot(slot, number, now, note) {
+  const tmp = `${slot}.void.${process.pid}.${++tmpSeq}.tmp`;
+  await fsp.writeFile(tmp, JSON.stringify({ v: 1, number, issuedAt: now, void: true, note }, null, 1), { mode: 0o600 });
+  await fsp.rename(tmp, slot);
+}
+
 /** The invoice already issued for a gift, or null. */
 export async function invoiceForGift(giftId) {
   try {
@@ -93,14 +100,20 @@ export async function issueInvoice(gift, { now = Date.now() } = {}) {
     record.number = `${prefix}/${fy}/${pad(seq)}`;
     // Taken a moment ago by another process: try the next number.
     if (!(await createComplete(path.join(dir, `${pad(seq)}.json`), JSON.stringify(record, null, 1)))) continue;
-    if (!(await createComplete(byGiftFile(gift.id), JSON.stringify({ number: record.number, at: now })))) {
+    const slot = path.join(dir, `${pad(seq)}.json`);
+    let claimed;
+    try {
+      claimed = await createComplete(byGiftFile(gift.id), JSON.stringify({ number: record.number, at: now }));
+    } catch (err) {
+      // The claim couldn't be written (disk full, permissions): void the number so a later retry,
+      // which takes a new number, never leaves two invoices for one sale.
+      await voidSlot(slot, record.number, now, `not used: claim write failed (${err.code || err.message})`).catch(() => {});
+      throw err;
+    }
+    if (!claimed) {
       // Another process issued this gift's invoice at the same moment (the per-gift lock normally
-      // prevents this): keep theirs and mark our number void, so the series shows the gap honestly
-      // instead of a second invoice for the same sale.
-      const slot = path.join(dir, `${pad(seq)}.json`);
-      const voided = JSON.stringify({ v: 1, number: record.number, issuedAt: now, void: true, note: 'not used: invoice already issued for this sale' }, null, 1);
-      await fsp.writeFile(`${slot}.void.tmp`, voided, { mode: 0o600 });
-      await fsp.rename(`${slot}.void.tmp`, slot);
+      // prevents this): keep theirs and void ours.
+      await voidSlot(slot, record.number, now, 'not used: invoice already issued for this sale');
       return (await invoiceForGift(gift.id)) || record;
     }
     return record;
@@ -190,7 +203,13 @@ export function invoiceView(record, gift) {
   const refunds = (gift && gift.payment && Array.isArray(gift.payment.refunds) ? gift.payment.refunds : [])
     .filter((r) => r.paymentId === record.paymentId)
     .map((r) => ({ id: r.id, amountPaise: r.amount, status: r.status, createdAt: r.createdAt, processedAt: r.processedAt || null }));
-  const refundedPaise = refunds.filter((r) => r.status !== 'failed').reduce((s, r) => s + r.amountPaise, 0);
-  const status = refundedPaise <= 0 ? 'paid' : refundedPaise >= record.totalPaise ? 'refunded' : 'partially_refunded';
-  return { ...record, payment: { status, refundedPaise, refunds } };
+  const sum = (st) => refunds.filter((r) => r.status === st).reduce((s, r) => s + r.amountPaise, 0);
+  const refundedPaise = sum('processed'); // money actually returned
+  const refundPendingPaise = sum('pending'); // accepted by Razorpay, on its way to the customer
+  const total = record.totalPaise;
+  const status = refundedPaise >= total ? 'refunded'
+    : refundedPaise + refundPendingPaise >= total ? 'refund_initiated'
+    : refundedPaise + refundPendingPaise > 0 ? 'partially_refunded'
+    : 'paid';
+  return { ...record, payment: { status, refundedPaise, refundPendingPaise, refunds } };
 }

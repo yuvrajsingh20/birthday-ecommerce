@@ -5,7 +5,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { startMockRazorpay } from './helpers/mock-razorpay.mjs';
+import { startMockRazorpay, PAYER } from './helpers/mock-razorpay.mjs';
 import { startApp, KEYS, PRICE_PAISE, GIFT_TEXT, events, refundEntity, newEventId } from './helpers/app.mjs';
 
 const T = { timeout: 60_000 };
@@ -110,7 +110,9 @@ test('S11 partial refunds: --amount refunds that much, too much is refused, and 
   assert.equal(refundCalls(payment.id).at(-1).body.amount, 5000);
   let inv = await app.invoice(gift);
   assert.equal(inv.body.invoice.payment.status, 'partially_refunded');
-  assert.equal(inv.body.invoice.payment.refundedPaise, 5000);
+  // Razorpay accepted it (pending): on its way to the customer, not yet returned.
+  assert.equal(inv.body.invoice.payment.refundPendingPaise, 5000);
+  assert.equal(inv.body.invoice.payment.refundedPaise, 0);
 
   a = await app.admin('refund', gift.id, '--amount', '200', '--reason', 'too much', '--yes');
   assert.equal(a.code, 1, 'more than what is left is refused');
@@ -126,8 +128,9 @@ test('S11 partial refunds: --amount refunds that much, too much is refused, and 
   assert.deepEqual(refundsOf(gift.id).map((r) => r.amount), [5000, PRICE_PAISE - 5000]);
   assert.equal(app.readGift(gift.id).payment.amountRefunded, PRICE_PAISE);
   inv = await app.invoice(gift);
-  assert.equal(inv.body.invoice.payment.status, 'refunded');
-  assert.equal(inv.body.invoice.payment.refundedPaise, PRICE_PAISE);
+  // Both refunds still pending at Razorpay: the full amount is on its way back.
+  assert.equal(inv.body.invoice.payment.status, 'refund_initiated');
+  assert.equal(inv.body.invoice.payment.refundPendingPaise, PRICE_PAISE);
 
   a = await app.admin('refund', gift.id, '--reason', 'once more', '--yes');
   assert.equal(a.code, 1);
@@ -164,7 +167,8 @@ test('S11 refund --revoke closes the link (removed) and purges the content; the 
   const inv = await app.invoice(gift);
   assert.equal(inv.status, 200, inv.text);
   assert.equal(inv.body.invoice.number, invoiceNo);
-  assert.equal(inv.body.invoice.payment.status, 'refunded');
+  // The cancellation refund is pending at Razorpay until its refund.processed webhook.
+  assert.equal(inv.body.invoice.payment.status, 'refund_initiated');
   assert.equal(app.ledger({ type: 'gift_revoked', giftId: gift.id }).length, 1);
 });
 
@@ -327,6 +331,17 @@ test('a duplicate payment whose refund failed is listed by admin needs-refund ag
   assert.equal(refundsOf(gift.id)[0].status, 'failed');
   const { result, entries } = await app.needsRefund();
   assert.ok(entries.some((e) => e.paymentId === duplicate.id), `not listed although its refund failed: ${result.out}`);
+});
+
+test('the ledger holds ids and amounts only: no names, messages, contact details, payer details or secrets', () => {
+  const text = app.ledgerText();
+  assert.ok(text.length > 0);
+  const forbidden = [GIFT_TEXT.recipient, GIFT_TEXT.sender, GIFT_TEXT.letter, GIFT_TEXT.reason, GIFT_TEXT.hint, GIFT_TEXT.email, GIFT_TEXT.phone, ...Object.values(PAYER), KEYS.keySecret, KEYS.webhookSecret];
+  for (const s of forbidden) assert.ok(!text.includes(s), `ledger contains "${s}"`);
+  for (const line of text.split('\n').filter(Boolean)) {
+    const e = JSON.parse(line);
+    for (const k of Object.keys(e)) assert.ok(['at', 'type', 'giftId', 'orderId', 'paymentId', 'refundId', 'invoiceNo', 'amount', 'currency', 'status', 'method', 'via', 'eventId', 'event', 'code', 'note'].includes(k), `unexpected ledger field ${k}`);
+  }
 });
 
 test('hermetic: no request left the machine (fetch guard never fired)', () => {

@@ -120,10 +120,22 @@ export function filledReasons(d = draft) {
 }
 
 /* ------------------------------------------------------------------ pending order */
+const PIN_KEEP_AFTER_EXPIRY_MS = 7 * 24 * 3600 * 1000;
+
 export function getOrder() {
   try {
     const raw = localStorage.getItem(ORDER_KEY);
-    return raw ? JSON.parse(raw) : null;
+    const order = raw ? JSON.parse(raw) : null;
+    // A week after the link closed, the PIN (and any payment proof) is of no use: forget it. The gift
+    // id and owner key stay, so the invoice can still be opened from this browser.
+    if (order && order.expiresAt && Date.now() - Number(order.expiresAt) > PIN_KEEP_AFTER_EXPIRY_MS && ('pin' in order || 'confirmBody' in order)) {
+      const { pin, confirmBody, ...rest } = order;
+      void pin;
+      void confirmBody;
+      setOrder(rest);
+      return rest;
+    }
+    return order;
   } catch {
     return null;
   }

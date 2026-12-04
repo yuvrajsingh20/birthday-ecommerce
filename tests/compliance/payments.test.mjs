@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { startMockRazorpay, PAYER } from './helpers/mock-razorpay.mjs';
 import {
-  startApp, KEYS, PRICE_PAISE, DAY_MS, ROOT_SKIP, GIFT_TEXT, financialYear, checkoutSignature,
+  startApp, KEYS, PRICE_PAISE, DAY_MS, ROOT_SKIP, GIFT_TEXT, financialYear, checkoutSignature, giftPayload,
 } from './helpers/app.mjs';
 
 const T = { timeout: 60_000 };
@@ -214,6 +214,24 @@ test('S9 a payment id that Razorpay does not know answers 400 payment_not_found'
   pendingOnDisk(gift.id);
 });
 
+test('a Razorpay outage while creating the order answers 502 order_failed, logs order_failed and leaves no order behind', T, async () => {
+  rzp.setOutage(true);
+  let r;
+  try {
+    r = await app.post('/api/gifts', giftPayload());
+  } finally {
+    rzp.setOutage(false);
+  }
+  assert.equal(r.status, 502, r.text);
+  assert.equal(r.body.error, 'order_failed');
+  assert.ok(!('ownerKey' in r.body) && !('giftId' in r.body), 'no checkout is started');
+  const failed = app.ledger({ type: 'order_failed' });
+  assert.ok(failed.length >= 1);
+  assert.equal(failed.at(-1).amount, PRICE_PAISE);
+  const stored = app.readGift(failed.at(-1).giftId);
+  assert.ok(!stored || (stored.status === 'pending' && !stored.payment.orderId), 'an unpaid record without an order (removed after the retention period)');
+});
+
 test('a Razorpay outage during confirm answers 503 gateway_unavailable (retryable) and the same confirm succeeds afterwards', T, async () => {
   const gift = await app.createGift();
   const payment = rzp.createPayment({ orderId: gift.orderId, status: 'captured' });
@@ -256,6 +274,26 @@ test('S7 five parallel confirmations activate once: one invoice file and one gif
   assert.equal(invoices[0].number, [...numbers][0]);
   assert.equal(app.ledger({ type: 'gift_activated', giftId: gift.id }).length, 1, 'exactly one gift_activated line');
   assert.equal(app.ledger({ type: 'duplicate_payment', giftId: gift.id }).length, 0, 'the same payment is not a duplicate');
+});
+
+test('S7 two different captured payments confirmed at the same moment (two tabs): one pays for the gift, the other is recorded as a duplicate needing a refund', T, async () => {
+  const gift = await app.createGift();
+  const a = rzp.createPayment({ orderId: gift.orderId, status: 'captured' });
+  const b = rzp.createPayment({ orderId: gift.orderId, status: 'captured' });
+  const results = await Promise.all([app.confirm(gift, a.id), app.confirm(gift, b.id)]);
+  for (const r of results) assert.equal(r.status, 200, r.text);
+  assert.equal(results[0].body.invoiceNo, results[1].body.invoiceNo, 'one invoice number for both answers');
+  const stored = app.readGift(gift.id);
+  const paidWith = stored.payment.paymentId;
+  assert.ok([a.id, b.id].includes(paidWith));
+  const other = paidWith === a.id ? b.id : a.id;
+  assert.deepEqual((stored.payment.duplicates || []).map((d) => d.paymentId), [other]);
+  const dup = app.ledger({ type: 'duplicate_payment', giftId: gift.id });
+  assert.equal(dup.length, 1);
+  assert.equal(dup[0].paymentId, other);
+  assert.equal(dup[0].status, 'needs_refund');
+  assert.equal(app.invoices({ giftId: gift.id }).length, 1);
+  assert.equal(app.ledger({ type: 'gift_activated', giftId: gift.id }).length, 1);
 });
 
 test('S7 a second captured payment confirmed from another tab after activation is recorded as a duplicate needing a refund; the answer is unchanged', T, async () => {
@@ -338,7 +376,7 @@ test('invoice API: owner key required in the X-Owner-Key header (403 without, wi
   assert.equal(inv.gateway, 'Razorpay');
   assert.equal(inv.buyer.name, GIFT_TEXT.sender);
   assert.equal(inv.buyer.email, GIFT_TEXT.email);
-  assert.deepEqual(inv.payment, { status: 'paid', refundedPaise: 0, refunds: [] });
+  assert.deepEqual(inv.payment, { status: 'paid', refundedPaise: 0, refundPendingPaise: 0, refunds: [] });
 });
 
 test('S10 a storage failure while activating (gifts folder read-only) answers 5xx with at most one invoice issued; retrying after the fix activates the gift', { ...T, skip: ROOT_SKIP }, async () => {
@@ -378,7 +416,7 @@ test('S10 after a failed save and a successful retry the gift has exactly one in
   assert.deepEqual(mine.map((i) => i.number), [storageFailure.invoiceNo], 'one invoice record for the gift, the one it shows');
 });
 
-test('S10 when the per-gift invoice claim cannot be written, the number already taken does not stay a second invoice for the sale', { ...T, skip: ROOT_SKIP, todo: 'BUG-4: issueInvoice fills the number slot before writing invoices/by-gift/<id>.json; when that claim write fails the slot stays a complete invoice for the gift and the late issue takes another number' }, async () => {
+test('S10 when the per-gift invoice claim cannot be written, the number already taken does not stay a second invoice for the sale', { ...T, skip: ROOT_SKIP }, async () => {
   const local = await startApp({ mock: rzp });
   try {
     const gift = await local.createGift();
@@ -496,6 +534,17 @@ test('invoice numbers are consecutive, unique per gift and at most 16 characters
   });
   const gifts = all.filter((i) => !i.record.void).map((i) => i.record.giftId);
   assert.equal(new Set(gifts).size, gifts.length, 'one invoice per gift');
+});
+
+test('the ledger holds ids and amounts only: no names, messages, contact details, payer details or secrets', () => {
+  const text = app.ledgerText();
+  assert.ok(text.length > 0);
+  const forbidden = [GIFT_TEXT.recipient, GIFT_TEXT.sender, GIFT_TEXT.letter, GIFT_TEXT.reason, GIFT_TEXT.hint, GIFT_TEXT.email, GIFT_TEXT.phone, ...Object.values(PAYER), KEYS.keySecret, KEYS.webhookSecret];
+  for (const s of forbidden) assert.ok(!text.includes(s), `ledger contains "${s}"`);
+  for (const line of text.split('\n').filter(Boolean)) {
+    const e = JSON.parse(line);
+    for (const k of Object.keys(e)) assert.ok(['at', 'type', 'giftId', 'orderId', 'paymentId', 'refundId', 'invoiceNo', 'amount', 'currency', 'status', 'method', 'via', 'eventId', 'event', 'code', 'note'].includes(k), `unexpected ledger field ${k}`);
+  }
 });
 
 test('hermetic: no request left the machine (fetch guard never fired)', () => {

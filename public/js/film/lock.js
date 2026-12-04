@@ -12,6 +12,42 @@ import { h, fromHTML, animate, sleep, vibrate, toAsciiDigits } from '../core/dom
 import * as i18n from '../core/i18n.js';
 import * as audio from '../core/audio.js';
 import { icon } from '../core/ui.js';
+import { getConfig } from '../core/api.js';
+
+const footSep = () => h('span', { class: 'svc-foot__sep', text: '·', attrs: { 'aria-hidden': 'true' } });
+
+/**
+ * "{brand} · Privacy · Report a problem" under the recipient's screens (lock screen, gift pages):
+ * the recipient never signed up for anything, so they can see who runs this, read the privacy
+ * policy and report a problem (the contact page asks for the gift link in the message).
+ */
+export function serviceFooter(className = '') {
+  const brand = h('span', { class: 'svc-foot__brand' });
+  const brandSep = footSep();
+  brand.hidden = true;
+  brandSep.hidden = true;
+  const privacy = h('a', { attrs: { href: '/privacy-policy', target: '_blank', rel: 'noopener noreferrer' } });
+  const report = h('a', { attrs: { href: '/contact', target: '_blank', rel: 'noopener noreferrer' } });
+  const el = h('nav', { class: ['svc-foot', className] }, brand, brandSep, privacy, footSep(), report);
+  const render = () => {
+    el.setAttribute('aria-label', i18n.t('page.footAria'));
+    privacy.textContent = i18n.t('page.footPrivacy');
+    report.textContent = i18n.t('page.footReport');
+  };
+  render();
+  const off = i18n.onLangChange(() => { if (el.isConnected) render(); else off(); });
+  getConfig().then((cfg) => {
+    const name = (cfg.business && cfg.business.brandName) || cfg.brand || '';
+    const paths = (cfg.business && cfg.business.policies) || {};
+    if (/^\/[a-z0-9-]+$/.test(paths.privacy || '')) privacy.setAttribute('href', paths.privacy);
+    if (/^\/[a-z0-9-]+$/.test(paths.contact || '')) report.setAttribute('href', paths.contact);
+    if (!name) return;
+    brand.textContent = name;
+    brand.hidden = false;
+    brandSep.hidden = false;
+  }).catch(() => {});
+  return el;
+}
 
 const ENVELOPE = `
 <svg viewBox="0 0 240 150" aria-hidden="true">
@@ -67,7 +103,7 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
       msg,
       hintBox,
       openBtn,
-      preview ? h('div', { class: 'lock__links' }, backLink, changeLink) : null));
+      preview ? h('div', { class: 'lock__links' }, backLink, changeLink) : serviceFooter('lock__foot')));
 
   const langSwitch = i18n.mountLangSwitch(langHost);
 

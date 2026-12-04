@@ -12,6 +12,7 @@ import { h, fromHTML } from '../core/dom.js';
 import { t, mountLangSwitch } from '../core/i18n.js';
 import { mountMuteButton } from '../core/audio.js';
 import { icon } from '../core/ui.js';
+import { POLICY_PATHS } from './checkout.js';
 
 const STROKE = 'fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
 const DOODLES = {
@@ -45,25 +46,45 @@ function renderDoodles(host, mobile) {
   });
 }
 
+/**
+ * The quiet "About · Pricing · … · Delivery" line. Two copies: in the panel on desktop, and at the
+ * end of the form column on phones (above the fixed footer's space). CSS shows one at a time.
+ * Links open in a new tab so the draft (and any upload in progress) stays put.
+ */
+function legalNav(where) {
+  const links = LEGAL.map((key) => h('a', { attrs: { href: POLICY_PATHS[key], target: '_blank', rel: 'noopener' }, dataset: { key } }));
+  const nav = h('nav', { class: ['es-legal', `es-legal--${where}`] },
+    links.flatMap((a, i) => (i ? [h('span', { class: 'es-legal-sep', text: '·', attrs: { 'aria-hidden': 'true' } }), a] : [a])));
+  nav.paint = () => {
+    nav.setAttribute('aria-label', t('legal.aria'));
+    for (const a of links) a.textContent = t(`legal.${a.dataset.key}`);
+  };
+  return nav;
+}
+const LEGAL = ['about', 'pricing', 'contact', 'terms', 'privacy', 'refunds', 'delivery'];
+
 export function createShell(root, { onBack, onCta }) {
   const art = h('div', { class: 'es-art', attrs: { 'aria-hidden': 'true' } });
   const panelBack = h('button', { class: 'es-pb', type: 'button' }, icon('arrowLeft'));
-  const brand = h('span', { class: 'es-brand' });
+  const brand = h('a', { class: 'es-brand', attrs: { href: '/' } });
   const big = h('span', { class: 'es-big' });
   const of = h('span', { class: 'es-of' });
   const title = h('h1', { class: 'es-title' });
   const sub = h('p', { class: 'es-sub' });
   const list = h('ol', { class: 'es-list' });
+  const legalPanel = legalNav('panel');
+  const legalMain = legalNav('main');
   const panel = h('aside', { class: 'es-panel' },
     art,
     h('div', { class: 'es-row' }, panelBack, h('span', { class: 'es-badge' }, icon('cake')), brand),
     h('div', { class: 'es-num' }, big, of),
     title,
     sub,
-    list);
+    list,
+    legalPanel);
 
   const body = h('div', { class: 'es-body' });
-  const main = h('main', { class: 'es-main' }, body);
+  const main = h('main', { class: 'es-main' }, body, legalMain);
 
   const back = h('button', { class: 'btn btn-secondary', type: 'button' }, icon('arrowLeft', 'btn-icon'), h('span', { class: 'btn-label' }));
   const ctaLabel = h('span', { class: 'btn-label' });
@@ -112,6 +133,8 @@ export function createShell(root, { onBack, onCta }) {
         h('span', { text: String(n).padStart(2, '0') }),
         h('span', { text: t(`list.${n}`) }));
     }));
+    legalPanel.paint();
+    legalMain.paint();
     back.querySelector('.btn-label').textContent = t('nav.back');
     back.hidden = !showBack;
     panelBack.setAttribute('aria-label', t('nav.back'));
