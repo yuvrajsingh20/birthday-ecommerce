@@ -478,6 +478,8 @@ async function boot() {
     onToast: (key, vars) => toast(t(key, vars), { ms: 3400 }),
   });
   if (draft.photos.length) state.photos.restore(draft.photos);
+  // Always open on step 1 (the starting page). Draft fields stay filled so a refresh never dumps
+  // someone mid-wizard on the letter / PIN step; they walk forward again with their words intact.
   if (draftHasContent(draft)) setTimeout(() => toast(t('restore.welcome')), 700);
   // The workbench: the box being made, live in the panel / band (3D, or the 2D label art without WebGL2).
   state.wb = mountWorkbench(state.shell.wbHost, {
@@ -517,8 +519,7 @@ async function boot() {
   window.addEventListener('pagehide', () => saveNow());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
 
-  const startStep = clamp(Number(draft.step) || 1, 1, 6);
-  go(startStep === 6 && !draft.recipient ? 1 : startStep);
+  go(1);
 }
 
 boot();
