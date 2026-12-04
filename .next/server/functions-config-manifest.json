@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "functions": {
+    "/[...rest]": {},
+    "/api/[[...path]]": {},
+    "/g/[id]": {},
+    "/m/[id]/[file]": {},
+    "/u/[file]": {}
+  }
+}

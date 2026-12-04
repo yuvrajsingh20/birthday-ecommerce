@@ -1,0 +1,9 @@
+{
+  "/[...rest]/route": "/[...rest]",
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/api/[[...path]]/route": "/api/[[...path]]",
+  "/g/[id]/route": "/g/[id]",
+  "/m/[id]/[file]/route": "/m/[id]/[file]",
+  "/u/[file]/route": "/u/[file]"
+}
