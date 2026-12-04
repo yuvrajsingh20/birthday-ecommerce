@@ -1,8 +1,9 @@
 /**
  * The only script on the server-rendered marketing pages. Everything on those pages works
- * without it; it adds analytics (when GA4 is configured) and nothing else.
+ * without it; it adds analytics (when GA4 is configured) and a hidden owner-admin gate.
  */
 import { initAnalytics, track } from './core/analytics.js';
+import { initAdminGate } from './admin-panel.js';
 
 const body = document.body;
 const pageType = body.classList.contains('is-home') ? 'home'
@@ -13,6 +14,7 @@ const pageType = body.classList.contains('is-home') ? 'home'
 
 initAnalytics({ pageType });
 if (pageType === 'article') track('blog_article_view', { link_path: location.pathname.slice(0, 60) });
+initAdminGate();
 
 // Clicks on calls to action: <a data-track="cta_click" data-cta="hero">.
 document.addEventListener('click', (e) => {

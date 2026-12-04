@@ -123,6 +123,15 @@ export const config = Object.freeze({
   /** Cron secret for GET /api/cron/cleanup (Vercel Cron Authorization: Bearer …). */
   cronSecret: env.CRON_SECRET || '',
   /**
+   * Hidden owner admin (footer copyright → login). Set ADMIN_ID + ADMIN_PASSWORD in .env.
+   * Session tokens are HMAC-signed with ADMIN_SESSION_SECRET (falls back to CRON_SECRET).
+   */
+  admin: Object.freeze({
+    id: env.ADMIN_ID || '',
+    password: env.ADMIN_PASSWORD || '',
+    sessionSecret: env.ADMIN_SESSION_SECRET || env.CRON_SECRET || '',
+  }),
+  /**
    * Optional birthday video (9:16 MP4, H.264/AAC, a few seconds long) played between the letter and
    * the finale. Defaults to public/video/birthday-wish.mp4 when that file exists; set VIDEO_URL=off
    * to turn the scene off.

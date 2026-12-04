@@ -190,7 +190,7 @@ function footer() {
   <div class="wrap">
     <div class="site-footer__grid">${groups}</div>
     <p class="site-footer__note">${config.brandTagline ? `${esc(config.brandName)} · ${esc(config.brandTagline)} Personalised` : `${esc(config.brandName)}: personalised`} online birthday surprises, made in a few minutes and shared as a private link. Prices in Indian rupees.</p>
-    <p class="site-footer__copy">© ${new Date().getFullYear()} ${esc(config.brandName)}</p>
+    <p class="site-footer__copy"><button type="button" class="site-footer__copy-btn" data-admin-gate aria-label="© ${new Date().getFullYear()} ${esc(config.brandName)}">© ${new Date().getFullYear()} ${esc(config.brandName)}</button></p>
   </div>
 </footer>`;
 }

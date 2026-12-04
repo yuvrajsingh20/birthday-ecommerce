@@ -15,6 +15,7 @@ import * as orders from './orders.js';
 import * as ledger from './ledger.js';
 import { publicBusinessConfig, policy } from './business.js';
 import { sampleInvoice, invoiceView } from './invoices.js';
+import * as admin from './admin.js';
 // Business/policy {{tokens}} for content pages. Imported here, not only in server/index.js: on
 // Vercel the entry is app/route-handler.js -> web-adapter.js -> this file, and without it every
 // policy page and /pricing went out with raw {{polPrice}}, {{bizLegalName}}... tokens.
@@ -525,10 +526,33 @@ const ROUTES = [
   ['GET', /^\/api\/invoices\/sample$/, getSampleInvoice],
   ['POST', /^\/api\/payments\/razorpay\/webhook$/, postWebhook],
   ['GET', /^\/api\/cron\/cleanup$/, getCronCleanup],
+  ['POST', /^\/api\/admin\/login$/, postAdminLogin],
+  ['GET', /^\/api\/admin\/payments$/, getAdminPayments],
   ['GET', /^\/g\/(?<id>[A-Za-z0-9]{8,32})\/?$/, giftPage],
   ['GET', /^\/m\/(?<id>[A-Za-z0-9]{8,32})\/(?<file>[^/]+)$/, serveMedia],
   ['GET', /^\/u\/(?<file>[^/]+)$/, serveUpload],
 ];
+
+function requireAdmin(req) {
+  if (!admin.adminConfigured()) throw new HttpError(503, 'admin_unavailable');
+  if (!admin.verifySession(admin.bearerToken(req))) throw new HttpError(401, 'unauthorized');
+}
+
+async function postAdminLogin(req, res) {
+  limit(req, 'admin-login', 10, 3600 * 1000);
+  if (!admin.adminConfigured()) throw new HttpError(503, 'admin_unavailable');
+  const body = await readJson(req);
+  const id = String(body.id || body.username || '').trim();
+  const password = String(body.password || '');
+  if (!admin.checkCredentials(id, password)) throw new HttpError(401, 'invalid_credentials');
+  sendJson(res, 200, { ok: true, token: admin.issueSession() });
+}
+
+async function getAdminPayments(req, res) {
+  limit(req, 'admin-payments', 60, 3600 * 1000);
+  requireAdmin(req);
+  sendJson(res, 200, await admin.listPayments());
+}
 
 async function getCronCleanup(req, res) {
   const auth = String(req.headers.authorization || '');
