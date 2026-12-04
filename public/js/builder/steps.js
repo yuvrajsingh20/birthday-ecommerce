@@ -1,14 +1,16 @@
 /**
- * The six wizard steps. Each factory returns
+ * The six wizard steps. Each factory takes { onChange, catalog, photos } (+ onSkip for step 4) and returns
  *   { el, isValid(): boolean, validate(): boolean (shows errors), focus(), destroy() }.
  * They read/write the draft through core/store.js; the controller (main.js) handles navigation.
+ * Steps 1 to 5 end with their extras rows (builder/extras.js; `catalog` = /api/config addOns).
+ * Inputs carry data-wb="<field>" so the workbench knows which part of the box to frame.
  */
 import { h, fromHTML, clipChars, charLength, cleanName, vibrate, toAsciiDigits } from '../core/dom.js';
 import { t, onLangChange, getLang } from '../core/i18n.js';
 import * as audio from '../core/audio.js';
 import { icon, toast } from '../core/ui.js';
 import { getDraft, updateDraft, CAKES } from '../core/store.js';
-import { cakeThumb } from '../art/cakes.js';
+import { mountExtras, watchPhotoRequirement } from './extras.js';
 
 export const LIMITS = { name: 30, reason: 50, letter: 500, letterMin: 10, hint: 60, ageMin: 1, ageMax: 120 };
 // Limits count characters as people see them (clipChars). maxlength counts UTF-16 units, so it is
@@ -64,12 +66,12 @@ function langBinder() {
 }
 
 /* ------------------------------------------------------------------ step 1: the star */
-export function stepStar() {
+export function stepStar({ catalog, photos, onChange } = {}) {
   const d = getDraft();
   const L = langBinder();
-  const name = h('input', { class: 'field-input', id: nextId('to'), type: 'text', attrs: { maxlength: unitCap(LIMITS.name), autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'next', spellcheck: 'false' } });
-  const from = h('input', { class: 'field-input', id: nextId('from'), type: 'text', attrs: { maxlength: unitCap(LIMITS.name), autocomplete: 'given-name', autocapitalize: 'words', enterkeyhint: 'next', spellcheck: 'false' } });
-  const age = h('input', { class: 'field-input', id: nextId('age'), type: 'text', attrs: { inputmode: 'numeric', pattern: '[0-9]*', maxlength: '3', autocomplete: 'off', enterkeyhint: 'done' } });
+  const name = h('input', { class: 'field-input', id: nextId('to'), type: 'text', attrs: { maxlength: unitCap(LIMITS.name), autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'next', spellcheck: 'false', 'data-wb': 'to' } });
+  const from = h('input', { class: 'field-input', id: nextId('from'), type: 'text', attrs: { maxlength: unitCap(LIMITS.name), autocomplete: 'given-name', autocapitalize: 'words', enterkeyhint: 'next', spellcheck: 'false', 'data-wb': 'from' } });
+  const age = h('input', { class: 'field-input', id: nextId('age'), type: 'text', attrs: { inputmode: 'numeric', pattern: '[0-9]*', maxlength: '3', autocomplete: 'off', enterkeyhint: 'done', 'data-wb': 'age' } });
   name.value = d.recipient;
   from.value = d.sender;
   age.value = d.age;
@@ -111,6 +113,7 @@ export function stepStar() {
   });
   name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); from.focus(); } });
   from.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); age.focus(); } });
+  const extras = mountExtras(el, { step: 1, catalog, photos, onChange });
 
   return {
     el,
@@ -125,13 +128,13 @@ export function stepStar() {
       return true;
     },
     focus: () => { if (window.matchMedia('(min-width: 768px)').matches) name.focus({ preventScroll: true }); },
-    destroy: () => L.off(),
+    destroy: () => { L.off(); extras.destroy(); },
     enterSubmits: [age],
   };
 }
 
 /* ------------------------------------------------------------------ step 2: the cake */
-export function stepCake({ onChange } = {}) {
+export function stepCake({ onChange, catalog, photos } = {}) {
   const L = langBinder();
   const cards = CAKES.map((flavour) => {
     const nameEl = h('span', { class: 'cake-name' });
@@ -142,7 +145,8 @@ export function stepCake({ onChange } = {}) {
       attrs: { role: 'radio', 'aria-checked': 'false' },
       dataset: { cake: flavour },
     },
-    h('span', { class: 'cake-thumb' }, fromHTML(cakeThumb(flavour))),
+    // a flat swatch of the flavour's card colour (styled in builder.css), no drawn cake
+    h('span', { class: 'cake-swatch', dataset: { cake: flavour }, attrs: { 'aria-hidden': 'true' } }),
     h('span', {}, nameEl, descEl),
     h('span', { class: 'cake-check' }, icon('check')));
     card.nameEl = nameEl;
@@ -188,6 +192,7 @@ export function stepCake({ onChange } = {}) {
       choose(next);
     });
   });
+  const extras = mountExtras(el, { step: 2, catalog, photos, onChange });
 
   return {
     el,
@@ -201,18 +206,18 @@ export function stepCake({ onChange } = {}) {
       return false;
     },
     focus: () => {},
-    destroy: () => L.off(),
+    destroy: () => { L.off(); extras.destroy(); },
   };
 }
 
 /* ------------------------------------------------------------------ step 3: balloons (reasons) */
 const BALLOON_ICON = '<svg viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c4.4 0 7.5 3.6 7.5 8 0 5-3.9 8.8-7.5 8.8S4.5 15.5 4.5 10.5c0-4.4 3.1-8 7.5-8z"/><path d="M10.8 19.2l1.2 1.8 1.2-1.8"/><path d="M12 21c-1.5 2.2 1.5 3.2 0 5.5"/></svg>';
 
-export function stepBalloons({ onChange } = {}) {
+export function stepBalloons({ onChange, catalog, photos } = {}) {
   const L = langBinder();
   const d = getDraft();
   const rows = d.reasons.map((value, i) => {
-    const input = h('input', { class: 'field-input', type: 'text', attrs: { maxlength: unitCap(LIMITS.reason), autocomplete: 'off', enterkeyhint: i < 4 ? 'next' : 'done' } });
+    const input = h('input', { class: 'field-input', type: 'text', attrs: { maxlength: unitCap(LIMITS.reason), autocomplete: 'off', enterkeyhint: i < 4 ? 'next' : 'done', 'data-wb': `reason-${i}` } });
     input.value = value;
     const counter = h('span', { class: 'counter', attrs: { 'aria-hidden': 'true' } });
     const row = h('div', { class: 'reason-row', dataset: { row: String(i) } }, fromHTML(BALLOON_ICON), input, counter);
@@ -289,6 +294,7 @@ export function stepBalloons({ onChange } = {}) {
     chips.forEach((c) => { c.textEl.textContent = t(`s3.chip${c.dataset.n}`); });
     paintChips();
   });
+  const extras = mountExtras(el, { step: 3, catalog, photos, onChange });
 
   let skipArmedUntil = 0;
   return {
@@ -303,12 +309,12 @@ export function stepBalloons({ onChange } = {}) {
       return false;
     },
     focus: () => {},
-    destroy: () => L.off(),
+    destroy: () => { L.off(); extras.destroy(); },
   };
 }
 
 /* ------------------------------------------------------------------ step 4: photos */
-export function stepPhotos({ photos, onSkip, onChange } = {}) {
+export function stepPhotos({ photos, onSkip, onChange, catalog } = {}) {
   const L = langBinder();
   const file = h('input', { type: 'file', attrs: { accept: 'image/*', multiple: true, hidden: true } });
   const zoneTitle = h('span', { class: 'photo-zone-title' });
@@ -365,6 +371,7 @@ export function stepPhotos({ photos, onSkip, onChange } = {}) {
     items.forEach((it, i) => {
       const c = cardFor(it);
       paintCard(it);
+      c.caption.dataset.wb = `caption-${i}`; // follows the photo's place when one before it is removed
       if (grid.children[i] !== c) grid.insertBefore(c, grid.children[i] || null);
     });
     zoneTitle.textContent = items.length ? t('s4.zoneMore', { n: items.length }) : t('s4.zone');
@@ -393,6 +400,7 @@ export function stepPhotos({ photos, onSkip, onChange } = {}) {
   skip.addEventListener('click', () => { audio.sfx('tap'); if (onSkip) onSkip(); });
 
   L.on(paint);
+  const extras = mountExtras(el, { step: 4, catalog, photos, onChange });
   return {
     el,
     isValid: () => !photos.busy() && !photos.failed(),
@@ -402,14 +410,14 @@ export function stepPhotos({ photos, onSkip, onChange } = {}) {
       return true;
     },
     focus: () => {},
-    destroy: () => { L.off(); unsub(); },
+    destroy: () => { L.off(); unsub(); extras.destroy(); },
   };
 }
 
 /* ------------------------------------------------------------------ step 5: the letter */
-export function stepLetter({ onChange } = {}) {
+export function stepLetter({ onChange, catalog, photos } = {}) {
   const L = langBinder();
-  const ta = h('textarea', { class: 'field-textarea', id: nextId('letter'), attrs: { maxlength: unitCap(LIMITS.letter), rows: '8' } });
+  const ta = h('textarea', { class: 'field-textarea', id: nextId('letter'), attrs: { maxlength: unitCap(LIMITS.letter), rows: '8', 'data-wb': 'letter' } });
   ta.value = getDraft().letter;
   const fLetter = field({ label: '', control: ta });
   const counter = h('span', { class: 'counter', attrs: { 'aria-live': 'off' } });
@@ -455,6 +463,8 @@ export function stepLetter({ onChange } = {}) {
     paint();
   });
 
+  const extras = mountExtras(el, { step: 5, catalog, photos, onChange });
+
   // Count like the server: characters as people see them (a Hindi conjunct or an emoji is one),
   // after it squeezes blank lines. A UTF-16 length lets e.g. "जन्मदिन मुबारक" (9) through.
   const ok = () => charLength(ta.value.replace(/\n{3,}/g, '\n\n').trim()) >= LIMITS.letterMin;
@@ -468,12 +478,12 @@ export function stepLetter({ onChange } = {}) {
       return false;
     },
     focus: () => {},
-    destroy: () => L.off(),
+    destroy: () => { L.off(); extras.destroy(); },
   };
 }
 
 /* ------------------------------------------------------------------ step 6: lock (PIN) */
-export function stepLock({ onChange } = {}) {
+export function stepLock({ onChange, catalog, photos } = {}) {
   const L = langBinder();
   const d = getDraft();
   let len = d.pinLength === 6 ? 6 : 4;
@@ -482,7 +492,7 @@ export function stepLock({ onChange } = {}) {
   const seg4 = h('button', { type: 'button', attrs: { 'aria-pressed': 'false' } });
   const seg6 = h('button', { type: 'button', attrs: { 'aria-pressed': 'false' } });
   const seg = h('div', { class: 'seg', attrs: { role: 'group' } }, seg4, seg6);
-  const input = h('input', { class: 'pin-input', type: 'text', attrs: { inputmode: 'numeric', pattern: '[0-9]*', autocomplete: 'off', enterkeyhint: 'next' } });
+  const input = h('input', { class: 'pin-input', type: 'text', attrs: { inputmode: 'numeric', pattern: '[0-9]*', autocomplete: 'off', enterkeyhint: 'next', 'data-wb': 'pin' } });
   input.value = (d.pin || '').replace(/\D/g, '').slice(0, len);
   const cellsRow = h('div', { class: 'pin-cells-row' });
   const cellsHost = h('div', { class: 'pin-cells' }, cellsRow, input);
@@ -493,7 +503,7 @@ export function stepLock({ onChange } = {}) {
   const pinLabel = h('span', { class: 'field-label' });
   const msg = h('p', { class: 'pin-msg', attrs: { role: 'alert' } });
 
-  const hint = h('input', { class: 'field-input', id: nextId('hint'), type: 'text', attrs: { maxlength: unitCap(LIMITS.hint), autocomplete: 'off', enterkeyhint: 'done' } });
+  const hint = h('input', { class: 'field-input', id: nextId('hint'), type: 'text', attrs: { maxlength: unitCap(LIMITS.hint), autocomplete: 'off', enterkeyhint: 'done', 'data-wb': 'hint' } });
   hint.value = d.hint || '';
   const fHint = field({ label: '', optional: ' ', control: hint });
   fHint.style.marginTop = '18px';
@@ -586,6 +596,8 @@ export function stepLock({ onChange } = {}) {
   langHi.addEventListener('click', () => { updateDraft({ lang: 'hi' }); paint(); audio.sfx('tap'); });
 
   L.on(paint);
+  // The lock step sells nothing, but an extra that needs a photo still follows the photos.
+  const stopWatch = watchPhotoRequirement({ catalog, photos });
   const pinOk = () => new RegExp(`^\\d{${len}}$`).test(input.value);
   const hintOk = () => !(hint.value && pinOk() && toAsciiDigits(hint.value).replace(/\D/g, '').includes(input.value));
 
@@ -610,7 +622,7 @@ export function stepLock({ onChange } = {}) {
       return true;
     },
     focus: () => { if (window.matchMedia('(min-width: 768px)').matches) input.focus({ preventScroll: true }); },
-    destroy: () => L.off(),
+    destroy: () => { L.off(); stopWatch(); },
   };
 }
 

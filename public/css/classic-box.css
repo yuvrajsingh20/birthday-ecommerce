@@ -1,0 +1,255 @@
+/* The classic film's paper box (public/js/film/classic-box.js adds this sheet once, on first use).
+   One kraft box on the sheesham table under one light, made of paper planes with CSS 3D transforms.
+   Paper is real tiles (core/paper.js --paper-rag, --paper-kraft; classic-box.js the printed --cbx-buti,
+   --cbx-dabu, --cbx-wood, --cbx-twine, the --cbx-jaali mask), each face flat-shaded by an overlay (.cbx-dk) whose
+   opacity the script sets from the face's orientation to the key light. Cut edges are 1 px #D9BC93.
+   No gradients (masks are canvas tiles or SVG), no shadows on DOM boxes, no blur, no glow. */
+
+.cbx {
+  --u: 200px;
+  --cut: #d9bc93;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* base.css caps every svg and canvas at its container's width: the 3D groups are 0 wide */
+.cbx svg,
+.cbx canvas { max-width: none; }
+
+/* the table: the room colour, with the sheesham grain over it, foreshortened (the plank runs away) */
+.cbx-table {
+  position: absolute;
+  inset: 0;
+  background-color: #21150e;
+}
+.cbx-table::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--cbx-wood, none);
+  background-size: 460px 250px;
+  opacity: 0.5;
+}
+
+/* the 3D world: the camera's transform (perspective inside it) on one element; everything else 3D */
+.cbx-cam,
+.cbx-g {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  transform-origin: 0 0 0;
+}
+.cbx-cam { will-change: transform; }
+.cbx-tilt,
+.cbx-lid,
+.cbx-hinge,
+.cbx-pop { will-change: transform; }
+
+/* a paper face */
+.cbx-f {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  transform-origin: 0 0 0;
+  border: 1px solid var(--cut);
+  overflow: hidden;
+}
+.cbx-f.is-cull {
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+/* its shade: the room's darkest brown laid over it, as much as it faces away from the light */
+.cbx-dk {
+  position: absolute;
+  inset: -1px;
+  z-index: 2;
+  background-color: #140c08;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* materials */
+.cbx-kraft {
+  background-color: #b4875b;
+  background-image: var(--cbx-buti, none), var(--paper-kraft, none);
+  background-size: calc(var(--u) * 0.5) calc(var(--u) * 0.5), calc(var(--u) * 0.9) calc(var(--u) * 0.9);
+}
+.cbx-dabu {
+  background-color: #26305c;
+  background-image: var(--cbx-dabu, none);
+  background-size: calc(var(--u) * 0.5) calc(var(--u) * 0.5);
+}
+.cbx-rag {
+  background-color: #f2e8d5;
+  background-image: var(--paper-rag, none);
+  background-size: calc(var(--u) * 1.3) calc(var(--u) * 1.3);
+}
+/* the walls' far edge is the board's cut core, seen from above: a little heavier */
+.cbx-wall { border-bottom-width: 2px; }
+.cbx-skirt { border-top-width: 1.5px; }
+/* the jaali: rag card with the khatam lattice cut out (a canvas-made alpha mask) */
+.cbx-jaali {
+  border: 0;
+  -webkit-mask: var(--cbx-jaali) 0 0 / 100% 100% no-repeat;
+  mask: var(--cbx-jaali) 0 0 / 100% 100% no-repeat;
+}
+.cbx-floor { border-color: #cdb38c; }
+
+/* the string's loops round the box, printed on the faces they lie on (two-ply, sindoor and rag) */
+.cbx-twine {
+  position: absolute;
+  z-index: 1;
+  background-color: #f2e8d5;
+  background-image: var(--cbx-twine, none);
+  background-size: calc(var(--u) * 0.032) calc(var(--u) * 0.032);
+}
+.cbx-twine--v { top: -1px; bottom: -1px; width: calc(var(--u) * 0.016); }
+.cbx-twine--h { left: -1px; right: -1px; height: calc(var(--u) * 0.016); }
+.cbx.is-untied .cbx-twine { opacity: 0; }
+
+/* on the lid: the label (paintLabel) and the 'from' tag (paintTag), lying on the kraft */
+.cbx-label,
+.cbx-tag {
+  position: absolute;
+  z-index: 1;
+  display: block;
+}
+.cbx-tag[hidden] { display: none; }
+
+/* the bow: a plane on the lid at the knot */
+.cbx-bow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 50% 50%;
+}
+.cbx-bow svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.cbx.is-untied .cbx-bow { opacity: 0; }
+
+/* the name card: die-cut sindoor card (the name painted into a canvas, used as the cut), rag back */
+.cbx-pop__front,
+.cbx-pop__back {
+  border: 0;
+  -webkit-mask: var(--cbx-cut) 0 0 / 100% 100% no-repeat;
+  mask: var(--cbx-cut) 0 0 / 100% 100% no-repeat;
+}
+.cbx-pop__front {
+  background-color: #b8361f;
+  background-image: var(--paper-rag, none);           /* the card's fibres: rag multiplied into sindoor */
+  background-blend-mode: multiply;
+  background-size: calc(var(--u) * 1.3) calc(var(--u) * 1.3);
+}
+.cbx-pop__back {
+  background-color: #f2e8d5;
+  background-image: var(--paper-rag, none);
+  background-size: calc(var(--u) * 1.3) calc(var(--u) * 1.3);
+}
+
+/* the name card's lettered shadow on its panel (the script shears it with the card's angle) */
+.cbx-pop__shadow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0 0;
+  background-color: #0b0705;
+  opacity: 0.34;
+  -webkit-mask: var(--cbx-cut) 0 0 / 100% 100% no-repeat;
+  mask: var(--cbx-cut) 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+
+/* shadows on the table: flat, from the one light (an svg polygon in the table plane) */
+.cbx-shadow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  transform-origin: 0 0 0;
+}
+.cbx-shadow path { fill: #0b0705; fill-opacity: 0.4; }
+.cbx-shadow.is-inner path { fill-opacity: 0.36; }
+.cbx-shadow.is-lid path { fill-opacity: 0.4; }
+/* the jaali's lattice shadow, as the low light comes through the falling walls: in the floor's plane */
+.cbx-lattice {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  transform-origin: 50% 50%;
+  background-color: #0b0705;
+  -webkit-mask: var(--cbx-jaali) 0 0 / 100% 100% no-repeat;
+  mask: var(--cbx-jaali) 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+
+/* the string's long tail, in screen space: from the knot over the lid's front edge to the pull-tab */
+.cbx-thread {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.cbx-thread path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: calc(var(--u) * 0.016); }
+.cbx-thread__base { stroke: #f2e8d5; }
+.cbx-thread__ply { stroke: #b8361f; stroke-dasharray: calc(var(--u) * 0.016) calc(var(--u) * 0.016); }
+
+/* the pull-tab: a folded kraft card with a punched hole, on the tail's end (a real button, 56 px) */
+.cbx-tab {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: transparent;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  -webkit-tap-highlight-color: transparent;
+}
+.cbx-tab[hidden] { display: none; }
+.cbx-tab:focus-visible { outline: 2.5px solid #b8361f; outline-offset: 3px; }
+.cbx-tab.is-pulling { cursor: grabbing; }
+.cbx-tab__card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--u) * 0.1);
+  height: calc(var(--u) * 0.16);
+  min-width: 15px;
+  min-height: 24px;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  background-color: #b4875b;
+  background-image: var(--paper-kraft, none);
+  background-size: calc(var(--u) * 0.9) calc(var(--u) * 0.9);
+  border: 1px solid var(--cut);
+  border-top-width: 2px;          /* the fold */
+  pointer-events: none;
+}
+/* the punched hole, near the end the string goes through: the table shows through it */
+.cbx-tab__hole {
+  position: absolute;
+  left: 50%;
+  top: 14%;
+  width: 26%;
+  aspect-ratio: 1;
+  min-width: 4px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background-color: #21150e;
+  border: 1px solid var(--cut);
+}

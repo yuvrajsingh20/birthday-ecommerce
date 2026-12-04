@@ -1,0 +1,162 @@
+/* Scene 5 in 3D, "The flip stand" (scene id: memories). The box, the stand and the photos are WebGL; this
+   sheet styles the scene's own DOM: the caption over the room (world.css .bx-caption), the photo's caption
+   and the position dots anchored under the stand, the button over the photo in front, and the swipe
+   surface. Every rule is scoped to .scene--memories.fs3, so the classic scene's sheet and this one never
+   reach each other's elements. No shadows, gradients or glows. */
+
+/* The whole scene is the swipe surface (any direction): one-finger pans reach the scene as pointer events,
+   pinch-zoom stays with the browser. */
+.scene--memories.fs3 {
+  touch-action: pinch-zoom;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.scene--memories.fs3.is-dragging { cursor: grabbing; }
+
+/* DOM overlays enter with opacity and a 2 px rise (320 ms), DESIGN §2.5 */
+.scene--memories.fs3 .fs3-caption,
+.scene--memories.fs3 .fs3-under { opacity: 0; }
+.scene--memories.fs3 .fs3-caption.is-in,
+.scene--memories.fs3 .fs3-under.is-in { animation: fs3-in 320ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+@keyframes fs3-in {
+  from { opacity: 0; translate: 0 2px; }
+  to { opacity: 1; translate: 0 0; }
+}
+.scene--memories.fs3 .fs3-caption .bx-caption__sub[hidden] { display: none; }
+
+/* The photo in front: a transparent button over it (a tap, Enter or Space turns it over). */
+.scene--memories.fs3 .bx-hit.fs3-photo {
+  z-index: 2;
+  border-radius: 4px;
+  cursor: inherit;
+  touch-action: pinch-zoom;
+}
+.scene--memories.fs3 .bx-hit.fs3-photo:focus-visible { outline: 2.5px solid var(--bx-sindoor, #b8361f); outline-offset: 3px; }
+
+/* Under the stand: a rag slip (world.css .bx-slip: paper, deckle edges, ink) with the photo's caption (the
+   sender's words: Tiro italic 18 px) and the position dots. The slip carries its own paper because what
+   lies under the stand is the lamp-lit panel, never the dark room. */
+.scene--memories.fs3 .fs3-pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.scene--memories.fs3 .fs3-under {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translateX(-50%);
+  width: max-content;
+  min-width: 150px;
+  max-width: min(330px, 82vw);
+  padding: 12px 18px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.scene--memories.fs3 .fs3-under.is-bare { display: none; }
+.scene--memories.fs3 .fs3-cap {
+  margin: 0;
+  font-family: var(--font-letter, 'Tiro Devanagari Hindi', 'Eczar', Georgia, serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 18px;
+  line-height: 1.35;
+  color: var(--bx-ink, #221a16);
+  text-align: center;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.scene--memories.fs3 .fs3-cap.is-empty { display: none; }
+
+.scene--memories.fs3 .fs3-dots {
+  display: flex;
+  justify-content: center;
+  margin: -4px 0 -6px;   /* 44 px targets; the slip stays small */
+  pointer-events: auto;
+}
+.scene--memories.fs3 .fs3-dot {
+  width: 40px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.scene--memories.fs3 .fs3-dot__pip {
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--bx-ink, #221a16);
+  background-color: transparent;
+  transition: background-color 200ms ease;
+}
+.scene--memories.fs3 .fs3-dot[aria-current='true'] .fs3-dot__pip { background-color: var(--bx-ink, #221a16); }
+.scene--memories.fs3 .fs3-dot:focus-visible { outline: 2.5px solid var(--bx-sindoor, #b8361f); outline-offset: -6px; border-radius: 10px; }
+
+/* Wide screens: the stand stands left of centre; the caption and, at the end, the Continue button make a
+   column on the right, over the far table the lamp leaves dark (the scene sets --fs3-col-left and
+   --fs3-cta-top from the caption's box). The breakpoint matches the scene's (width / height 0.9). */
+@media (min-aspect-ratio: 9/10) {
+  .scene--memories.fs3 .fs3-caption {
+    left: auto;
+    right: clamp(18px, 4.5vw, 64px);
+    top: max(calc(72px + var(--safe-top, 0px)), 18vh);
+    width: min(34vw, 440px);
+    max-width: none;
+  }
+  .scene--memories.fs3 .film-cta-wrap {
+    left: var(--fs3-col-left, auto);
+    right: auto;
+    top: var(--fs3-cta-top, auto);
+    bottom: auto;
+    width: min(30vw, 300px);
+    transform: translateY(2px);
+  }
+  .scene--memories.fs3 .film-cta-wrap.is-in { transform: none; }
+}
+
+/* The swipe hint: the ring rises (a photo is turned up and over the top), three times, then stops. */
+.scene--memories.fs3 .film-gesture.is-drag .film-gesture__ring { animation-name: fs3-swipe-up; }
+@keyframes fs3-swipe-up {
+  0% { transform: translate(0, 24px); opacity: 0; }
+  20% { opacity: 0.95; }
+  80% { opacity: 0.95; }
+  100% { transform: translate(0, -56px); opacity: 0; }
+}
+
+/* Visually hidden description of the 3D picture (the canvas itself is aria-hidden). */
+.scene--memories.fs3 .fs3-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene--memories.fs3 .fs3-caption.is-in,
+  .scene--memories.fs3 .fs3-under.is-in { animation: fs3-fade 300ms linear forwards; }
+  @keyframes fs3-fade { from { opacity: 0; } to { opacity: 1; } }
+  .scene--memories.fs3 .film-gesture.is-drag .film-gesture__ring { animation: none; opacity: 0.9; }
+  .scene--memories.fs3 .fs3-dot__pip { transition: none; }
+}

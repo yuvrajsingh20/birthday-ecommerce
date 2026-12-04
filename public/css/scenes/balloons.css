@@ -1,384 +1,233 @@
-/* Scene "balloons": a bouquet of glossy balloons; each pop reveals a reason card that stacks
-   under the bouquet. Every rule is scoped to .scene--balloons; keyframes are prefixed. */
+/* Scene "balloons" (classic, in paper): the back wall of the open box folds down and card balloons stand
+   up on kraft springs; each one popped drops a folded chit and lays a rag slip with its reason on a pile,
+   which becomes a list at the end. The box and its planes are laid out by film/scenes/balloons.js and
+   the paper-box kit (film/scenes/cake.js); this file styles the paper parts, the slips and the controls.
+   Every rule is scoped to .scene--balloons. No gradients (not even in masks), glows, blurs or shadows. */
 
-/* ---------------------------------------------------------------- column + scroller */
-.scene--balloons .bl-scroll {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-  padding: calc(80px + var(--safe-top)) 18px calc(24px + var(--safe-bottom));
-}
-.scene--balloons .bl-scroll::-webkit-scrollbar { display: none; }
-/* Only when the column has to scroll (short screens): it dissolves under the top bar instead
-   of being cut, and at the end behind the pinned continue button too. */
-.scene--balloons .bl-scroll.is-scrollable {
-  -webkit-mask-image: linear-gradient(180deg, transparent calc(44px + var(--safe-top)), #000 calc(76px + var(--safe-top)));
-  mask-image: linear-gradient(180deg, transparent calc(44px + var(--safe-top)), #000 calc(76px + var(--safe-top)));
-}
-.scene--balloons.bl-cta-pinned .bl-scroll {
-  -webkit-mask-image: linear-gradient(180deg, transparent calc(44px + var(--safe-top)), #000 calc(76px + var(--safe-top)), #000 calc(100% - 104px - var(--safe-bottom)), transparent calc(100% - 56px - var(--safe-bottom)));
-  mask-image: linear-gradient(180deg, transparent calc(44px + var(--safe-top)), #000 calc(76px + var(--safe-top)), #000 calc(100% - 104px - var(--safe-bottom)), transparent calc(100% - 56px - var(--safe-bottom)));
-}
+.scene--balloons { padding: 0; }
+.scene--balloons .bl-cap { z-index: 6; }
+.scene--balloons .bl-cap .bx-caption__sub[hidden] { display: none; }
 
-.scene--balloons .bl-col {
-  position: relative;
-  width: min(100%, 440px);
-  margin: 0 auto;
-  will-change: transform;
-  /* Vertical rhythm follows the screen height: roomy from ~880px tall, tight at 640px, so the
-     finished column (heading, five cards, outro, button) fits on laptops and small phones. */
-  --bl-gap: clamp(6px, calc(2.5vh - 10px), 12px);         /* card to card */
-  --bl-pad: clamp(7px, calc(2.5vh - 9px), 13px);          /* card padding, top */
-  --bl-row: clamp(4px, calc(1.667vh - 6.67px), 8px);      /* chip to reason */
-  --bl-cta-gap: clamp(14px, calc(3.33vh - 7.3px), 22px);  /* outro to continue button */
-}
-/* Phones: measure against the height left while the browser toolbars show. (Swapped as a
-   whole: a custom property cannot fall back to an earlier declaration.) */
-@supports (height: 1svh) {
-  .scene--balloons .bl-col {
-    --bl-gap: clamp(6px, calc(2.5svh - 10px), 12px);
-    --bl-pad: clamp(7px, calc(2.5svh - 9px), 13px);
-    --bl-row: clamp(4px, calc(1.667svh - 6.67px), 8px);
-    --bl-cta-gap: clamp(14px, calc(3.33svh - 7.3px), 22px);
-  }
-}
-
-/* ---------------------------------------------------------------- heading */
-.scene--balloons .bl-head { text-align: center; }
-.scene--balloons .bl-title { animation: balloons-rise 0.7s var(--ease-out) 0.05s backwards; }
-.scene--balloons .bl-sub {
-  max-width: 34em;
-  margin: 6px auto 0;
-  text-wrap: balance;
-  animation: balloons-rise 0.7s var(--ease-out) 0.18s backwards;
-}
-html[lang='hi'] .scene--balloons .bl-sub { font-size: var(--fs-15); line-height: 1.6; }
-@keyframes balloons-rise { from { opacity: 0; transform: translateY(10px); } }
-@keyframes balloons-fade { from { opacity: 0; } }
-
-/* ---------------------------------------------------------------- bouquet */
-.scene--balloons .bl-field {
-  --u: 80px;
-  position: relative;
-  margin-top: clamp(6px, 1.6vh, 16px);
-  transition: height 0.8s var(--ease-in-out), margin-top 0.8s var(--ease-in-out);
-}
-.scene--balloons .bl-field.is-empty { margin-top: 0; }
-
-.scene--balloons .bl-glow {
-  position: absolute;
-  left: 50%;
-  top: 44%;
-  width: calc(var(--u) * 5.2);
-  height: calc(var(--u) * 3.6);
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 150, 200, 0.15), rgba(167, 139, 250, 0.07) 55%, rgba(167, 139, 250, 0));
-  pointer-events: none;
-  animation: balloons-fade 1.4s ease-out 0.1s backwards;
-  transition: opacity 0.6s ease;
-}
-
-/* The bow sits where all strings meet; units hang off this zero-size anchor. */
-.scene--balloons .bl-anchor {
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--u) * 0.3);
-  width: 0;
-  height: 0;
-}
-.scene--balloons .bl-bow {
-  position: absolute;
-  z-index: 900;
-  left: calc(var(--u) * -0.33);
-  top: calc(var(--u) * -0.154);
-  width: calc(var(--u) * 0.66);
-  height: calc(var(--u) * 0.44);
-  max-width: none;
-  overflow: visible;
-  pointer-events: none;
-  animation: balloons-bow-in 0.7s var(--ease-spring) 0.15s backwards;
-  transition: opacity 0.5s ease, transform 0.6s var(--ease-in-out);
-}
-@keyframes balloons-bow-in { from { opacity: 0; transform: scale(0.3); } }
-.scene--balloons .bl-field.is-empty .bl-glow { opacity: 0; }
-.scene--balloons .bl-field.is-empty .bl-bow { opacity: 0; transform: translateY(10px) scale(0.7); }
-
-.scene--balloons .bl-unit,
-.scene--balloons .bl-sway,
-.scene--balloons .bl-pos {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 0;
-  height: 0;
-}
-.scene--balloons .bl-unit:not(.is-in),
-.scene--balloons .bl-unit.is-popping { pointer-events: none; }
-
-/* Each balloon sways like a pendulum around the bow (the strings stay tied there). */
-.scene--balloons .bl-sway {
-  transform-origin: 0 0;
-  animation: balloons-sway 4s ease-in-out infinite alternate;
-}
-@keyframes balloons-sway {
-  from { transform: rotate(-1.7deg); }
-  to { transform: rotate(1.7deg); }
-}
-
-.scene--balloons .bl-string {
-  position: absolute;
-  left: -7px;
-  bottom: 0;
-  width: 14px;
-  height: 100px;
-  max-width: none;
-  overflow: visible;
-  transform-origin: 50% 100%;
-  transition: transform 0.8s var(--ease-in-out), opacity 0.4s ease;
-  pointer-events: none;
-}
-.scene--balloons .bl-string path {
-  fill: none;
-  stroke: rgba(255, 238, 230, 0.6);
-  stroke-width: 1.25px;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-.scene--balloons .bl-unit:not(.is-in) .bl-string { opacity: 0; }
-
-.scene--balloons .bl-pos { transition: transform 0.8s var(--ease-in-out); }
-/* While the bouquet floats in, balloons rise from the bow with a little overshoot. */
-.scene--balloons .bl-field.is-entering .bl-pos,
-.scene--balloons .bl-field.is-entering .bl-string {
-  transition-duration: 1.15s, 0.5s;
-  transition-timing-function: cubic-bezier(0.2, 0.85, 0.3, 1.06), ease;
-}
-
+/* ---------------------------------------------------------------- balloon buttons (over the room) */
+.scene--balloons .bl-buttons { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .scene--balloons .bl-balloon {
   position: absolute;
-  left: calc(var(--bw) * -0.5);
-  top: calc(var(--bw) * -1.2);
-  width: var(--bw);
-  height: calc(var(--bw) * 1.2);
+  margin: 0;
   padding: 0;
-  /* the hit area follows the balloon, so overlapping neighbours stay tappable */
-  border-radius: 50% 50% 46% 46% / 42% 42% 58% 58%;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  pointer-events: auto;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.scene--balloons .bl-bob {
+.scene--balloons .bl-balloon:focus-visible { outline: 2.5px solid var(--sindoor); outline-offset: 3px; }
+
+/* ---------------------------------------------------------------- the paper parts (planes in the room) */
+.scene--balloons .bl-unit { overflow: visible; }
+.scene--balloons .bl-spring {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  max-width: none;
+  display: block;
+  overflow: visible;
+  transform-origin: 50% 100%;
+}
+.scene--balloons .bl-head {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  transform-origin: 50% 100%;
+  animation: bl-bob var(--bob-d, 2.6s) ease-in-out var(--bob-delay, 0s) infinite alternate;
+}
+.scene--balloons .bl-wob { position: absolute; inset: 0; transform-origin: 50% 100%; }
+.scene--balloons .bl-art { display: block; width: 100%; height: 100%; max-width: none; overflow: visible; }
+.scene--balloons .bl-chit__text {
+  font-family: var(--font-letter);
+  font-size: 25px;
+  fill: var(--ink);
+}
+/* at rest only the balloons move: a gentle bob on their springs (they never float up) */
+@keyframes bl-bob {
+  from { transform: translateY(0.6%) rotate(-0.6deg); }
+  to { transform: translateY(-1.4%) rotate(0.6deg); }
+}
+
+/* the two domes after the split: two-faced discs */
+.scene--balloons .bl-half { transform-style: preserve-3d; }
+.scene--balloons .bl-dome {
   position: absolute;
   inset: 0;
-  transform-origin: 50% 99%;
-  animation: balloons-bob 3s ease-in-out infinite alternate;
+  border-radius: 50%;
+  border: 1.5px solid;
+  overflow: hidden;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
-@keyframes balloons-bob {
-  from { transform: translateY(1.5px) rotate(-2.2deg); }
-  to { transform: translateY(-2.5px) rotate(2.2deg); }
+.scene--balloons .bl-dome:nth-child(2) { transform: rotateY(180deg); }
+.scene--balloons .bl-dome__lit {
+  position: absolute;
+  left: 2%;
+  top: 1%;
+  width: 90%;
+  height: 90%;
+  border-radius: 50%;
 }
-.scene--balloons .bl-art {
+
+/* the folded chit: two leaves, the top one opening on the fold */
+.scene--balloons .bl-chitp { transform-style: preserve-3d; }
+.scene--balloons .bl-leaf {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  display: block;
+}
+.scene--balloons .bl-leaf--a { top: 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.scene--balloons .bl-leaf--b { top: -100%; transform-origin: 50% 100%; transform-style: preserve-3d; }
+.scene--balloons .bl-leaf__face {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   max-width: none;
-  overflow: visible;
-  pointer-events: none;
-  transform-origin: 50% 46%;
-  transition: transform 0.25s var(--ease-out);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
-.scene--balloons .bl-unit:not(.is-in) .bl-art { opacity: 0; }
-.scene--balloons .bl-unit.is-in .bl-art { animation: balloons-inflate 1s var(--ease-out) backwards; }
-@keyframes balloons-inflate {
-  0% { opacity: 0; transform: scale(0.3); transform-origin: 50% 92%; }
-  40% { opacity: 1; }
-  70% { transform: scale(1.05); transform-origin: 50% 92%; }
-  100% { transform: scale(1); transform-origin: 50% 92%; }
-}
-@media (hover: hover) {
-  .scene--balloons .bl-balloon:hover .bl-art { transform: scale(1.045); }
-}
-.scene--balloons .bl-balloon:focus-visible { outline: none; }
-.scene--balloons .bl-balloon:focus-visible::after {
-  content: '';
-  position: absolute;
-  inset: -2px 0 7% 0;
-  border-radius: inherit;
-  border: 2px solid rgba(255, 246, 238, 0.9);
-  box-shadow: 0 0 14px 2px rgba(255, 200, 225, 0.5);
-  pointer-events: none;
+.scene--balloons .bl-leaf__face.is-back { transform: rotateX(180deg); }
+
+/* foil balloons (paid extra): the painted row stands behind the paper balloons on its ribbons */
+.scene--balloons .bl-foil { overflow: visible; }
+.scene--balloons .bl-foil .cx-foil { width: 100%; height: 100%; margin: 0; }
+.scene--balloons .cx-foil__sway { width: 100%; height: 100%; transform-origin: 50% 100%; }
+.scene--balloons .cx-foil__canvas { display: block; width: 100%; height: 100%; max-width: none; object-fit: contain; object-position: 50% 100%; }
+.scene--balloons .cx-foil.is-painted .cx-foil__sway { animation: bl-foil-sway 5.6s ease-in-out infinite alternate; }
+@keyframes bl-foil-sway {
+  from { transform: rotate(-0.8deg); }
+  to { transform: rotate(0.8deg); }
 }
 
-/* Pop shockwave (placed in stage coordinates). */
-.scene--balloons .bl-ring {
+/* ---------------------------------------------------------------- the slips: a pile, then a list */
+.scene--balloons .bl-leader {
   position: absolute;
-  z-index: 3;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-.scene--balloons .bl-ring::before {
-  content: '';
-  position: absolute;
-  left: -44px;
-  top: -44px;
-  width: 88px;
-  height: 88px;
-  border-radius: 50%;
-  border: 2px solid var(--c);
-  box-shadow: 0 0 16px var(--c), inset 0 0 10px var(--c);
+  z-index: 5;
+  height: 1px;
+  background-color: #d9cfbd;
+  transform-origin: 0 50%;
   opacity: 0;
-  animation: balloons-ring 0.55s var(--ease-out);
+  pointer-events: none;
 }
-@keyframes balloons-ring {
-  from { opacity: 0.9; transform: scale(0.3); }
-  to { opacity: 0; transform: scale(1.6); }
+.scene--balloons .bl-leader.is-in { transition: opacity 320ms var(--ease-enter); }
+.scene--balloons .bl-slips {
+  position: absolute;
+  z-index: 5;
+  left: 14px;
+  right: 14px;
+  bottom: calc(22px + var(--safe-bottom));
+  pointer-events: none;
 }
-
-/* ---------------------------------------------------------------- reason cards */
-.scene--balloons .bl-stack { display: flex; flex-direction: column; }
-.scene--balloons .bl-card-wrap { display: flow-root; }
-.scene--balloons .bl-card {
-  position: relative;
-  margin-top: var(--bl-gap);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--bl-row) 12px;
-  padding: var(--bl-pad) 16px calc(var(--bl-pad) + 1px) 20px;
-  border-radius: var(--r-20);
-  overflow: hidden;
-  background:
-    linear-gradient(100deg, var(--c-soft) 0%, rgba(255, 255, 255, 0.025) 42%, rgba(255, 255, 255, 0.045) 100%),
-    linear-gradient(180deg, rgba(60, 25, 54, 0.84), rgba(38, 15, 34, 0.88));
-  border: 1px solid var(--c-line);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 16px 32px -20px rgba(0, 0, 0, 0.7);
-  transition: box-shadow 0.8s var(--ease-out);
-}
-.scene--balloons .bl-card.is-lit {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 16px 32px -20px rgba(0, 0, 0, 0.7), 0 0 28px -6px var(--c-glow);
-}
-/* glowing accent edge in the balloon's colour */
-.scene--balloons .bl-card::before {
-  content: '';
+.scene--balloons .bl-slip {
+  --age: 0;
+  --tilt: 0deg;
   position: absolute;
   left: 0;
-  top: 0;
+  right: 0;
   bottom: 0;
-  width: 3px;
-  background: linear-gradient(180deg, var(--c-hi), var(--c) 65%);
-  box-shadow: 0 0 12px 1px var(--c-glow);
+  padding: 15px 18px 14px;
+  color: var(--ink);
+  background-color: var(--rag);
+  background-image: var(--paper-rag, none);
+  background-size: var(--paper-rag-size, 512px) var(--paper-rag-size, 512px);
+  -webkit-mask: var(--deckle-top) top / 100% 6px repeat-x, var(--deckle-bottom) bottom / 100% 6px repeat-x, var(--mask-solid) 0 5px / 100% calc(100% - 10px) no-repeat;
+  mask: var(--deckle-top) top / 100% 6px repeat-x, var(--deckle-bottom) bottom / 100% 6px repeat-x, var(--mask-solid) 0 5px / 100% calc(100% - 10px) no-repeat;
+  transform: translateY(calc(var(--age) * -9px)) rotate(var(--tilt));
+  transition: transform 360ms var(--ease-out);
 }
-/* one sweep of light as the card lands */
-.scene--balloons .bl-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(105deg, rgba(255, 255, 255, 0) 35%, rgba(255, 255, 255, 0.13) 48%, rgba(255, 255, 255, 0.03) 56%, rgba(255, 255, 255, 0) 66%);
-  transform: translateX(-120%);
-  animation: balloons-sheen 1.4s var(--ease-out) 0.3s;
-  pointer-events: none;
-}
-@keyframes balloons-sheen {
-  from { transform: translateX(-120%); }
-  to { transform: translateX(120%); }
-}
-
-.scene--balloons .bl-chip {
-  grid-column: 1 / -1;
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px 3px 11px;
-  border-radius: var(--r-pill);
+.scene--balloons .bl-slip__label {
+  display: block;
+  margin-bottom: 3px;
   font-family: var(--font-ui);
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1.5;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: #ffc773;
-  background: rgba(255, 190, 100, 0.1);
-  border: 1px solid rgba(255, 199, 115, 0.3);
-}
-html[lang='hi'] .scene--balloons .bl-chip { font-size: 12.5px; line-height: 1.4; letter-spacing: 0.01em; }
-
-.scene--balloons .bl-text {
-  font-family: var(--font-ui);
-  font-weight: 700;
-  font-size: clamp(0.94rem, 0.86rem + 0.3vw, 1.02rem);
-  line-height: 1.42;
-  color: #fff5ee;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  overflow: hidden;
-}
-.scene--balloons .bl-text.is-deva { line-height: 1.55; font-weight: 600; }
-
-.scene--balloons .bl-spark {
-  width: 20px;
-  height: 20px;
-  margin-bottom: 1px;
-  fill: #ffd36e;
-  filter: drop-shadow(0 0 5px rgba(255, 205, 100, 0.6));
-  animation: balloons-twinkle 2.6s ease-in-out 0.6s infinite alternate;
-}
-@keyframes balloons-twinkle {
-  from { transform: scale(0.84) rotate(-10deg); opacity: 0.7; }
-  to { transform: scale(1.08) rotate(6deg); opacity: 1; }
-}
-
-/* ---------------------------------------------------------------- outro */
-.scene--balloons .bl-outro-wrap { display: flow-root; }
-.scene--balloons .bl-outro {
-  margin-top: clamp(8px, calc(2.5vh - 6px), 16px);
-  margin-top: clamp(8px, calc(2.5svh - 6px), 16px);
-  text-align: center;
-  font-family: var(--font-hand);
   font-weight: 600;
-  font-size: clamp(1.1rem, 0.9rem + 0.8vw, 1.3rem);
-  line-height: 1.45;
-  color: #ffd27a;
-  text-shadow: 0 0 18px rgba(255, 190, 90, 0.35);
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--sindoor);
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
 }
-/* Space for the continue button (gap + the 56px pill). When the column fits, the shared
-   button is lifted into the bottom of this slot so it sits right under the outro; otherwise
-   it stays pinned to the bottom and the slot keeps the outro clear of it. */
-.scene--balloons .bl-cta-slot { height: calc(var(--bl-cta-gap) + 56px); }
-.scene--balloons.bl-cta-inline .film-cta-wrap { top: var(--bl-cta-y); bottom: auto; }
+html[lang='hi'] .scene--balloons .bl-slip__label { font-variant: normal; letter-spacing: 0; font-size: 13px; }
+.scene--balloons .bl-slip__text {
+  margin: 0;
+  font-family: var(--font-letter);
+  font-size: 20px;
+  line-height: 1.35;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+html[lang='hi'] .scene--balloons .bl-slip__text { line-height: 1.55; }
 
-/* ---------------------------------------------------------------- small + short screens */
-@media (max-width: 420px) {
-  .scene--balloons .bl-scroll { padding-left: 14px; padding-right: 14px; }
-  .scene--balloons .bl-card { padding-left: 17px; padding-right: 14px; border-radius: var(--r-16); }
+/* the end: the slips laid out one under another */
+.scene--balloons .bl-slips.is-list {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 7px;
+  bottom: calc(100px + var(--safe-bottom));
+  max-height: calc(100% - 200px - var(--safe-top) - var(--safe-bottom));
 }
-/* Short screens: smaller type on top of the tighter rhythm above. */
-@media (max-height: 700px) {
-  .scene--balloons .bl-scroll { padding-top: calc(76px + var(--safe-top)); }
-  .scene--balloons .bl-sub { font-size: var(--fs-13); margin-top: 4px; }
-  html[lang='hi'] .scene--balloons .bl-sub { font-size: var(--fs-14); line-height: 1.5; }
-  .scene--balloons .bl-card { padding-left: 16px; padding-right: 13px; column-gap: 10px; border-radius: var(--r-14); }
-  .scene--balloons .bl-chip { font-size: 10px; padding: 2px 8px 2px 9px; }
-  html[lang='hi'] .scene--balloons .bl-chip { font-size: 11.5px; line-height: 1.35; }
-  .scene--balloons .bl-text { font-size: 0.9rem; line-height: 1.36; }
-  .scene--balloons .bl-text.is-deva { line-height: 1.5; }
-  .scene--balloons .bl-spark { width: 17px; height: 17px; }
-  .scene--balloons .bl-outro { font-size: 1.05rem; }
+.scene--balloons .bl-slips.is-list .bl-slip {
+  position: relative;
+  transform: rotate(var(--tilt));
+  transition: none;
+  padding: 12px 16px 11px;
+}
+.scene--balloons .bl-slips.is-list .bl-slip__text { font-size: 18px; }
+
+@media (min-width: 768px) {
+  .scene--balloons .bl-slips {
+    left: clamp(18px, 5vw, 56px);
+    right: auto;
+    width: min(420px, 34vw);
+    top: calc(var(--bl-cap-bottom, 190px) + 30px);
+    bottom: auto;
+  }
+  .scene--balloons .bl-slip { top: 0; bottom: auto; transform: translateY(calc(var(--age) * 9px)) rotate(var(--tilt)); }
+  .scene--balloons .bl-slips.is-list { justify-content: flex-start; bottom: auto; max-height: calc(100% - var(--bl-cap-bottom, 190px) - 140px); }
+  .scene--balloons .bl-slips.is-list .bl-slip__text { font-size: 20px; }
+  .scene--balloons.bl-ended .film-cta-wrap { left: clamp(18px, 5vw, 56px); transform: translate(0, 2px); width: min(300px, 34vw); }
+  .scene--balloons.bl-ended .film-cta-wrap.is-in { transform: none; }
 }
 
-/* ---------------------------------------------------------------- reduced motion */
+@media (min-width: 600px) and (max-height: 520px) {
+  .scene--balloons .bl-slips { width: min(380px, 44vw); top: calc(var(--bl-cap-bottom, 140px) + 14px); }
+  .scene--balloons .bl-slip { padding: 10px 12px 9px; }
+  .scene--balloons .bl-slip__text { font-size: 16px; }
+  .scene--balloons .bl-slips.is-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: start;
+    gap: 6px;
+    width: min(620px, 74vw);
+    max-height: calc(100% - var(--bl-cap-bottom, 140px) - 96px);
+  }
+  .scene--balloons .bl-slips.is-list .bl-slip__text { font-size: 15px; line-height: 1.3; }
+  .scene--balloons.bl-ended .film-cta-wrap,
+  .scene--balloons.bl-ended .film-cta-wrap.is-in { left: auto; right: 24px; bottom: calc(18px + var(--safe-bottom)); transform: none; width: min(260px, 32vw); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .scene--balloons .bl-sway,
-  .scene--balloons .bl-bob,
-  .scene--balloons .bl-spark,
-  .scene--balloons .bl-card::after { animation: none; }
+  .scene--balloons .bl-head,
+  .scene--balloons .cx-foil.is-painted .cx-foil__sway { animation: none; }
+  .scene--balloons .bl-slip { transition: none; }
+}
+
+/* short landscape screens: a smaller caption leaves room for the box */
+@media (min-width: 600px) and (max-height: 520px) {
+  .scene--balloons .bx-caption { top: calc(58px + var(--safe-top)); }
+  .scene--balloons .bx-caption__title { font-size: 30px; }
+  .scene--balloons .bx-caption__sub { font-size: 15px; margin-top: 4px; }
 }

@@ -1,0 +1,212 @@
+/* Scene 6 in 3D, "The inland letter" (scene id: letter). The box, the pocket, the inland letter, its torn
+   strips and the petals are WebGL (film-3d layer); this sheet styles the scene's own DOM: the caption over
+   the room (world.css .bx-caption) with the "Tear it open" hint, the open button anchored over the letter
+   (.bx-hit, the classic test hook: a button inside .scene--letter), and the DOM reading sheet laid exactly
+   over the risen 3D sheet, on the same inland paper (a blob of its canvas, set by the scene as --lt3-paper).
+   Every rule is scoped to .scene--letter.lt3, so the classic letter's sheet and this one never meet.
+   No shadows, gradients or glows. */
+
+.scene--letter.lt3 {
+  touch-action: manipulation;
+}
+
+/* The caption, printed on a rag strip (world.css .bx-strip: lower left, full width on phones). DOM overlays
+   enter with opacity and a 2 px rise (320 ms), DESIGN §2.5. */
+.scene--letter.lt3 .lt3-caption { opacity: 0; }
+.scene--letter.lt3 .lt3-caption.is-in { animation: lt3-in 320ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+.scene--letter.lt3 .lt3-caption.is-out { opacity: 1; animation: lt3-out 200ms ease-in forwards; }
+.scene--letter.lt3 .lt3-caption[hidden] { display: none; }
+@keyframes lt3-in {
+  from { opacity: 0; translate: 0 2px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes lt3-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+.scene--letter.lt3 .lt3-sub {
+  margin: 6px 0 0;
+  font-family: var(--font-ui, 'Anek Latin', 'Anek Devanagari', system-ui, sans-serif);
+  font-weight: 400;
+  font-size: 16px;
+  line-height: var(--lh-body, 1.5);
+  color: var(--bx-ink-700, #4a3f38);
+}
+
+/* "Tear it open": a quiet line on the strip, its dot pulsing three times (film.css film-dot). Ink, not
+   sindoor: scene 6 is inland blue and ballpoint (DESIGN §2.1). */
+.scene--letter.lt3 .lt3-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 0;
+  font-family: var(--font-ui, 'Anek Latin', 'Anek Devanagari', system-ui, sans-serif);
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--bx-ink, #221a16);
+  opacity: 0;
+}
+.scene--letter.lt3 .lt3-hint.is-in { animation: lt3-in 320ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+.scene--letter.lt3 .lt3-hint__dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: currentColor;
+  animation: film-dot 1.4s ease-in-out 0.4s 3;
+}
+html[lang='hi'] .scene--letter.lt3 .lt3-hint { font-size: 15px; }
+
+/* The letter: a transparent button over it (stage.anchor sets its transform and size). Until the 3D
+   letter is in place it waits where the letter will be, so an early tap is never lost. */
+.scene--letter.lt3 .bx-hit.lt3-open {
+  z-index: 2;
+  border-radius: 4px;
+  touch-action: manipulation;
+}
+.scene--letter.lt3 .bx-hit.lt3-open.is-waiting {
+  left: 50%;
+  top: 58%;
+  width: min(72vw, 300px);
+  height: min(36vh, 260px);
+  transform: translate(-50%, -50%);
+}
+.scene--letter.lt3 .bx-hit.lt3-open:focus-visible { outline: 2.5px solid var(--bx-sindoor, #b8361f); outline-offset: 3px; }
+
+/* The reading sheet: inland blue paper (the 3D sheet's own canvas, torn edges and all), the sender's words
+   in Tiro, ballpoint blue. It sits exactly where the 3D sheet projects (the scene sets its box). Long
+   letters scroll inside the printed frame; the words can be selected and zoomed. */
+.scene--letter.lt3 .lt3-sheet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  margin: 0;
+  color: #2b3a8f;
+  background-color: #bcd3dc;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  opacity: 0;
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+.scene--letter.lt3 .lt3-sheet.has-paper {
+  background-color: transparent;
+  background-image: var(--lt3-paper);
+}
+.scene--letter.lt3 .lt3-sheet[hidden] { display: none; }
+.scene--letter.lt3 .lt3-sheet.is-in { opacity: 1; transition: opacity 220ms ease-out; }
+.scene--letter.lt3 .lt3-sheet.is-in.is-instant { transition: none; }
+
+.scene--letter.lt3 .lt3-scroll {
+  position: absolute;
+  left: 9.5%;
+  right: 8.5%;
+  top: 7.5%;
+  bottom: var(--lt3-scroll-bottom, 6.5%);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(43, 58, 143, 0.4) transparent;
+}
+.scene--letter.lt3 .lt3-scroll:focus-visible { outline: 2.5px solid var(--bx-sindoor, #b8361f); outline-offset: 4px; }
+.scene--letter.lt3 .lt3-content { padding-bottom: 4px; }
+
+.scene--letter.lt3 .lt3-greet,
+.scene--letter.lt3 .lt3-body,
+.scene--letter.lt3 .lt3-signoff,
+.scene--letter.lt3 .lt3-signature {
+  font-family: var(--font-letter, 'Tiro Devanagari Hindi', 'Eczar', Georgia, serif);
+  font-weight: 400;
+  color: #2b3a8f;
+  overflow-wrap: anywhere;
+}
+.scene--letter.lt3 .lt3-greet {
+  margin: 0 0 0.45em;
+  font-style: italic;
+  font-size: 21px;
+  line-height: 1.35;
+}
+.scene--letter.lt3 .lt3-body {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+.scene--letter.lt3 .lt3-sheet.is-deva .lt3-body { line-height: 1.75; }
+.scene--letter.lt3 .lt3-sign {
+  margin-top: 0.9em;
+  text-align: end;
+}
+.scene--letter.lt3 .lt3-signoff { margin: 0; font-style: italic; font-size: 19px; line-height: 1.5; }
+.scene--letter.lt3 .lt3-signature { margin: 0.15em 0 0; font-size: 20px; line-height: 1.5; }
+html[lang='hi'] .scene--letter.lt3 .lt3-greet,
+html[lang='hi'] .scene--letter.lt3 .lt3-signoff { font-style: normal; }
+
+/* Line by line (the classic scene's logic): each word fades in with its own small delay (--d). */
+.scene--letter.lt3 .lt3-greet,
+.scene--letter.lt3 .lt3-signoff,
+.scene--letter.lt3 .lt3-signature,
+.scene--letter.lt3 .lt3-w {
+  opacity: 0;
+  transition: opacity 360ms ease-out;
+}
+.scene--letter.lt3 .lt3-w { transition-delay: var(--d, 0ms); }
+.scene--letter.lt3 .is-on { opacity: 1; }
+.scene--letter.lt3 .lt3-w.is-instant { transition: none; }
+
+/* Wide screens: the Continue button stands beside the sheet's foot, over the dark table (the scene sets
+   --lt3-cta-left / --lt3-cta-top from the sheet's box). */
+.scene--letter.lt3.is-cta-side .film-cta-wrap {
+  left: var(--lt3-cta-left, auto);
+  top: var(--lt3-cta-top, auto);
+  bottom: auto;
+  width: 240px;
+  transform: translateY(2px);
+}
+.scene--letter.lt3.is-cta-side .film-cta-wrap.is-in { transform: none; }
+
+/* The tap ring over the letter (film.css: three pulses, then it stops). The card under it is light, so the
+   ring is drawn in ink instead of rag. */
+.scene--letter.lt3 .film-gesture__ring { border-color: var(--bx-ink, #221a16); }
+
+/* Visually hidden: the 3D picture in words (the canvas itself is aria-hidden). */
+.scene--letter.lt3 .lt3-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+/* A probe that measures the safe area at the bottom (the Continue button's room). */
+.scene--letter.lt3 .lt3-safe {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 0;
+  height: var(--safe-bottom, 0px);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene--letter.lt3 .lt3-caption.is-in,
+  .scene--letter.lt3 .lt3-hint.is-in { animation: lt3-fade 300ms linear forwards; }
+  .scene--letter.lt3 .lt3-caption.is-out { animation: lt3-out 200ms linear forwards; }
+  @keyframes lt3-fade { from { opacity: 0; } to { opacity: 1; } }
+  .scene--letter.lt3 .lt3-hint__dot { animation: none; }
+  .scene--letter.lt3 .lt3-greet,
+  .scene--letter.lt3 .lt3-signoff,
+  .scene--letter.lt3 .lt3-signature,
+  .scene--letter.lt3 .lt3-w { transition: none; }
+  .scene--letter.lt3 .lt3-sheet.is-in { transition: opacity 300ms linear; }
+}

@@ -2,7 +2,9 @@
  * End-to-end: builder -> photos upload -> letter -> PIN -> crafting -> preview lock -> film start
  * -> (demo) checkout -> share sheet -> recipient page (lock -> gate -> film).
  *
- * node tests/e2e.mjs --base http://localhost:3000 --lang en|hi [--mobile] --out <dir> [--skipfilm]
+ * node tests/e2e.mjs --base http://localhost:3000 --lang en|hi [--mobile] --out <dir> [--skipfilm] [--gl mid]
+ *   --gl low|mid|high  force the 3D box world (headless Chrome renders WebGL in software, which the app
+ *                      otherwise sends to the classic screens); --gl off forces the classic ones
  */
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
@@ -32,7 +34,10 @@ const browser = await chromium.launch({
 const ctxOpts = MOBILE
   ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36' }
   : { viewport: { width: 1440, height: 900 } };
+const GL = ['off', 'low', 'mid', 'high'].includes(args.gl) ? args.gl : '';
+const glInit = (ctx) => (GL ? ctx.addInitScript((v) => { try { localStorage.setItem('bd.gl', v); } catch { /* ignore */ } }, GL) : null);
 const context = await browser.newContext(ctxOpts);
+await glInit(context);
 const page = await context.newPage();
 const logs = [];
 page.on('crash', () => console.log('!! page crash'));
@@ -154,6 +159,7 @@ await step('read link', async () => {
 });
 if (giftUrl) {
   const ctx2 = await browser.newContext(ctxOpts);
+  await glInit(ctx2);
   const p2 = await ctx2.newPage();
   p2.on('pageerror', (e) => logs.push(`[recipient pageerror] ${e.message}`));
   p2.on('console', (m) => { if (m.type() === 'error') logs.push(`[recipient console.error] ${m.text()}`); });

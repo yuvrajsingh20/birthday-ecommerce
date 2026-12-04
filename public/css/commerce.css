@@ -1,149 +1,427 @@
-/* Checkout (paywall), exit nudge and share sheet. */
+/* Checkout (the receipt sheet), the exit nudge and the share sheet (spec §3.6).
+   Rag paper, ink hairlines, one sindoor accent; brass for the PIN token, WhatsApp green for its button.
+   No gradients, no box-shadow, no blur. */
 
-/* ---------------------------------------------------------------- paywall */
-.pay-modal.modal { width: min(100%, 880px); padding: 0; overflow: hidden; display: grid; }
-@media (min-width: 760px) { .pay-modal.modal { grid-template-columns: 1fr 1fr; max-height: min(720px, calc(100dvh - 40px)); } }
-.pay-left { padding: 26px 24px; background: #fff3ea; overflow-y: auto; }
-.pay-right { padding: 26px 24px 20px; overflow-y: auto; display: flex; flex-direction: column; }
-.pay-head { display: flex; align-items: center; gap: 12px; }
-.pay-icon { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: #fff; color: var(--c-brand-600); box-shadow: var(--sh-xs); }
-.pay-icon svg { width: 24px; height: 24px; }
-.pay-eyebrow { font-size: var(--fs-13); color: var(--c-ink-500); }
-.pay-heading { font-family: var(--font-cine); font-weight: 700; font-size: var(--fs-20); color: var(--c-ink-900); line-height: 1.25; }
-html[lang='hi'] .pay-heading { font-family: var(--font-display); }
-.pay-feats { margin-top: 18px; padding: 14px; border-radius: var(--r-16); background: #fff; display: grid; gap: 10px; }
-.pay-feats li { display: flex; align-items: flex-start; gap: 10px; font-size: var(--fs-15); color: var(--c-ink-900); }
-.pay-feats li svg { flex: none; width: 20px; height: 20px; padding: 3px; margin-top: 1px; border-radius: 50%; color: #fff; background: #23935b; }
-.pay-preview { margin-top: 16px; display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--r-14); background: rgba(255, 255, 255, 0.6); border: 1px dashed var(--c-peach-400); }
-.pay-preview .cake-thumb { width: 52px; height: 52px; }
-.pay-preview p { font-size: var(--fs-13); color: var(--c-ink-500); }
-.pay-preview strong { display: block; font-size: var(--fs-14); color: var(--c-ink-900); }
-.pay-title { font-family: var(--font-cine); font-weight: 700; font-size: var(--fs-18); color: var(--c-ink-900); }
-html[lang='hi'] .pay-title { font-family: var(--font-display); }
-.pay-bill { margin-top: 12px; padding: 14px 16px; border-radius: var(--r-14); background: #fff6ef; border: 1px solid #f6e2d4; }
-.pay-bill-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.pay-bill-row + .pay-bill-row { margin-top: 8px; }
-.pay-launch { color: #1f7a4c; font-weight: 700; font-size: var(--fs-14); }
-.pay-mrp { color: var(--c-ink-400); text-decoration: line-through; font-size: var(--fs-14); }
-.pay-save { color: #1f7a4c; font-weight: 700; font-size: var(--fs-14); margin-left: 6px; }
-.pay-total-label { font-weight: 700; color: var(--c-ink-900); }
-.pay-total { font-family: var(--font-cine); font-weight: 800; font-size: 26px; color: var(--c-ink-900); }
-.pay-fields { margin-top: 18px; display: grid; gap: 14px; }
-.pay-label { display: block; margin-bottom: 6px; font-weight: 700; font-size: var(--fs-14); color: var(--c-ink-900); }
-.pay-label small { font-weight: 600; color: var(--c-ink-500); }
+/* ---------------------------------------------------------------- checkout: the sheet
+   Three children: the bill column (.pay-left), the contact column (.pay-right) and the Pay footer
+   (.pay-foot). Wide: two columns, the footer under the contact column, each column scrolling on its
+   own. Narrow: one scrolling sheet whose footer sticks to its bottom edge, so Pay and its amount are
+   on screen from the moment it opens. */
+.pay-modal.modal { width: min(100%, 860px); padding: 0; overflow: hidden; display: grid; }
+@media (min-width: 760px) {
+  .pay-modal.modal {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    max-height: min(760px, calc(100dvh - 40px));
+  }
+  .pay-left { grid-column: 1; grid-row: 1 / span 2; }
+  .pay-right { grid-column: 2; grid-row: 1; }
+  .pay-foot { grid-column: 2; grid-row: 2; padding: 16px 28px 22px; }
+}
+.pay-left { padding: 30px 28px 26px; overflow-y: auto; border-right: 1px solid var(--hairline); }
+.pay-right { padding: 30px 28px 4px; overflow-y: auto; }
+
+/* the receipt: a lighter slip torn off along a perforated top edge */
+.pay-receipt {
+  position: relative;
+  padding: 22px 20px 18px;
+  color: var(--ink);
+  background-color: var(--rag-light);
+  border: 1px solid var(--hairline);
+  border-top: 0;
+  -webkit-mask: var(--mask-perf-top) 0 0 / 9px 8px repeat-x, var(--mask-solid) 0 7.5px / 100% calc(100% - 7.5px) no-repeat;
+  mask: var(--mask-perf-top) 0 0 / 9px 8px repeat-x, var(--mask-solid) 0 7.5px / 100% calc(100% - 7.5px) no-repeat;
+}
+/* The sheet opens on the bill, and keyboard focus comes back to it when the last extra is removed: a
+   keyboard ring drawn inside the slip (the perforation mask would cut an outside ring away). */
+.pay-receipt:focus-visible { outline: 2.5px solid var(--sindoor); outline-offset: -8px; }
+.pay-brand {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--ink);
+}
+/* labels read as words (as .field-label): Anek has no real small caps, and scaled-down capitals were
+   about 6 px tall. Devanagari is never tracked. */
+.pay-eyebrow {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.015em;
+  color: var(--ink-700);
+}
+html[lang='hi'] .pay-eyebrow { letter-spacing: 0; }
+.pay-lines { margin-top: 14px; display: grid; }
+.pay-item { display: grid; gap: 2px; }
+.pay-item.is-gift { padding-bottom: 6px; }
+/* name … dotted leader … price; an extra's Remove link sits after its name on the same row */
+.pay-line {
+  display: flex;
+  align-items: flex-end;
+  align-items: last baseline;
+  gap: 6px;
+  font-size: var(--fs-15);
+  line-height: 1.4;
+  color: var(--ink);
+}
+.pay-line-name { min-width: 0; flex: 0 1 auto; }
+.pay-leader {
+  flex: 1 1 18px;
+  min-width: 18px;
+  height: 1px;
+  margin-bottom: 0.32em;
+  border-bottom: 2px dotted rgba(34, 26, 22, 0.55);
+}
+.pay-line-price { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pay-mrp { font-weight: 400; color: var(--pencil); text-decoration: line-through; }
+.pay-save { font-size: var(--fs-13); color: var(--ink-700); }
+/* a small ink text link after the name, with a 44 px tall hit area (its row is as tall as it, so the hit
+   areas of two rows never overlap) */
+.pay-remove {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: var(--fs-13);
+  line-height: 1.2;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+.pay-remove:hover:not([aria-disabled='true']) { color: var(--sindoor); }
+.pay-remove:focus-visible { outline-offset: -1px; }
+/* a payment may be under way for this bill: the link stays (it says why when pressed) but can't act */
+.pay-remove[aria-disabled='true'] { color: var(--pencil); text-decoration-style: dotted; cursor: not-allowed; }
+.pay-locknote {
+  margin-top: 10px;
+  font-size: var(--fs-13);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.pay-total-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1.5px dashed var(--ink);
+}
+.pay-total-label { font-weight: 600; font-size: var(--fs-15); color: var(--ink); }
+.pay-total {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* what you get: plain lines with line-drawn ticks */
+.pay-feats { margin-top: 20px; display: grid; gap: 9px; }
+.pay-feats li { display: flex; align-items: flex-start; gap: 10px; font-size: var(--fs-15); line-height: 1.45; color: var(--ink); }
+.pay-feats li svg { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--ink); stroke-width: 1.8; }
+
+/* contact fields: ruled lines */
+.pay-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--fs-20);
+  color: var(--ink);
+}
+.pay-fields { margin-top: 16px; display: grid; gap: 18px; }
+/* labels read as words, as .field-label: 13 px sentence case, a touch of tracking (none in Devanagari) */
+.pay-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.015em;
+  color: var(--ink-700);
+}
+.pay-label small { font-size: inherit; font-weight: 500; letter-spacing: 0; color: var(--pencil); }
+html[lang='hi'] .pay-label { letter-spacing: 0; }
 .pay-input {
   display: flex;
   align-items: center;
-  min-height: 50px;
-  border: 1px solid var(--c-line-strong);
-  border-radius: var(--r-12);
-  background: #fff;
-  transition: border-color var(--t-base), box-shadow var(--t-base);
+  min-height: 48px;
+  border-bottom: 1.5px solid var(--rule);
+  transition: border-color var(--t-base);
 }
-.pay-input:focus-within { border-color: var(--c-brand-500); box-shadow: var(--sh-focus); }
-.pay-input.is-bad { border-color: #c62828; }
-.pay-input.is-ok { border-color: #2f9e6a; }
-.pay-prefix { padding: 0 10px 0 14px; font-weight: 700; color: var(--c-ink-900); border-right: 1px solid var(--c-line); }
-.pay-input svg { margin-left: 14px; width: 18px; height: 18px; color: var(--c-ink-400); }
-.pay-input input { flex: 1; min-width: 0; height: 48px; padding: 0 14px; border: 0; background: transparent; font-size: 16px; color: var(--c-ink-900); }
+.pay-input:focus-within { border-bottom: 2.5px solid var(--sindoor); margin-bottom: -1px; }
+.pay-input.is-bad { border-bottom-color: var(--sindoor); }
+.pay-prefix { padding: 0 10px 0 0; margin-right: 10px; font-weight: 600; color: var(--ink-700); border-right: 1px solid var(--hairline-strong); }
+.pay-input svg { flex: none; width: 18px; height: 18px; margin-right: 10px; color: var(--ink-700); stroke-width: 1.7; }
+.pay-input input { flex: 1; min-width: 0; height: 46px; padding: 0; border: 0; background: transparent; font-size: 17px; color: var(--ink); }
+.pay-input input::placeholder { color: var(--pencil); opacity: 1; }
 .pay-input input:focus { outline: none; }
-.pay-err { margin-top: 6px; font-size: var(--fs-13); color: #b3261e; font-weight: 600; }
-.pay-info { margin-top: 10px; display: flex; gap: 8px; font-size: var(--fs-13); color: var(--c-ink-500); }
-.pay-info svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
-.pay-demo { margin-top: 14px; padding: 10px 12px; border-radius: var(--r-10); background: #fff8e1; border: 1px dashed #e6b84a; font-size: var(--fs-13); color: #7a5a12; }
-.pay-iab { margin-top: 12px; padding: 10px 12px; border-radius: var(--r-10); background: #eef6ff; font-size: var(--fs-13); color: #234a7a; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
-.pay-foot { margin-top: auto; padding-top: 18px; }
-.pay-btn { width: 100%; min-height: 56px; font-size: var(--fs-16); }
-.pay-trust { margin-top: 10px; display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--c-ink-500); }
+.pay-err { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: var(--fs-13); color: var(--sindoor); font-weight: 500; }
+.pay-info { margin-top: 12px; display: flex; gap: 8px; font-size: var(--fs-13); color: var(--ink-700); }
+.pay-info svg { flex: none; width: 16px; height: 16px; margin-top: 2px; stroke-width: 1.7; }
+.pay-demo,
+.pay-iab {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px dashed var(--ink-700);
+  font-size: var(--fs-13);
+  color: var(--ink-700);
+}
+.pay-btn { width: 100%; min-height: 56px; font-size: var(--fs-16); white-space: normal; }
+.pay-trust { margin-top: 10px; display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--ink-700); }
 .pay-trust span { display: inline-flex; align-items: center; gap: 5px; }
-.pay-trust svg { width: 14px; height: 14px; }
+.pay-trust svg { width: 14px; height: 14px; stroke-width: 1.7; }
 @media (max-width: 759.98px) {
-  .pay-modal.modal { max-height: calc(100dvh - 24px); overflow-y: auto; }
+  /* one scrolling sheet (block layout, so the footer's containing block is the whole sheet) */
+  .pay-modal.modal {
+    display: block;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-bottom: 140px; /* a focused field scrolls into view above the sticky footer */
+  }
+  /* the sheet's own padding would leave a strip under the sticky Pay footer: the columns pad instead */
+  .modal-root.is-sheet .pay-modal.modal { padding-top: 0; padding-bottom: 0; }
   .pay-left, .pay-right { overflow: visible; }
-  .pay-left { padding: 22px 18px 12px; }
-  .pay-right { padding: 6px 18px 18px; background: #fff3ea; }
-  .pay-right > * { background: transparent; }
+  .pay-left { padding: 56px 18px 6px; border-right: 0; }
+  .pay-right { padding: 18px 18px 22px; }
   .pay-title { display: none; }
-  .pay-foot { position: sticky; bottom: 0; margin: 12px -18px -18px; padding: 12px 18px calc(14px + var(--safe-bottom)); background: #fff; border-top: 1px solid var(--c-line); }
+  .pay-fields { margin-top: 4px; }
+  .pay-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding: 12px 18px calc(12px + var(--safe-bottom));
+    background-color: var(--rag);
+    background-image: var(--paper-rag, none);
+    background-size: var(--paper-rag-size) var(--paper-rag-size);
+    border-top: 1px solid var(--hairline-strong);
+  }
+  .pay-foot .pay-trust { margin-top: 8px; }
+}
+/* the smallest phones: the three trust notes stay on one line under Pay (their icons are only decoration) */
+@media (max-width: 359.98px) {
+  .pay-trust { gap: 4px 12px; font-size: 12px; }
+  .pay-trust svg { display: none; }
 }
 
-/* ---------------------------------------------------------------- nudge */
-.nudge.modal { width: min(100%, 360px); padding: 24px 20px 12px; text-align: center; }
-.nudge-eyebrow { font-size: var(--fs-12); font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c-brand-600); }
-html[lang='hi'] .nudge-eyebrow { letter-spacing: 0.02em; }
-.nudge-title { margin-top: 8px; font-family: var(--font-cine); font-weight: 700; font-size: var(--fs-20); color: var(--c-ink-900); line-height: 1.3; }
-html[lang='hi'] .nudge-title { font-family: var(--font-display); }
-.nudge-row { margin-top: 16px; display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px dashed var(--c-peach-400); border-radius: 14px; text-align: left; }
-.nudge-row .cake-thumb { width: 44px; height: 44px; }
-.nudge-row strong { display: block; color: var(--c-ink-900); font-size: var(--fs-14); }
-.nudge-row span { font-size: var(--fs-13); color: var(--c-ink-500); }
-.nudge-price { margin-left: auto; text-align: right; font-weight: 800; color: var(--c-ink-900); }
-.nudge-price s { display: block; font-weight: 500; font-size: var(--fs-12); color: var(--c-ink-400); }
-.nudge-sub { margin-top: 12px; font-size: var(--fs-14); color: var(--c-ink-500); }
+/* ---------------------------------------------------------------- nudge: the same paper, one bill line */
+.nudge.modal { width: min(100%, 380px); padding: 28px 22px 14px; }
+.nudge-eyebrow {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.015em;
+  color: var(--sindoor);
+}
+html[lang='hi'] .nudge-eyebrow { letter-spacing: 0; }
+.nudge-title {
+  margin-top: 6px;
+  padding-right: 28px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--fs-20);
+  line-height: 1.3;
+  color: var(--ink);
+}
+html[lang='hi'] .nudge-title { line-height: 1.45; }
+.nudge-row {
+  margin-top: 16px;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--hairline-strong);
+  border-bottom: 1px solid var(--hairline-strong);
+}
+.nudge-what { min-width: 0; }
+.nudge-what strong { display: block; font-weight: 600; color: var(--ink); font-size: var(--fs-15); }
+.nudge-what span { font-size: var(--fs-13); color: var(--ink-700); }
+.nudge-row .pay-leader { margin-bottom: 0.5em; }
+.nudge-price { flex: none; font-family: var(--font-display); font-weight: 700; font-size: 20px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.nudge-price s { font-family: var(--font-ui); font-weight: 400; font-size: var(--fs-13); color: var(--pencil); }
+.nudge-sub { margin-top: 12px; font-size: var(--fs-14); color: var(--ink-700); }
 .nudge-actions { margin-top: 16px; display: grid; gap: 6px; }
 
 /* ---------------------------------------------------------------- share sheet */
-.share.modal { width: min(100%, 460px); background: #fffdf9; padding: 28px 20px 20px; }
-.share-h { font-family: var(--font-cine); font-weight: 800; font-size: 21px; line-height: 1.3; color: var(--c-ink-900); padding-right: 30px; }
-html[lang='hi'] .share-h { font-family: var(--font-display); }
-.share-ticket {
-  position: relative;
-  margin-top: 16px;
-  padding: 16px 16px 12px;
-  border-radius: 16px;
-  background: #fff3ea;
-  border: 1.5px solid rgba(192, 67, 28, 0.33);
-  cursor: pointer;
-  text-align: left;
-  width: 100%;
+.share.modal { width: min(100%, 460px); padding: 30px 22px 18px; }
+.share-h {
+  padding-right: 32px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1.3;
+  color: var(--ink);
 }
-.share-ticket::before, .share-ticket::after {
+html[lang='hi'] .share-h { line-height: 1.45; }
+/* "Gift link for Ananya", "PIN for Ananya": words in sentence case (the name keeps its own case) */
+.share-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.015em;
+  color: var(--ink-700);
+}
+html[lang='hi'] .share-label { letter-spacing: 0; }
+
+/* the link on a kraft luggage tag: clipped corners at the hole end, a sindoor thread looped through.
+   The tag is two clipped layers (an ink rim, then the kraft 1 px inside it); the button itself is
+   never clipped, so its focus ring stays visible. */
+.share-tag { position: relative; margin: 18px 0 0 22px; }
+.share-ticket {
+  --tag-cut: 16px;
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: 100%;
+  padding: 16px 16px 12px 42px;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+.share-ticket::before,
+.share-ticket::after {
   content: '';
   position: absolute;
-  bottom: 30px;
-  width: 16px; height: 16px;
-  border-radius: 50%;
-  background: #fffdf9;
-  border: 1.5px solid rgba(192, 67, 28, 0.33);
+  inset: 0;
+  z-index: -1;
+  background-color: var(--ink);
+  clip-path: polygon(var(--tag-cut) 0, 100% 0, 100% 100%, var(--tag-cut) 100%, 0 calc(100% - var(--tag-cut)), 0 var(--tag-cut));
 }
-.share-ticket::before { left: -9px; clip-path: inset(0 0 0 50%); }
-.share-ticket::after { right: -9px; clip-path: inset(0 50% 0 0); }
-.share-label { font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--c-brand-600); }
-html[lang='hi'] .share-label { letter-spacing: 0.02em; font-size: 12px; }
-.share-url { display: block; margin-top: 6px; font-weight: 800; font-size: var(--fs-16); color: var(--c-ink-900); word-break: break-all; user-select: all; }
-.share-pill { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 6px 12px; border-radius: var(--r-pill); background: var(--c-brand-600); color: #fff; font-size: var(--fs-13); font-weight: 700; }
-.share-pill svg { width: 14px; height: 14px; }
-.share-stub { margin-top: 12px; padding-top: 10px; border-top: 1.5px dashed rgba(192, 67, 28, 0.3); display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: var(--fs-13); color: var(--c-ink-500); }
+.share-ticket::after {
+  inset: 1px;
+  background-color: var(--kraft);
+  background-image: var(--paper-kraft, none);
+  background-size: 256px 256px;
+  clip-path: polygon(15.6px 0, 100% 0, 100% 100%, 15.6px 100%, 0 calc(100% - 15.6px), 0 15.6px);
+}
+.share-ticket .share-label { color: var(--ink); }
+.share-hole { /* punched, with a lighter cut core round it */
+  position: absolute;
+  left: 15px;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  margin-top: -5.5px;
+  border-radius: 50%;
+  background-color: var(--rag);
+  border: 1.5px solid var(--cut-edge);
+}
+.share-thread { position: absolute; left: -26px; top: 50%; width: 56px; height: 60px; margin-top: -30px; pointer-events: none; overflow: visible; }
+.share-url {
+  display: block;
+  margin-top: 4px;
+  font-weight: 700;
+  font-size: var(--fs-16);
+  line-height: 1.35;
+  color: var(--ink);
+  word-break: break-all;
+  user-select: all;
+}
+.share-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 5px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--ink);
+  background-color: var(--rag);
+  color: var(--ink);
+  font-size: var(--fs-13);
+  font-weight: 600;
+}
+.share-pill svg { width: 14px; height: 14px; stroke-width: 1.8; }
+.share-stub {
+  margin-top: 12px;
+  padding-top: 9px;
+  border-top: 1.5px dashed rgba(34, 26, 22, 0.55);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: var(--fs-13);
+  color: var(--ink);
+}
 .share-stub span { display: inline-flex; gap: 5px; align-items: center; }
-.share-stub svg { width: 14px; height: 14px; }
-.share-pin { margin-top: 14px; padding: 12px 14px; border-radius: 14px; border: 1.5px dashed var(--c-line-strong); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.share-pin-value { display: block; margin-top: 2px; font-family: var(--font-display); font-weight: 800; font-size: 22px; letter-spacing: 0.2em; color: var(--c-ink-900); }
-.share-pin .btn { min-height: 40px; padding: 0 14px; font-size: var(--fs-14); }
-.share-note { margin-top: 8px; font-size: var(--fs-13); color: var(--c-ink-500); }
-.share-actions { margin-top: 16px; display: grid; gap: 10px; }
-.btn-wa { color: #fff; background: linear-gradient(135deg, #13804f, #0e6e58); box-shadow: 0 8px 18px rgba(19, 128, 79, 0.25); }
+.share-stub svg { width: 14px; height: 14px; stroke-width: 1.8; }
+
+/* the PIN on a brass token: ink digits stamped into brass. When the token and "Copy PIN" don't fit on
+   one line (a 6-digit PIN and the Hindi label on a 320 px phone), the button goes under the token. */
+.share-pinblock { margin-top: 20px; }
+.share-pin { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; }
+.share-token {
+  display: inline-flex;
+  align-items: center;
+  padding: 9px 18px 9px 20px;
+  border-radius: 8px;
+  background-color: var(--brass);
+  border: 1px solid var(--brass-edge);
+  outline: 1px solid rgba(34, 26, 22, 0.32);
+  outline-offset: -5px;
+}
+.share-pin-value {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 1.15;
+  letter-spacing: 0.22em;
+  color: var(--ink);
+  font-variant-numeric: lining-nums tabular-nums;
+  user-select: all;
+}
+.share-pin .btn { min-height: 44px; max-width: 100%; padding: 0 16px; font-size: var(--fs-14); white-space: normal; }
+@media (max-width: 359.98px) {
+  .share-token { padding: 9px 14px 9px 16px; }
+  .share-pin-value { letter-spacing: 0.16em; }
+}
+.share-note { margin-top: 8px; font-size: var(--fs-13); color: var(--ink-700); }
+.share-actions { margin-top: 18px; display: grid; gap: 10px; }
+.btn-wa {
+  color: var(--rag-light);
+  background-color: var(--wa);
+  border-color: var(--wa) var(--wa) var(--wa-edge);
+}
+.btn-wa:hover { background-color: #095c3c; }
+.btn-wa:active { background-color: var(--wa-edge); }
 .btn-wa svg { width: 20px; height: 20px; }
-.btn-outline { color: var(--c-brand-600); background: #fff; border: 1.5px solid var(--c-brand-500); }
-.share-sealed { margin-top: 14px; font-size: var(--fs-13); color: var(--c-ink-500); text-align: center; }
-.share-another { margin-top: 10px; }
+.btn-outline { color: var(--ink); background-color: transparent; border-color: var(--ink); }
+.btn-outline:hover { background-color: rgba(34, 26, 22, 0.06); }
+.share-sealed { margin-top: 14px; font-size: var(--fs-13); color: var(--ink-700); text-align: center; }
+.share-another-row { text-align: center; }
+.share-another { margin-top: 8px; }
+/* a ring that pulses three times to say "do this next", then stops */
 .share-pulse { position: relative; }
 .share-pulse::after {
   content: '';
   position: absolute;
   inset: -4px;
   border-radius: inherit;
-  border: 2px solid currentColor;
+  border: 1.5px solid var(--sindoor);
   opacity: 0;
-  animation: share-ring 1.9s ease-out infinite;
+  animation: share-ring 1.6s ease-out 3;
   pointer-events: none;
 }
-@keyframes share-ring { 0% { opacity: 0.55; transform: scale(1); } 100% { opacity: 0; transform: scale(1.08, 1.4); } }
-.notsent.modal { width: min(100%, 380px); text-align: center; }
-.notsent-icon { display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #fff3ea; color: var(--c-brand-600); }
-.notsent-icon svg { width: 24px; height: 24px; }
-.notsent-title { margin-top: 10px; font-family: var(--font-cine); font-weight: 700; font-size: var(--fs-20); color: var(--c-ink-900); }
-html[lang='hi'] .notsent-title { font-family: var(--font-display); }
-.notsent-sub { margin-top: 6px; color: var(--c-ink-500); }
+@keyframes share-ring { 0% { opacity: 0.8; transform: scale(1); } 100% { opacity: 0; transform: scale(1.06, 1.3); } }
+.notsent.modal { width: min(100%, 380px); }
+.notsent-title {
+  padding-right: 30px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--fs-20);
+  line-height: 1.3;
+  color: var(--ink);
+}
+html[lang='hi'] .notsent-title { line-height: 1.45; }
+.notsent-sub { margin-top: 6px; color: var(--ink-700); }
 .notsent-actions { margin-top: 16px; display: grid; gap: 8px; }
 
 /* ---------------------------------------------------------------- finale CTA host (preview) */

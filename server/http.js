@@ -3,6 +3,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { pipeline } from 'node:stream';
 import { config } from './config.js';
 
@@ -175,7 +176,24 @@ export function serveFile(req, res, root, relPath, { cache } = {}) {
     return true;
   }
 
+  // Code and SVG go out compressed: the vendored 3D engine is ~770 KB as is, ~200 KB gzipped.
+  const encoding = compressible(type, stat.size) ? pickEncoding(req.headers['accept-encoding']) : null;
+  if (encoding) {
+    const body = compressedFile(full, stat, encoding);
+    const zetag = `${etag.slice(0, -1)}-${encoding === 'br' ? 'br' : 'gz'}"`;
+    const zheaders = { 'Content-Type': type, ETag: zetag, 'Cache-Control': cacheControl, 'Content-Encoding': encoding, Vary: 'Accept-Encoding' };
+    if (req.headers['if-none-match'] === zetag) {
+      res.writeHead(304, { ETag: zetag, 'Cache-Control': cacheControl, Vary: 'Accept-Encoding' });
+      res.end();
+      return true;
+    }
+    res.writeHead(200, { ...zheaders, 'Content-Length': body.length });
+    res.end(req.method === 'HEAD' ? undefined : body);
+    return true;
+  }
+
   const headers = { 'Content-Type': type, ETag: etag, 'Cache-Control': cacheControl, 'Accept-Ranges': 'bytes' };
+  if (compressible(type, stat.size)) headers.Vary = 'Accept-Encoding';
   const range = req.headers.range;
   if (range && /^bytes=\d*-\d*$/.test(range) && !isCode) {
     const [s, e] = range.slice(6).split('-');
@@ -197,6 +215,44 @@ export function serveFile(req, res, root, relPath, { cache } = {}) {
   if (req.method === 'HEAD') { res.end(); return true; }
   stream(fs.createReadStream(full), res);
   return true;
+}
+
+/* ------------------------------------------------------------------ compression */
+const COMPRESSIBLE = /^(text\/|application\/(json|manifest\+json)|image\/svg\+xml)/;
+function compressible(type, size) {
+  return size >= 1024 && COMPRESSIBLE.test(type);
+}
+
+/** 'br' or 'gzip' when the client accepts it (q=0 means "not acceptable"), else null. */
+function pickEncoding(header) {
+  const accepted = new Map();
+  for (const part of String(header || '').toLowerCase().split(',')) {
+    const [name, ...params] = part.trim().split(';');
+    if (!name) continue;
+    const q = params.map((p) => /^\s*q=([0-9.]+)\s*$/.exec(p)).find(Boolean);
+    accepted.set(name.trim(), q ? Number(q[1]) : 1);
+  }
+  if ((accepted.get('br') || 0) > 0) return 'br';
+  if ((accepted.get('gzip') || 0) > 0) return 'gzip';
+  return null;
+}
+
+/**
+ * Compressed bytes of a static file, made once per file version (path + size + mtime) and kept in
+ * memory. Static code is small and fixed, so the cache stays bounded by the public folder's size.
+ */
+const zcache = new Map();
+function compressedFile(full, stat, encoding) {
+  const key = `${encoding}:${full}`;
+  const version = `${stat.size}-${stat.mtimeMs}`;
+  const hit = zcache.get(key);
+  if (hit && hit.version === version) return hit.body;
+  const raw = fs.readFileSync(full);
+  const body = encoding === 'br'
+    ? zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: raw.length } })
+    : zlib.gzipSync(raw, { level: 9 });
+  zcache.set(key, { version, body });
+  return body;
 }
 
 /**

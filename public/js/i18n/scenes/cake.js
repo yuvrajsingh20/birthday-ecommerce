@@ -1,31 +1,32 @@
 /**
- * Strings for the cake scene (light the candles, make a wish, blow them out, cut a slice).
+ * Strings for the cake scene (classic, in paper): light the candles, the lamp goes off, hold to blow,
+ * cut the first slice onto the leaf plate.
  *
- * Placeholders: {name} recipient first name, {n} candles left, {total} candles in all,
+ * Placeholders: {name} recipient first name, {n} candles still to light, {total} candles in all,
  * {i} candle position, {d} the digit on a number candle.
  * Hindi stays gender-neutral: imperatives with आप (…इए / …एँ) and noun phrases; any verb
  * agreement is with nouns such as मोमबत्ती / ख़्वाहिश, never with the person.
+ * No emoji anywhere (spec §2.7).
+ *
+ * The 3D cake (scenes3d/cake.js) reuses: cake.happy, cake.happyAnon, cake.hit*, cake.candle,
+ * cake.candleDigit, cake.candleLit. Keep those keys.
  */
 export default {
   en: {
-    'cake.title': 'First things first 🎂',
-    'cake.building': 'Fresh from the oven, just for you…',
-    'cake.light': (v) => {
-      if (v.total === 1) return 'Tap the candle to light it 🕯️';
-      if (v.n === 1) return 'One more! Tap the last candle 🕯️';
-      return `Tap the candles to light them (${v.n} left) 🕯️`;
+    'cake.title': 'First things first',
+    'cake.lightTitle': (v) => (v.total === 1 ? 'Light the candle' : 'Light the candles'),
+    'cake.lightSub': (v) => {
+      if (v.n === v.total) return v.total === 1 ? 'Tap the candle to light it' : 'Tap each candle to light it';
+      return v.n === 1 ? 'One more' : `${v.n} more to go`;
     },
-    'cake.allLit': (v) => (v.total === 1
-      ? 'It’s lit! Close your eyes… and make a wish 🌠'
-      : 'All lit! Close your eyes… and make a wish 🌠'),
-    'cake.blow': (v) => (v.total === 1
-      ? 'Press & hold the cake to blow out the candle 💨'
-      : 'Press & hold the cake to blow out the candles 💨'),
-    'cake.blowing': 'Keep blowing… 💨',
-    'cake.blowAgain': 'Almost! Hold a little longer 💨',
-    'cake.wished': 'Wish locked in 🤞',
-    'cake.cut': 'Now tap the cake to cut a slice 🍰',
-    'cake.sliced': 'The first slice… pure happiness 💛',
+    'cake.wishEyebrow': 'Close your eyes',
+    'cake.wishTitle': 'Make a wish',
+    'cake.wishSub': 'Hold anywhere to blow',
+    'cake.blowing': 'Keep holding',
+    'cake.blowAgain': 'Almost. Hold a little longer',
+    'cake.cutTitle': 'Now cut the first slice',
+    'cake.cutSub': 'Tap the cake',
+    'cake.done': 'The first slice is yours',
     'cake.happy': 'Happy Birthday, {name}!',
     'cake.happyAnon': 'Happy Birthday to you!',
 
@@ -40,24 +41,20 @@ export default {
     'cake.candleLit': (v) => (v.d != null ? `The number ${v.d} candle is lit` : `Candle ${v.i} of ${v.n} is lit`),
   },
   hi: {
-    'cake.title': 'पहले केक, बाकी सब बाद में 🎂',
-    'cake.building': 'ओवन से ताज़ा, ख़ास आपके लिए…',
-    'cake.light': (v) => {
-      if (v.total === 1) return 'मोमबत्ती पर टैप करके उसे जलाइए 🕯️';
-      if (v.n === 1) return 'बस एक और! आख़िरी मोमबत्ती पर टैप कीजिए 🕯️';
-      return `मोमबत्तियों पर टैप करके उन्हें जलाइए (${v.n} बाकी) 🕯️`;
+    'cake.title': 'पहले केक, बाकी सब बाद में',
+    'cake.lightTitle': (v) => (v.total === 1 ? 'मोमबत्ती जलाइए' : 'मोमबत्तियाँ जलाइए'),
+    'cake.lightSub': (v) => {
+      if (v.n === v.total) return v.total === 1 ? 'मोमबत्ती पर टैप करके उसे जलाइए' : 'हर मोमबत्ती पर टैप करके उसे जलाइए';
+      return v.n === 1 ? 'बस एक और' : `अभी ${v.n} बाकी`;
     },
-    'cake.allLit': (v) => (v.total === 1
-      ? 'मोमबत्ती जल उठी ✨ अब आँखें बंद करके एक ख़्वाहिश माँगिए 🌠'
-      : 'सारी मोमबत्तियाँ जल उठीं ✨ अब आँखें बंद करके एक ख़्वाहिश माँगिए 🌠'),
-    'cake.blow': (v) => (v.total === 1
-      ? 'मोमबत्ती बुझाने के लिए केक को दबाकर रखिए 💨'
-      : 'मोमबत्तियाँ बुझाने के लिए केक को दबाकर रखिए 💨'),
-    'cake.blowing': 'फूँकते रहिए… 💨',
-    'cake.blowAgain': 'बस थोड़ा और… दबाए रखिए 💨',
-    'cake.wished': 'ख़्वाहिश पक्की हो गई 🤞',
-    'cake.cut': 'अब केक पर टैप करके पहला टुकड़ा काटिए 🍰',
-    'cake.sliced': 'पहला टुकड़ा, ख़ुशियों से भरपूर 💛',
+    'cake.wishEyebrow': 'आँखें बंद कीजिए',
+    'cake.wishTitle': 'दिल से एक ख़्वाहिश माँगिए',
+    'cake.wishSub': 'फूँकने के लिए कहीं भी दबाकर रखिए',
+    'cake.blowing': 'दबाए रखिए',
+    'cake.blowAgain': 'बस थोड़ा और, दबाए रखिए',
+    'cake.cutTitle': 'अब पहला टुकड़ा काटिए',
+    'cake.cutSub': 'केक पर टैप कीजिए',
+    'cake.done': 'पहला टुकड़ा आपका',
     'cake.happy': 'जन्मदिन मुबारक हो, {name}!',
     'cake.happyAnon': 'आपको जन्मदिन मुबारक हो!',
 

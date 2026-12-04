@@ -1,0 +1,198 @@
+/* The 3D box world before the film takes it over: the page-level canvas behind the lock screen and
+   the gate, and those two screens' "3D mode" (transparent, with their UI as a paper panel).
+   Owned by the box world; the screens' own typography and controls live in film.css. */
+
+.world-layer {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-film) + 3);
+  background: #21150e;
+  pointer-events: none;
+  transition: opacity 0.5s var(--ease-out);
+}
+.world-layer__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* ---- lock screen in 3D mode: the box above (phones) or beside (wide screens), the PIN on paper ----
+   Layout only. The sheet's paper look (rag, deckle edge) and its controls are styled in film.css. */
+.lock.lock--3d { background: transparent; }
+.lock--3d .lock__art { display: none; }
+.lock--3d .lock__inner { color: #221a16; } /* paper, deckle edge and no radius: film.css */
+@media (max-width: 899.98px) {
+  /* the sheet rides above the on-screen keyboard (core/viewport.js keeps --kb) */
+  .lock.lock--3d { align-items: flex-end; padding-bottom: var(--kb, 0px); }
+  .lock--3d .lock__inner {
+    margin: auto 0 0;
+    width: 100%;
+    max-width: 560px;
+    margin-inline: auto;
+    padding: 22px 20px calc(18px + var(--safe-bottom));
+  }
+  .lock--3d .lock__sub { margin-top: 6px; }
+  .lock--3d .lock__cells { margin-top: 16px; }
+}
+@media (min-width: 900px) {
+  .lock.lock--3d { justify-content: flex-end; align-items: center; padding-right: clamp(24px, 6vw, 96px); }
+  .lock--3d .lock__inner { margin: 0; width: 400px; padding: 30px 28px 26px; }
+}
+
+/* ---- gate in 3D mode ---- */
+.gate.gate--3d { background: transparent; }
+.gate--3d .gate__float { display: none; }
+@media (max-width: 899.98px) {
+  .gate.gate--3d { align-items: end; padding: 0; }
+  .gate--3d .gate__card { width: 100%; max-width: 560px; margin: auto auto 0; padding-bottom: calc(22px + var(--safe-bottom)); }
+}
+@media (min-width: 900px) {
+  .gate.gate--3d { justify-items: end; padding-right: clamp(24px, 6vw, 96px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .world-layer { transition: none; }
+}
+
+/* ================================================================ 3D scene components (spec §4.0)
+   Shared by every 3D scene (public/js/film/scenes3d/*). Paper tiles (--paper-rag, --paper-kraft) are
+   set by core/paper.js; flat colours are the fallback. Deckle edges are SVG masks (data: URLs). */
+:root {
+  --bx-rag: #f2e8d5;
+  --bx-kraft: #b4875b;
+  --bx-ink: #221a16;
+  --bx-ink-700: #4a3f38;
+  --bx-sindoor: #b8361f;
+  --bx-haldi: #e0a526;
+  --bx-on-dark: #f2e8d5;
+  --bx-on-dark-sub: #d9cfbd;
+  --deckle-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 12' preserveAspectRatio='none'%3E%3Cpath d='M0 12V6.2l6-1.4 5 1.9 7-2.6 6 1.2 5-2.2 8 2.4 6-1.1 7 1.6 5-2.8 7 1.9 6-.9 5 2.2 8-2.6 6 1.4 7-1.2 5 2.3 6-2.1 8 1 5-1.8 7 2.6 6-1.7 5 .9 8-2 6 2.4 7-1.5 5 1.6 6-2.4 8 1.2 6-.8 5 2 7-2.3 6 1.7 5-1.2 8 2.1 6-2.5 7 1.4 6-.6 8 .5V12z'/%3E%3C/svg%3E");
+  --deckle-bottom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 12' preserveAspectRatio='none'%3E%3Cpath d='M0 0v5.8l6 1.4 5-1.9 7 2.6 6-1.2 5 2.2 8-2.4 6 1.1 7-1.6 5 2.8 7-1.9 6 .9 5-2.2 8 2.6 6-1.4 7 1.2 5-2.3 6 2.1 8-1 5 1.8 7-2.6 6 1.7 5-.9 8 2 6-2.4 7 1.5 5-1.6 6 2.4 8-1.2 6 .8 5-2 7 2.3 6-1.7 5 1.2 8-2.1 6 2.5 7-1.4 6 .6 8-.5V0z'/%3E%3C/svg%3E");
+  --deckle-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 240' preserveAspectRatio='none'%3E%3Cpath d='M12 0H6.2l-1.4 6 1.9 5-2.6 7 1.2 6-2.2 5 2.4 8-1.1 6 1.6 7-2.8 5 1.9 7-.9 6 2.2 5-2.6 8 1.4 6-1.2 7 2.3 5-2.1 6 1 8-1.8 5 2.6 7-1.7 6 .9 5-2 8 2.4 6-1.5 7 1.6 5-2.4 6 1.2 8-.8 6 2 5-2.3 7 1.7 6-1.2 5 2.1 8-2.5 6 1.4 7-.6 6H12z'/%3E%3C/svg%3E");
+}
+
+/* Paper with a torn top edge (strips, slips, sheets). */
+.bx-paper,
+.bx-strip,
+.bx-slip {
+  background-color: var(--bx-rag);
+  background-image: var(--paper-rag, none);
+  background-size: var(--paper-rag-size, 256px) var(--paper-rag-size, 256px);
+  color: var(--bx-ink);
+  -webkit-mask: var(--deckle-top) top / 100% 8px repeat-x, var(--mask-solid) 0 7px / 100% calc(100% - 7px) no-repeat;
+  mask: var(--deckle-top) top / 100% 8px repeat-x, var(--mask-solid) 0 7px / 100% calc(100% - 7px) no-repeat;
+}
+
+/* Caption over the dark room: top-left on wide screens, top on phones. */
+.bx-caption {
+  position: absolute;
+  z-index: 3;
+  top: calc(72px + var(--safe-top));
+  left: clamp(18px, 5vw, 56px);
+  max-width: min(520px, calc(100% - 36px));
+  color: var(--bx-on-dark);
+  pointer-events: none;
+}
+.bx-caption__eyebrow {
+  margin: 0 0 6px;
+  font-family: var(--font-ui, 'Anek Latin', 'Anek Devanagari', system-ui, sans-serif);
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--bx-haldi);
+  font-variant: normal; /* Anek has no real small caps: sentence case reads (builder labels match) */
+  letter-spacing: 0.015em;
+}
+html[lang='hi'] .bx-caption__eyebrow { font-variant: normal; letter-spacing: 0; font-size: 14px; }
+.bx-caption__title {
+  margin: 0;
+  font-family: var(--font-display, 'Eczar', 'Tiro Devanagari Hindi', Georgia, serif);
+  font-weight: 700;
+  font-size: clamp(26px, 6vw, 44px);
+  line-height: var(--lh-tight, 1.1);
+  color: var(--bx-on-dark);
+}
+.bx-caption__sub {
+  margin: 8px 0 0;
+  font-family: var(--font-ui, 'Anek Latin', 'Anek Devanagari', system-ui, sans-serif);
+  font-weight: 400;
+  font-size: 16px;
+  line-height: var(--lh-body, 1.5);
+  color: var(--bx-on-dark-sub);
+}
+@media (max-width: 767.98px) {
+  .bx-caption { left: 18px; right: 18px; max-width: none; top: calc(64px + var(--safe-top)); }
+}
+
+/* A rag strip holding ink text (e.g. scene 2's "Happy Birthday, {name}"): lower left, full width on phones. */
+.bx-strip {
+  position: absolute;
+  z-index: 3;
+  left: clamp(18px, 5vw, 56px);
+  bottom: calc(28px + var(--safe-bottom));
+  max-width: min(460px, calc(100% - 36px));
+  padding: 18px 22px 16px;
+}
+.bx-strip__eyebrow { margin: 0 0 4px; font-family: var(--font-ui, system-ui); font-weight: 600; font-size: 14px; color: var(--bx-sindoor); font-variant: normal; letter-spacing: 0.015em; }
+html[lang='hi'] .bx-strip__eyebrow { font-variant: normal; letter-spacing: 0; }
+.bx-strip__title { margin: 0; font-family: var(--font-display, 'Eczar', serif); font-weight: 700; font-size: clamp(22px, 5vw, 30px); line-height: var(--lh-tight, 1.1); color: var(--bx-ink); }
+.bx-strip__sub { margin: 6px 0 0; font-family: var(--font-letter, 'Tiro Devanagari Hindi', serif); font-style: italic; font-size: 17px; color: var(--bx-ink-700); }
+@media (max-width: 767.98px) {
+  .bx-strip { left: 0; right: 0; max-width: none; bottom: 0; padding: 18px 20px calc(18px + var(--safe-bottom)); }
+}
+
+/* A slip with the sender's words (a reason, a secret): Tiro, ink, a small sindoor label above. */
+.bx-slip {
+  position: absolute;
+  z-index: 3;
+  max-width: min(300px, 72vw);
+  padding: 14px 16px 12px;
+  -webkit-mask: var(--deckle-top) top / 100% 6px repeat-x, var(--deckle-bottom) bottom / 100% 6px repeat-x, var(--mask-solid) 0 5px / 100% calc(100% - 10px) no-repeat;
+  mask: var(--deckle-top) top / 100% 6px repeat-x, var(--deckle-bottom) bottom / 100% 6px repeat-x, var(--mask-solid) 0 5px / 100% calc(100% - 10px) no-repeat;
+}
+.bx-slip__label { display: block; margin-bottom: 4px; font-family: var(--font-ui, system-ui); font-weight: 600; font-size: 13px; color: var(--bx-sindoor); font-variant: normal; letter-spacing: 0.015em; }
+html[lang='hi'] .bx-slip__label { font-variant: normal; letter-spacing: 0; font-size: 13px; }
+.bx-slip__text { margin: 0; font-family: var(--font-letter, 'Tiro Devanagari Hindi', serif); font-size: 20px; line-height: 1.35; color: var(--bx-ink); overflow-wrap: anywhere; }
+
+/* A transparent button anchored over a 3D object (stage.anchor sets its transform and size). */
+.bx-hit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.bx-hit:focus-visible { outline: 2.5px solid var(--bx-sindoor); outline-offset: 3px; }
+.bx-hit[disabled] { cursor: default; }
+
+/* Overlays the player adds (player.js wipe/veil). */
+.film-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  opacity: 0;
+  pointer-events: none;
+  background: #21150e;
+}
+.film-veil.is-on { pointer-events: auto; }
+.film-sheet {
+  position: absolute;
+  inset: -12px 0 0;
+  z-index: 50;
+  display: none;
+  transform: translateY(105%);
+  background-color: var(--bx-kraft);
+  background-image: var(--paper-kraft, none);
+  background-size: var(--paper-rag-size, 256px) var(--paper-rag-size, 256px);
+  -webkit-mask: var(--deckle-top) top / 100% 12px repeat-x, var(--mask-solid) 0 11px / 100% calc(100% - 11px) no-repeat;
+  mask: var(--deckle-top) top / 100% 12px repeat-x, var(--mask-solid) 0 11px / 100% calc(100% - 11px) no-repeat;
+}
+.film-sheet.is-on { display: block; }
+
+@media (prefers-reduced-motion: reduce) {
+  .film-sheet { transform: none; }
+}

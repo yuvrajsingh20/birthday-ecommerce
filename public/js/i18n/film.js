@@ -4,16 +4,18 @@
  *
  * Hindi notes: the recipient's and sender's gender is unknown, so Hindi copy avoids gendered
  * verb endings (uses noun phrases, imperatives with आप, or the honorific plural).
+ * No emoji anywhere (spec §2.7).
  */
 export default {
   en: {
     'common.mute': 'Mute sound',
     'common.unmute': 'Unmute sound',
+    'common.close': 'Close',
 
-    'film.region': 'Birthday surprise for {name}',
+    'film.region': 'Birthday box for {name}',
     'film.back': 'Back',
     'film.backAria': 'Back to editing',
-    'film.previewBadge': 'Preview mode',
+    'film.previewBadge': 'Preview',
     'film.tapAnywhere': 'tap anywhere to continue',
     'film.continue': 'Continue',
 
@@ -47,24 +49,25 @@ export default {
     'gate.cta': 'Unwrap it',
     'gate.sound': 'Best with sound on',
 
-    'page.loading': 'Getting your surprise ready…',
-    'page.expiredTitle': 'This surprise has floated away',
-    'page.expiredText': 'Birthday surprises stay open for 3 months, and this one has ended. The love behind it hasn’t 💛',
+    'page.loading': 'Getting your box ready…',
+    'page.expiredTitle': 'This box has been put away',
+    'page.expiredText': 'Birthday boxes stay open for 3 months, and this one has ended. The love behind it hasn’t.',
     'page.brokenTitle': 'This link seems broken',
     'page.brokenText': 'Check that the whole link was copied, or ask the person who sent it to share it again.',
-    'page.pendingTitle': 'This surprise isn’t ready yet',
+    'page.pendingTitle': 'This box isn’t ready yet',
     'page.pendingText': 'It is still being wrapped. Try again in a little while.',
-    'page.makeOwn': 'Make one for someone 🎂',
+    'page.makeOwn': 'Make one for someone',
     'page.retry': 'Try again',
   },
   hi: {
     'common.mute': 'आवाज़ बंद करें',
     'common.unmute': 'आवाज़ चालू करें',
+    'common.close': 'बंद कीजिए',
 
-    'film.region': '{name} के लिए जन्मदिन का सरप्राइज़',
+    'film.region': '{name} के लिए जन्मदिन का पिटारा',
     'film.back': 'वापस',
     'film.backAria': 'एडिटिंग पर वापस जाएँ',
-    'film.previewBadge': 'प्रीव्यू मोड',
+    'film.previewBadge': 'प्रीव्यू',
     'film.tapAnywhere': 'आगे बढ़ने के लिए कहीं भी टैप करें',
     'film.continue': 'आगे बढ़ें',
 
@@ -98,14 +101,14 @@ export default {
     'gate.cta': 'तोहफ़ा खोलें',
     'gate.sound': 'आवाज़ चालू रखने पर और भी मज़ा आएगा',
 
-    'page.loading': 'आपका सरप्राइज़ तैयार हो रहा है…',
-    'page.expiredTitle': 'यह सरप्राइज़ अब उड़ चुका है',
-    'page.expiredText': 'जन्मदिन के सरप्राइज़ 3 महीने तक खुले रहते हैं, और यह वाला अब बंद हो गया है। पर इसके पीछे का प्यार नहीं 💛',
+    'page.loading': 'आपका पिटारा तैयार हो रहा है…',
+    'page.expiredTitle': 'यह पिटारा अब रख दिया गया है',
+    'page.expiredText': 'जन्मदिन के पिटारे 3 महीने तक खुले रहते हैं, और यह वाला अब बंद हो गया है। पर इसके पीछे का प्यार नहीं।',
     'page.brokenTitle': 'यह लिंक ठीक नहीं लग रहा',
     'page.brokenText': 'देख लीजिए कि पूरा लिंक कॉपी हुआ है, या भेजने वाले से इसे दोबारा भेजने को कहिए।',
-    'page.pendingTitle': 'यह सरप्राइज़ अभी तैयार नहीं है',
+    'page.pendingTitle': 'यह पिटारा अभी तैयार नहीं है',
     'page.pendingText': 'इसे अभी सजाया जा रहा है। थोड़ी देर बाद फिर कोशिश करें।',
-    'page.makeOwn': 'किसी अपने के लिए बनाइए 🎂',
+    'page.makeOwn': 'किसी अपने के लिए बनाइए',
     'page.retry': 'फिर से कोशिश करें',
   },
 };

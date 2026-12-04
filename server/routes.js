@@ -9,6 +9,7 @@ import { RateLimiter, randomId, secretToken, sha256, hashPin, verifyPin, safeEqu
 import * as store from './store.js';
 import * as payments from './payments.js';
 import { validateGiftPayload, ValidationError } from './validate.js';
+import { publicCatalog, addOnsTotal, addOnLines, exteriorFlags } from './addons.js';
 
 const PUBLIC = path.join(ROOT, 'public');
 const limiter = new RateLimiter();
@@ -63,6 +64,7 @@ async function getConfig(req, res) {
     music: { url: config.musicUrl || null, theme: config.musicTheme },
     video: { url: config.videoUrl || null },
     limits: config.limits,
+    addOns: publicCatalog(),
     linkExpiryDays: config.linkExpiryDays,
     supportWhatsApp: config.supportWhatsApp || null,
   });
@@ -99,6 +101,12 @@ async function postGift(req, res) {
     if (err instanceof ValidationError) throw new HttpError(400, 'invalid', { field: err.field, reason: err.reason });
     throw err;
   }
+  // The price is computed here from the catalog; the builder never sends prices.
+  const amountInr = config.priceInr + addOnsTotal(data.content.addOns);
+  // It may say which total it showed on the Pay button. If ours differs (a price or the catalog changed
+  // under the open page, or the page couldn't price an extra), charge nothing: the buyer only ever pays
+  // an amount they saw. Checked before anything is stored, so the request can simply be sent again.
+  if (data.expectedAmount !== null && data.expectedAmount !== amountInr) throw new HttpError(409, 'price_changed', { amount: amountInr });
   let id = randomId(10);
   while (await store.giftExists(id)) id = randomId(10);
   const ownerKey = secretToken();
@@ -119,13 +127,18 @@ async function postGift(req, res) {
     lang: data.lang,
     content: { ...data.content, photos },
     contact: data.contact,
-    payment: { provider: payments.provider(), amount: config.priceInr * 100, currency: 'INR' },
+    payment: {
+      provider: payments.provider(),
+      amount: amountInr * 100,
+      currency: 'INR',
+      items: [{ id: 'gift', price: config.priceInr }, ...addOnLines(data.content.addOns)],
+    },
   };
   await store.saveGift(gift);
 
   let order;
   try {
-    order = await payments.createOrder({ giftId: id, amountInr: config.priceInr, notes: { recipient: data.content.recipient.slice(0, 30) } });
+    order = await payments.createOrder({ giftId: id, amountInr, notes: { recipient: data.content.recipient.slice(0, 30) } });
   } catch (err) {
     console.error('[pay] order failed', err.detail || err.message);
     throw new HttpError(err.status || 502, 'order_failed');
@@ -211,6 +224,9 @@ async function getGiftMeta(req, res, { id }) {
     pinLength: gift.pin.len,
     lang: gift.lang,
     expiresAt: gift.expiresAt,
+    // Extras that show on the outside of the closed box (gold foil, the lid window): flags only.
+    // Their texts (pet name, the lid secret) come with the gift only after the PIN.
+    exterior: exteriorFlags(gift.content.addOns),
   });
 }
 
@@ -272,6 +288,7 @@ async function postUnlock(req, res, { id }) {
       letter: c.letter,
       lang: gift.lang,
       photos: c.photos.map((p) => ({ url: `/m/${id}/${p.file}`, caption: p.caption, w: p.w, h: p.h })),
+      addOns: c.addOns || {},
       expiresAt: gift.expiresAt,
     },
   });
@@ -297,13 +314,13 @@ async function postWebhook(req, res) {
 let giftTemplate = null;
 function giftPage(req, res, { id }) {
   if (!giftTemplate || !config.isProd) giftTemplate = fs.readFileSync(path.join(PUBLIC, 'gift.html'), 'utf8');
-  // Link previews (WhatsApp etc.) show who the surprise is for. Names are escaped.
+  // Link previews (WhatsApp etc.) show who the box is for. Names are escaped.
   store.getGift(id).then((gift) => {
     const name = gift && gift.content && giftStatus(gift) === 'active' ? gift.content.recipient : '';
     const hi = gift && gift.lang === 'hi';
     const title = hi
-      ? (name ? `${name} के लिए जन्मदिन का सरप्राइज़ 🎂` : 'जन्मदिन का सरप्राइज़ 🎂')
-      : (name ? `A birthday surprise for ${name} 🎂` : 'A birthday surprise 🎂');
+      ? (name ? `${name} के लिए जन्मदिन का पिटारा` : 'जन्मदिन का पिटारा')
+      : (name ? `A birthday box for ${name}` : 'A birthday box');
     const desc = hi
       ? 'किसी ने आपके लिए कुछ ख़ास बनाया है। आराम से, आवाज़ चालू करके खोलिए।'
       : 'Someone made you something special. Open it when you have a quiet minute, with sound on.';

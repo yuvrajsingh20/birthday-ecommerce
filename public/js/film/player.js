@@ -35,7 +35,23 @@
  *                   removed when the scene ends)
  *   setChrome('dark' | 'light')   change top bar contrast mid-scene
  *   setBackdrop('night' | 'dawn' | 'none')
+ *   three()         -> Promise<stage scope> (public/js/three/stage.js): the film's shared WebGL
+ *                   canvas, drawn under the scene's DOM layer. Everything registered through the scope
+ *                   is freed when the scene ends. Rejects with err.code 'no-3d' if WebGL can't start.
+ *   wipe(fn)        a kraft paper sheet slides up over everything, runs fn while the frame is covered,
+ *                   and slides away (reduced motion: a fade). The player wipes by itself between a 3D
+ *                   and a classic scene and on replay.
+ *   veil(fn, color) fades a flat layer in the room colour in (250 ms), runs fn, fades out (300 ms): an
+ *                   in-scene state change under reduced motion.
+ *   world()         -> Promise<film world> (public/js/box/film-world.js): the box, the room and the
+ *                   camera, alive for the whole film (handed over by the lock screen, or made on first
+ *                   use). 3D scenes add their parts to it; they never call scope.view().
  * }
+ *
+ * 3D SCENES (public/js/film/scenes3d/<id>.js) follow the same contract and are chosen by loadScenes()
+ * when the device can run them. Each carries `fallback()` -> the classic scene module: if a 3D scene
+ * fails (no WebGL, a bug), the classic version of that scene plays instead, and once WebGL itself has
+ * failed every later 3D scene is swapped for its classic version up front.
  */
 import { h, sleep, isAbort, animate, on, prefersReducedMotion, abortError } from '../core/dom.js';
 import * as i18n from '../core/i18n.js';
@@ -58,6 +74,15 @@ export function normaliseGift(src) {
     .filter((p) => p && p.url)
     .map((p) => ({ url: p.url, caption: String(p.caption || '').trim(), w: p.w || 0, h: p.h || 0 }));
   const age = Number(src.age);
+  // Paid extras: id -> true, or a short text the sender typed (raw user text: textContent only).
+  const addOns = {};
+  if (src.addOns && typeof src.addOns === 'object' && !Array.isArray(src.addOns)) {
+    for (const [id, v] of Object.entries(src.addOns)) {
+      if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) continue;
+      if (v === true) addOns[id] = true;
+      else if (typeof v === 'string' && v.trim()) addOns[id] = v.trim().slice(0, 400);
+    }
+  }
   return {
     recipient: String(src.recipient || '').trim(),
     sender: String(src.sender || '').trim(),
@@ -67,6 +92,7 @@ export function normaliseGift(src) {
     photos,
     letter: String(src.letter || '').trim(),
     lang: src.lang === 'hi' ? 'hi' : 'en',
+    addOns,
   };
 }
 
@@ -79,7 +105,7 @@ export function normaliseGift(src) {
  *   finaleCta { label, hint, onClick } passed through to the finale scene via ctx.finaleCta
  * returns { root, start(), destroy(), replay() }
  */
-export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta = null, onScene = null, mountInto = document.body }) {
+export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta = null, onScene = null, mountInto = document.body, stage3d: adopted = null, world: adoptedWorld = null }) {
   const names = {
     to: gift.recipient,
     toFirst: firstName(gift.recipient),
@@ -90,18 +116,21 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
   const sky = h('div', { class: 'film-backdrop', attrs: { 'aria-hidden': 'true' } },
     h('div', { class: 'film-backdrop__night' }, h('canvas', { class: 'film-stars' })),
     h('div', { class: 'film-backdrop__dawn' }));
+  const layer3d = h('div', { class: 'film-3d', attrs: { 'aria-hidden': 'true' } });
   const stageHost = h('main', { class: 'film-stage', attrs: { 'aria-live': 'polite' } });
+  const veilEl = h('div', { class: 'film-veil', attrs: { 'aria-hidden': 'true' } });
+  const sheetEl = h('div', { class: 'film-sheet', attrs: { 'aria-hidden': 'true' } });
 
   const backBtn = preview
     ? h('button', { class: 'film-back', type: 'button' }, h('span', { attrs: { 'aria-hidden': 'true' }, text: '←' }), h('span', { class: 'film-back__label' }))
     : null;
-  const badge = preview ? h('div', { class: 'film-badge' }, icon('eye', 'film-badge__icon'), h('span', { class: 'film-badge__label' })) : null;
+  const badge = preview ? h('div', { class: 'film-badge' }, h('span', { class: 'film-badge__label' })) : null;
   const right = h('div', { class: 'film-chrome__right' });
   const chrome = h('header', { class: 'film-chrome' },
     h('div', { class: 'film-chrome__left' }, backBtn),
     h('div', { class: 'film-chrome__center' }, badge),
     right);
-  const root = h('div', { class: ['film', preview && 'is-preview'], attrs: { role: 'region' } }, sky, stageHost, chrome);
+  const root = h('div', { class: ['film', preview && 'is-preview', (adopted || adoptedWorld) && 'has-3d'], attrs: { role: 'region' } }, sky, layer3d, stageHost, veilEl, sheetEl, chrome);
 
   const langSwitch = i18n.mountLangSwitch(right, { dark: true });
   const muteBtn = audio.mountMuteButton(right, () => ({ mute: i18n.t('common.mute'), unmute: i18n.t('common.unmute') }));
@@ -122,8 +151,86 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
   let runAbort = null;
   const stars = startStars(sky.querySelector('.film-stars'));
 
+  /* The shared WebGL stage, kept for the whole film (one context, not one per scene). It is either
+     made here on first use, or adopted from the page (`stage3d`: a stage or a promise of one, e.g. the
+     lock screen's), in which case its canvas moves into the film and the page stays its owner.
+     threeBroken: WebGL failed once, so later 3D scenes play their classic versions. */
+  let stage3d = null;
+  let threeBroken = false;
+  const ownsStage = !adopted;
+  function getStage3d() {
+    if (!stage3d) {
+      const made = adopted
+        ? Promise.resolve(adopted).then((st) => { if (!st) throw new Error('no stage'); st.mount(layer3d); return st; })
+        : import('../three/stage.js').then(({ createStage }) => createStage(layer3d, { className: 'film-3d__canvas' }));
+      stage3d = made.catch((err) => {
+        threeBroken = true;
+        throw Object.assign(new Error(`3D unavailable: ${err && err.message}`), { code: 'no-3d' });
+      });
+    }
+    return stage3d;
+  }
+  if (adopted) getStage3d().catch(() => {}); // bring the canvas over now, under the first scene
+
+  /* The film world (the box and its room). The player owns it: one handed over by the lock screen,
+     or one made on first use; replay builds a fresh one (the box closes again). */
+  let worldP = adoptedWorld ? Promise.resolve(adoptedWorld) : null;
+  function getWorld() {
+    if (!worldP) {
+      worldP = getStage3d().then((st) => import('../box/film-world.js').then(({ createFilmWorld }) => createFilmWorld(st, gift, { lang: i18n.getLang() })));
+      worldP.catch(() => { worldP = null; });
+    }
+    return worldP;
+  }
+  function dropWorld() {
+    if (!worldP) return;
+    const w = worldP;
+    worldP = null;
+    w.then((fw) => fw && fw.dispose()).catch(() => {});
+  }
+  const offWorldLang = i18n.onLangChange((lang) => { if (worldP) worldP.then((fw) => fw && fw.setLang(lang)).catch(() => {}); });
+
+  /* The kraft sheet (wipe) and the room-colour veil. */
+  const EASE_SHEET = 'cubic-bezier(0.65, 0, 0.35, 1)';
+  let sheetDepth = 0;
+  async function sheetCover() {
+    sheetDepth++;
+    if (sheetDepth > 1) return;
+    sheetEl.classList.add('is-on');
+    const reduced = prefersReducedMotion();
+    await animate(sheetEl, reduced ? [{ opacity: 0, transform: 'none' }, { opacity: 1, transform: 'none' }] : [{ transform: 'translateY(105%)' }, { transform: 'translateY(0%)' }], { duration: reduced ? 200 : 640, easing: EASE_SHEET, essential: true });
+  }
+  async function sheetUncover() {
+    sheetDepth = Math.max(0, sheetDepth - 1);
+    if (sheetDepth > 0) return;
+    const reduced = prefersReducedMotion();
+    await animate(sheetEl, reduced ? [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'none' }] : [{ transform: 'translateY(0%)' }, { transform: 'translateY(-105%)' }], { duration: reduced ? 250 : 560, easing: EASE_SHEET, essential: true });
+    if (sheetDepth === 0) sheetEl.classList.remove('is-on');
+  }
+  async function wipe(fn) {
+    await sheetCover();
+    try {
+      if (fn) await fn();
+      await sleep(120);
+    } finally {
+      sheetUncover();
+    }
+  }
+  async function veil(fn, color) {
+    veilEl.style.background = color || '#21150E';
+    veilEl.classList.add('is-on');
+    await animate(veilEl, [{ opacity: 0 }, { opacity: 1 }], { duration: 250, essential: true });
+    try {
+      if (fn) await fn();
+    } finally {
+      await animate(veilEl, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, essential: true });
+      veilEl.classList.remove('is-on');
+    }
+  }
+
   function setBackdrop(kind) {
     root.dataset.backdrop = kind || 'none';
+    stars.setActive(root.dataset.backdrop === 'night'); // the star field only twinkles while it shows
   }
   function setChrome(kind) {
     root.dataset.chrome = kind === 'light' ? 'light' : 'dark';
@@ -161,6 +268,25 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
       continueButton: (opts) => continueButton(stage, signal, opts),
       // The ring (and its resize listeners) goes away with the scene even if the scene forgets it.
       gestureHint: (el, kind) => { const off = gestureHint(el, kind); cleanups.push(off); return off; },
+      wipe: (fn) => wipe(fn),
+      veil: (fn, color) => veil(fn, color),
+      async world() {
+        const fw = await getWorld();
+        if (signal.aborted) throw abortError();
+        if (fw.setFilm) fw.setFilm(scenes.map((sc) => sc.id));
+        root.classList.add('has-3d');
+        return fw;
+      },
+      async three() {
+        const stage = await getStage3d();
+        if (signal.aborted) throw abortError();
+        const scope = stage.scope();
+        cleanups.push(() => scope.end());
+        // Stays on into the next scene when that one is 3D too (runScene decides), so consecutive
+        // 3D scenes don't fade the canvas out and back in.
+        root.classList.add('has-3d');
+        return scope;
+      },
       _dispose() {
         for (const off of langOffs.splice(0)) off();
         for (const fn of cleanups.splice(0).reverse()) { try { fn(); } catch (err) { console.error(err); } }
@@ -172,6 +298,8 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
   async function runScene(scene, index, signal) {
     const stage = h('section', { class: ['scene', `scene--${scene.id}`], dataset: { scene: scene.id } });
     root.dataset.scene = scene.id;
+    // A classic scene hides the 3D layer; a 3D one keeps whatever the last 3D scene left on it.
+    if (!scene.fallback) root.classList.remove('has-3d');
     if (onScene) { try { onScene(scene.id); } catch { /* ignore */ } }
     setBackdrop(scene.backdrop || 'none');
     setChrome(scene.chrome || 'dark');
@@ -179,11 +307,15 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
     const ctx = makeCtx(scene, stage, signal);
     const next = scenes.slice(index + 1).find((s) => !s.shouldPlay || s.shouldPlay(gift));
     if (next && next.preload) { try { next.preload(gift, ctx); } catch { /* best effort */ } }
+    if (next && next.fallback && !threeBroken) getStage3d().catch(() => {}); // warm the GPU for it
     await animate(stage, [{ opacity: 0 }, { opacity: 1 }], { duration: 520, easing: 'ease-out' });
     // Back / replay / destroy during the fade-in: don't let the scene start (music, confetti…).
     if (signal.aborted) { ctx._dispose(); throw abortError(); }
     try {
       await scene.play(stage, ctx);
+    } catch (err) {
+      if (!isAbort(err)) stage.remove(); // a failed scene leaves nothing behind for its replacement
+      throw err;
     } finally {
       ctx._dispose();
     }
@@ -203,10 +335,32 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
       const i = list.findIndex((s) => s.id === fromId);
       if (i > 0) list = list.slice(i);
     }
+    let prevKind = null;
     try {
       for (let i = 0; i < list.length; i++) {
         if (ctrl.signal.aborted || destroyed) return;
-        await runScene(list[i], scenes.indexOf(list[i]), ctrl.signal);
+        const index = scenes.indexOf(list[i]);
+        let scene = list[i];
+        if (threeBroken && scene.fallback) scene = await scene.fallback();
+        // Between a 3D and a classic scene (either way) a kraft sheet covers the change.
+        const kind = scene.fallback ? '3d' : 'classic';
+        const covered = prevKind && prevKind !== kind;
+        prevKind = kind;
+        if (covered) await sheetCover();
+        if (covered) setTimeout(() => sheetUncover(), 260);
+        try {
+          await runScene(scene, index, ctrl.signal);
+        } catch (err) {
+          if (isAbort(err) || scene !== list[i] || !list[i].fallback) throw err;
+          console.error(`[film] 3D scene "${scene.id}" failed; playing the classic one`, err);
+          fx.clearFx();
+          await sheetCover();
+          const classic = await list[i].fallback();
+          prevKind = 'classic';
+          if (ctrl.signal.aborted || destroyed) { sheetUncover(); return; }
+          setTimeout(() => sheetUncover(), 260);
+          await runScene(classic, index, ctrl.signal);
+        }
       }
       root.dataset.scene = 'ended';
       if (onScene) { try { onScene('ended'); } catch { /* ignore */ } }
@@ -217,7 +371,13 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
 
   function replay() {
     audio.stopMusic({ fade: 0.6 });
-    start();
+    if (audio.ambience) audio.ambience(null, { fade: 0.4 });
+    wipe(async () => {
+      if (runAbort) runAbort.abort();
+      dropWorld(); // the box closes again: a fresh one is built when the first 3D scene asks
+      stageHost.replaceChildren();
+      await sleep(60);
+    }).then(() => { if (!destroyed) start(); });
   }
 
   function destroy() {
@@ -225,11 +385,15 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
     destroyed = true;
     if (runAbort) runAbort.abort();
     stars.stop();
+    offWorldLang();
+    dropWorld();
+    if (stage3d && ownsStage) stage3d.then((st) => st.dispose()).catch(() => {});
     offLang();
     langSwitch.dispose();
     muteBtn.dispose();
     fx.clearFx();
     audio.stopMusic({ fade: 0.5 });
+    if (audio.ambience) audio.ambience(null, { fade: 0.4 });
     document.documentElement.classList.remove('film-open');
     animate(root, [{ opacity: 1 }, { opacity: 0 }], { duration: 260 }).then(() => root.remove());
   }
@@ -362,15 +526,24 @@ function startStars(canvas) {
     }
     ctx.globalAlpha = 1;
   }
+  // Drawn only while the night backdrop shows (setActive): a full-screen redraw every frame behind the
+  // paper scenes would be pure main-thread cost on a budget phone.
+  let active = false;
   function loop(t) {
-    if (!running) return;
+    raf = 0;
+    if (!running || !active) return;
     if (!document.hidden) draw(t);
     raf = requestAnimationFrame(loop);
   }
   resize();
   window.addEventListener('resize', resize);
-  if (!reduced) raf = requestAnimationFrame(loop);
   return {
+    setActive(on) {
+      active = !!on;
+      if (!active || !running) return;
+      if (reduced) draw(0);
+      else if (!raf) raf = requestAnimationFrame(loop);
+    },
     stop() {
       running = false;
       cancelAnimationFrame(raf);

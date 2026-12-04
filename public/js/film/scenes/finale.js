@@ -7,22 +7,33 @@
  *      turns every few seconds over a slowly turning sunburst. The cat wobbles and bobs the
  *      whole time (CSS, compositor-only). Tapping it makes it hop and sends up hearts.
  *   3. On entry: side confetti cannons, 5 s of confetti rain and the "confetti" sound.
- *   4. At 2.8 s a panel fades in: "Made with love, just for you — {from} 💛".
- *      Preview with ctx.finaleCta: a big pulsing "Send it to {name} 🎁" pill + link hint; the
+ *   4. At 2.8 s a panel fades in: "Made with love, just for you — {from}".
+ *      Preview with ctx.finaleCta: a big pulsing "Send it to {name}" pill + link hint; the
  *      click calls ctx.finaleCta.onClick() and the builder takes over. finaleCta.label / .hint
  *      (strings, or functions so they follow language changes) replace ours; hint '' hides
  *      the hint; pulse: false keeps the pill still (e.g. "Open your link" once paid).
- *      Otherwise (recipient): "Watch again" (ctx.replay()) and a "Make one for someone 🎂" link.
+ *      Otherwise (recipient): "Watch again" (ctx.replay()) and a "Make one for someone" link.
  *      Enter/Space or a tap on the background before 2.8 s shows the panel at once.
  *   5. The finale never resolves: it stays until the player aborts it (Back, replay, destroy),
  *      then every timer and listener goes with ctx.signal.
  *
+ * Paid extras (classic rendering, spec §5.1; 2D pieces from ../classic-extras.js):
+ *   gold-foil-name  the lid label painted in 2D with their name in flat gold foil, on a kraft tile
+ *                   (rotated -2deg), set beside the cat
+ *   pet-name        "aka {pet}" in Tiro italic under the name
+ *   lid-photo       photo 1 in a rag die-cut window card on the cat's other side
+ *   foil-balloons   their first name in silver foil letters and the age in gold numbers, floating
+ *                   between the greeting and the cat (on a phone held sideways: above the cat, beside
+ *                   the greeting)
+ * Without extras the scene is exactly as before (same DOM).
+ *
  * The sparkles, hearts and replay icon are inline SVG; the cats are image files in public/img/cats/.
- * User text (names) only ever goes in through textContent.
+ * User text (names, the pet name) only ever goes in through textContent.
  */
 import { h, fromHTML, animate, prefersReducedMotion, vibrate, abortError, charLength } from '../../core/dom.js';
 import { register } from '../../core/i18n.js';
 import strings from '../../i18n/scenes/finale.js';
+import { addOn, petName, labelTile, photoWindow, foilRow, paintFoilBalloons, seedOf } from '../classic-extras.js';
 
 register(strings);
 
@@ -30,7 +41,11 @@ const T = {
   lineA: 120,      // "HAPPY" starts to drop
   lineB: 260,      // "BIRTHDAY"
   name: 700,       // "{name}!" lands
+  aka: 1180,       // "aka {pet}" under it (pet-name extra)
+  foil: 900,       // the foil balloons rise (foil-balloons extra)
   mascot: 1100,    // the cat pops in
+  label: 1360,     // the gold-foil label is set down beside it (gold-foil-name extra)
+  photo: 1560,     // and the lid photo on the other side (lid-photo extra)
   panel: 2800,     // by-line + actions
   panelReduced: 1200,
   pulse: 900,      // panel shown -> CTA starts pulsing
@@ -120,6 +135,10 @@ export default {
     trackInput(ctx); // ctx is the scene before us; its listeners go when it ends
     // Fetch the cats now, so the first one does not appear half-drawn.
     for (const src of CATS) { const im = new Image(); im.src = src; }
+    // foil-balloons: the art is usually cached from the balloons scene; if not, paint it now (in slices)
+    if (addOn(gift, 'foil-balloons') && ctx && ctx.names) {
+      paintFoilBalloons({ name: ctx.names.toFirst, age: gift.age, seed: seedOf(gift, 'foil-balloons') }).catch(() => {});
+    }
     // Warm the display faces so the greeting does not swap fonts as it lands.
     try {
       if (!document.fonts || !document.fonts.load) return;
@@ -142,6 +161,26 @@ export default {
     const fromName = names.fromFirst || '';
     trackInput(ctx);
 
+    /* ---- paid extras (classic rendering) ---- */
+    const gift = ctx.gift;
+    const pet = petName(gift);
+    const photo1 = addOn(gift, 'lid-photo') && gift.photos && gift.photos[0] ? gift.photos[0].url : '';
+    const label = addOn(gift, 'gold-foil-name') ? labelTile({
+      name: names.to || toName,
+      nameStyle: 'foil-flat',
+      seed: seedOf(gift, 'label'),
+      // the label's small printed words follow the language; in Hindi "के लिए" goes after the name
+      words: () => ({
+        forLine: t('box.for'),
+        forPos: ctx.lang() === 'hi' ? 'after' : 'before',
+        stamp: gift.age ? t('box.turning', { n: gift.age }) : '',
+      }),
+    }) : null;
+    const photoCard = photo1 ? photoWindow(photo1) : null;
+    const foil = addOn(gift, 'foil-balloons') && (toName || gift.age)
+      ? foilRow({ name: toName, age: gift.age, seed: seedOf(gift, 'foil-balloons') })
+      : null;
+
     /* ---- timers that die with the scene ---- */
     const timers = new Set();
     const later = (fn, ms) => {
@@ -158,7 +197,8 @@ export default {
     const lineB = h('span', { class: 'fn-line fn-line--b' });
     const title = h('span', { class: 'fn-title' }, lineA, h('span', { class: 'fn-gap', text: ' ' }), lineB);
     const nameEl = h('span', { class: ['fn-name', DEVANAGARI.test(toName) && 'is-deva'] });
-    const heading = h('h2', { class: 'fn-heading' }, title, nameEl);
+    const akaEl = pet ? h('span', { class: ['fn-aka', DEVANAGARI.test(pet) && 'is-deva'] }) : null;
+    const heading = h('h2', { class: 'fn-heading' }, title, nameEl, akaEl);
     const sparks = h('div', { class: 'fn-sparks', attrs: { 'aria-hidden': 'true' } },
       [1, 2, 3, 4, 5].map((i) => sparkArt(`fn-spark fn-spark--${i}`)));
     const head = h('div', { class: 'fn-head' }, sparks, heading);
@@ -205,7 +245,21 @@ export default {
     const panel = h('div', { class: 'fn-panel' }, byEl, actions);
     panel.inert = true; // not focusable or clickable until it has faded in
 
-    const col = h('div', { class: 'fn-col' }, head, stageMascot, panel);
+    // With the label or the lid photo, the cat stands between them, like things laid out on a table;
+    // the foil balloons float above that. (Landscape phones put this block beside the greeting.)
+    const still = label || photoCard
+      ? h('div', { class: ['fn-still', label && 'has-label', photoCard && 'has-photo'] }, label && label.el, stageMascot, photoCard)
+      : stageMascot;
+    const side = foil || still !== stageMascot ? h('div', { class: 'fn-side' }, foil && foil.el, still) : stageMascot;
+    const col = h('div', { class: 'fn-col' }, head, side, panel);
+    if (label || photoCard || foil || akaEl) stage.classList.add('fn-has-extras');
+    // a painter that ran before its face loaded (ensureFont gave up) paints once more when it is in
+    if ((label || foil) && document.fonts) {
+      ctx.listen(document.fonts, 'loadingdone', () => {
+        if (label) label.refresh();
+        if (foil) foil.refresh();
+      });
+    }
     const scroller = h('div', { class: 'fn-scroll' }, col);
     const glow = h('div', { class: 'fn-glow', attrs: { 'aria-hidden': 'true' } });
     stage.append(glow, scroller);
@@ -243,6 +297,7 @@ export default {
       lineA.textContent = t('finale.happy');
       lineB.textContent = t('finale.birthday');
       nameEl.textContent = toName ? t('finale.name', { name: toName }) : t('finale.nameAnon');
+      if (akaEl) akaEl.textContent = t('addon.pet-name.aka', { pet });
       fitWhenFontReady();
       mascot.setAttribute('aria-label', t('finale.mascot'));
       if (fromName) {
@@ -269,7 +324,10 @@ export default {
       }
     };
     render();
-    ctx.onLang(render);
+    ctx.onLang(() => {
+      render();
+      if (label) label.repaint(); // "FOR" / "के लिए" and the age stamp are printed in the language
+    });
 
     /* ---- music: keep whatever is playing; start the theme if the film began here ---- */
     if (!ctx.audio.currentMusic()) ctx.audio.playMusic('theme');
@@ -301,6 +359,31 @@ export default {
     ], { duration: 760, delay: T.mascot, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.15)', fill: 'both' });
     animate(mascotSparks, [{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: T.mascot + 500, fill: 'both' });
     animate(rays, [{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 1, transform: 'none' }], { duration: 1400, delay: T.mascot + 200, fill: 'both' });
+
+    /* ---- the extras arrive: the foil balloons rise, the label and the photo are set down ---- */
+    const rise = [{ opacity: 0, transform: 'translateY(2px)' }, { opacity: 1, transform: 'none' }];
+    if (akaEl) animate(akaEl, rise, { duration: 420, delay: reduced ? 0 : T.aka, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)', fill: 'both' });
+    if (foil) {
+      const t0 = performance.now();
+      foil.el.style.opacity = '0';
+      foil.ready.then((ok) => {
+        if (!ok || signal.aborted) return;
+        animate(foil.el, reduced ? [{ opacity: 0 }, { opacity: 1 }] : [
+          { opacity: 0, transform: 'translateY(26px) scale(0.92)' },
+          { opacity: 1, transform: 'translateY(-3px)', offset: 0.7 },
+          { opacity: 1, transform: 'none' },
+        ], { duration: reduced ? 400 : 1100, delay: reduced ? 0 : Math.max(0, T.foil - (performance.now() - t0)), easing: 'cubic-bezier(0.3, 0.7, 0.4, 1)' });
+      });
+    }
+    // an off-frame hand sets each piece down: it arrives tilted, settles flat (4% overshoot)
+    const setDown = (el, delay, from) => animate(el, reduced ? [{ opacity: 0 }, { opacity: 1 }] : [
+      { opacity: 0, transform: from },
+      { opacity: 1, transform: 'translate(0, 1px) rotate(0.4deg)', offset: 0.8 },
+      { opacity: 1, transform: 'none' },
+    ], { duration: reduced ? 400 : 560, delay: reduced ? 0 : delay, easing: 'cubic-bezier(0.3, 0.7, 0.4, 1)', fill: 'both' });
+    if (label) setDown(label.el, T.label, 'translate(-14px, -22px) rotate(-7deg) scale(1.04)');
+    if (photoCard) setDown(photoCard, T.photo, 'translate(14px, -22px) rotate(6deg) scale(1.04)');
+    if (label || photoCard) later(() => ctx.audio.sfx('paper'), reduced ? 0 : T.label + 420);
 
     later(() => {
       const r = nameEl.getBoundingClientRect();

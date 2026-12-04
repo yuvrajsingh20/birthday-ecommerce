@@ -1,0 +1,234 @@
+/* Scene 7 in 3D, "The tiny door" (scene id: video). The box, the paper wall and its door are WebGL; this sheet
+   styles the scene's own DOM: the eyebrow over the night room (world.css .bx-caption), the clip placed over
+   the doorway (inside the same arch as the 3D doorway: border-radius 50% 50% 0 0 / 18% 18% 0 0), its
+   overlays from the shared mountClip() (scenes/video.js), and Skip. Every rule is scoped to
+   .scene--video.v3d, so the classic scene's sheet and this one never reach each other's elements.
+   No shadows, gradients, blurs or glows. */
+
+.scene--video.v3d { padding: 0; }
+
+/* DOM overlays enter with opacity and a 2 px rise (320 ms), DESIGN §2.5 */
+.scene--video.v3d .v3d-caption { opacity: 0; }
+.scene--video.v3d .v3d-caption.is-in { animation: v3d-in 320ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+/* it leaves as the camera goes into the doorway (200 ms ease-in): the clip is the picture now */
+.scene--video.v3d .v3d-caption.is-in.is-out { animation: v3d-out 200ms ease-in forwards; }
+@keyframes v3d-in {
+  from { opacity: 0; translate: 0 2px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes v3d-out {
+  from { opacity: 1; }
+  to { opacity: 0; visibility: hidden; }
+}
+.scene--video.v3d .v3d-caption .bx-caption__eyebrow { margin: 0; font-size: 14px; }
+html[lang='hi'] .scene--video.v3d .v3d-caption .bx-caption__eyebrow { font-size: 15px; }
+
+/* ---------------------------------------------------------------- the clip, in the doorway
+   The scene sets its translate, width and height from the doorway's projected corners every frame the
+   camera moves; the arch is the 3D doorway's own (a half ellipse, 18 % of the height). */
+.scene--video.v3d .vid-clip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  inset: 0 auto auto 0;
+  width: 0;
+  height: 0;
+  z-index: 2;
+  overflow: hidden;
+  border: 0;
+  border-radius: 50% 50% 0 0 / 18% 18% 0 0;
+  background-color: #0e111d;
+  box-shadow: none;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.scene--video.v3d .vid-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0;
+  background-color: #0e111d;
+}
+
+/* progress: a hairline along the threshold */
+.scene--video.v3d .vid-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background-color: rgba(242, 232, 213, 0.16);
+}
+.scene--video.v3d .vid-bar__fill {
+  display: block;
+  height: 100%;
+  background-color: rgba(242, 232, 213, 0.78);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.3s linear;
+}
+
+/* "Getting the video ready…": rag words on the dark doorway, a thin rag ring turning above them */
+.scene--video.v3d .vid-wait {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 18px 12px;
+  text-align: center;
+  background-color: rgba(14, 17, 29, 0.72);
+  color: var(--bx-on-dark, #f2e8d5);
+  font-family: var(--font-ui);
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.scene--video.v3d .vid-wait__spin {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(242, 232, 213, 0.22);
+  border-top-color: var(--bx-on-dark, #f2e8d5);
+  animation: v3d-spin 0.9s linear infinite;
+}
+@keyframes v3d-spin { to { transform: rotate(360deg); } }
+
+/* "Tap to play" (sound and muted both refused): a flat ink veil over the doorway, a rag ring with a drawn
+   triangle (the ▶ glyph itself is hidden: no emoji presentation anywhere) */
+.scene--video.v3d .vid-play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  background-color: rgba(33, 21, 14, 0.6);
+  color: var(--bx-on-dark, #f2e8d5);
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+}
+.scene--video.v3d .vid-play[hidden] { display: none; }
+.scene--video.v3d .vid-play__icon {
+  position: relative;
+  display: block;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--bx-on-dark, #f2e8d5);
+  background: transparent;
+  box-shadow: none;
+  font-size: 0;
+  color: transparent;
+}
+.scene--video.v3d .vid-play__icon::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  margin: -9px 0 0 -6px;
+  border-style: solid;
+  border-width: 9px 0 9px 15px;
+  border-color: transparent transparent transparent var(--bx-on-dark, #f2e8d5);
+}
+.scene--video.v3d .vid-play:focus-visible { outline: 2.5px solid var(--bx-sindoor, #b8361f); outline-offset: -6px; }
+
+/* "Tap for sound": a rag pill with an ink hairline at the threshold */
+.scene--video.v3d .vid-sound {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 16px;
+  border-radius: var(--r-pill, 999px);
+  border: 1px solid var(--bx-ink, #221a16);
+  background-color: var(--bx-rag, #f2e8d5);
+  color: var(--bx-ink, #221a16);
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  cursor: pointer;
+  animation: v3d-in 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.scene--video.v3d .vid-sound[hidden] { display: none; }
+.scene--video.v3d .vid-sound svg { flex: none; width: 18px; height: 18px; max-width: none; }
+.scene--video.v3d .vid-sound:focus-visible { outline: 2.5px solid var(--bx-sindoor, #b8361f); outline-offset: 3px; }
+
+/* ---------------------------------------------------------------- Skip: a rag pill with an ink hairline
+   (the film chrome's pills), lower right (phones: lower centre), under the doorway: it reads over the lit
+   floor and over the dark room alike */
+.scene--video.v3d .vid-skip {
+  position: absolute;
+  z-index: 4;
+  right: clamp(14px, 4vw, 56px);
+  bottom: calc(16px + var(--safe-bottom, 0px));
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  min-width: 44px;
+  margin: 0;
+  padding: 0 18px 0 20px;
+  border-radius: var(--r-pill, 999px);
+  border: 1px solid var(--bx-ink, #221a16);
+  background-color: var(--bx-rag, #f2e8d5);
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--bx-ink, #221a16);
+  text-decoration: none;
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition: opacity 320ms cubic-bezier(0.2, 0.7, 0.2, 1), transform 90ms ease-out;
+}
+.scene--video.v3d .vid-skip.is-in { opacity: 1; pointer-events: auto; }
+.scene--video.v3d .vid-skip:active { transform: translateY(1px); }
+.scene--video.v3d .vid-skip:focus-visible { outline: 2.5px solid var(--bx-sindoor, #b8361f); outline-offset: 3px; }
+@media (max-aspect-ratio: 9/10) {
+  .scene--video.v3d .vid-skip { right: 50%; transform: translateX(50%); bottom: calc(12px + var(--safe-bottom, 0px)); }
+  .scene--video.v3d .vid-skip:active { transform: translate(50%, 1px); }
+}
+
+/* Visually hidden description of the 3D picture (the canvas itself is aria-hidden). */
+.scene--video.v3d .v3d-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene--video.v3d .v3d-caption.is-in { animation: v3d-fade 300ms linear forwards; }
+  .scene--video.v3d .v3d-caption.is-in.is-out { animation: v3d-out 200ms linear forwards; }
+  .scene--video.v3d .vid-sound { animation: v3d-fade 300ms linear both; }
+  @keyframes v3d-fade { from { opacity: 0; } to { opacity: 1; } }
+  .scene--video.v3d .vid-wait__spin { animation-duration: 2.4s; }
+  .scene--video.v3d .vid-skip { transition: none; }
+}

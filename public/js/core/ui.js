@@ -1,7 +1,10 @@
 /**
  * Shared UI: icons, toast, modal (focus-trapped), button busy state.
+ * Importing this module also installs the paper tiles (core/paper.js) on every page.
  */
+import './paper.js';
 import { h, fromHTML } from './dom.js';
+import { t, has } from './i18n.js';
 
 /* ------------------------------------------------------------------ icons (stroke, 24px grid) */
 const S = (body, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" ${extra}>${body}</svg>`;
@@ -83,7 +86,7 @@ export function openModal({ content, label = '', dismissible = true, sheet = tru
   const modal = h('div', { class: ['modal', className], attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': label || null } });
   const root = h('div', { class: ['modal-root', sheet && 'is-sheet'] }, modal);
   if (dismissible && showClose) {
-    const x = h('button', { class: 'modal-close', type: 'button', attrs: { 'aria-label': 'Close' } }, icon('close'));
+    const x = h('button', { class: 'modal-close', type: 'button', attrs: { 'aria-label': has('common.close') ? t('common.close') : 'Close' } }, icon('close'));
     x.addEventListener('click', () => close());
     modal.appendChild(x);
   }
@@ -121,7 +124,9 @@ export function openModal({ content, label = '', dismissible = true, sheet = tru
   document.addEventListener('keydown', onKey, true);
   root.addEventListener('click', onBackdrop);
   requestAnimationFrame(() => {
-    const first = modal.querySelector('[autofocus], input, textarea, button:not(.modal-close), [href], [tabindex]:not([tabindex="-1"])');
+    // An element marked [autofocus] wins; otherwise the first control in the sheet.
+    const first = modal.querySelector('[autofocus]')
+      || modal.querySelector('input, textarea, button:not(.modal-close), [href], [tabindex]:not([tabindex="-1"])');
     if (first) first.focus({ preventScroll: true });
   });
   return { root, modal, close, closed };
