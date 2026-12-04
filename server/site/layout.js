@@ -226,6 +226,7 @@ function documentHtml({ head, body, bodyClass = '' }) {
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/img/site/apple-touch-icon.png">
   <link rel="preload" href="${asset('/fonts/baloo2-latin.woff2')}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="${asset('/fonts/nunito-latin.woff2')}" as="font" type="font/woff2" crossorigin>
   <style>${inlineCss()}</style>
   ${config.ga4.measurementId ? `<meta name="ga4-id" content="${esc(config.ga4.measurementId)}">` : ''}
   <script type="module" src="${asset('/js/site.js')}"></script>
@@ -464,7 +465,8 @@ function renderArticle(page, ctx) {
   const bodyHtml = renderBody(page.body, page);
   const author = page.author && page.author.name ? page.author.name : `The ${config.brandName} team`;
   const updated = page.updated && page.updated !== page.published ? ` · Updated <time datetime="${esc(page.updated)}">${esc(humanDate(page.updated))}</time>` : '';
-  const featured = page.image ? `<figure class="article__image">${img(page.image, { alt: page.imageAlt, eager: true, sizes: '(min-width: 800px) 720px, 100vw' })}</figure>` : '';
+  // Product screenshots are phone-shaped: shown in the same compact phone frame as the hero.
+  const featured = page.image ? `<figure class="article__image"><div class="phone phone--article">${img(page.image, { alt: page.imageAlt, eager: true, sizes: '240px' })}</div></figure>` : '';
   const body = `${draftBanner(page)}${header('/blog')}
 <main id="main">
 ${breadcrumbs(trailFor(page))}

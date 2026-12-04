@@ -20,7 +20,8 @@
     "images": "node scripts/build-site-images.mjs",
     "indexnow": "node scripts/indexnow.mjs",
     "admin": "node scripts/admin.mjs",
-    "lint": "node scripts/lint.mjs"
+    "lint": "node scripts/lint.mjs",
+    "report": "node scripts/organic-report.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.65.2",
