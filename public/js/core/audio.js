@@ -29,7 +29,8 @@ const state = {
     theme: { url: '/audio/theme-acoustic.mp3', loop: true, loopSeconds: 82.1053, buffer: null, loading: null },
     birthday: { url: '/audio/happy-birthday.mp3', loop: false, buffer: null, loading: null },
   },
-  customMusicUrl: null,
+  // Default soundtrack (also set via /api/config music.url). MUSIC_URL=off clears this from the server path.
+  customMusicUrl: '/audio/blue-yung-kai.mp3',
   customEl: null,
   listeners: new Set(),
   unlocked: false,
@@ -47,7 +48,7 @@ export function configure({ themeUrl, themeLoopSeconds, birthdayUrl, musicUrl } 
   }
   if (themeLoopSeconds) state.tracks.theme.loopSeconds = themeLoopSeconds;
   if (birthdayUrl) state.tracks.birthday.url = birthdayUrl;
-  if (musicUrl) state.customMusicUrl = musicUrl;
+  if (musicUrl !== undefined) state.customMusicUrl = musicUrl || null;
 }
 
 /** Call from inside a user gesture. Safe to call many times. */

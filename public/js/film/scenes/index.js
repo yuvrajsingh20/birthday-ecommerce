@@ -20,7 +20,10 @@ async function applyMusicConfig() {
     const cfg = await getConfig();
     const music = (cfg && cfg.music) || {};
     if (music.url) audio.configure({ musicUrl: music.url });
-    else if (THEMES[music.theme]) audio.configure(THEMES[music.theme]);
+    else if (THEMES[music.theme]) {
+      // Built-in theme: drop any hardcoded custom track so the seamless loop plays.
+      audio.configure({ musicUrl: '', ...THEMES[music.theme] });
+    }
   } catch { /* keep the defaults */ }
 }
 

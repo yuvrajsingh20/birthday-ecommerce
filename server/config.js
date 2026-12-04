@@ -74,11 +74,10 @@ export const config = Object.freeze({
   mrpInr: int(env.MRP_INR, 0),
   linkExpiryDays: int(env.LINK_EXPIRY_DAYS, 90),
   /**
-   * Optional licensed background track that replaces the built-in theme.
-   * Only used when MUSIC_URL is set explicitly — never auto-picked from a drop-in file
-   * (that 270s loop was drowning out the seamless built-in theme).
+   * Background track for the film/builder. Defaults to Blue Yung Kai in public/audio.
+   * Override with MUSIC_URL, or set MUSIC_URL=off to use the built-in MUSIC_THEME loop instead.
    */
-  musicUrl: env.MUSIC_URL || '',
+  musicUrl: env.MUSIC_URL === 'off' ? '' : (env.MUSIC_URL || '/audio/blue-yung-kai.mp3'),
   /** Cron secret for GET /api/cron/cleanup (Vercel Cron Authorization: Bearer …). */
   cronSecret: env.CRON_SECRET || '',
   /**
