@@ -8,6 +8,7 @@ import { handle } from './routes.js';
 import { cleanup } from './store.js';
 import { provider } from './payments.js';
 import { supabaseEnabled, ensureBucket } from './supabase.js';
+import { contentErrors, allPages } from './site/content.js';
 
 const server = http.createServer((req, res) => {
   securityHeaders(res);
@@ -24,6 +25,11 @@ server.listen(config.port, config.host, () => {
   console.log(`[server] listening on http://localhost:${config.port}  (payments: ${provider()})`);
   if (provider() === 'demo') console.log('[server] DEMO payments are on: gifts activate without charging. Set RAZORPAY_KEY_ID/SECRET for real payments.');
   if (provider() === 'none') console.warn('[server] No payment provider configured: gift creation is disabled.');
+  const pages = allPages().length;
+  const problems = contentErrors().length;
+  console.log(`[site] ${pages} content page(s)${problems ? `, ${problems} with errors (see [content] lines above)` : ''}; search indexing ${config.indexing ? 'on' : 'off (SEO_INDEXING)'}`);
+  if (config.isProd && !config.siteUrl) console.warn('[site] SITE_URL (or BASE_URL) is not set: canonical tags and the sitemap use whatever host the request came in on. Set it to the live origin.');
+  if (config.isProd && !config.indexing) console.warn('[site] SEO_INDEXING is off in production: every page says noindex.');
   if (supabaseEnabled) {
     console.log(`[server] Supabase Storage on → bucket "${config.supabase.bucket}"`);
     ensureBucket().catch((err) => console.error('[supabase] bucket setup failed:', err.message || err));

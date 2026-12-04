@@ -22,6 +22,7 @@ import { openShare } from './share.js';
 import { showLock } from '../film/lock.js';
 import { createPlayer, normaliseGift } from '../film/player.js';
 import { loadScenes } from '../film/scenes/index.js';
+import { initAnalytics, track, trackOnce } from '../core/analytics.js';
 
 register(builderStrings);
 register(filmStrings);
@@ -126,8 +127,11 @@ async function next() {
   audio.unlock();
   if (!state.view.validate()) { audio.sfx('tap'); return; }
   audio.sfx('tap');
+  const draftId = getDraft().id;
+  if (state.step === 1) trackOnce('birthday_create_started', draftId, { step: 1, lang: getLang() });
   if (state.step < 5) { go(state.step + 1); return; }
   if (state.step === 5) {
+    trackOnce('birthday_details_completed', draftId, { photo_count: state.photos.toDraft().length, reason_count: getDraft().reasons.filter((r) => r.trim()).length, has_age: !!getDraft().age });
     const d = getDraft();
     const pinOk = new RegExp(`^\\d{${d.pinLength}}$`).test(d.pin || '');
     if (!pinOk) { state.pinMode = 'preview'; go(6); return; }
@@ -194,6 +198,7 @@ async function startPreview({ quick = false } = {}) {
 
 function launchFilm(gift, scenes) {
   if (state.player) state.player.destroy(); // never two films on top of each other
+  trackOnce('birthday_preview_viewed', getDraft().id, { lang: getLang() });
   const name = firstName(gift.recipient);
   const paid = currentPaidOrder();
   const player = createPlayer({
@@ -245,6 +250,7 @@ async function onFinaleCta() {
 
 async function startCheckout() {
   const draft = getDraft();
+  if (!state.sheet) track('begin_checkout', { value: state.config.price.amount, currency: 'INR' });
   const res = await openSheet(() => openCheckout({ draft, photos: state.photos.toDraft(), config: state.config }));
   if (!res || res.status !== 'paid') return;
   if (state.player) { state.player.destroy(); state.player = null; }
@@ -320,6 +326,8 @@ async function restoreOrder() {
 
 async function boot() {
   state.root = document.getElementById('app');
+  // Fixed title: the tab title holds the recipient's name, which must never reach analytics.
+  initAnalytics({ pageType: 'builder', title: 'Create a birthday surprise' });
   try {
     state.config = { ...DEFAULT_CONFIG, ...(await getConfig()) };
   } catch {

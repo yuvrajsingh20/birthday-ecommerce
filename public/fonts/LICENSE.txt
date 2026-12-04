@@ -1,0 +1,7 @@
+Fonts in this folder (Latin subset, variable weight), downloaded from Google Fonts on 2026-12-04:
+
+  baloo2-latin.woff2   Baloo 2   Copyright 2019 The Baloo Project Authors   https://github.com/EkType/Baloo2
+  nunito-latin.woff2   Nunito    Copyright 2014 The Nunito Project Authors  https://github.com/googlefonts/nunito
+
+Both are licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org
+They may be used, embedded and redistributed with this site; they may not be sold on their own.

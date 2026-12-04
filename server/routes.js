@@ -9,6 +9,8 @@ import { RateLimiter, randomId, secretToken, sha256, hashPin, verifyPin, safeEqu
 import * as store from './store.js';
 import * as payments from './payments.js';
 import { validateGiftPayload, ValidationError } from './validate.js';
+import { handleSite, notFoundPage, canonicalRedirect } from './site/index.js';
+import { sendPurchase, cleanAttribution } from './analytics.js';
 
 const PUBLIC = path.join(ROOT, 'public');
 const limiter = new RateLimiter();
@@ -41,6 +43,8 @@ async function activate(gift, { paymentId = '', via = 'checkout' } = {}) {
   gift.payment = { ...gift.payment, paymentId, paidAt: now, via };
   await store.saveGift(gift);
   console.log(`[gift] ${gift.id} activated via ${via}`);
+  // Verified revenue only, sent once per gift, in the background (see server/analytics.js).
+  sendPurchase(gift, store.saveGift);
   return gift;
 }
 
@@ -120,6 +124,8 @@ async function postGift(req, res) {
     content: { ...data.content, photos },
     contact: data.contact,
     payment: { provider: payments.provider(), amount: config.priceInr * 100, currency: 'INR' },
+    // Where the buyer came from (landing page, traffic type, GA client id). No personal data.
+    analytics: cleanAttribution(body.analytics),
   };
   await store.saveGift(gift);
 
@@ -297,13 +303,14 @@ async function postWebhook(req, res) {
 let giftTemplate = null;
 function giftPage(req, res, { id }) {
   if (!giftTemplate || !config.isProd) giftTemplate = fs.readFileSync(path.join(PUBLIC, 'gift.html'), 'utf8');
-  // Link previews (WhatsApp etc.) show who the surprise is for. Names are escaped.
+  // Link previews are generic unless OG_SHOW_RECIPIENT_NAME=on: previews are cached by chat apps
+  // and social networks and travel with forwarded links, so by default they carry no customer data.
   store.getGift(id).then((gift) => {
-    const name = gift && gift.content && giftStatus(gift) === 'active' ? gift.content.recipient : '';
+    const name = config.ogShowRecipientName && gift && gift.content && giftStatus(gift) === 'active' ? gift.content.recipient.split(/\s+/)[0] : '';
     const hi = gift && gift.lang === 'hi';
     const title = hi
-      ? (name ? `${name} के लिए जन्मदिन का सरप्राइज़ 🎂` : 'जन्मदिन का सरप्राइज़ 🎂')
-      : (name ? `A birthday surprise for ${name} 🎂` : 'A birthday surprise 🎂');
+      ? (name ? `${name} के लिए जन्मदिन का सरप्राइज़ 🎂` : 'आपके लिए जन्मदिन का सरप्राइज़ 🎂')
+      : (name ? `A birthday surprise for ${name} 🎂` : 'A birthday surprise for you 🎂');
     const desc = hi
       ? 'किसी ने आपके लिए कुछ ख़ास बनाया है। आराम से, आवाज़ चालू करके खोलिए।'
       : 'Someone made you something special. Open it when you have a quiet minute, with sound on.';
@@ -312,11 +319,16 @@ function giftPage(req, res, { id }) {
       `<meta property="og:description" content="${escapeHtml(desc)}">`,
       `<meta property="og:type" content="website">`,
       `<meta property="og:image" content="${escapeHtml(baseUrl(req))}/img/og-gift.jpg">`,
-      '<meta name="robots" content="noindex, nofollow">',
-    ].join('\n  ');
+      '<meta property="og:image:width" content="1200">',
+      '<meta property="og:image:height" content="630">',
+      '<meta name="twitter:card" content="summary_large_image">',
+      '<meta name="robots" content="noindex, nofollow, noarchive">',
+      '<meta name="referrer" content="strict-origin">',
+      config.ga4.measurementId ? `<meta name="ga4-id" content="${escapeHtml(config.ga4.measurementId)}">` : '',
+    ].filter(Boolean).join('\n  ');
     // A function replacer: with a string, "$`" or "$&" in a name would splice template markup in.
     const html = giftTemplate.replace('<!--OG-->', () => og);
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' });
     res.end(html);
   }).catch((err) => {
     console.error(err);
@@ -325,10 +337,13 @@ function giftPage(req, res, { id }) {
   });
 }
 
+/** Customer photos: never indexed, never stored by shared caches. */
+const PRIVATE_MEDIA = { 'X-Robots-Tag': 'noindex, noimageindex, nofollow' };
+
 function sendBuffer(req, res, { buffer, contentType }, cache) {
   const etag = `W/"${buffer.length.toString(16)}-${Buffer.from(contentType).toString('hex').slice(0, 8)}"`;
   if (req.headers['if-none-match'] === etag) {
-    res.writeHead(304, { ETag: etag, 'Cache-Control': cache });
+    res.writeHead(304, { ETag: etag, 'Cache-Control': cache, ...PRIVATE_MEDIA });
     res.end();
     return;
   }
@@ -337,6 +352,7 @@ function sendBuffer(req, res, { buffer, contentType }, cache) {
     'Content-Length': buffer.length,
     ETag: etag,
     'Cache-Control': cache,
+    ...PRIVATE_MEDIA,
   });
   if (req.method === 'HEAD') { res.end(); return; }
   res.end(buffer);
@@ -350,7 +366,7 @@ async function serveMedia(req, res, { id, file }) {
     sendBuffer(req, res, hit, 'private, max-age=86400');
     return;
   }
-  if (!serveFile(req, res, path.join(store.mediaDir, id), file, { cache: 'private, max-age=86400' })) throw new HttpError(404, 'not_found');
+  if (!serveFile(req, res, path.join(store.mediaDir, id), file, { cache: 'private, max-age=86400', headers: PRIVATE_MEDIA })) throw new HttpError(404, 'not_found');
 }
 
 async function serveUpload(req, res, { file }) {
@@ -361,7 +377,7 @@ async function serveUpload(req, res, { file }) {
     sendBuffer(req, res, hit, 'private, max-age=3600');
     return;
   }
-  if (!serveFile(req, res, store.uploadsDir, file, { cache: 'private, max-age=3600' })) throw new HttpError(404, 'not_found');
+  if (!serveFile(req, res, store.uploadsDir, file, { cache: 'private, max-age=3600', headers: PRIVATE_MEDIA })) throw new HttpError(404, 'not_found');
 }
 
 /* ------------------------------------------------------------------ router */
@@ -392,6 +408,7 @@ export async function handle(req, res) {
   }
   const method = req.method === 'HEAD' ? 'GET' : req.method;
   try {
+    if (canonicalRedirect(req, res, url)) return;
     for (const [m, re, fn] of ROUTES) {
       if (m !== method) continue;
       const match = re.exec(url.pathname);
@@ -403,16 +420,21 @@ export async function handle(req, res) {
     if (url.pathname.startsWith('/api/')) throw new HttpError(404, 'not_found');
     if (method !== 'GET') throw new HttpError(405, 'method_not_allowed');
     if (config.isProd && url.pathname.startsWith('/dev/')) throw new HttpError(404, 'not_found');
-    const rel = url.pathname === '/' || url.pathname === '/birthday' || url.pathname === '/birthday/' ? '/index.html' : url.pathname;
-    if (serveFile(req, res, PUBLIC, rel)) return;
-    // Missing assets get a plain 404; unknown page paths go home.
+    // Public pages: home, landing pages, blog, sitemap, robots.txt, the builder at /birthday, /demo.
+    if (handleSite(req, res, url)) return;
+    // Without a home page in content/, "/" falls back to the builder as before.
+    const rel = url.pathname === '/' ? '/index.html' : url.pathname;
+    // ?v=<hash> URLs (written by the page templates) never change, so they can be cached for a year.
+    const cache = url.searchParams.has('v') ? 'public, max-age=31536000, immutable' : undefined;
+    if (serveFile(req, res, PUBLIC, rel, { cache })) return;
+    // Missing assets get a plain 404; unknown page paths get the 404 page (not a redirect home,
+    // which search engines treat as a "soft 404").
     if (/\.[a-z0-9]{1,8}$/i.test(url.pathname)) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end('Not found');
       return;
     }
-    res.writeHead(302, { Location: '/' });
-    res.end();
+    notFoundPage(req, res, url);
   } catch (err) {
     if (res.headersSent) { res.destroy(); return; }
     if (err instanceof HttpError) {

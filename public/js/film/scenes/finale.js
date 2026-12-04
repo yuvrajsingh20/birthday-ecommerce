@@ -198,7 +198,7 @@ export default {
     } else {
       againLabel = h('span', { class: 'fn-again__label' });
       againBtn = h('button', { class: 'fn-again', type: 'button' }, replayArt(), againLabel);
-      makeLink = h('a', { class: 'fn-make', attrs: { href: '/', target: '_blank', rel: 'noopener' } });
+      makeLink = h('a', { class: 'fn-make', attrs: { href: '/birthday', target: '_blank', rel: 'noopener noreferrer' } });
       actions = h('div', { class: 'fn-actions is-recipient' }, againBtn, makeLink);
       primary = againBtn;
     }

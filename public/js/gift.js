@@ -9,6 +9,7 @@ import { giftMeta, unlockGift, getConfig } from './core/api.js';
 import { showLock, showGate } from './film/lock.js';
 import { createPlayer, normaliseGift, firstName } from './film/player.js';
 import { loadScenes } from './film/scenes/index.js';
+import { initAnalytics, track } from './core/analytics.js';
 
 register(filmStrings);
 
@@ -20,7 +21,7 @@ function showPage(kind, { onRetry } = {}) {
   const emoji = { expired: '🎈', broken: '🔗', pending: '🎁', network: '📶' }[kind] || '🎁';
   const title = h('h1', { class: 'gift-page__title' });
   const text = h('p', { class: 'gift-page__text' });
-  const cta = h('a', { class: 'btn btn-primary gift-page__cta', attrs: { href: '/' } });
+  const cta = h('a', { class: 'btn btn-primary gift-page__cta', attrs: { href: '/birthday', rel: 'noreferrer' } });
   const retry = onRetry ? h('button', { class: 'btn btn-secondary gift-page__cta', type: 'button' }) : null;
   const langHost = h('div', { class: 'gift-page__lang' });
   const paint = () => {
@@ -39,6 +40,8 @@ function showPage(kind, { onRetry } = {}) {
 }
 
 async function boot() {
+  // Fixed title and a masked URL (/g/[gift]): nothing that identifies the gift or its people.
+  initAnalytics({ pageType: 'gift', title: 'Birthday surprise' });
   if (!giftId) { showPage('broken'); return; }
   let meta;
   try {
@@ -97,6 +100,7 @@ async function boot() {
 }
 
 async function startFilm(gift, names, scenesReady) {
+  track('birthday_experience_opened', { lang: gift.lang === 'hi' ? 'hi' : 'en', photo_count: (gift.photos || []).length });
   // Warm the photos and the music while the gate is showing.
   for (const p of gift.photos || []) { const img = new Image(); img.decoding = 'async'; img.src = p.url; }
   await showGate({ names });

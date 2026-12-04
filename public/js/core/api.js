@@ -13,6 +13,8 @@
  * (e.g. 'wrong_pin', 'locked', 'expired', 'not_found', 'invalid', 'rate_limited', 'network').
  */
 
+import { attributionForServer } from './analytics.js';
+
 export class ApiError extends Error {
   constructor(status, code, data = {}) {
     super(code || `HTTP ${status}`);
@@ -80,7 +82,9 @@ export function uploadPhoto(blob, { onProgress, signal, draftId = '' } = {}) {
 }
 
 export function createGift(payload) {
-  return request('POST', '/api/gifts', { body: payload, timeout: 30000 });
+  // Where this visit came from (landing page, traffic type, GA client id): never personal data.
+  // Added here, after checkout.js has fingerprinted the payload, so it never changes "same gift".
+  return request('POST', '/api/gifts', { body: { ...payload, analytics: attributionForServer() }, timeout: 30000 });
 }
 
 export function confirmPayment(giftId, body) {

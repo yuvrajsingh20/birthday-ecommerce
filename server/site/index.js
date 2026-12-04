@@ -1,0 +1,171 @@
+/**
+ * Routes for the public, crawlable part of the site:
+ *
+ *   /  and content pages      server-rendered HTML from content/ (see content.js, layout.js)
+ *   /blog                     generated article list
+ *   /birthday                 the builder app (public/index.html) with SEO head tags added
+ *   /demo                     a sample surprise anyone can watch (public/demo.html)
+ *   /sitemap.xml /robots.txt /llms.txt  /<INDEXNOW_KEY>.txt
+ *
+ * URL policy: lowercase paths, no trailing slash (except "/"), query strings never change the
+ * canonical URL. /index.html and /birthday/ redirect to /birthday.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { config, ROOT } from '../config.js';
+import { sendText } from '../http.js';
+import { esc } from './html.js';
+import { getPage } from './content.js';
+import { renderPage, renderBlogIndex, renderNotFound, asset, CREATE_PATH } from './layout.js';
+import { siteOrigin, absUrl, robotsFor, isIndexable, sitemapEntries, sitemapFiles, sitemapXml, robotsTxt, llmsTxt, OG_IMAGE } from './seo.js';
+
+const PUBLIC = path.join(ROOT, 'public');
+const PAGE_CACHE = 'public, max-age=300, stale-while-revalidate=600';
+const memos = new Map(); // response cache entries for sendText (compressed copies + ETag)
+const memo = (key) => { if (!memos.has(key)) memos.set(key, {}); return memos.get(key); };
+
+function redirect(res, status, location) {
+  res.writeHead(status, { Location: location, 'Cache-Control': status === 301 ? 'public, max-age=3600' : 'no-store' });
+  res.end();
+}
+
+/** Headers for HTML that must stay out of search results. */
+const noindexHeaders = (strong = false) => ({ 'X-Robots-Tag': strong ? 'noindex, nofollow, noarchive' : 'noindex' });
+
+/**
+ * CANONICAL_REDIRECT=on: send GET requests for another host or plain http to SITE_URL.
+ * Only for page requests: API calls, webhooks and health checks are never redirected.
+ */
+export function canonicalRedirect(req, res, url) {
+  if (!config.canonicalRedirect || !config.siteUrl) return false;
+  if (!['GET', 'HEAD'].includes(req.method) || url.pathname.startsWith('/api/')) return false;
+  const want = new URL(config.siteUrl);
+  const host = String((config.trustProxy && req.headers['x-forwarded-host']) || req.headers.host || '').split(',')[0].trim().toLowerCase();
+  const proto = config.trustProxy && req.headers['x-forwarded-proto'] ? String(req.headers['x-forwarded-proto']).split(',')[0].trim() : (req.socket.encrypted ? 'https' : 'http');
+  if (!host) return false;
+  if (host === want.host.toLowerCase() && `${proto}:` === want.protocol) return false;
+  redirect(res, 301, `${want.origin}${url.pathname}${url.search}`);
+  return true;
+}
+
+/* ------------------------------------------------------------------ app shells with SEO tags */
+const shells = new Map();
+function readShell(file) {
+  if (!shells.has(file) || !config.isProd) shells.set(file, fs.readFileSync(path.join(PUBLIC, file), 'utf8'));
+  return shells.get(file);
+}
+
+/**
+ * Add canonical, robots and absolute Open Graph tags to an app page without editing its file.
+ * The builder and the demo are apps, not articles: they are crawlable (so links through them
+ * count) but kept out of the index, and the content pages are the ones meant to rank.
+ */
+function shellHead(html, { origin, pathName, title, description, image = OG_IMAGE }) {
+  const url = absUrl(origin, pathName);
+  const tags = [
+    `<link rel="canonical" href="${esc(url)}">`,
+    `<meta name="robots" content="${robotsFor(false)}">`,
+    `<meta property="og:site_name" content="${esc(config.brandName)}">`,
+    `<meta property="og:url" content="${esc(url)}">`,
+    '<meta name="twitter:card" content="summary_large_image">',
+    `<meta property="og:image:width" content="${image.width}">`,
+    `<meta property="og:image:height" content="${image.height}">`,
+    config.ga4.measurementId ? `<meta name="ga4-id" content="${esc(config.ga4.measurementId)}">` : '',
+  ].filter(Boolean).join('\n  ');
+  let out = html
+    .replace(/<meta property="og:image" content="[^"]*">/, `<meta property="og:image" content="${esc(absUrl(origin, image.path))}">`)
+    .replace('</head>', `  ${tags}\n</head>`);
+  if (title) {
+    out = out.replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
+      .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${esc(title)}">`);
+  }
+  if (description) {
+    out = out.replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(description)}">`)
+      .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${esc(description)}">`);
+  }
+  return out;
+}
+
+function serveBuilder(req, res, origin) {
+  const html = shellHead(readShell('index.html'), {
+    origin,
+    pathName: CREATE_PATH,
+    title: `Create a birthday surprise | ${config.brandName}`,
+  });
+  sendText(req, res, 200, html, { cache: 'no-cache', headers: noindexHeaders(), memo: memo('builder') });
+}
+
+function serveDemo(req, res, origin) {
+  const html = shellHead(readShell('demo.html').replace(/\/js\/demo\.js/, asset('/js/demo.js')), {
+    origin,
+    pathName: '/demo',
+    title: `See an example birthday surprise | ${config.brandName}`,
+    description: `Watch a sample ${config.brandName}: a cake to light and cut, balloons with reasons, photos, a letter and a finale. Then make one for someone you love.`,
+  });
+  sendText(req, res, 200, html, { cache: 'no-cache', headers: noindexHeaders(), memo: memo('demo') });
+}
+
+/* ------------------------------------------------------------------ handler */
+/** Returns true when the request was answered. */
+export function handleSite(req, res, url) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+  const p = url.pathname;
+  const origin = siteOrigin(req);
+
+  // One URL per page.
+  if (p === '/index.html' || p === '/birthday/' || p === '/birthday/index.html') { redirect(res, 301, `${CREATE_PATH}${url.search}`); return true; }
+  if (p === '/demo.html' || p === '/demo/') { redirect(res, 301, `/demo${url.search}`); return true; }
+  if (p === '/gift.html') { redirect(res, 301, '/'); return true; }
+  if (p.length > 1 && p.endsWith('/') && !p.startsWith('/g/')) {
+    const trimmed = p.replace(/\/+$/, '');
+    if (trimmed === '/blog' || getPage(trimmed)) { redirect(res, 301, `${trimmed}${url.search}`); return true; }
+  }
+  if (p !== p.toLowerCase() && (getPage(p.toLowerCase()) || p.toLowerCase() === '/blog')) { redirect(res, 301, `${p.toLowerCase()}${url.search}`); return true; }
+
+  if (p === CREATE_PATH) { serveBuilder(req, res, origin); return true; }
+  if (p === '/demo') { serveDemo(req, res, origin); return true; }
+
+  if (p === '/robots.txt') {
+    sendText(req, res, 200, robotsTxt(origin), { type: 'text/plain; charset=utf-8', cache: 'public, max-age=3600', memo: memo('robots') });
+    return true;
+  }
+  if (p === '/llms.txt') {
+    sendText(req, res, 200, llmsTxt(origin), { type: 'text/plain; charset=utf-8', cache: 'public, max-age=3600', headers: noindexHeaders(), memo: memo('llms') });
+    return true;
+  }
+  if (config.indexNowKey && p === `/${config.indexNowKey}.txt`) {
+    sendText(req, res, 200, config.indexNowKey, { type: 'text/plain; charset=utf-8', cache: 'public, max-age=86400' });
+    return true;
+  }
+  const sm = /^\/sitemap(?:-(\d+))?\.xml$/.exec(p);
+  if (sm) {
+    const blog = renderBlogIndex({ origin });
+    const entries = sitemapEntries(blog.indexable ? [{ path: '/blog', lastmod: blog.page.updated }] : []);
+    const { index, parts } = sitemapFiles(origin, entries);
+    let xml = null;
+    if (!sm[1]) xml = index || sitemapXml(origin, parts[0]);
+    else if (index && parts[Number(sm[1]) - 1]) xml = sitemapXml(origin, parts[Number(sm[1]) - 1]);
+    if (!xml) return false;
+    sendText(req, res, 200, xml, { type: 'application/xml; charset=utf-8', cache: 'public, max-age=3600', headers: noindexHeaders(), memo: memo(p) });
+    return true;
+  }
+
+  if (p === '/blog') {
+    const { html, indexable } = renderBlogIndex({ origin });
+    sendText(req, res, 200, html, { cache: PAGE_CACHE, headers: indexable && config.indexing ? {} : noindexHeaders(), memo: memo('/blog') });
+    return true;
+  }
+
+  const page = getPage(p);
+  if (!page) return false;
+  const html = renderPage(page, { origin });
+  const indexable = isIndexable(page) && config.indexing;
+  sendText(req, res, 200, html, { cache: page.status === 'draft' ? 'no-store' : PAGE_CACHE, headers: indexable ? {} : noindexHeaders(), memo: memo(p) });
+  return true;
+}
+
+/** A real 404 page for unknown page paths (it used to be a redirect home, a "soft 404"). */
+export function notFoundPage(req, res, url) {
+  const html = renderNotFound({ origin: siteOrigin(req), path: url.pathname });
+  sendText(req, res, 404, html, { cache: 'no-store', headers: noindexHeaders() });
+}
