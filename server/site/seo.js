@@ -27,6 +27,8 @@ export function robotsFor(indexable) {
   return indexable ? 'index, follow, max-image-preview:large, max-snippet:-1' : 'noindex, follow';
 }
 
+const validCanonical = (c) => (typeof c === 'string' && /^https:\/\/[^\s"<>]+$/.test(c) ? c : '');
+
 /** Is a page eligible for the index and the sitemap? */
 export function isIndexable(page) {
   if (page.status !== 'published') return false;
@@ -39,7 +41,8 @@ export function isIndexable(page) {
  * description, path. Optional: robots, ogType, image {path,width,height,alt}, jsonLd, extraHead.
  */
 export function headTags(page, origin) {
-  const url = absUrl(origin, page.path);
+  // "canonical" in front matter (absolute https URL) is for content first published elsewhere.
+  const url = validCanonical(page.canonical) || absUrl(origin, page.path);
   const img = page.image || OG_IMAGE;
   const imgUrl = absUrl(origin, img.path);
   const tags = [
@@ -210,10 +213,20 @@ export function whatsappNumber() {
 /* ------------------------------------------------------------------ sitemap */
 const SITEMAP_MAX = 45000; // the protocol allows 50,000; stay under it
 
+/**
+ * A page that names another URL as its canonical (content first published elsewhere) stays
+ * indexable, so the canonical can be followed, but is left out of the sitemap.
+ */
+export function inSitemap(page) {
+  if (!isIndexable(page)) return false;
+  const c = validCanonical(page.canonical);
+  return !c || Boolean(config.siteUrl && c === `${config.siteUrl}${page.path}`);
+}
+
 /** Every URL that belongs in the sitemap: published, indexable pages only. */
 export function sitemapEntries(extra = []) {
   const items = [...extra];
-  for (const p of allPages()) if (isIndexable(p)) items.push({ path: p.path, lastmod: lastModified(p) });
+  for (const p of allPages()) if (inSitemap(p)) items.push({ path: p.path, lastmod: lastModified(p) });
   const seen = new Set();
   return items
     .filter((i) => (seen.has(i.path) ? false : seen.add(i.path)))
@@ -291,10 +304,10 @@ export function llmsTxt(origin) {
     `> ${brandDescription()}`,
     '',
     'Key facts:',
-    `- Price: ₹${config.priceInr}${mrp} per surprise, paid once in Indian rupees (UPI, cards and other methods through Razorpay). No subscription.`,
+    `- Price: ₹${config.priceInr}${mrp} per surprise, paid once in Indian rupees through Razorpay (UPI, cards and the other methods Razorpay offers). No subscription.`,
     '- Free to build and preview: the whole film can be watched before paying. Payment creates the private link.',
     `- The link stays open for ${config.linkExpiryDays} days with unlimited opens; after that the photos and messages are deleted.`,
-    '- Each surprise is locked with a 4- or 6-digit PIN chosen by the sender. Gift pages are not indexed by search engines.',
+    `- Each surprise is locked with a 4- or 6-digit PIN chosen by the sender; its reasons, photos and letter are sent only after the right PIN. Gift pages are marked noindex${config.ogShowRecipientName ? '' : ', and their link previews carry no names or photos'}.`,
     '- What goes in: recipient name and optional age, one of three cakes, up to 5 short reasons they are loved (on balloons), up to 5 photos with captions, and a letter of up to 500 characters.',
     '- The recipient opens the link on any phone or computer, types the PIN and plays the film: lighting and cutting the cake, popping balloons, photos on fairy lights, the letter, and a finale. No app or account is needed.',
     '- Languages: English and Hindi. Built for India first; prices are in INR.',

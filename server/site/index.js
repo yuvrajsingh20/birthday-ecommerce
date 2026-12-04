@@ -48,6 +48,21 @@ export function canonicalRedirect(req, res, url) {
   return true;
 }
 
+/* ------------------------------------------------------------------ editorial redirects */
+let redirectMap = null;
+/** content/redirects.json: 301s for retired or renamed pages (read once in production). */
+function editorialRedirect(p) {
+  if (!redirectMap || !config.isProd) {
+    try {
+      const raw = JSON.parse(fs.readFileSync(path.join(ROOT, 'content/redirects.json'), 'utf8')).redirects || {};
+      redirectMap = new Map(Object.entries(raw).filter(([from, to]) => /^\/[a-z0-9\-/]*$/.test(from) && /^\/[a-z0-9\-/#]*$/.test(to) && from !== to));
+    } catch {
+      redirectMap = new Map();
+    }
+  }
+  return redirectMap.get(p) || null;
+}
+
 /* ------------------------------------------------------------------ app shells with SEO tags */
 const shells = new Map();
 function readShell(file) {
@@ -111,6 +126,9 @@ export function handleSite(req, res, url) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return false;
   const p = url.pathname;
   const origin = siteOrigin(req);
+
+  const moved = editorialRedirect(p.toLowerCase().replace(/\/+$/, '') || '/');
+  if (moved) { redirect(res, 301, `${moved}${url.search}`); return true; }
 
   // One URL per page.
   if (p === '/index.html' || p === '/birthday/' || p === '/birthday/index.html') { redirect(res, 301, `${CREATE_PATH}${url.search}`); return true; }

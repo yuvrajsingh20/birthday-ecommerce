@@ -257,9 +257,10 @@ li + li { margin-top: 0.35em; }
 .content table { width: 100%; border-collapse: collapse; margin: 1.2em 0 1.6em; font-size: 0.97rem; display: block; overflow-x: auto; }
 .content th, .content td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .content th { background: var(--peach-100); color: var(--ink-900); font-weight: 800; }
-.idea-list { padding-left: 0; list-style: none; counter-reset: idea; }
-.idea-list > li { counter-increment: idea; position: relative; padding: 0 0 0 52px; margin: 0 0 22px; }
-.idea-list > li::before { content: counter(idea, decimal-leading-zero); position: absolute; left: 0; top: -2px; font: 800 1.5rem/1 var(--font-head); color: var(--brand-600); }
+/* numbered with the built-in list-item counter, so <ol start="6"> continues a list across sections */
+.idea-list { padding-left: 0; list-style: none; }
+.idea-list > li { position: relative; padding: 0 0 0 52px; margin: 0 0 22px; }
+.idea-list > li::before { content: counter(list-item, decimal-leading-zero); position: absolute; left: 0; top: -2px; font: 800 1.5rem/1 var(--font-head); color: var(--brand-600); }
 .idea-list h3 { margin-bottom: 4px; }
 
 .draft-banner { position: sticky; top: 0; z-index: 40; background: #2b1b26; color: #fff; text-align: center; font-weight: 800; padding: 8px 12px; font-size: 0.9rem; }

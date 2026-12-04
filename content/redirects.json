@@ -1,0 +1,4 @@
+{
+  "_comment": "Permanent (301) redirects for retired or renamed public URLs: \"/old-path\": \"/new-path\". Lowercase paths, no trailing slash, no query strings.",
+  "redirects": {}
+}

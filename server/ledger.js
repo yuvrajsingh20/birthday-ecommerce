@@ -32,7 +32,7 @@ function clean(fields) {
     if (v === undefined || v === null || v === '') continue;
     if (typeof v === 'number') { if (Number.isFinite(v)) out[k] = v; continue; }
     if (typeof v === 'boolean') { out[k] = v; continue; }
-    out[k] = String(v).replace(/[\u0000-\u001F\u007F]/g, ' ').slice(0, 120);
+    out[k] = String(v).replace(/\p{Cc}/gu, ' ').slice(0, 120); // control characters would break the one-line-per-entry format
   }
   return out;
 }

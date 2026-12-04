@@ -314,8 +314,8 @@ const COMPONENTS = {
   /** How private gifts stay private (true statements about the product only). */
   privacy() {
     const items = [
-      ['Locked with a PIN', 'You choose a 4- or 6-digit PIN. Nothing inside the surprise is sent to a browser until the right PIN is typed, and repeated wrong guesses are blocked.'],
-      ['Kept out of search', 'Gift pages tell search engines not to list them, link previews show no names, photos or messages, and every link is a long random code that cannot be guessed.'],
+      ['Locked with a PIN', 'You choose a 4- or 6-digit PIN. Before it is typed, the link shows only their name, your name and your hint. Your reasons, photos and letter are sent only after the right PIN, and repeated wrong guesses are blocked.'],
+      ['Kept out of search', `Gift pages tell search engines not to list them${config.ogShowRecipientName ? '' : ', link previews show no names, photos or messages,'} and every link is a long random code that cannot be guessed.`],
       ['Deleted when it ends', 'After {{days}} days the link closes and its photos, messages and contact details are deleted from our servers.'],
     ];
     return `<ul class="privacy">${items.map(([t, d]) => `<li>${ICON.lock}<div><h3>${esc(t)}</h3><p>${d}</p></div></li>`).join('')}</ul>`;
@@ -545,11 +545,29 @@ ${breadcrumbs(trailFor(page))}
 <div class="wrap">
   ${list.length ? `<ul class="cards cards--articles">\n    ${cards}\n  </ul>` : '<p class="center">New guides are on their way.</p>'}
 </div>
+${byRelationship()}
 ${closingCta(page)}
 </main>
 ${footer()}
 ${stickyCta()}`;
   return { html: documentHtml({ head: headFor(page, ctx.origin, { indexable: list.length > 0 }), body, bodyClass: 'is-blog' }), page, indexable: list.length > 0 };
+}
+
+/** "Ideas by who it's for" on /blog: the relationship and guide pages, with their summaries. */
+function byRelationship() {
+  const pages = allPages().filter((p) => p.status === 'published' && isIndexable(p) && p.type === 'page' && p.path !== '/' && !['/about', '/contact', '/pricing'].includes(p.path));
+  if (!pages.length) return '';
+  const rel = pages.filter((p) => p.path.startsWith(RELATIONSHIP_PREFIX));
+  const other = pages.filter((p) => !p.path.startsWith(RELATIONSHIP_PREFIX));
+  const item = (p) => `<li><a href="${esc(p.path)}">${esc(fillText(p.h1))}</a>: ${esc(fillText(p.description))}</li>`;
+  return `<section class="band band--soft">
+  <div class="wrap narrow">
+    <h2>Ideas by who it is for</h2>
+    <p>Each of these pages has its own ideas, example reasons and letter openings for that relationship, and how to put them into a birthday surprise.</p>
+    <ul>${rel.map(item).join('')}</ul>
+    ${other.length ? `<h2>Guides</h2><ul>${other.map(item).join('')}</ul>` : ''}
+  </div>
+</section>`;
 }
 
 /** Friendly 404 with useful links (served with status 404 and noindex). */

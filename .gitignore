@@ -11,3 +11,9 @@ tests/output/
 
 # SEO, content and analytics docs are part of the project (everything else *.md stays ignored)
 !docs/**/*.md
+
+# Razorpay compliance deliverables (root-level docs that must be committed)
+!/RAZORPAY_COMPLIANCE_AUDIT.md
+!/RAZORPAY_VERIFICATION_PACKAGE.md
+!/RAZORPAY_GO_LIVE_CHECKLIST.md
+!/OWNER_ACTION_REQUIRED.md
