@@ -78,16 +78,35 @@ async function giftOrFail(id) {
   return g;
 }
 
-/** Captured payments the ledger flagged as needing a refund, minus those already refunded. */
+/**
+ * Money that still has to go back: every captured payment the ledger flagged 'needs_refund', minus
+ * what has been refunded on it (each refund counted once at its latest state; failed refunds don't
+ * count). Also lists entries a person should look at ('needs_review', e.g. a wrong amount).
+ */
 async function needsRefund() {
+  const RANK = { pending: 1, created: 1, processed: 2, failed: 2 };
   const flagged = new Map();
-  for (const month of (await ledger.ledgerMonths()).reverse()) {
+  const review = [];
+  const refunds = new Map(); // refundId -> { paymentId, amount, status }
+  for (const month of (await ledger.ledgerMonths()).reverse()) { // oldest first
     for (const e of await ledger.readLedger({ month })) {
       if (e.status === 'needs_refund' && e.paymentId) flagged.set(e.paymentId, e);
-      if ((e.type === 'refund_processed' || e.type === 'refund_pending' || e.type === 'refund_created') && e.paymentId) flagged.delete(e.paymentId);
+      if (e.status === 'needs_review') review.push(e);
+      if (/^refund_(pending|created|processed|failed)$/.test(e.type) && e.refundId) {
+        const st = e.status || e.type.slice('refund_'.length);
+        const prev = refunds.get(e.refundId);
+        if (!prev || (RANK[st] || 0) >= (RANK[prev.status] || 0)) refunds.set(e.refundId, { paymentId: e.paymentId, amount: e.amount || 0, status: st });
+      }
     }
   }
-  return [...flagged.values()].map((e) => ({ type: e.type, at: e.at, giftId: e.giftId, orderId: e.orderId, paymentId: e.paymentId, amount: e.amount != null ? rupees(e.amount) : undefined, note: e.note }));
+  const refunded = (pid) => [...refunds.values()].filter((r) => r.paymentId === pid && r.status !== 'failed').reduce((sum, r) => sum + r.amount, 0);
+  const needs = [];
+  for (const [pid, e] of flagged) {
+    const owed = (e.amount || 0) - refunded(pid);
+    if (owed > 0) needs.push({ type: e.type, at: e.at, giftId: e.giftId, orderId: e.orderId, paymentId: pid, paid: rupees(e.amount || 0), stillToRefund: rupees(owed), note: e.note });
+  }
+  const check = review.map((e) => ({ type: e.type, at: e.at, giftId: e.giftId, orderId: e.orderId, paymentId: e.paymentId, amount: e.amount != null ? rupees(e.amount) : undefined, note: e.note }));
+  return { needs, check };
 }
 
 const COMMANDS = {
@@ -129,13 +148,18 @@ const COMMANDS = {
   },
 
   async 'refund:payment'() {
-    const pid = args._[0] || fail('usage: refund:payment <paymentId> --amount <inr> --reason "…" --yes');
+    const pid = args._[0] || fail('usage: refund:payment <paymentId> --amount <inr> --reason "…" [--again] --yes');
     if (!args.reason || args.reason === true) fail('--reason "<why>" is required');
     const amount = Math.round(Number(args.amount) * 100);
     if (!Number.isInteger(amount) || amount <= 0) fail('--amount <inr> is required');
+    // Our reference for this refund: the same request repeated (e.g. after a crash) finds the refund
+    // it already made instead of refunding twice. --again makes a second refund of the same amount.
+    const receipt = `rf_${pid.slice(-14)}_${amount}${args.again ? `_${Date.now().toString(36)}` : ''}`;
+    const existing = (await payments.fetchRefunds(pid)).find((r) => r.receipt === receipt);
+    if (existing) fail(`a refund of ${rupees(existing.amount)} for this payment already exists (${existing.id}, ${existing.status}); add --again to make another refund of the same amount`);
     if (!args.yes) { print({ dryRun: true, wouldRefund: { payment: pid, amount: rupees(amount), reason: args.reason }, hint: 'add --yes to do it' }); return; }
     await ledger.record('refund_requested', { paymentId: pid, amount, via: 'admin', note: args.reason });
-    const r = payments.refundSummary(await payments.createRefund(pid, { amount, receipt: `rf_${pid.slice(-20)}_1`, notes: { reason: String(args.reason).slice(0, 200) } }));
+    const r = payments.refundSummary(await payments.createRefund(pid, { amount, receipt, notes: { reason: String(args.reason).slice(0, 200) } }));
     await orders.recordRefund({ refund: r, via: 'admin', reason: args.reason });
     print({ refunded: r });
   },
@@ -155,8 +179,9 @@ const COMMANDS = {
   },
 
   async 'needs-refund'() {
-    const list = await needsRefund();
-    print(list.length ? list : 'Nothing waiting for a refund.');
+    const { needs, check } = await needsRefund();
+    print(needs.length ? { needsRefund: needs } : 'Nothing waiting for a refund.');
+    if (check.length) print({ needsReview: check });
   },
 
   async reconcile() {

@@ -112,15 +112,13 @@ export async function claimEvent(id) {
   if (await createExclusive(file, JSON.stringify({ state: 'processing', at: Date.now() }))) return 'new';
   let rec = null;
   try { rec = JSON.parse(await fsp.readFile(file, 'utf8')); } catch { rec = null; }
-  const st = await fsp.stat(file).catch(() => null);
-  const age = st ? Date.now() - st.mtimeMs : 0;
-  // A claim left behind by a crash mid-handling, or an unreadable one (e.g. a claim from an older
-  // version), would block the event for ever: let it be retried.
-  if ((rec && rec.state === 'processing' && Date.now() - rec.at > 10 * 60 * 1000) || (!rec && age > 5000)) {
+  // Claims are always written whole (temp file + link/rename), so an unreadable one is corrupt, never
+  // "being written": take it over at once. A 'processing' claim left by a crash is taken over after
+  // 10 minutes. Either would otherwise block the event for ever.
+  if (!rec || (rec.state === 'processing' && Date.now() - rec.at > 10 * 60 * 1000)) {
     await writeClaim(file, { state: 'processing', at: Date.now() });
     return 'new';
   }
-  if (!rec) return 'processing';
   return rec.state === 'done' ? 'done' : 'processing';
 }
 

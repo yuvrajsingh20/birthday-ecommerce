@@ -230,13 +230,35 @@ function restoreModes(dir) {
   for (const name of fs.readdirSync(dir)) restoreModes(path.join(dir, name));
 }
 
-function parseJsonOutput(text) {
-  const t = String(text || '').trim();
-  if (!t) return null;
-  try { return JSON.parse(t); } catch { /* maybe text before the JSON */ }
-  const i = t.search(/^[[{]/m);
-  if (i > 0) { try { return JSON.parse(t.slice(i)); } catch { /* not JSON */ } }
-  return null;
+/**
+ * Every top-level JSON value printed on stdout, in order. The CLI pretty-prints values (each starts
+ * and ends at column 0) and may print log lines ("[gift] … activated") or plain text around them.
+ */
+function parseJsonValues(text) {
+  const lines = String(text || '').split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^[[{]/.test(lines[i])) continue;
+    for (let j = i; j < lines.length; j++) {
+      if (j > i && !/^[\]}]/.test(lines[j])) continue;
+      try {
+        out.push(JSON.parse(lines.slice(i, j + 1).join('\n')));
+        i = j;
+        break;
+      } catch { /* not complete (or not JSON) yet */ }
+    }
+  }
+  return out;
+}
+
+/** The payments `admin needs-refund` lists (a bare array, or { needsRefund: [...] }). */
+export function needsRefundEntries(result) {
+  const out = [];
+  for (const v of result.values || []) {
+    if (Array.isArray(v)) out.push(...v);
+    else if (v && Array.isArray(v.needsRefund)) out.push(...v.needsRefund);
+  }
+  return out;
 }
 
 const live = new Set(); // child processes to kill if the test process exits early
@@ -244,7 +266,8 @@ process.on('exit', () => { for (const c of live) { try { c.kill('SIGKILL'); } ca
 
 /**
  * Run `node <args>` in the project folder with the fetch guard, asynchronously.
- * Resolves { code, signal, stdout, stderr, out, json } (json: stdout parsed when it is JSON).
+ * Resolves { code, signal, stdout, stderr, out, values, json }: values = every JSON value printed
+ * on stdout, json = the first of them (or null).
  */
 export function runNode(args, { env, timeout = 30000 } = {}) {
   return new Promise((resolve, reject) => {
@@ -259,7 +282,8 @@ export function runNode(args, { env, timeout = 30000 } = {}) {
     child.on('close', (code, signal) => {
       clearTimeout(timer);
       live.delete(child);
-      resolve({ code, signal, stdout, stderr, out: stdout + stderr, json: parseJsonOutput(stdout) });
+      const values = parseJsonValues(stdout);
+      resolve({ code, signal, stdout, stderr, out: stdout + stderr, values, json: values.length ? values[0] : null });
     });
   });
 }
@@ -546,5 +570,12 @@ export class App {
   /** Run scripts/admin.mjs against this app's DATA_DIR and mock, asynchronously. */
   admin(...args) {
     return runAdmin(args, this.env);
+  }
+
+  /** `admin needs-refund`: resolves { result, entries } (entries: the payments still to refund). */
+  async needsRefund() {
+    const result = await this.admin('needs-refund');
+    if (result.code !== 0) throw new Error(`admin needs-refund failed: ${result.out}`);
+    return { result, entries: needsRefundEntries(result) };
   }
 }
