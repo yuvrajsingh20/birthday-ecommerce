@@ -1,41 +1,23 @@
 /**
- * Checkout: the receipt sheet, Razorpay (or demo) payment, and the one-time exit nudge.
+ * Checkout: the paywall card, Razorpay (or demo) payment, and the one-time exit nudge.
  *
  * openCheckout({ draft, photos, config }) -> Promise<{ status: 'paid', order } | { status: 'closed' }>
  * On success the order ({ giftId, ownerKey, url, pin, ... }) is saved with setOrder().
- *
- * The bill is a rag receipt slip (spec §3.6): the brand, "Birthday box for {name} … ₹199", one line per
- * picked extra in catalog order with a Remove link on its price row (setAddOn(id, false): the lines,
- * the total and the Pay label re-render at once), a dashed rule and the total. The Pay button always
- * states the amount; on phones it rides in a footer that sticks to the bottom of the scrolling sheet.
- * Prices come from the server's catalog (/api/config); the server prices the order again itself and
- * refuses (409 price_changed) when its total isn't the `expectedAmount` this sheet showed on Pay.
- * Once a payment may be under way for this bill, the Remove links stop working (a changed bill would
- * mean a new order, and a second charge). A pending order made at another total than the one shown is
- * never reopened: Pay asks the server about it, then finishes with it (paid after all) or makes a new
- * order at the shown total (unpaid).
  */
-import { h, vibrate, toAsciiDigits } from '../core/dom.js';
+import { h, fromHTML, vibrate, toAsciiDigits } from '../core/dom.js';
 import { firstName } from './steps.js';
-import { t, has, register } from '../core/i18n.js';
+import { t } from '../core/i18n.js';
 import * as audio from '../core/audio.js';
 import { icon, toast, openModal, setBusy } from '../core/ui.js';
-import { createGift, confirmPayment, ownerStatus, getConfig, ApiError } from '../core/api.js';
-import { getOrder, setOrder, getDraft, setAddOn, hasAddOnText, cleanAddOnText } from '../core/store.js';
-import addOnStrings from '../i18n/addons.js';
-
-register(addOnStrings);
+import { createGift, confirmPayment, ownerStatus, ApiError } from '../core/api.js';
+import { getOrder, setOrder } from '../core/store.js';
+import { cakeThumb } from '../art/cakes.js';
 
 let nudgeShown = false;
 
-/**
- * A fingerprint of what is being bought (the contact and the shown total left out), so a pending or
- * paid-but-unconfirmed order is recognised when the same bill is paid again.
- */
 function snapshot(payload) {
-  const { contact, expectedAmount, ...rest } = payload;
+  const { contact, ...rest } = payload;
   void contact;
-  void expectedAmount;
   const s = JSON.stringify(rest);
   let hsh = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
@@ -45,37 +27,7 @@ function snapshot(payload) {
   return hsh.toString(16);
 }
 
-/**
- * The picked add-ons the server still sells (catalog from /api/config). A text extra counts only once
- * it says something visible, and is sent as the server will store it: the same rule as the running
- * total and the extras rows (core/store.js hasAddOnText / cleanAddOnText, mirrored on the server).
- */
-export function pickedAddOns(draft, catalog) {
-  // No catalog (config failed to load) means no extras were shown or billed, so none are sent:
-  // the server must never charge for a line the Pay button did not include.
-  if (!Array.isArray(catalog)) return {};
-  const known = new Map(catalog.map((a) => [a.id, a]));
-  const out = {};
-  for (const [id, v] of Object.entries(draft.addOns || {})) {
-    const def = known.get(id);
-    if (!def) continue;
-    if (def.textMax) { if (hasAddOnText(v)) out[id] = cleanAddOnText(v); }
-    else if (v === true) out[id] = true;
-  }
-  return out;
-}
-
-/** Bill lines for the picked add-ons: [{ id, price }], in catalog order. */
-export function addOnLines(draft, catalog) {
-  const picked = pickedAddOns(draft, catalog);
-  return (catalog || []).filter((a) => picked[a.id] !== undefined).map((a) => ({ id: a.id, price: a.price }));
-}
-
-/**
- * The POST /api/gifts body. `expectedAmount`: the whole-rupee total shown on the Pay button; the
- * server only compares it with its own total (it never takes a price from the page).
- */
-export function buildPayload(draft, photos, { catalog, expectedAmount } = {}) {
+export function buildPayload(draft, photos) {
   return {
     recipient: draft.recipient.trim(),
     sender: draft.sender.trim(),
@@ -88,9 +40,7 @@ export function buildPayload(draft, photos, { catalog, expectedAmount } = {}) {
     pin: draft.pin,
     hint: draft.hint.trim(),
     lang: draft.lang,
-    addOns: pickedAddOns(draft, catalog),
     clientRef: draft.id,
-    ...(Number.isSafeInteger(expectedAmount) && expectedAmount >= 0 ? { expectedAmount } : {}),
   };
 }
 
@@ -131,164 +81,15 @@ function loadRazorpay() {
   return razorpayLoading;
 }
 
-let fieldSeq = 0;
-
-/** An add-on's name for the bill (its i18n name; the id if the strings are missing). */
-const addOnName = (id) => (has(`addon.${id}`) ? t(`addon.${id}`) : id);
-
-export function openCheckout({ draft: draftIn, photos, config }) {
+export function openCheckout({ draft, photos, config }) {
   return new Promise((resolve) => {
-    let draft = draftIn;
     const name = firstName(draft.recipient);
+    const price = config.price.amount;
+    const mrp = config.price.mrp;
     const days = config.linkExpiryDays || 90;
     const demo = config.payments.provider === 'demo';
-    // Priced from the server's catalog (config.price, config.addOns). The server prices the order again
-    // and refuses a total it didn't compute; then the catalog is read afresh (refreshPrices).
-    let giftPrice = 0;
-    let mrp = 0;
-    let lines = [];
-    let price = 0;
-    const reprice = () => {
-      giftPrice = config.price.amount;
-      mrp = config.price.mrp;
-      lines = addOnLines(draft, config.addOns);
-      price = giftPrice + lines.reduce((sum, l) => sum + l.price, 0);
-    };
-    reprice();
-    const payLabel = () => (demo ? t('pay.ctaDemo', { price }) : t('pay.cta', { price }));
 
-    let paying = false;    // an attempt is in flight
-    let attempted = false; // Pay was pressed in this sheet: the server may hold an order for this bill
-    let done = false;
-    let closedWhilePaying = false;
-
-    /* ---------- the receipt slip */
-    const billLines = h('div', { class: 'pay-lines' });
-    const totalEl = h('span', { class: 'pay-total', text: `₹${price}` });
-    // Said only when someone tries to change a bill that is being paid (one line under the bill).
-    const lockNote = h('p', { class: 'pay-locknote', attrs: { role: 'status' } });
-    lockNote.hidden = true;
-    // The sheet opens on the bill (focusable, not a control), so Enter can't remove or pay by accident
-    // (it is marked [autofocus] once the sheet is open: see below).
-    const receipt = h('section', { class: 'pay-receipt', attrs: { 'aria-label': t('pay.receiptAria'), tabindex: '-1' } },
-      h('p', { class: 'pay-brand', text: config.brand || t('brand.product') }),
-      h('p', { class: 'pay-eyebrow', text: t('pay.eyebrow') }),
-      billLines,
-      h('div', { class: 'pay-total-row', attrs: { 'aria-live': 'polite' } },
-        h('span', { class: 'pay-total-label', text: t('pay.total') }),
-        totalEl),
-      lockNote);
-
-    /**
-     * name … dotted leader … price. An extra's Remove link sits on the same row, after its name (beside
-     * the name's last line when a long name wraps), so each extra costs one row, not two.
-     */
-    const line = (label, priceNode, remove = null) => h('div', { class: 'pay-line' },
-      h('span', { class: 'pay-line-name', text: label }),
-      remove,
-      h('span', { class: 'pay-leader', attrs: { 'aria-hidden': 'true' } }),
-      h('span', { class: 'pay-line-price' }, priceNode));
-
-    function renderLines() {
-      const gift = h('div', { class: 'pay-item is-gift' },
-        line(name ? t('pay.itemGift', { name }) : t('pay.itemGiftAnon'),
-          // The struck-through regular price is for the gift alone, so only next to the gift's own price.
-          [mrp ? h('s', { class: 'pay-mrp', text: `₹${mrp}` }) : null, mrp ? ' ' : null, `₹${giftPrice}`]),
-        mrp ? h('p', { class: 'pay-save', text: `${t('pay.launch')} · ${t('pay.save', { n: mrp - giftPrice })}` }) : null);
-      const locked = billLocked();
-      const extras = lines.map((l) => {
-        const label = addOnName(l.id);
-        const remove = h('button', {
-          class: 'pay-remove',
-          type: 'button',
-          text: t('pay.remove'),
-          attrs: { 'aria-label': t('pay.removeAria', { item: label }), 'aria-disabled': locked ? 'true' : null },
-        });
-        remove.addEventListener('click', () => removeAddOn(l.id));
-        return h('div', { class: 'pay-item is-addon', dataset: { addon: l.id } }, line(label, `+ ₹${l.price}`, remove));
-      });
-      billLines.replaceChildren(gift, ...extras);
-    }
-
-    /** The bill, its total and the Pay label, from the current draft and catalog. */
-    function renderBill() {
-      reprice();
-      renderLines();
-      totalEl.textContent = `₹${price}`;
-      if (!paying) payBtn.textContent = payLabel();
-    }
-
-    /**
-     * A pending order made at another total than this sheet shows (a price changed since it was made).
-     * It is never reopened: the Pay button must state what is charged (spec §2.7 rule 13).
-     */
-    const staleOrder = (o) => !!(o && o.payment && Number.isFinite(o.payment.amount) && o.payment.amount !== price * 100);
-
-    /**
-     * Can the bill still change? Not once Pay was pressed in this sheet, and not while an order for
-     * exactly this bill is pending or paid but unconfirmed: removing an extra would change what is
-     * bought, so the next Pay would make a new order and charge a second time. A pending order at a
-     * stale total doesn't hold the bill: Pay replaces it anyway (once the server says it is unpaid).
-     */
-    function billLocked() {
-      if (paying || attempted) return true;
-      const o = getOrder();
-      if (!o || (o.status !== 'pending' && o.status !== 'paid-unconfirmed')) return false;
-      if (o.snap !== snapshot(buildPayload(draft, photos, { catalog: config.addOns }))) return false;
-      return o.status === 'paid-unconfirmed' || !staleOrder(o);
-    }
-
-    /** Disable (or give back) the Remove links as the lock changes. */
-    function syncLock() {
-      const locked = billLocked();
-      for (const el of billLines.querySelectorAll('.pay-remove')) {
-        if (locked) el.setAttribute('aria-disabled', 'true');
-        else el.removeAttribute('aria-disabled');
-      }
-      if (!locked) lockNote.hidden = true;
-    }
-
-    /** Remove a picked extra from the bill (and the gift): lines, total and Pay label follow at once. */
-    function removeAddOn(id) {
-      if (billLocked()) {
-        lockNote.textContent = t('pay.billLocked');
-        lockNote.hidden = false;
-        lockNote.scrollIntoView({ block: 'nearest' });
-        return;
-      }
-      audio.sfx('tap');
-      const at = lines.findIndex((l) => l.id === id);
-      setAddOn(id, false);
-      draft = getDraft();
-      renderBill();
-      // Keep the focus in the bill: the next Remove link, else the previous one, else the bill itself.
-      // Never Pay: pressing Enter twice must not start a payment.
-      const links = billLines.querySelectorAll('.pay-remove');
-      const next = at >= 0 ? links[Math.min(at, links.length - 1)] : null;
-      (next || receipt).focus({ preventScroll: true });
-    }
-
-    /**
-     * The server priced the bill differently (409 price_changed): read the catalog afresh and show the
-     * new lines, total and Pay label. The page's config object (main.js state.config) is updated in
-     * place, so the extras rows and the footer's running total read the same prices from then on, and
-     * `bd:config-change` tells the page to re-render what it already shows.
-     */
-    async function refreshPrices() {
-      let read = false;
-      try {
-        const fresh = await getConfig({ fresh: true });
-        if (fresh && fresh.price && Number.isFinite(fresh.price.amount)) config.price = fresh.price;
-        if (fresh) config.addOns = Array.isArray(fresh.addOns) ? fresh.addOns : undefined;
-        read = true;
-        window.dispatchEvent(new CustomEvent('bd:config-change', { detail: { config } }));
-      } catch { /* keep the old prices: the server refuses again until they match */ }
-      draft = getDraft();
-      renderBill();
-      return read;
-    }
-
-    /* ---------- what you get: plain lines with line-drawn ticks */
+    /* ---------- left column: what you get */
     const feats = [
       name ? t('pay.f1', { name }) : t('pay.f1Anon'),
       t('pay.f2'),
@@ -296,16 +97,27 @@ export function openCheckout({ draft: draftIn, photos, config }) {
       t('pay.f4', { days }),
     ].map((text) => h('li', {}, icon('check'), h('span', { text })));
     const left = h('div', { class: 'pay-left' },
-      receipt,
-      h('ul', { class: 'pay-feats', attrs: { 'aria-label': t('pay.featsAria') } }, feats));
+      h('div', { class: 'pay-head' },
+        h('span', { class: 'pay-icon' }, icon('cake')),
+        h('div', {}, h('p', { class: 'pay-eyebrow', text: t('pay.eyebrow') }), h('h2', { class: 'pay-heading', text: name ? t('pay.heading', { name }) : t('pay.headingAnon') }))),
+      h('ul', { class: 'pay-feats' }, feats),
+      h('div', { class: 'pay-preview' },
+        h('span', { class: 'cake-thumb' }, fromHTML(cakeThumb(draft.cake))),
+        h('p', {}, h('strong', { text: t(`cake.${draft.cake}`) }), h('span', { text: [draft.letter.trim().slice(0, 70), draft.letter.trim().length > 70 ? '…' : ''].join('') }))));
 
-    /* ---------- contact + pay */
-    const phoneId = `pay-phone-${++fieldSeq}`;
-    const emailId = `pay-email-${fieldSeq}`;
-    const phone = h('input', { id: phoneId, type: 'tel', attrs: { inputmode: 'numeric', autocomplete: 'tel-national', placeholder: t('pay.phonePh'), maxlength: '16', 'aria-label': t('pay.phone') } });
+    /* ---------- right column: bill + contact + pay */
+    const bill = h('div', { class: 'pay-bill' },
+      mrp ? h('div', { class: 'pay-bill-row' },
+        h('span', { class: 'pay-launch', text: t('pay.launch') }),
+        h('span', {}, h('span', { class: 'pay-mrp', text: `₹${mrp}` }), h('span', { class: 'pay-save', text: t('pay.save', { n: mrp - price }) }))) : null,
+      h('div', { class: 'pay-bill-row' },
+        h('span', { class: 'pay-total-label', text: t('pay.total') }),
+        h('span', { class: 'pay-total', text: `₹${price}` })));
+
+    const phone = h('input', { type: 'tel', attrs: { inputmode: 'numeric', autocomplete: 'tel-national', placeholder: t('pay.phonePh'), maxlength: '16', 'aria-label': t('pay.phone') } });
     const phoneBox = h('div', { class: 'pay-input' }, h('span', { class: 'pay-prefix', text: '+91' }), phone);
     const phoneErr = h('p', { class: 'pay-err', attrs: { role: 'alert' } });
-    const email = h('input', { id: emailId, type: 'email', attrs: { autocomplete: 'email', placeholder: t('pay.emailPh'), maxlength: '120', 'aria-label': t('pay.email') } });
+    const email = h('input', { type: 'email', attrs: { autocomplete: 'email', placeholder: t('pay.emailPh'), maxlength: '120', 'aria-label': t('pay.email') } });
     const emailBox = h('div', { class: 'pay-input' }, icon('mail'), email);
     const emailErr = h('p', { class: 'pay-err', attrs: { role: 'alert' } });
     phoneErr.hidden = true;
@@ -317,27 +129,28 @@ export function openCheckout({ draft: draftIn, photos, config }) {
       email.value = order.contact.email || '';
     }
 
-    const payBtn = h('button', { class: 'btn btn-primary pay-btn', type: 'button', text: payLabel() });
-    renderLines();
+    const payBtn = h('button', { class: 'btn btn-primary pay-btn', type: 'button', text: demo ? t('pay.ctaDemo') : t('pay.cta', { price }) });
     const right = h('div', { class: 'pay-right' },
       h('h3', { class: 'pay-title', text: t('pay.title') }),
+      bill,
       h('div', { class: 'pay-fields' },
-        h('div', {}, h('label', { class: 'pay-label', attrs: { for: phoneId } }, t('pay.phone'), ' ', h('small', { text: t('pay.phoneOptional') })), phoneBox, phoneErr),
-        h('div', {}, h('label', { class: 'pay-label', attrs: { for: emailId } }, t('pay.email'), ' ', h('small', { text: t('pay.emailOptional') })), emailBox, emailErr)),
+        h('div', {}, h('label', { class: 'pay-label' }, t('pay.phone'), ' ', h('small', { text: t('pay.phoneOptional') })), phoneBox, phoneErr),
+        h('div', {}, h('label', { class: 'pay-label' }, t('pay.email'), ' ', h('small', { text: t('pay.emailOptional') })), emailBox, emailErr)),
       h('p', { class: 'pay-info' }, icon('lock'), h('span', { text: t('pay.info') })),
       demo ? h('p', { class: 'pay-demo', text: t('pay.demo') }) : null,
-      !demo && isInAppBrowser() ? h('p', { class: 'pay-iab', text: t('pay.iab') }) : null);
-    // Pay and its amount: a direct child of the sheet (not of a column), so on phones it sticks to the
-    // bottom of the scrolling sheet and is on screen from the moment the sheet opens.
-    const foot = h('div', { class: 'pay-foot' },
-      payBtn,
-      h('div', { class: 'pay-trust' },
-        h('span', {}, icon('lock'), t('pay.trust1')),
-        h('span', {}, icon('clock'), t('pay.trust2')),
-        h('span', {}, icon('calendar'), t('pay.trust3', { days }))));
+      !demo && isInAppBrowser() ? h('p', { class: 'pay-iab', text: t('pay.iab') }) : null,
+      h('div', { class: 'pay-foot' },
+        payBtn,
+        h('div', { class: 'pay-trust' },
+          h('span', {}, icon('lock'), t('pay.trust1')),
+          h('span', {}, icon('clock'), t('pay.trust2')),
+          h('span', {}, icon('calendar'), t('pay.trust3', { days })))));
 
-    const content = h('div', { class: 'pay-grid' }, left, right, foot);
+    const content = h('div', { class: 'pay-grid' }, left, right);
     content.style.display = 'contents';
+    let paying = false;
+    let done = false;
+    let closedWhilePaying = false;
     // A payment attempt ended without success: give the button back, or settle if the sheet is gone.
     const stopPaying = () => {
       paying = false;
@@ -360,9 +173,6 @@ export function openCheckout({ draft: draftIn, photos, config }) {
         } else resolve({ status: 'closed' });
       },
     });
-    // openModal focuses the [autofocus] element. Marked only now, after the sheet is in the page, so the
-    // browser's own autofocus (which would scroll the sheet down to the bill on a phone) never runs.
-    receipt.setAttribute('autofocus', '');
 
     function showNudge() {
       const finish = h('button', { class: 'btn btn-primary btn-block', type: 'button', text: t('nudge.finish') });
@@ -371,12 +181,9 @@ export function openCheckout({ draft: draftIn, photos, config }) {
         h('p', { class: 'nudge-eyebrow', text: t('nudge.eyebrow') }),
         h('h3', { class: 'nudge-title', text: name ? t('nudge.title', { name }) : t('nudge.titleAnon') }),
         h('div', { class: 'nudge-row' },
-          h('div', { class: 'nudge-what' },
-            h('strong', { text: name ? t('pay.itemGift', { name }) : t('pay.itemGiftAnon') }),
-            h('span', { text: lines.length ? t('pay.withExtras', { n: lines.length }) : (draft.cake ? t(`cake.${draft.cake}`) : '') })),
-          h('span', { class: 'pay-leader', attrs: { 'aria-hidden': 'true' } }),
-          // The struck-through regular price is for the gift alone, so only next to the gift alone.
-          h('div', { class: 'nudge-price' }, mrp && !lines.length ? h('s', { text: `₹${mrp}` }) : null, mrp && !lines.length ? ' ' : null, `₹${price}`)),
+          h('span', { class: 'cake-thumb' }, fromHTML(cakeThumb(draft.cake))),
+          h('div', {}, h('strong', { text: name ? t('pay.heading', { name }) : t('pay.headingAnon') }), h('span', { text: t(`cake.${draft.cake}`) })),
+          h('div', { class: 'nudge-price' }, mrp ? h('s', { text: `₹${mrp}` }) : null, `₹${price}`)),
         h('p', { class: 'nudge-sub', text: t('nudge.sub') }),
         h('div', { class: 'nudge-actions' }, finish, later));
       const n = openModal({ content: content2, className: 'nudge', sheet: false, label: t('nudge.eyebrow'), onClose: (r) => { if (r !== 'finish') resolve({ status: 'closed' }); } });
@@ -433,7 +240,7 @@ export function openCheckout({ draft: draftIn, photos, config }) {
       toast(t('pay.errPending'), { ms: 6000 });
       stopPaying();
       setBusy(payBtn, false);
-      payBtn.textContent = payLabel();
+      payBtn.textContent = t('pay.cta', { price });
     }
 
     payBtn.addEventListener('click', async () => {
@@ -443,11 +250,8 @@ export function openCheckout({ draft: draftIn, photos, config }) {
       const contact = validateContact();
       if (!contact) { (phoneErr.hidden ? email : phone).focus(); return; }
       paying = true;
-      attempted = true; // from here the bill stays as it is (see billLocked)
-      syncLock();
       setBusy(payBtn, true);
-      // expectedAmount: the total on the Pay button. The server charges nothing if its own differs.
-      const payload = { ...buildPayload(draft, photos, { catalog: config.addOns, expectedAmount: price }), contact };
+      const payload = { ...buildPayload(draft, photos), contact };
       const snap = snapshot(payload);
       try {
         let base = getOrder();
@@ -458,28 +262,9 @@ export function openCheckout({ draft: draftIn, photos, config }) {
           if (st && st.status === 'active' && st.url) { finishPaid({ ...base, status: 'active', url: st.url, expiresAt: st.expiresAt }); return; }
           throw new ApiError(202, 'pending');
         }
-        let payment = null;
-        if (base && base.snap === snap && base.status === 'pending') {
-          if (!staleOrder(base)) payment = base.payment;
-          else {
-            // Made at another total (a price changed since), so it is not reopened: the Pay button must
-            // state what is charged. If the server has it paid after all (the server also asks Razorpay),
-            // finish with it; if it is unpaid, a new order is made at the shown total. Unknown: stop.
-            const st = await ownerStatus(base.giftId, base.ownerKey).catch(() => null);
-            if (!st) throw new ApiError(0, 'network');
-            if (st.status === 'active' && st.url) { finishPaid({ ...base, status: 'active', url: st.url, expiresAt: st.expiresAt }); return; }
-          }
-        }
+        let payment = base && base.snap === snap && base.status === 'pending' ? base.payment : null;
         if (!payment) {
-          let res;
-          try {
-            res = await createGift(payload);
-          } catch (err) {
-            // Refused before anything was stored (a price or the catalog changed, a photo expired, too
-            // many tries, payments off): no order exists for this bill, so it may change again.
-            if (err instanceof ApiError && [400, 409, 429, 503].includes(err.status)) attempted = false;
-            throw err;
-          }
+          const res = await createGift(payload);
           base = {
             giftId: res.giftId,
             ownerKey: res.ownerKey,
@@ -514,14 +299,14 @@ export function openCheckout({ draft: draftIn, photos, config }) {
           order_id: payment.orderId,
           prefill: { contact: contact.phone ? `+91${contact.phone}` : '', email: contact.email || '' },
           notes: { giftId: base.giftId },
-          theme: { color: '#B8361F' }, // sindoor (spec §2.1)
+          theme: { color: '#c2401c' },
           modal: {
             confirm_close: true,
             ondismiss: () => {
               if (done) return;
               stopPaying();
               payBtn.disabled = false;
-              payBtn.textContent = payLabel();
+              payBtn.textContent = t('pay.cta', { price });
             },
           },
           handler: (resp) => {
@@ -544,20 +329,13 @@ export function openCheckout({ draft: draftIn, photos, config }) {
         });
         rzp.open();
       } catch (err) {
-        const code = err instanceof ApiError ? err.code : err && err.message;
-        const addOnsRefused = code === 'invalid' && err.data && /^addOns/.test(String(err.data.field || ''));
-        // A price or the catalog changed under the open page: show the server's prices (the button
-        // stays busy meanwhile). Never retried by itself: they check the new total and press Pay again.
-        const repriced = code === 'price_changed' || addOnsRefused ? await refreshPrices() : false;
         stopPaying();
         setBusy(payBtn, false);
         payBtn.disabled = false;
-        payBtn.textContent = payLabel();
-        syncLock();
-        if (code === 'price_changed') toast(repriced ? t('extras.priceChanged') : t('pay.errLoad'), { ms: 6000 });
-        else if (code === 'pending') toast(t('pay.errPending'), { ms: 6000 });
+        payBtn.textContent = demo ? t('pay.ctaDemo') : t('pay.cta', { price });
+        const code = err instanceof ApiError ? err.code : err && err.message;
+        if (code === 'pending') toast(t('pay.errPending'), { ms: 6000 });
         else if (code === 'photo_missing') toast(t('pay.errPhoto'), { ms: 5000 });
-        else if (addOnsRefused) toast(t('pay.errAddOns'), { ms: 5000 });
         else if (code === 'payments_unavailable') toast(t('pay.errUnavailable'));
         else if (code === 'rate_limited') toast(t('pay.errRate'));
         else if (code === 'load' || code === 'network' || code === 'timeout') toast(t('pay.errLoad'));

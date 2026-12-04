@@ -10,11 +10,6 @@
  *
  * Playback: with sound first; if the browser refuses, muted with a "Tap for sound" pill; if that is
  * refused too, a "Tap to play" veil. A stall of 5s, an error, or 24s on screen also close the scene.
- *
- * The playback (the <video>, its controls, Skip, the safety nets and the music ducking) is exported as
- * mountClip(), so the 3D scene (scenes3d/video.js, the tiny door) plays the clip exactly the same way;
- * clipSrc(), preloadClip() and releaseClip() go with it. This scene's own look (the card, bunting and
- * balloons, confetti) stays here.
  */
 import { h, fromHTML, animate, prefersReducedMotion, vibrate } from '../../core/dom.js';
 import { register } from '../../core/i18n.js';
@@ -84,10 +79,7 @@ let cachedSrc = '';
 
 /** One <video> per page, created early so it can buffer while the letter is read. */
 function videoElement(src) {
-  if (cachedVideo && cachedSrc === src) {
-    if (!cachedVideo.getAttribute('src')) cachedVideo.src = src; // let go by releaseClip(): load it again
-    return cachedVideo;
-  }
+  if (cachedVideo && cachedSrc === src) return cachedVideo;
   const v = document.createElement('video');
   v.className = 'vid-video';
   v.preload = 'auto';
@@ -143,276 +135,13 @@ configuredSrc().then((src) => { primeSrc = src; });
 document.addEventListener('click', primeOnTap, true);
 document.addEventListener('touchend', primeOnTap, true);
 
-/** The configured clip's URL, or '' when there is none (no video: the fireworks play instead). */
-export function clipSrc() {
-  return configuredSrc();
-}
-
-/** Start buffering the clip (a scene's preload, while the letter is read). */
-export function preloadClip() {
-  configuredSrc().then((src) => { if (src) videoElement(src).load(); }).catch(() => {});
-}
-
-/** Let go of the file after the clip (decoder memory); mountClip() loads it again if it plays once more. */
-export function releaseClip() {
-  const v = cachedVideo;
-  if (!v || v.isConnected) return;
-  try {
-    v.pause();
-    v.removeAttribute('src');
-    v.load();
-  } catch { /* ignore */ }
-}
-
-/**
- * The clip and its playback, shared by this scene and the 3D one (scenes3d/video.js): the page's one
- * <video>, played with sound first; if the browser refuses, muted with a "Tap for sound" pill; if that
- * is refused too, a "Tap to play" veil. A progress bar, "Getting the video ready…" after 1.6 s, a Skip
- * button (.vid-skip: at once in preview, after 2 s for recipients), and the safety nets that close it:
- * 6 s without starting, a 5 s stall, an error, 24 s on screen (visible time). The music fades out under
- * the clip from now on, and comes back when it closes (or when the scene ends).
- *
- *   const clip = mountClip(ctx, { src, onClose });
- *   clip.el        .vid-clip: the video, its bar and its overlays (the scene places and sizes it)
- *   clip.skip      the .vid-skip button (the scene places it)
- *   clip.video     the <video>
- *   clip.start()   play, and start the Skip / wait / start-timeout timers
- *   clip.closed    Promise<reason>: 'ended' | 'skip' | 'stall' | 'error' | 'timeout' | 'ceiling' |
- *                  'blocked', once the clip has stopped (after a 300 ms volume fade unless it ended) and
- *                  the music is on its way back; 'abort' if the scene is torn down first
- *   clip.closing   true from the moment it starts to close
- *   clip.later(ms, fn)  a timer that dies when the clip closes or the scene ends
- *   onClose(reason)     called the moment it starts to close, before the fade (e.g. fade the picture)
- *
- * Every listener and timer goes through ctx (removed when the scene ends).
- */
-export function mountClip(ctx, { src, onClose = null } = {}) {
-  const { t, audio, signal } = ctx;
-
-  /* ---------------------------------------------------------------- build */
-  const video = videoElement(src);
-  video.currentTime = 0;
-  const fill = h('span', { class: 'vid-bar__fill' });
-  const waitText = h('span', { class: 'vid-wait__text' });
-  const wait = h('div', { class: 'vid-wait', attrs: { role: 'status' } }, h('span', { class: 'vid-wait__spin', attrs: { 'aria-hidden': 'true' } }), waitText);
-  const playLabel = h('span', { class: 'vid-play__label' });
-  const playBtn = h('button', { class: 'vid-play', type: 'button' }, h('span', { class: 'vid-play__icon', attrs: { 'aria-hidden': 'true' } }, '▶'), playLabel);
-  const soundLabel = h('span');
-  const soundBtn = h('button', { class: 'vid-sound', type: 'button' }, icon('soundOn'), soundLabel);
-  const skipLabel = h('span');
-  const skipBtn = h('button', { class: 'vid-skip', type: 'button' }, skipLabel, h('span', { attrs: { 'aria-hidden': 'true' }, text: ' ›' }));
-  wait.hidden = true;
-  playBtn.hidden = true;
-  soundBtn.hidden = true;
-
-  const clip = h('div', { class: 'vid-clip' }, video, h('div', { class: 'vid-bar', attrs: { 'aria-hidden': 'true' } }, fill), wait, playBtn, soundBtn);
-
-  const render = () => {
-    video.setAttribute('aria-label', t('video.aria'));
-    waitText.textContent = t('video.wait');
-    playLabel.textContent = t('video.play');
-    soundLabel.textContent = t('video.sound');
-    skipLabel.textContent = t('video.skip');
-    skipBtn.setAttribute('aria-label', t('video.skipAria'));
-  };
-  render();
-  ctx.onLang(render);
-
-  /* ---------------------------------------------------------------- state + timers */
-  let playing = false;
-  let blocked = false;
-  let closing = false;
-  let mutedByPolicy = false;
-  let visibleMs = 0;
-  let stallTimer = 0;
-  let counter = 0;
-  const timers = new Set();
-  const later = (ms, fn) => {
-    const id = setTimeout(() => { timers.delete(id); if (!signal.aborted && !closing) fn(); }, ms);
-    timers.add(id);
-    return id;
-  };
-  const clearTimers = () => {
-    for (const id of timers) clearTimeout(id);
-    timers.clear();
-    clearTimeout(stallTimer);
-    clearInterval(counter);
-  };
-  let resolveClosed;
-  const closed = new Promise((r) => { resolveClosed = r; });
-  // Torn down (Back, replay): settle at once; the player sees the abort and stops.
-  signal.addEventListener('abort', () => resolveClosed('abort'), { once: true });
-
-  // Music fades out under the clip, and must come back however the scene ends.
-  audio.duck(0, T.musicOut);
-  let unducked = false;
-  const restoreMusic = (seconds) => { if (!unducked) { unducked = true; audio.unduck(seconds); } };
-  ctx.cleanup(() => {
-    clearTimers();
-    try { video.pause(); } catch { /* ignore */ }
-    restoreMusic(0.6);
-  });
-
-  const applyMute = () => {
-    if (audio.isMuted()) video.muted = true;
-    else if (!mutedByPolicy) video.muted = false;
-  };
-  ctx.cleanup(audio.onMuteChange(applyMute));
-
-  /* ---------------------------------------------------------------- playback */
-  async function tryPlay() {
-    try { video.volume = VOLUME; } catch { /* iOS ignores volume */ }
-    mutedByPolicy = false;
-    applyMute();
-    try {
-      await video.play();
-      return true;
-    } catch (err) {
-      if (signal.aborted || closing) return false;
-      if (err && err.name === 'AbortError') return false;
-    }
-    // Sound not allowed without a fresh tap: play muted and offer the sound.
-    mutedByPolicy = true;
-    video.muted = true;
-    try {
-      await video.play();
-      if (!audio.isMuted()) soundBtn.hidden = false;
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  async function begin() {
-    const ok = await tryPlay();
-    if (signal.aborted || closing) return;
-    if (!ok) showBlocked();
-  }
-
-  function showBlocked() {
-    blocked = true;
-    wait.hidden = true;
-    playBtn.hidden = false;
-    playBtn.focus({ preventScroll: true });
-  }
-
-  ctx.listen(playBtn, 'click', async () => {
-    audio.sfx('tap');
-    playBtn.hidden = true;
-    mutedByPolicy = false;
-    applyMute();
-    try {
-      await video.play();
-      blocked = false;
-    } catch {
-      close('blocked');
-    }
-  });
-  ctx.listen(soundBtn, 'click', () => {
-    mutedByPolicy = false;
-    video.muted = false;
-    soundBtn.hidden = true;
-    vibrate(8);
-  });
-  ctx.listen(skipBtn, 'click', () => { audio.sfx('tap'); close('skip'); });
-
-  ctx.listen(video, 'playing', () => {
-    playing = true;
-    blocked = false;
-    wait.hidden = true;
-    playBtn.hidden = true;
-    clearTimeout(stallTimer);
-  });
-  ctx.listen(video, 'timeupdate', () => {
-    clearTimeout(stallTimer);
-    if (video.duration > 0) fill.style.transform = `scaleX(${Math.min(1, video.currentTime / video.duration)})`;
-  });
-  ctx.listen(video, 'waiting', () => {
-    if (!playing) return;
-    clearTimeout(stallTimer);
-    stallTimer = setTimeout(() => close('stall'), T.stall);
-  });
-  ctx.listen(video, 'ended', () => {
-    fill.style.transform = 'scaleX(1)';
-    later(T.endHold, () => close('ended'));
-  });
-  ctx.listen(video, 'error', () => close('error'));
-  ctx.listen(video, 'pause', () => {
-    // The system paused it (e.g. a call or another tab took audio) while we're visible.
-    if (closing || video.ended || document.hidden || signal.aborted) return;
-    if (playing) showBlocked();
-  });
-  ctx.listen(document, 'visibilitychange', () => {
-    if (closing) return;
-    if (document.hidden) { try { video.pause(); } catch { /* ignore */ } return; }
-    if (!video.ended) video.play().catch(() => showBlocked());
-  });
-
-  // Visible-time ceiling (only counts while the tab is visible).
-  counter = setInterval(() => {
-    if (document.hidden || closing) return;
-    visibleMs += 500;
-    if (visibleMs >= T.ceiling) close('ceiling');
-  }, 500);
-
-  /* ---------------------------------------------------------------- close */
-  async function close(reason) {
-    if (closing || signal.aborted) return;
-    closing = true;
-    clearTimers();
-    wait.hidden = true;
-    playBtn.hidden = true;
-    soundBtn.hidden = true;
-    skipBtn.classList.remove('is-in');
-    if (onClose) { try { onClose(reason); } catch (err) { console.error('[video] onClose', err); } }
-    if (reason === 'ended') {
-      video.pause();
-    } else {
-      // fade the clip out quickly instead of cutting it
-      const from = video.volume;
-      const t0 = performance.now();
-      await new Promise((resolve) => {
-        const step = () => {
-          const k = Math.min(1, (performance.now() - t0) / 300);
-          try { video.volume = from * (1 - k); } catch { /* ignore */ }
-          if (k < 1 && !signal.aborted) requestAnimationFrame(step);
-          else resolve();
-        };
-        requestAnimationFrame(step);
-      });
-      video.pause();
-    }
-    restoreMusic(T.musicIn);
-    resolveClosed(reason);
-  }
-
-  /** Play, with the Skip button, the "getting ready" note and the start timeout on their timers. */
-  function start() {
-    later(ctx.preview ? 0 : T.skipRecipient, () => skipBtn.classList.add('is-in'));
-    later(T.waitVeil, () => { if (!playing && !blocked) wait.hidden = false; });
-    later(T.startTimeout, () => { if (!playing && !blocked) close('timeout'); });
-    begin();
-  }
-
-  return {
-    el: clip,
-    skip: skipBtn,
-    video,
-    start,
-    closed,
-    close,
-    later,
-    get closing() { return closing; },
-  };
-}
-
 export default {
   id: 'video',
   backdrop: 'night',
   chrome: 'dark',
 
   preload() {
-    preloadClip();
+    configuredSrc().then((src) => { if (src) videoElement(src).load(); }).catch(() => {});
   },
 
   async play(stage, ctx) {
@@ -422,29 +151,205 @@ export default {
     const reduced = prefersReducedMotion();
 
     /* ---------------------------------------------------------------- build */
-    const player = mountClip(ctx, { src });
-    const { later } = player;
+    const video = videoElement(src);
+    video.currentTime = 0;
+    const fill = h('span', { class: 'vid-bar__fill' });
+    const waitText = h('span', { class: 'vid-wait__text' });
+    const wait = h('div', { class: 'vid-wait', attrs: { role: 'status' } }, h('span', { class: 'vid-wait__spin', attrs: { 'aria-hidden': 'true' } }), waitText);
+    const playLabel = h('span', { class: 'vid-play__label' });
+    const playBtn = h('button', { class: 'vid-play', type: 'button' }, h('span', { class: 'vid-play__icon', attrs: { 'aria-hidden': 'true' } }, '▶'), playLabel);
+    const soundLabel = h('span');
+    const soundBtn = h('button', { class: 'vid-sound', type: 'button' }, icon('soundOn'), soundLabel);
+    const skipLabel = h('span');
+    const skipBtn = h('button', { class: 'vid-skip', type: 'button' }, skipLabel, h('span', { attrs: { 'aria-hidden': 'true' }, text: ' ›' }));
+    wait.hidden = true;
+    playBtn.hidden = true;
+    soundBtn.hidden = true;
+
+    const clip = h('div', { class: 'vid-clip' }, video, h('div', { class: 'vid-bar', attrs: { 'aria-hidden': 'true' } }, fill), wait, playBtn, soundBtn);
     const balloonL = h('span', { class: 'vid-balloon vid-balloon--l', attrs: { 'aria-hidden': 'true' } }, fromHTML(balloonSvg('#ff8fb1')));
     const balloonR = h('span', { class: 'vid-balloon vid-balloon--r', attrs: { 'aria-hidden': 'true' } }, fromHTML(balloonSvg('#39d0c4')));
-    const card = h('div', { class: 'vid-card', attrs: { role: 'group' } }, fromHTML(buntingSvg()), player.el, balloonL, balloonR);
+    const card = h('div', { class: 'vid-card', attrs: { role: 'group' } }, fromHTML(buntingSvg()), clip, balloonL, balloonR);
     const bunch = h('div', { class: 'vid-bunch', attrs: { 'aria-hidden': 'true' } }, fromHTML(bunchSvg()));
-    const wrap = h('div', { class: 'vid-wrap' }, bunch, card, player.skip);
+    const wrap = h('div', { class: 'vid-wrap' }, bunch, card, skipBtn);
     stage.appendChild(wrap);
 
     const render = () => {
       card.setAttribute('aria-label', t('video.aria'));
+      video.setAttribute('aria-label', t('video.aria'));
+      waitText.textContent = t('video.wait');
+      playLabel.textContent = t('video.play');
+      soundLabel.textContent = t('video.sound');
+      skipLabel.textContent = t('video.skip');
+      skipBtn.setAttribute('aria-label', t('video.skipAria'));
     };
     render();
     ctx.onLang(render);
 
+    /* ---------------------------------------------------------------- state + timers */
+    let playing = false;
+    let blocked = false;
+    let closing = false;
+    let mutedByPolicy = false;
+    let visibleMs = 0;
+    let stallTimer = 0;
+    let counter = 0;
+    const timers = new Set();
+    const later = (ms, fn) => {
+      const id = setTimeout(() => { timers.delete(id); if (!signal.aborted && !closing) fn(); }, ms);
+      timers.add(id);
+      return id;
+    };
+    const clearTimers = () => {
+      for (const id of timers) clearTimeout(id);
+      timers.clear();
+      clearTimeout(stallTimer);
+      clearInterval(counter);
+    };
     let resolveDone;
     const done = new Promise((r) => { resolveDone = r; });
     // Torn down (Back, replay): settle at once; the player sees the abort and stops.
     signal.addEventListener('abort', () => resolveDone(), { once: true });
 
-    /* ---------------------------------------------------------------- close: the card floats away */
-    player.closed.then(async (reason) => {
-      if (reason === 'abort') return;
+    // Music fades out under the clip, and must come back however the scene ends.
+    audio.duck(0, T.musicOut);
+    let unducked = false;
+    const restoreMusic = (seconds) => { if (!unducked) { unducked = true; audio.unduck(seconds); } };
+    ctx.cleanup(() => {
+      clearTimers();
+      try { video.pause(); } catch { /* ignore */ }
+      restoreMusic(0.6);
+    });
+
+    const applyMute = () => {
+      if (audio.isMuted()) video.muted = true;
+      else if (!mutedByPolicy) video.muted = false;
+    };
+    ctx.cleanup(audio.onMuteChange(applyMute));
+
+    /* ---------------------------------------------------------------- playback */
+    async function tryPlay() {
+      try { video.volume = VOLUME; } catch { /* iOS ignores volume */ }
+      mutedByPolicy = false;
+      applyMute();
+      try {
+        await video.play();
+        return true;
+      } catch (err) {
+        if (signal.aborted || closing) return false;
+        if (err && err.name === 'AbortError') return false;
+      }
+      // Sound not allowed without a fresh tap: play muted and offer the sound.
+      mutedByPolicy = true;
+      video.muted = true;
+      try {
+        await video.play();
+        if (!audio.isMuted()) soundBtn.hidden = false;
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function start() {
+      const ok = await tryPlay();
+      if (signal.aborted || closing) return;
+      if (!ok) showBlocked();
+    }
+
+    function showBlocked() {
+      blocked = true;
+      wait.hidden = true;
+      playBtn.hidden = false;
+      playBtn.focus({ preventScroll: true });
+    }
+
+    ctx.listen(playBtn, 'click', async () => {
+      audio.sfx('tap');
+      playBtn.hidden = true;
+      mutedByPolicy = false;
+      applyMute();
+      try {
+        await video.play();
+        blocked = false;
+      } catch {
+        close('blocked');
+      }
+    });
+    ctx.listen(soundBtn, 'click', () => {
+      mutedByPolicy = false;
+      video.muted = false;
+      soundBtn.hidden = true;
+      vibrate(8);
+    });
+    ctx.listen(skipBtn, 'click', () => { audio.sfx('tap'); close('skip'); });
+
+    ctx.listen(video, 'playing', () => {
+      playing = true;
+      blocked = false;
+      wait.hidden = true;
+      playBtn.hidden = true;
+      clearTimeout(stallTimer);
+    });
+    ctx.listen(video, 'timeupdate', () => {
+      clearTimeout(stallTimer);
+      if (video.duration > 0) fill.style.transform = `scaleX(${Math.min(1, video.currentTime / video.duration)})`;
+    });
+    ctx.listen(video, 'waiting', () => {
+      if (!playing) return;
+      clearTimeout(stallTimer);
+      stallTimer = setTimeout(() => close('stall'), T.stall);
+    });
+    ctx.listen(video, 'ended', () => {
+      fill.style.transform = 'scaleX(1)';
+      later(T.endHold, () => close('ended'));
+    });
+    ctx.listen(video, 'error', () => close('error'));
+    ctx.listen(video, 'pause', () => {
+      // The system paused it (e.g. a call or another tab took audio) while we're visible.
+      if (closing || video.ended || document.hidden || signal.aborted) return;
+      if (playing) showBlocked();
+    });
+    ctx.listen(document, 'visibilitychange', () => {
+      if (closing) return;
+      if (document.hidden) { try { video.pause(); } catch { /* ignore */ } return; }
+      if (!video.ended) video.play().catch(() => showBlocked());
+    });
+
+    // Visible-time ceiling (only counts while the tab is visible).
+    counter = setInterval(() => {
+      if (document.hidden || closing) return;
+      visibleMs += 500;
+      if (visibleMs >= T.ceiling) close('ceiling');
+    }, 500);
+
+    /* ---------------------------------------------------------------- close */
+    async function close(reason) {
+      if (closing || signal.aborted) return;
+      closing = true;
+      clearTimers();
+      wait.hidden = true;
+      playBtn.hidden = true;
+      soundBtn.hidden = true;
+      skipBtn.classList.remove('is-in');
+      if (reason === 'ended') {
+        video.pause();
+      } else {
+        // fade the clip out quickly instead of cutting it
+        const from = video.volume;
+        const t0 = performance.now();
+        await new Promise((resolve) => {
+          const step = () => {
+            const k = Math.min(1, (performance.now() - t0) / 300);
+            try { video.volume = from * (1 - k); } catch { /* ignore */ }
+            if (k < 1 && !signal.aborted) requestAnimationFrame(step);
+            else resolve();
+          };
+          requestAnimationFrame(step);
+        });
+        video.pause();
+      }
+      restoreMusic(T.musicIn);
       audio.sfx('chime');
       if (reduced) {
         await animate(card, [{ opacity: 1 }, { opacity: 0 }], { duration: 500 });
@@ -464,7 +369,7 @@ export default {
         setTimeout(() => { if (!signal.aborted) fx.confettiRain({ duration: 1600, density: 36 }); }, 400);
       }
       setTimeout(() => resolveDone(), reduced ? 600 : T.toFinale);
-    });
+    }
 
     /* ---------------------------------------------------------------- entry */
     if (reduced) {
@@ -490,7 +395,11 @@ export default {
       });
     }
 
-    player.start();
+    later(ctx.preview ? 0 : T.skipRecipient, () => skipBtn.classList.add('is-in'));
+    later(T.waitVeil, () => { if (!playing && !blocked) wait.hidden = false; });
+    later(T.startTimeout, () => { if (!playing && !blocked) close('timeout'); });
+
+    start();
     await done;
   },
 };

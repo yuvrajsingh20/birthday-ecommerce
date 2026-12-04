@@ -4,25 +4,17 @@
  * Flow: 1 star -> 2 cake -> 3 balloons -> 4 photos -> 5 letter -> 6 lock
  *       -> crafting -> preview lock screen -> film (preview) -> finale "Send it" -> checkout
  *       -> share sheet -> sealed screen ("Create another gift" starts over)
- *
- * One WebGL context for the whole session (spec §6.10): the workbench (builder/workbench.js) owns the
- * stage and draws the box being made in the panel / phone band; crafting mounts the same canvas full
- * screen; the preview's lock screen and film borrow it (makePageWorld(gift, { stage })), and going back
- * to edit returns it to the workbench, which rebuilds its bench world.
  */
-import '../core/paper.js';
-import { register, t, tIn, onLangChange, getLang, mountLangSwitch } from '../core/i18n.js';
+import { register, t, onLangChange, getLang, mountLangSwitch } from '../core/i18n.js';
 import builderStrings from '../i18n/builder.js';
 import filmStrings from '../i18n/film.js';
 import * as audio from '../core/audio.js';
-import { h, clamp, cleanName, sleep } from '../core/dom.js';
+import { h, clamp } from '../core/dom.js';
 import { getConfig, ownerStatus } from '../core/api.js';
 import { getDraft, updateDraft, draftHasContent, getOrder, setOrder, resetDraft, saveNow, onDraftChange } from '../core/store.js';
 import { toast, clearToasts } from '../core/ui.js';
 import { createShell } from './shell.js';
-import { mountWorkbench } from './workbench.js';
 import { stepStar, stepCake, stepBalloons, stepPhotos, stepLetter, stepLock, stepHeader, firstName } from './steps.js';
-import { totalLine } from './extras.js';
 import { createPhotoManager } from './photos.js';
 import { runCrafting } from './crafting.js';
 import { openCheckout, buildPayload } from './checkout.js';
@@ -30,7 +22,6 @@ import { openShare } from './share.js';
 import { showLock } from '../film/lock.js';
 import { createPlayer, normaliseGift } from '../film/player.js';
 import { loadScenes } from '../film/scenes/index.js';
-import { makePageWorld } from '../box/page-world.js';
 
 register(builderStrings);
 register(filmStrings);
@@ -57,42 +48,22 @@ const state = {
   previewing: false,  // crafting / lock screen / film is over the wizard
   sheet: null,        // the open checkout or share sheet (a promise), one at a time
   lock: null,         // the preview's lock screen while it is up
-  w3d: null,          // the preview's 3D box world (lock screen -> film), or null
-  wb: null,           // the workbench: the live box in the panel / band (one stage for the session)
 };
 let previewEntry = false; // the preview owns the current history entry
 let backPending = 0;      // our own history.back() calls whose popstate hasn't come yet
 
 const FACTORIES = { 1: stepStar, 2: stepCake, 3: stepBalloons, 4: stepPhotos, 5: stepLetter, 6: stepLock };
 
-/** Extras that show on the outside of the closed box (server/addons.js `exterior`): the recipient's
- *  lock screen knows them as flags only (gift meta `exterior`), so the preview's lock screen does too. */
-const EXTERIOR = ['gold-foil-name', 'lid-photo'];
-const exteriorFlags = (addOns = {}) => Object.fromEntries(EXTERIOR.filter((id) => addOns[id] === true).map((id) => [id, true]));
-/** The gift's language (the words printed on the box), which can differ from the page's. */
-const giftLang = (d) => (d.lang === 'hi' ? 'hi' : 'en');
-
-/** Free the preview's 3D canvas (the film, if any, has already freed its box). */
-function dropWorld3d() {
-  const w = state.w3d;
-  state.w3d = null;
-  if (w) setTimeout(() => w.dispose(), 320); // after the film's fade-out
-}
-
 /* ------------------------------------------------------------------ wizard */
 function go(step) {
   setPreviewing(false);
-  dropWorld3d();
-  // back from the preview (or the crafting screen): the canvas returns to the bench
-  if (state.wb) state.wb.resume();
   if (state.view && state.view.destroy) state.view.destroy();
   clearToasts();
   // The focused input is removed with the old step without a focusout, so reset typing mode.
   state.shell.setTyping(false);
   state.step = clamp(step, 1, 6);
-  // catalog: the add-ons the server sells (extras rows); photos: step 4, and the lid photo's requirement
-  const opts = { onChange: refresh, catalog: state.config.addOns, photos: state.photos };
-  if (state.step === 4) Object.assign(opts, { onSkip: () => go(5) });
+  const opts = { onChange: refresh };
+  if (state.step === 4) Object.assign(opts, { photos: state.photos, onSkip: () => go(5) });
   state.view = FACTORIES[state.step](opts);
   state.shell.body.replaceChildren(state.view.el);
   updateDraft({ step: Math.min(state.step, 6) });
@@ -115,16 +86,8 @@ function refresh() {
     ctaDisabled: !state.view.isValid(),
     showBack: state.step > 1,
   });
-  // Running total above the footer buttons, only once an extra is picked (a text one once written).
-  if (state.shell && state.shell.total) {
-    const line = totalLine(d, state.config);
-    state.shell.total.textContent = line;
-    state.shell.total.hidden = !line;
-  }
   const name = firstName(d.recipient);
   document.title = name ? t('doc.titleFor', { name }) : t('doc.title');
-  // the box follows the step and its validity (blank until valid: the part inks with the CTA)
-  if (state.wb) state.wb.refresh();
 }
 
 /**
@@ -199,48 +162,17 @@ async function startPreview({ quick = false } = {}) {
   const draft = getDraft();
   const photos = state.photos.toDraft();
   const gift = normaliseGift({ ...draft, photos });
-  dropWorld3d();
-  const wb = state.wb;
-  // Crafting: the workbench's canvas goes full screen (the finished box, one slow arc).
   const [craft, scenes] = await Promise.all([
-    quick ? Promise.resolve(null) : runCrafting(draft, photos.length, { onStage: (el, info) => { if (wb) wb.craft(el, info); } }),
+    quick ? Promise.resolve(null) : runCrafting(draft, photos.length),
     loadScenes(),
   ]);
   audio.preload('theme');
-  if (!state.previewing) { state.busy = false; if (craft) craft.remove(); return; } // closed with Back meanwhile
-  // The preview draws on the same stage (never two WebGL contexts): a 300 ms veil to the room colour,
-  // the bench world goes (the kit stays), and the room world is built on it for the lock screen. A bench
-  // world still being built is simply let go (handOver cancels it; a world finishing late never shows).
-  let stage = null;
-  if (wb) {
-    const mode = await Promise.race([wb.ready, new Promise((r) => setTimeout(() => r(wb.mode), 2500))]);
-    if (mode === '3d' && wb.mode === '3d') {
-      // the 300 ms veil (a Web Animation runs on frames: a starved device must not hold the preview up)
-      if (craft && craft.veil) await Promise.race([craft.veil(wb.veilColor), sleep(700)]);
-      if (!state.previewing) { state.busy = false; if (craft) craft.remove(); return; }
-      stage = wb.handOver();
-    }
-  }
   state.busy = false;
-  // The preview's lock screen shows the box the recipient's will (gift.js): before the PIN only the
-  // public meta (the names, the PIN length, the exterior extras as flags), its words in the GIFT's
-  // language; the age stamp and the lid photo arrive with setGift() once the PIN is right.
-  // The 3D box is never waited for by the lock screen (it fades in when ready).
-  const exterior = exteriorFlags(draft.addOns);
-  const meta = { recipient: gift.recipient, sender: gift.sender, pinLength: draft.pinLength, addOns: exterior };
-  const w3dReady = makePageWorld(meta, { lang: giftLang(draft), stage }).catch(() => null);
-  const keepWorld = (w) => {
-    if (!w) return null;
-    if (!state.previewing) { w.dispose(); return null; }
-    state.w3d = w;
-    return w;
-  };
+  if (!state.previewing) { if (craft) craft.remove(); return; } // closed with Back meanwhile
 
   const names = { to: gift.recipient, toFirst: firstName(gift.recipient), from: gift.sender, fromFirst: firstName(gift.sender) };
   if (!state.pinViewed) {
     const lock = showLock({
-      world: w3dReady.then((w) => { const k = keepWorld(w); return k ? k.world : null; }),
-      exterior,
       names,
       pinLength: draft.pinLength,
       hint: draft.hint,
@@ -254,34 +186,20 @@ async function startPreview({ quick = false } = {}) {
     await lock.done;
     state.lock = null;
     state.pinViewed = true;
-  } else {
-    if (craft) craft.remove();
+  } else if (craft) {
+    craft.remove();
   }
-  // The film adopts the box if it is ready by now (a short wait at most); otherwise it plays without it.
-  const w3d = keepWorld(await Promise.race([w3dReady, new Promise((r) => setTimeout(() => r(null), 1500))])) || null;
-  if (!w3d) w3dReady.then((w) => { if (w && state.w3d !== w) w.dispose(); });
-  if (w3d) {
-    if (w3d.world.state === 'closed') w3d.world.unlockNow(); // re-watching: the lock already lies open
-    // the PIN is right: the whole gift (the age stamp, photo 1 under the lid's butter paper), as gift.js
-    try { await w3d.world.setGift(gift); } catch (err) { console.error('[preview] box', err); }
-  }
-  if (!state.previewing) return;
-  launchFilm(gift, scenes, stage);
+  launchFilm(gift, scenes);
 }
 
-/** `stage`: the workbench's stage the preview borrowed. The film adopts it even when the room world was
- *  late (it then builds its box on it), so the page never holds a second WebGL context. */
-function launchFilm(gift, scenes, stage = null) {
+function launchFilm(gift, scenes) {
   if (state.player) state.player.destroy(); // never two films on top of each other
   const name = firstName(gift.recipient);
   const paid = currentPaidOrder();
-  const w3d = state.w3d;
   const player = createPlayer({
     gift,
     scenes,
     preview: true,
-    stage3d: w3d ? w3d.stage : stage,
-    world: w3d ? w3d.world : null,
     onExit: () => { if (state.player === player) state.player = null; go(5); },
     finaleCta: {
       // functions, so the finale re-reads them when the language changes mid-film
@@ -291,21 +209,15 @@ function launchFilm(gift, scenes, stage = null) {
     },
   });
   state.player = player;
-  if (w3d) w3d.release();
   player.start();
 }
 
 /** Open the checkout / share sheet unless one is already open (the finale CTA can fire again). */
 function openSheet(open) {
   if (state.sheet) return null;
-  // the box behind the sheet holds still meanwhile (no frames drawn)
-  if (state.wb) state.wb.pause(true);
   const p = Promise.resolve().then(open);
   state.sheet = p;
-  p.catch(() => {}).then(() => {
-    if (state.sheet === p) state.sheet = null;
-    if (state.wb) state.wb.pause(false);
-  });
+  p.catch(() => {}).then(() => { if (state.sheet === p) state.sheet = null; });
   return p;
 }
 
@@ -341,49 +253,8 @@ async function startCheckout() {
 }
 
 /* ------------------------------------------------------------------ after payment */
-/**
- * The sealed screen's picture of the box: the lid label painted in 2D (box/label.js) on a kraft tile,
- * rotated -2deg (builder.css): the name in sindoor ink (or flat gold foil when that extra was bought),
- * the gift language's small line, the age stamp and the pet-name stamp. Names only via fillText.
- */
-function sealedLabel(order) {
-  const canvas = h('canvas', { attrs: { width: '640', height: '366' } });
-  const wrap = h('div', { class: 'sealed-label', attrs: { 'aria-hidden': 'true' } }, canvas);
-  const d = getDraft();
-  const name = cleanName(order.recipient || d.recipient || '');
-  // extras and the age come from the draft this order was paid for (same recipient)
-  const same = cleanName(d.recipient) === name;
-  const lang = order.lang === 'hi' || order.lang === 'en' ? order.lang : d.lang;
-  const age = same && /^\d{1,3}$/.test(String(d.age || '')) ? String(Number(d.age)) : '';
-  const petRaw = same && d.addOns ? d.addOns['pet-name'] : '';
-  const pet = typeof petRaw === 'string' ? cleanName(petRaw) : '';
-  const foil = Boolean(same && d.addOns && d.addOns['gold-foil-name'] === true);
-  Promise.all([import('../box/label.js'), import('../three/canvas-tex.js'), import('../three/random.js'), import('../box/tex.js')])
-    .then(async ([L, C, R, X]) => {
-      const opts = {
-        name,
-        forLine: tIn(lang, 'box.for'),
-        forPos: lang === 'hi' ? 'after' : 'before',
-        stamp: age ? tIn(lang, 'box.turning', { n: age }) : '',
-        aka: pet ? tIn(lang, 'box.aka', { pet }) : '',
-        nameStyle: foil ? 'foil-flat' : 'ink',
-        paper: C.paperCanvas({ size: 512, base: X.PALETTE.rag, fibres: 260, fibreDark: 0.05, mottle: 0.035, specks: 30, rand: R.makeRandom(41) }),
-        mask: C.deckleMask({ width: 640, height: 366, edge: 0.03, rand: R.makeRandom(43) }),
-        seed: 1,
-      };
-      await L.labelFonts(opts);
-      L.paintLabel(canvas.getContext('2d'), 640, 366, opts);
-    })
-    .catch(() => { /* the screen works without its picture */ });
-  return wrap;
-}
-
 function showSealed(order) {
   setPreviewing(false);
-  dropWorld3d();
-  // the builder is gone: free the workbench's stage (the only WebGL context)
-  if (state.wb) { state.wb.destroy(); state.wb = null; }
-  if (state.shell && state.shell.destroy) state.shell.destroy();
   if (state.view && state.view.destroy) state.view.destroy();
   state.view = null;
   const name = firstName(order.recipient);
@@ -403,7 +274,7 @@ function showSealed(order) {
   };
   const wrap = h('div', { class: 'sealed' },
     h('div', { class: 'sealed-card' },
-      sealedLabel(order),
+      h('div', { class: 'sealed-emoji', text: '🎁', attrs: { 'aria-hidden': 'true' } }),
       title,
       sub,
       h('div', { class: 'sealed-actions' }, shareBtn, watch, another)),
@@ -478,26 +349,13 @@ async function boot() {
     onToast: (key, vars) => toast(t(key, vars), { ms: 3400 }),
   });
   if (draft.photos.length) state.photos.restore(draft.photos);
-  // Always open on step 1 (the starting page). Draft fields stay filled so a refresh never dumps
-  // someone mid-wizard on the letter / PIN step; they walk forward again with their words intact.
   if (draftHasContent(draft)) setTimeout(() => toast(t('restore.welcome')), 700);
-  // The workbench: the box being made, live in the panel / band (3D, or the 2D label art without WebGL2).
-  state.wb = mountWorkbench(state.shell.wbHost, {
-    getDraft,
-    onDraftChange,
-    getStep: () => state.step,
-    isValid: () => Boolean(state.view && state.view.isValid && state.view.isValid()),
-    photos: state.photos,
-    shell: state.shell,
-  });
 
   onLangChange(() => {
     refresh();
     // The gift language follows the UI language until the creator picks one on the lock step.
     if (state.step < 6 && !getDraft().pin) updateDraft({ lang: getLang() });
   });
-  // checkout.js read the prices afresh (a 409 price change): the footer's running total follows
-  window.addEventListener('bd:config-change', () => refresh());
   window.addEventListener('popstate', () => {
     if (backPending) { backPending--; syncHistory(); return; } // our own history.back() landed
     if (!previewEntry) return;
@@ -519,7 +377,8 @@ async function boot() {
   window.addEventListener('pagehide', () => saveNow());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
 
-  go(1);
+  const startStep = clamp(Number(draft.step) || 1, 1, 6);
+  go(startStep === 6 && !draft.recipient ? 1 : startStep);
 }
 
 boot();

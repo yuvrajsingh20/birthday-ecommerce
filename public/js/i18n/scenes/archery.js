@@ -1,26 +1,31 @@
 /**
- * Strings for scene 1, "The thread" (scene id: archery): the closed box tied with red-and-white string;
- * pull the string's tab, the knot slips, the lid hops off and lands lining-up as the title card.
+ * Strings for the opening "archery" scene: the bow, the heart and the "Happy Birthday" title card.
  *
- * The 3D scene reuses archery.eyebrow and archery.further (scenes3d/archery.js).
  * Hindi notes: nothing here depends on anyone's gender. Instructions use the polite imperative
- * (खींचिए) and the recipient is only ever addressed as आप.
+ * (खींचिए, माँग लीजिए) and the recipient is only ever addressed as आप. The subline continues the
+ * headline: "जन्मदिन मुबारक हो … आपको, जिनका जश्न तो बनता ही है".
  */
 export default {
   en: {
     'archery.eyebrow': 'a little something, for you',
-    'archery.hint': 'Pull the thread',
-    'archery.further': 'Pull a little further',
-    'archery.tabAria': 'Pull the thread to open the box',
-    'archery.title': 'Happy Birthday',
-    'archery.art': 'A kraft box tied with red-and-white string sits on a wooden table, the string’s end hanging over the front with a little paper tab on it.',
+    'archery.hint': 'pull & release',
+    'archery.further': 'pull a little further',
+    'archery.bowAria': 'Pull the bow and shoot the heart',
+    'archery.heartAria': 'Shoot the arrow at the heart',
+    'archery.wish': 'make a wish…',
+    'archery.happy': 'Happy',
+    'archery.birthday': 'Birthday',
+    'archery.sub': 'to someone worth celebrating',
   },
   hi: {
     'archery.eyebrow': 'कुछ प्यारा-सा, आपके लिए',
-    'archery.hint': 'धागा खींचिए',
+    'archery.hint': 'खींचिए और छोड़िए',
     'archery.further': 'थोड़ा और खींचिए',
-    'archery.tabAria': 'डिब्बा खोलने के लिए धागा खींचिए',
-    'archery.title': 'जन्मदिन मुबारक',
-    'archery.art': 'लकड़ी की मेज़ पर लाल-सफ़ेद धागे से बँधा भूरे काग़ज़ का डिब्बा, धागे का सिरा आगे लटक रहा है और उस पर काग़ज़ का एक छोटा टैब है।',
+    'archery.bowAria': 'धनुष खींचकर दिल पर तीर चलाइए',
+    'archery.heartAria': 'दिल पर तीर चलाइए',
+    'archery.wish': 'एक ख़्वाहिश माँग लीजिए…',
+    'archery.happy': 'जन्मदिन',
+    'archery.birthday': 'मुबारक हो',
+    'archery.sub': 'आपको, जिनका जश्न तो बनता ही है',
   },
 };

@@ -1,121 +1,62 @@
-/* Design tokens (Pitaara, spec §2.1/§2.2). Every colour, font, radius and timing used by the app lives
-   here. The palette is materials, not decoration: rag paper is the page, ink is the text, sindoor is the
-   one accent. No gradients, no glows, no box-shadows anywhere: separation is a 1 px ink hairline or a
-   deckle edge.
-
-   Paper tiles (--paper-rag, --paper-kraft, --paper-inland, --paper-mat) and the stamp speckle mask
-   (--speckle) are url(blob:) values that core/paper.js installs on :root at boot. Always use them as
-   `background-image: var(--paper-rag, none)` next to the flat colour, which is the fallback, and size
-   the rag with `background-size: var(--paper-rag-size) var(--paper-rag-size)` (its tile is 512 px, so
-   it never repeats as a visible grid on a big page; the other tiles are 256 px). */
+/* Design tokens. Every colour, font, radius, shadow and timing used by the app lives here. */
 :root {
-  /* ---- palette (spec §2.1) ---- */
-  --kraft: #b4875b;          /* box exterior, tags, chips */
-  --cut-edge: #d9bc93;       /* the core of every cut card edge */
-  --rag: #f2e8d5;            /* the page, the sheets, labels */
-  --rag-light: #fbf6ec;      /* text on sindoor; the brightest paper */
-  --ink: #221a16;            /* all text on paper (14:1 on rag) */
-  --ink-700: #4a3f38;        /* secondary text (8.3:1 on rag) */
-  --pencil: #6f665c;         /* counters, placeholders, guides (4.6:1 on rag) */
-  --sindoor: #b8361f;        /* the one accent: primary buttons, step numbers, stamps */
-  --sindoor-press: #8e2914;  /* pressed state and the button's bottom edge */
-  --haldi: #e0a526;          /* never text on paper */
-  --neel: #26305c;
-  --pattal: #6f7a3b;
-  --brass: #a8843a;
-  --brass-edge: #7d6128;
-  --sheesham: #4a2c1d;
-  --mat: #2f5a4c;            /* builder bench only */
-  --mat-grid: #e8e2c8;
-  --inland: #bcd3dc;
-  --ballpoint: #2b3a8f;
-  --dried-rose: #7e2b33;
-  --foil-gold: #c9a227;
-  --foil-silver: #d9d6cf;
-  --wa: #0b6b46;             /* WhatsApp button (share sheet only), rag-light text 6.1:1 */
-  --wa-edge: #07502f;
+  /* ---- palette ---- */
+  --c-peach-50: #fff8f3;
+  --c-peach-100: #fef1e8;
+  --c-peach-200: #fde8dc;   /* builder left panel */
+  --c-peach-300: #f9d9c7;
+  --c-peach-400: #f3c4ab;
+  --c-line: #f1dccf;        /* hairlines + field borders */
+  --c-line-strong: #e9c7b4;
 
-  /* cake wraps: card colour / piping colour */
-  --cake-cocoa: #5a3324;
-  --cake-cocoa-pipe: #f2e8d5;
-  --cake-rose: #d97c8a;
-  --cake-rose-pipe: #fbf4ee;
-  --cake-ivory: #f0e2c0;
-  --cake-ivory-pipe: #e0a526;
+  --c-brand-600: #c2401c;   /* giant step numbers, label text, accents */
+  --c-brand-500: #cf4a22;
+  --c-brand-700: #a93617;
+  --c-brand-grad: linear-gradient(135deg, #d14b22 0%, #b8391a 100%);
+  --c-brand-grad-hover: linear-gradient(135deg, #db5428 0%, #c23f1d 100%);
+  --c-brand-soft: #fde7de;  /* tab labels, selected chips */
 
-  /* rooms (fog / background per time of day) */
-  --room-lock: #21150e;
-  --room-golden: #24160d;
-  --room-lamp: #1e130c;
-  --room-dark: #0b0705;
-  --room-night: #0e111d;
-  --room-finale: #21150e;
-  --room-bench: #1f2b26;
-  --on-dark: #f2e8d5;        /* titles over the dark room */
-  --on-dark-sub: #d9cfbd;    /* sub-lines over the dark room (11.5:1) */
+  --c-ink-900: #34201c;     /* headings */
+  --c-ink-700: #4e3a35;     /* body */
+  --c-ink-500: #7e6862;     /* secondary */
+  --c-ink-400: #a08c86;     /* placeholders, counters */
+  --c-ink-300: #c4b3ad;
 
-  /* lines and layers */
-  --hairline: rgba(34, 26, 22, 0.12);   /* panel / column separation (ink at 12%) */
-  --hairline-strong: rgba(34, 26, 22, 0.32);
-  --rule: #221a16;                      /* the 1.5 px rule under fields */
-  --scrim: rgba(33, 21, 14, 0.6);       /* behind modals and sheets: flat, never blurred */
+  --c-white: #ffffff;
+  --c-cream: #fffaf5;
+  --c-card: #fffaf6;
+  --c-card-line: #f5e4da;
 
-  /* ---- legacy names, re-pointed to the palette ----
-     The classic film scenes (css/scenes/*), and anything not yet restyled, still use these. They are
-     kept so nothing breaks; the gradient and shadow tokens are now flat colours and `none`. */
-  --c-peach-50: #fbf6ec;
-  --c-peach-100: #f7efe0;
-  --c-peach-200: #f2e8d5;
-  --c-peach-300: #e6d6b9;
-  --c-peach-400: #d9bc93;
-  --c-line: rgba(34, 26, 22, 0.16);
-  --c-line-strong: rgba(34, 26, 22, 0.4);
-  --c-brand-600: #b8361f;
-  --c-brand-500: #b8361f;
-  --c-brand-700: #8e2914;
-  --c-brand-grad: #b8361f;
-  --c-brand-grad-hover: #a4301b;
-  --c-brand-soft: #fbf6ec;
-  --c-ink-900: #221a16;
-  --c-ink-700: #4a3f38;
-  --c-ink-500: #6f665c;
-  --c-ink-400: #6f665c;
-  --c-ink-300: #b3a894;
-  --c-white: #fbf6ec;
-  --c-cream: #fbf6ec;
-  --c-card: #fbf6ec;
-  --c-card-line: rgba(34, 26, 22, 0.16);
-  --c-gold-400: #e0a526;
-  --c-gold-500: #e0a526;
-  --c-amber-grad: #e0a526;
-  --c-rose-300: #d97c8a;
-  --c-rose-400: #c95b4a;
-  --c-rose-500: #b8361f;
-  --c-rose-600: #b8361f;
-  --c-plum-900: #221a16;
-  --c-success: #221a16;
-  --c-danger: #b8361f;
-  --c-danger-soft: #fbf6ec;
-  --c-disabled-bg: transparent;
-  --c-disabled-ink: #221a16;
+  --c-gold-400: #f3b44c;
+  --c-gold-500: #e89a2c;
+  --c-amber-grad: linear-gradient(90deg, #f0a43a 0%, #f7c26b 100%);
+  --c-rose-300: #f7a8c0;
+  --c-rose-400: #ef7aa0;
+  --c-rose-500: #e2557f;
+  --c-rose-600: #cc2f62;
+  --c-plum-900: #2b1b26;
 
-  /* film (recipient experience): legacy names for the classic scenes */
-  --film-bg: #f2e8d5;
-  --film-bg-2: #ebdcc2;
-  --film-ink: #221a16;
-  --film-rose: #b8361f;
-  --film-glow: transparent;
+  --c-success: #2f9e6a;
+  --c-danger: #c83a2a;
+  --c-danger-soft: #fdecea;
 
-  /* ---- type (spec §2.2) ----
-     Eczar: display (step numbers, titles, totals, PIN digits). Anek Latin + Anek Devanagari: all UI.
-     Tiro Devanagari Hindi: the sender's words (letter, reasons, captions, "Dear {name},").
-     Kalam is canvas-only (3D marks): never in the DOM. */
-  --font-display: 'Eczar', 'Tiro Devanagari Hindi', Georgia, serif;
-  --font-ui: 'Anek Latin', 'Anek Devanagari', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-letter: 'Tiro Devanagari Hindi', 'Eczar', Georgia, serif;
-  /* legacy: the classic scenes still ask for these. No DOM text renders in a handwriting face. */
-  --font-hand: var(--font-letter);
-  --font-cine: var(--font-display);
+  --c-disabled-bg: #eed8cb;
+  --c-disabled-ink: #9b8078;
+
+  /* film (recipient experience) */
+  --film-bg: #fff8f1;
+  --film-bg-2: #fdeee2;
+  --film-ink: #3a2220;
+  --film-rose: #b8456b;
+  --film-glow: rgba(255, 120, 150, 0.35);
+
+  /* ---- type ----
+     Each Latin face is paired with a Devanagari face so Hindi renders in a matching style. */
+  --font-display: 'Baloo 2', 'Baloo 2 Devanagari', 'Mukta', system-ui, sans-serif;
+  --font-ui: 'Nunito', 'Mukta', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-hand: 'Shantell Sans', 'Kalam', 'Comic Sans MS', cursive;
+  --font-cine: 'Bricolage Grotesque', 'Baloo 2', 'Mukta', system-ui, sans-serif;
+  --font-letter: 'Shantell Sans', 'Kalam', cursive;
 
   --fs-12: 0.75rem;
   --fs-13: 0.8125rem;
@@ -129,50 +70,31 @@
   --fs-32: 2rem;
   --fs-40: 2.5rem;
 
-  /* ---- shape ----
-     Paper is cut, not moulded: buttons get 6 px, everything else is square or a pill control. */
-  --r-btn: 6px;
+  /* ---- shape ---- */
   --r-6: 6px;
-  --r-8: 6px;
-  --r-10: 6px;
-  --r-12: 6px;
-  --r-14: 6px;
-  --r-16: 6px;
-  --r-20: 6px;
-  --r-24: 6px;
+  --r-8: 8px;
+  --r-10: 10px;
+  --r-12: 12px;
+  --r-14: 14px;
+  --r-16: 16px;
+  --r-20: 20px;
+  --r-24: 24px;
   --r-pill: 999px;
 
-  /* shadows are retired (spec §2.7): the names stay for old rules and resolve to nothing */
-  --sh-xs: none;
-  --sh-sm: none;
-  --sh-md: none;
-  --sh-lg: none;
-  --sh-btn: none;
-  --sh-focus: none;
-
-  /* ---- edges (SVG masks; data: URLs are allowed by the CSP) ----
-     deckle: a torn paper edge; perf: the perforated top of a receipt slip; solid: fills the rest of a
-     layered mask (an SVG rect, so no gradient is ever used, even as a mask). */
-  --mask-solid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' preserveAspectRatio='none'%3E%3Crect width='8' height='8'/%3E%3C/svg%3E");
-  --mask-deckle-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 10' preserveAspectRatio='none'%3E%3Cpath d='M0 10 V4.3 L4 5.5 L7 5.1 L12 3.9 L16 5 L20 5.7 L23 4 L26 4.5 L29 5.1 L32 4.4 L36 3 L40 3.7 L44 4.6 L48 3.1 L53 4.7 L56 5.1 L60 5.3 L65 5 L68 4.8 L72 3.8 L74 5.7 L77 4.8 L80 5.7 L82 5.8 L85 6 L87 4.5 L90 4.1 L93 5.2 L96 5.2 L100 6.2 L103 5.9 L108 5.3 L111 5.1 L113 6.1 L118 6.5 L120 4.4 L124 4.8 L128 4.9 L131 4.5 L136 4.4 L138 2.9 L143 2.8 L145 2.5 L148 3.9 L152 2.4 L156 2 L159 3.1 L163 2 L167 2 L172 3.5 L175 1.9 L180 3.8 L185 2.6 L187 2.1 L190 2.7 L194 2.3 L197 2.2 L202 2.7 L206 3.2 L210 2.3 L213 2.2 L217 2.1 L222 3.9 L226 3.2 L230 3.2 L232 3.4 L236 3 L241 2.5 L244 3.5 L249 3.2 L254 4 L257 3.1 L261 5.4 L266 5.1 L270 4 L274 5.4 L278 5.6 L281 5.5 L285 4.6 L287 4.3 L290 4.9 L294 3.8 L298 4.7 L300 4.3 V10 Z'/%3E%3C/svg%3E");
-  --mask-deckle-left: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 300' preserveAspectRatio='none'%3E%3Cpath d='M10 0 H4.3 L5.5 4 L5.1 7 L3.9 12 L5 16 L5.7 20 L4 23 L4.5 26 L5.1 29 L4.4 32 L3 36 L3.7 40 L4.6 44 L3.1 48 L4.7 53 L5.1 56 L5.3 60 L5 65 L4.8 68 L3.8 72 L5.7 74 L4.8 77 L5.7 80 L5.8 82 L6 85 L4.5 87 L4.1 90 L5.2 93 L5.2 96 L6.2 100 L5.9 103 L5.3 108 L5.1 111 L6.1 113 L6.5 118 L4.4 120 L4.8 124 L4.9 128 L4.5 131 L4.4 136 L2.9 138 L2.8 143 L2.5 145 L3.9 148 L2.4 152 L2 156 L3.1 159 L2 163 L2 167 L3.5 172 L1.9 175 L3.8 180 L2.6 185 L2.1 187 L2.7 190 L2.3 194 L2.2 197 L2.7 202 L3.2 206 L2.3 210 L2.2 213 L2.1 217 L3.9 222 L3.2 226 L3.2 230 L3.4 232 L3 236 L2.5 241 L3.5 244 L3.2 249 L4 254 L3.1 257 L5.4 261 L5.1 266 L4 270 L5.4 274 L5.6 278 L5.5 281 L4.6 285 L4.3 287 L4.9 290 L3.8 294 L4.7 298 L4.3 300 H10 Z'/%3E%3C/svg%3E");
-  --mask-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1.8 6.5l2.9 2.8 5.6-6.1' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  --mask-cross: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 2.5l7 7M9.5 2.5l-7 7' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
-  /* cake swatches: piped beads along a top edge, a scalloped (or dripping) lower edge for the piping */
-  --mask-scallop-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 5' preserveAspectRatio='none'%3E%3Cpath d='M0 5V4.6A5.5 4.6 0 0 1 11 4.6V5z'/%3E%3C/svg%3E");
-  --mask-scallop-bottom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 6.5' preserveAspectRatio='none'%3E%3Cpath d='M0 0h11v.5A5.5 6 0 0 1 0 .5z'/%3E%3C/svg%3E");
-  --mask-drips: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 10' preserveAspectRatio='none'%3E%3Cpath d='M0 0h22v1.5c-.6 0-1 5-2.6 5s-1.8-5-2.4-5h-3.4c-.6 0-.5 2.9-1.6 2.9s-1-2.9-1.6-2.9H6.2c-.6 0-.5 7.7-2.2 7.7S2.4 1.5 1.8 1.5H0z'/%3E%3C/svg%3E");
-  --mask-perf-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 8'%3E%3Cpath d='M0 0h1.6a2.9 2.9 0 0 0 5.8 0H9v8H0z'/%3E%3C/svg%3E");
+  --sh-xs: 0 1px 2px rgba(74, 38, 26, 0.06);
+  --sh-sm: 0 2px 8px rgba(74, 38, 26, 0.08);
+  --sh-md: 0 8px 24px rgba(74, 38, 26, 0.10);
+  --sh-lg: 0 18px 48px rgba(74, 38, 26, 0.16);
+  --sh-btn: 0 8px 18px rgba(194, 64, 28, 0.28);
+  --sh-focus: 0 0 0 3px rgba(207, 74, 34, 0.22);
 
   /* ---- motion ---- */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --ease-enter: cubic-bezier(0.2, 0.7, 0.2, 1);   /* DOM overlays: opacity + 2 px rise, 320 ms */
   --t-fast: 140ms;
   --t-base: 240ms;
   --t-slow: 420ms;
-  --t-ink: 240ms;                                 /* the CTA inking itself when a step becomes valid */
 
   /* ---- layers ---- */
   --z-base: 1;
@@ -183,19 +105,15 @@
   --z-toast: 300;
   --z-fx: 400;
 
-  /* ---- paper ---- */
-  --paper-rag-size: 512px;   /* core/paper.js draws the rag tile at this size: show it 1:1 */
-
   /* ---- layout ---- */
-  --builder-left: max(480px, 42%);
+  --builder-left: 41.6%;
   --form-max: 388px;
-  --footer-h: 86px;          /* the builder footer's height; builder/shell.js keeps it to its rows' height */
-  --band-h: 200px;           /* phone: the sticky workbench band */
+  --footer-h: 86px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Devanagari needs a touch more line height, and is never tracked, uppercased or fake-bolded. */
+/* Devanagari needs a touch more line height and no letter-spacing. */
 html[lang='hi'] {
   --lh-tight: 1.35;
   --lh-body: 1.7;

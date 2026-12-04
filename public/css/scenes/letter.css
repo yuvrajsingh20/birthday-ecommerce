@@ -565,35 +565,6 @@ html[lang='hi'] .scene--letter .lt-signoff { font-style: normal; }
   .scene--letter .lt-letter { padding-top: calc(82px + var(--safe-top)); padding-bottom: calc(16px + var(--safe-bottom)); }
 }
 
-/* ================================================================ paid extras (classic rendering)
-   rose-petals: the paper is the handmade kind with crushed petals in it (a canvas tile from
-   film/classic-extras.js), and six loose dried petals fall out of the envelope and rest on the
-   letter's corners and edges, clear of the words. Flat paint only: no glow, no shadow. */
-.scene--letter .lt-flecks {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background-repeat: repeat;
-  background-size: 512px 768px;
-  pointer-events: none;
-}
-.scene--letter .lt-petals {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  overflow: hidden;
-  pointer-events: none;
-}
-.scene--letter .lt-petal {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: clamp(24px, 6.6vw, 34px);
-  height: auto;
-  aspect-ratio: 1;
-  visibility: hidden;
-}
-
 /* ================================================================ reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .scene--letter .lt-title,

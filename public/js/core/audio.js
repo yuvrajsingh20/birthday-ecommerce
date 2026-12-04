@@ -458,70 +458,6 @@ const SFX = {
     SFX.pop(ctx, out, { pitch: 0.7 });
     setTimeout(() => SFX.sparkle(ctx, out), 60);
   },
-
-  /* ---- physical sounds for the 3D scenes (card, paper, brass) ---- */
-  /** Card landing flat on card or a table. weight 0..1 (a big wall vs a small tag). */
-  slap(ctx, out, { weight = 0.6 } = {}) {
-    const t = ctx.currentTime;
-    const w = Math.max(0.1, Math.min(1, weight));
-    burst(ctx, out, { t, type: 'lowpass', freq: 700 + 900 * (1 - w), q: 0.7, peak: 0.35 + 0.35 * w, attack: 0.002, decay: 0.05 + 0.04 * w });
-    burst(ctx, out, { t, type: 'bandpass', freq: 2400, q: 0.9, peak: 0.08, attack: 0.001, decay: 0.025 });
-    tone(ctx, out, { freq: 120 + 60 * (1 - w), to: 55, t, peak: 0.25 * w, attack: 0.003, decay: 0.09 });
-  },
-  /** Stiff card bending under tension: a run of tiny dry clicks. duration in seconds. */
-  creak(ctx, out, { duration = 0.5, tension = 0.5 } = {}) {
-    const t = ctx.currentTime;
-    const n = Math.round(6 + duration * 30 * (0.5 + tension));
-    for (let i = 0; i < n; i++) {
-      const ti = t + (i / n) * duration + Math.random() * 0.012;
-      burst(ctx, out, { t: ti, freq: 500 + 700 * tension + Math.random() * 300, q: 6, peak: 0.05 + 0.06 * Math.random(), attack: 0.001, decay: 0.012 });
-    }
-  },
-  /** One click of a number dial turning (call per step). */
-  ratchet(ctx, out) {
-    const t = ctx.currentTime;
-    burst(ctx, out, { t, type: 'highpass', freq: 3200, q: 0.7, peak: 0.22, attack: 0.0008, decay: 0.014 });
-    burst(ctx, out, { t: t + 0.004, freq: 1700, q: 3, peak: 0.12, attack: 0.001, decay: 0.02 });
-    tone(ctx, out, { freq: 3400 + Math.random() * 300, t, peak: 0.02, attack: 0.001, decay: 0.05 });
-  },
-  /** A small brass lock: shackle hitting its stop (dull, metallic). */
-  clunk(ctx, out, { open = false } = {}) {
-    const t = ctx.currentTime;
-    const lp = filt(ctx, 'lowpass', 1600, 1.2);
-    lp.connect(out);
-    tone(ctx, lp, { type: 'triangle', freq: open ? 330 : 210, to: open ? 260 : 150, t, peak: 0.3, attack: 0.002, decay: 0.12 });
-    tone(ctx, out, { freq: open ? 2350 : 1880, t, peak: 0.035, attack: 0.001, decay: 0.18 });
-    tone(ctx, out, { freq: open ? 3720 : 3010, t, peak: 0.02, attack: 0.001, decay: 0.12 });
-    burst(ctx, out, { t, type: 'bandpass', freq: 1400, q: 1.5, peak: 0.22, attack: 0.001, decay: 0.03 });
-  },
-  /** Ghunghru / little brass bells. hits: how many bell strikes, strength 0..1. */
-  jingle(ctx, out, { hits = 4, strength = 0.7 } = {}) {
-    const t = ctx.currentTime;
-    const partials = [2690, 4130, 5570, 7290];
-    for (let h = 0; h < hits; h++) {
-      const ti = t + h * (0.045 + Math.random() * 0.05);
-      const detune = 0.96 + Math.random() * 0.08;
-      partials.forEach((f, i) => tone(ctx, out, { freq: f * detune, t: ti, peak: (0.05 - i * 0.009) * strength, attack: 0.001, decay: 0.35 - i * 0.06 }));
-      burst(ctx, out, { t: ti, type: 'highpass', freq: 6000, peak: 0.04 * strength, attack: 0.001, decay: 0.01 });
-    }
-  },
-  /** A vinyl sticker pressed flat. */
-  thup(ctx, out) {
-    const t = ctx.currentTime;
-    burst(ctx, out, { t, type: 'lowpass', freq: 520, q: 0.8, peak: 0.35, attack: 0.003, decay: 0.05 });
-    tone(ctx, out, { freq: 170, to: 95, t, peak: 0.22, attack: 0.003, decay: 0.07 });
-    burst(ctx, out, { t: t + 0.03, type: 'highpass', freq: 2800, peak: 0.05, attack: 0.002, decay: 0.04 });
-  },
-  /** Paper tearing along a perforation or a die-cut line. */
-  tear(ctx, out, { duration = 0.35 } = {}) {
-    const t = ctx.currentTime;
-    const n = Math.round(10 + duration * 50);
-    for (let i = 0; i < n; i++) {
-      const ti = t + (i / n) * duration + Math.random() * 0.006;
-      burst(ctx, out, { t: ti, type: 'bandpass', freq: 1500 + Math.random() * 2500, q: 1.2, peak: 0.07 + Math.random() * 0.09, attack: 0.001, decay: 0.018 });
-    }
-    burst(ctx, out, { t, freq: 900, sweepTo: 2200, q: 0.7, peak: 0.08, attack: duration * 0.4, decay: duration * 0.6 });
-  },
 };
 
 /** Fire-and-forget sound effect. */
@@ -531,98 +467,6 @@ export function sfx(name, opts) {
   const fn = SFX[name];
   if (!fn) return;
   try { fn(ctx, state.sfx, opts); } catch (err) { console.warn('[audio] sfx failed', name, err); }
-}
-
-/* ------------------------------------------------------------------ room tone
-   ambience('fan' | 'crickets' | null, { fade }): a quiet bed under the music that follows the time of
-   day: a ceiling fan under the lamp (it spins down when stopped, as when the lights go off for the
-   candles) and crickets at night. Silent when muted (it goes through the master gain). */
-const amb = { kind: null, nodes: null };
-
-function stopAmbience(fade = 1.2) {
-  const n = amb.nodes;
-  amb.nodes = null;
-  amb.kind = null;
-  if (!n || !state.ctx) return;
-  const t = state.ctx.currentTime;
-  try {
-    if (n.spinDown) {
-      // a fan losing power: the blades slow and the whoosh drops in pitch
-      n.lfo.frequency.cancelScheduledValues(t);
-      n.lfo.frequency.setValueAtTime(n.lfo.frequency.value, t);
-      n.lfo.frequency.linearRampToValueAtTime(0.25, t + fade);
-      n.lp.frequency.cancelScheduledValues(t);
-      n.lp.frequency.setValueAtTime(n.lp.frequency.value, t);
-      n.lp.frequency.exponentialRampToValueAtTime(90, t + fade);
-    }
-    n.out.gain.cancelScheduledValues(t);
-    n.out.gain.setValueAtTime(n.out.gain.value, t);
-    n.out.gain.linearRampToValueAtTime(0.0001, t + fade);
-    for (const s of n.sources) s.stop(t + fade + 0.1);
-  } catch { /* already stopped */ }
-}
-
-function startFan(ctx) {
-  const out = ctx.createGain();
-  out.gain.value = 0.0001;
-  out.connect(state.master);
-  const src = noise(ctx);
-  const lp = filt(ctx, 'lowpass', 340, 0.7);
-  const bp = filt(ctx, 'bandpass', 180, 0.6);
-  const am = ctx.createGain();
-  am.gain.value = 0.75;
-  const lfo = ctx.createOscillator();
-  lfo.frequency.value = 2.1; // blade pass
-  const lfoGain = ctx.createGain();
-  lfoGain.gain.value = 0.25;
-  lfo.connect(lfoGain);
-  lfoGain.connect(am.gain);
-  src.connect(lp); lp.connect(bp); bp.connect(am); am.connect(out);
-  src.start(); lfo.start();
-  return { out, lp, lfo, sources: [src, lfo], spinDown: true, level: 0.05 };
-}
-
-function startCrickets(ctx) {
-  const out = ctx.createGain();
-  out.gain.value = 0.0001;
-  out.connect(state.master);
-  const osc = ctx.createOscillator();
-  osc.frequency.value = 4200;
-  const gate = ctx.createGain();
-  gate.gain.value = 0;
-  // chirp pattern: a fast trill gated by a slow pulse (three chirps, a pause)
-  const trill = ctx.createOscillator();
-  trill.type = 'square';
-  trill.frequency.value = 32;
-  const trillGain = ctx.createGain();
-  trillGain.gain.value = 0.5;
-  const pulse = ctx.createOscillator();
-  pulse.type = 'square';
-  pulse.frequency.value = 1.1;
-  const pulseGain = ctx.createGain();
-  pulseGain.gain.value = 0.5;
-  const mix = ctx.createGain();
-  mix.gain.value = 0;
-  trill.connect(trillGain); trillGain.connect(mix.gain);
-  pulse.connect(pulseGain); pulseGain.connect(gate.gain);
-  osc.connect(mix); mix.connect(gate); gate.connect(out);
-  osc.start(); trill.start(); pulse.start();
-  return { out, sources: [osc, trill, pulse], spinDown: false, level: 0.03 };
-}
-
-export function ambience(kind, { fade = 1.2 } = {}) {
-  const ctx = state.ctx;
-  if (kind === amb.kind) return;
-  stopAmbience(fade);
-  if (!kind || !ctx) return;
-  const make = kind === 'fan' ? startFan : kind === 'crickets' ? startCrickets : null;
-  if (!make) return;
-  try {
-    const n = make(ctx);
-    n.out.gain.setTargetAtTime(n.level, ctx.currentTime, Math.max(0.05, fade / 3));
-    amb.nodes = n;
-    amb.kind = kind;
-  } catch (err) { console.warn('[audio] ambience failed', err); }
 }
 
 /** A sustained breath/wind sound for press-and-hold blowing. Returns { setLevel(0..1), stop() }. */
@@ -653,7 +497,6 @@ export function blowLoop() {
 }
 
 export default {
-  ambience,
   configure, unlock, isUnlocked, preload, playMusic, stopMusic, currentMusic, duck, unduck,
   isMuted, setMuted, toggleMute, onMuteChange, mountMuteButton, sfx, blowLoop,
 };

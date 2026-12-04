@@ -8,20 +8,12 @@
     "node": ">=20.10"
   },
   "scripts": {
-    "dev": "next dev",
-    "build": "prisma generate && next build",
-    "start": "next start",
-    "dev:node": "node --watch-path=server server/index.js",
-    "start:node": "node server/index.js",
-    "db:migrate": "prisma migrate deploy",
-    "db:import": "node scripts/import-json-to-db.mjs",
+    "start": "node server/index.js",
+    "dev": "node --watch-path=server server/index.js",
     "music": "node scripts/make-music.mjs",
     "test:e2e": "node tests/e2e.mjs --lang en && node tests/e2e.mjs --lang hi --mobile",
     "test:film": "node tests/film-walk.mjs --url \"http://localhost:3000/dev/film.html?autostart=1&lang=en&preview=1\"",
     "prisma:generate": "prisma generate",
-    "test:addons": "node --test tests/addons.test.mjs",
-    "vendor:three": "node scripts/vendor-three.mjs",
-    "og": "node scripts/og-still.mjs",
     "prisma:migrate": "prisma migrate dev"
   },
   "devDependencies": {
@@ -29,10 +21,7 @@
     "prisma": "^6.19.3"
   },
   "dependencies": {
-    "@prisma/client": "^6.19.3",
-    "next": "^16.5.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "@prisma/client": "^6.19.3"
   },
   "allowScripts": {
     "@prisma/client@6.19.3": true,

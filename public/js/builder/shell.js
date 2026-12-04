@@ -1,81 +1,75 @@
 /**
- * The editor shell (spec §3.3, §3.4): the rag-paper panel, the form column, the fixed footer
- * (Back + CTA, with the running-total line above them) and the language + sound pills.
- *
- * Desktop (>= 768 px): the panel is 42% wide (at least 480 px). From the top: the brand row, the
- * stamped step number ("02", Eczar 800 sindoor, rotated per step, speckled like stamp ink) with
- * "/ 05", the title, the sub-line, the step list as a row of small kraft tags, and below them the mat
- * window: an EMPTY `.wb-host` that fills the rest of the panel (16 px inset), where the workbench
- * mounts its 3D canvas.
- * Phone (< 768 px): the panel is a sticky 200 px band: the `.wb-host` window (160 px, full bleed) with
- * rag pill controls over its corners (Back left; EN|हिंदी and sound right), over a 40 px rag strip
- * with the stamped number and the title on one line. The sub-line moves to the top of the form.
- * While typing (`.es.is-typing`, phones) the band collapses to 128 px: a 96 px window over a 32 px
- * strip. The canvas is never resized for it: `.wb-host` keeps its 160 px and moves up 32 px inside the
- * clipping window. "Typing" means a text field of the form has focus AND the on-screen keyboard is
- * really open (spec §3.4: core/viewport.js, visual viewport under 75% of the window; or, in browsers
- * that shrink the whole window for the keyboard, the window under 75% of its height at this width).
- * A hardware keyboard or a focused checkbox never collapses the band.
- *
- * The footer's real height (it grows by the running-total line) is kept in --footer-h on <html>, so
- * the toast stack and the form's bottom padding clear it.
+ * The editor shell: peach side panel (brand, giant step number, title, subtitle, step list),
+ * the form column, the fixed footer (Back + CTA) and the top-right tools (language + sound).
  *
  * createShell(root, { onBack, onCta }) -> {
- *   root, body, cta, back, tools, win, foot,
- *   wbHost,   // the empty .wb-host element (the workbench mounts its canvas here)
- *   total,    // <p class="es-total" hidden aria-live="polite"> above the footer buttons (extras total)
+ *   body, cta, back,
  *   render({ step, total, title, sub, listCount, ctaLabel, ctaDisabled, showBack }),
- *   setCtaDisabled(bool), setTyping(bool), rerender(),
- *   isTyping(), onTyping(fn(on)) -> off   // the band collapse state (the workbench reframes on it)
+ *   setCtaDisabled(bool), setTyping(bool)
  * }
  */
-import { h } from '../core/dom.js';
+import { h, fromHTML } from '../core/dom.js';
 import { t, mountLangSwitch } from '../core/i18n.js';
 import { mountMuteButton } from '../core/audio.js';
 import { icon } from '../core/ui.js';
-import { onKeyboard, keyboard } from '../core/viewport.js';
 
-/** A text field that brings up the on-screen keyboard (not a checkbox, radio or file picker). */
-const TEXT_FIELD = 'input:not([type=file]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea';
+const STROKE = 'fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
+const DOODLES = {
+  balloon: (c) => `<svg viewBox="0 0 32 40" ${STROKE} stroke="${c}"><path d="M16 3c6 0 10 5 10 11 0 7-5.4 12-10 12S6 21 6 14C6 8 10 3 16 3z"/><path d="M14.5 26.2l1.5 2.3 1.5-2.3"/><path d="M16 28.6c-2 3 2 4.4 0 7.6"/><path d="M11 10.5c.8-2.2 2.4-3.4 4-3.7"/></svg>`,
+  star: (c) => `<svg viewBox="0 0 32 32" ${STROKE} stroke="${c}"><path d="M16 3.5l3.6 7.6 8.2 1.1-6 5.7 1.5 8.2L16 22.2l-7.3 3.9 1.5-8.2-6-5.7 8.2-1.1z"/></svg>`,
+  gift: (c) => `<svg viewBox="0 0 32 32" ${STROKE} stroke="${c}"><rect x="5" y="12" width="22" height="6" rx="1.2"/><path d="M7 18v9h18v-9M16 12v15"/><path d="M16 12s-2.6-5.8-5.6-4.6C8 8.4 9.6 12 16 12zM16 12s2.6-5.8 5.6-4.6C24 8.4 22.4 12 16 12z"/></svg>`,
+  cake: (c) => `<svg viewBox="0 0 32 32" ${STROKE} stroke="${c}"><path d="M5 27h22"/><path d="M7 27v-9a2 2 0 012-2h14a2 2 0 012 2v9"/><path d="M7 20.5c1.6 0 1.6 1.4 3.2 1.4s1.6-1.4 3.2-1.4 1.6 1.4 3.2 1.4 1.6-1.4 3.2-1.4 1.6 1.4 3.2 1.4"/><path d="M16 16v-4"/><path d="M16 6.5c1.2 1.3 1.6 2.4 1.2 3.2a1.3 1.3 0 01-2.4 0c-.4-.8 0-1.9 1.2-3.2z"/></svg>`,
+  popper: (c) => `<svg viewBox="0 0 32 32" ${STROKE} stroke="${c}"><path d="M6 27l5.5-14.5 9 9z"/><path d="M15 9l1-4M20 12l4-2M21 6l1.5-1.5M24 16l3 .5"/><circle cx="25.5" cy="7.5" r="1"/></svg>`,
+  heart: (c) => `<svg viewBox="0 0 32 32" ${STROKE} stroke="${c}"><path d="M16 26s-10-6.2-10-13.4A5.6 5.6 0 0116 9.3a5.6 5.6 0 0110 3.3C26 19.8 16 26 16 26z"/></svg>`,
+};
+const COLORS = ['#ff6f52', '#e39a2e', '#c0431c'];
+
+// [name, x%, y%, rotation, scale] — desktop panel (empty areas around the text)
+const LAYOUT_DESKTOP = [
+  ['balloon', 50, 2.5, -8, 1.1], ['star', 57, 8.5, 6, 0.95], ['gift', 70, 7.6, -4, 1.05], ['popper', 84, 14, 10, 0.85],
+  ['cake', 64, 25, -14, 0.9], ['balloon', 35, 53, 4, 0.95], ['cake', 66, 57, 8, 0.95], ['star', 73, 54, -12, 0.85], ['gift', 86, 54, 12, 0.9],
+];
+// mobile: only beside the step number, where no text runs
+const LAYOUT_MOBILE = [['balloon', 58, 22, -8, 0.78], ['star', 71, 30, 8, 0.66], ['gift', 84, 21, -6, 0.72]];
+
+function renderDoodles(host, mobile) {
+  host.replaceChildren();
+  const layout = mobile ? LAYOUT_MOBILE : LAYOUT_DESKTOP;
+  layout.forEach(([name, x, y, rot, scale], i) => {
+    const svg = fromHTML(DOODLES[name](COLORS[i % COLORS.length]));
+    svg.setAttribute('aria-hidden', 'true');
+    svg.style.left = `${x}%`;
+    svg.style.top = `${y}%`;
+    svg.style.transform = `rotate(${rot}deg) scale(${scale})`;
+    host.appendChild(svg);
+  });
+}
 
 export function createShell(root, { onBack, onCta }) {
-  /* ---- panel: text block (desktop) / strip (phone) ---- */
+  const art = h('div', { class: 'es-art', attrs: { 'aria-hidden': 'true' } });
+  const panelBack = h('button', { class: 'es-pb', type: 'button' }, icon('arrowLeft'));
   const brand = h('span', { class: 'es-brand' });
-  const big = h('span', { class: 'es-big', attrs: { 'aria-hidden': 'true' } });
-  const dot = h('span', { class: 'es-dot', text: '·', attrs: { 'aria-hidden': 'true' } });
-  const of = h('span', { class: 'es-of', attrs: { 'aria-hidden': 'true' } });
-  const numText = h('span', { class: 'sr-only' });
-  const num = h('div', { class: 'es-num' }, big, dot, of, numText);
+  const big = h('span', { class: 'es-big' });
+  const of = h('span', { class: 'es-of' });
   const title = h('h1', { class: 'es-title' });
   const sub = h('p', { class: 'es-sub' });
   const list = h('ol', { class: 'es-list' });
-  const head = h('div', { class: 'es-head' },
-    h('div', { class: 'es-row' }, brand),
-    h('div', { class: 'es-line' }, num, title),
+  const panel = h('aside', { class: 'es-panel' },
+    art,
+    h('div', { class: 'es-row' }, panelBack, h('span', { class: 'es-badge' }, icon('cake')), brand),
+    h('div', { class: 'es-num' }, big, of),
+    title,
     sub,
     list);
 
-  /* ---- the mat window: the workbench's canvas goes in .wb-host (kept empty here) ---- */
-  const wbHost = h('div', { class: 'wb-host', attrs: { 'aria-hidden': 'true' } });
-  const panelBack = h('button', { class: 'es-pb', type: 'button' }, icon('arrowLeft'), h('span', { class: 'es-pb-label' }));
-  const win = h('div', { class: 'es-window' }, wbHost, panelBack);
-
-  const panel = h('aside', { class: 'es-panel' }, head, win);
-
-  /* ---- form column ---- */
-  const subForm = h('p', { class: 'es-sub es-sub--form' });
   const body = h('div', { class: 'es-body' });
-  const main = h('main', { class: 'es-main' }, subForm, body);
+  const main = h('main', { class: 'es-main' }, body);
 
-  /* ---- footer: running total (extras), Back, CTA ---- */
-  const total = h('p', { class: 'es-total', attrs: { 'aria-live': 'polite' } });
-  total.hidden = true;
-  const back = h('button', { class: 'btn btn-secondary es-back', type: 'button' }, icon('arrowLeft', 'btn-icon'), h('span', { class: 'btn-label' }));
+  const back = h('button', { class: 'btn btn-secondary', type: 'button' }, icon('arrowLeft', 'btn-icon'), h('span', { class: 'btn-label' }));
   const ctaLabel = h('span', { class: 'btn-label' });
   const cta = h('button', { class: 'btn btn-primary es-cta', type: 'button' }, ctaLabel, icon('arrowRight', 'btn-icon'));
-  const foot = h('footer', { class: 'es-foot' }, total, back, cta);
+  const foot = h('footer', { class: 'es-foot' }, back, cta);
 
-  /* ---- language + sound: rag pills (top right; over the band's corner on phones) ---- */
   const tools = h('div', { class: 'es-tools' });
   mountLangSwitch(tools);
   const muteBtn = mountMuteButton(tools, () => ({ mute: t('common.mute'), unmute: t('common.unmute') }));
@@ -88,35 +82,29 @@ export function createShell(root, { onBack, onCta }) {
   cta.addEventListener('click', () => onCta && onCta());
 
   const mq = window.matchMedia('(max-width: 767.98px)');
+  const paintArt = () => renderDoodles(art, mq.matches);
+  paintArt();
+  if (mq.addEventListener) mq.addEventListener('change', paintArt);
 
   let last = null;
   function render(state) {
     last = state;
-    const { step, total: count, title: tt, sub: ss, listCount, ctaLabel: cl, ctaDisabled, showBack } = state;
+    const { step, total, title: tt, sub: ss, listCount, ctaLabel: cl, ctaDisabled, showBack } = state;
     es.classList.toggle('is-first', !showBack);
-    es.dataset.step = String(step);
     brand.textContent = t('brand.product');
     big.textContent = String(step).padStart(2, '0');
-    of.textContent = t('nav.of', { n: String(count).padStart(2, '0') });
-    numText.textContent = t('nav.stepAria', { n: step, total: count });
+    of.textContent = t('nav.of', { n: String(total).padStart(2, '0') });
+    big.parentElement.setAttribute('aria-label', t('nav.stepAria', { n: step, total }));
     title.textContent = tt;
     sub.textContent = ss;
-    subForm.textContent = ss;
-    list.setAttribute('aria-label', t('nav.steps'));
     list.replaceChildren(...Array.from({ length: listCount }, (_, i) => {
       const n = i + 1;
-      const current = n === step;
-      const done = n < step;
-      return h('li', { class: ['es-tag', current && 'is-current', done && 'is-done'], attrs: { 'aria-current': current ? 'step' : null } },
-        h('span', { class: 'es-tag-hole', attrs: { 'aria-hidden': 'true' } }),
-        h('span', { class: 'es-tag-n', text: String(n).padStart(2, '0') }),
-        h('span', { class: current ? 'es-tag-label' : 'sr-only', text: t(`list.${n}`) }),
-        done ? h('span', { class: 'es-tag-tick', attrs: { 'aria-hidden': 'true' } }) : null,
-        done ? h('span', { class: 'sr-only', text: t('nav.done') }) : null);
+      return h('li', { class: [n === step && 'is-current', n < step && 'is-done'], attrs: { 'aria-current': n === step ? 'step' : null } },
+        h('span', { text: String(n).padStart(2, '0') }),
+        h('span', { text: t(`list.${n}`) }));
     }));
     back.querySelector('.btn-label').textContent = t('nav.back');
     back.hidden = !showBack;
-    panelBack.querySelector('.es-pb-label').textContent = t('nav.back');
     panelBack.setAttribute('aria-label', t('nav.back'));
     ctaLabel.textContent = cl;
     setCtaDisabled(ctaDisabled);
@@ -124,113 +112,26 @@ export function createShell(root, { onBack, onCta }) {
   }
 
   function setCtaDisabled(disabled) {
-    // Stays clickable so a press can explain what's missing. The style change (ink outline -> sindoor
-    // fill) is a 240 ms transition: the button "inks itself" when the step becomes valid.
+    // Stays clickable so a press can explain what's missing.
     cta.setAttribute('aria-disabled', disabled ? 'true' : 'false');
   }
 
-  /* ---- typing (phones): the band collapses and the footer scrolls with the form, but only while a
-     text field has focus AND the on-screen keyboard is really up ---- */
-  const typingFns = new Set();
-  let fieldFocused = false;
-  let kbOpen = keyboard().open;
-  let typing = false;
-  // Browsers that shrink the whole window for the keyboard (some Android WebViews, older Chrome) never
-  // shrink the visual viewport below the window: there the window itself loses a quarter of its height.
-  let tallest = { w: window.innerWidth, h: window.innerHeight };
-  const windowShrunk = () => {
-    if (window.innerWidth !== tallest.w) tallest = { w: window.innerWidth, h: window.innerHeight };
-    else if (window.innerHeight > tallest.h) tallest.h = window.innerHeight;
-    return window.innerHeight < tallest.h * 0.75;
-  };
-  function syncTyping() {
-    const on = mq.matches && fieldFocused && (kbOpen || windowShrunk());
-    if (on === typing) return;
-    typing = on;
-    es.classList.toggle('is-typing', on);
-    for (const fn of [...typingFns]) { try { fn(on); } catch (err) { console.error(err); } }
-  }
-  /** Force the field-focus state (main.js resets it when a step's focused input is removed). */
   function setTyping(on) {
-    fieldFocused = !!on;
-    syncTyping();
+    es.classList.toggle('is-typing', !!on);
   }
 
+  // On phones, let the footer scroll with the form while the keyboard is up.
   let typingTimer = 0;
   body.addEventListener('focusin', (e) => {
-    if (e.target.matches(TEXT_FIELD)) { clearTimeout(typingTimer); fieldFocused = true; syncTyping(); }
+    if (!mq.matches) return;
+    if (e.target.matches('input:not([type=file]), textarea')) { clearTimeout(typingTimer); setTyping(true); }
   });
   body.addEventListener('focusout', () => {
     clearTimeout(typingTimer);
     typingTimer = setTimeout(() => {
-      const a = document.activeElement;
-      if (!a || !body.contains(a) || !a.matches(TEXT_FIELD)) { fieldFocused = false; syncTyping(); }
+      if (!body.contains(document.activeElement) || !document.activeElement.matches('input, textarea')) setTyping(false);
     }, 120);
   });
-  const offKb = onKeyboard((open) => { kbOpen = open; syncTyping(); });
-  const onWinResize = () => syncTyping();
-  window.addEventListener('resize', onWinResize);
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', onWinResize);
-  const onMq = () => syncTyping();
-  if (mq.addEventListener) mq.addEventListener('change', onMq);
 
-  /* ---- --footer-h: the footer's natural height (the running-total line makes it taller) ----
-     Measured from its rows, not its own box (which has min-height: var(--footer-h)), so it can shrink
-     back when the total goes away; only the rows are observed, so setting it never loops. Skipped while
-     typing on a phone, when the footer sits static in the flow. */
-  let footH = 0;
-  function measureFoot() {
-    if (typing || !foot.isConnected) return;
-    const cs = getComputedStyle(foot);
-    if (cs.position !== 'fixed') return;
-    const px = (v) => parseFloat(v) || 0;
-    const pad = px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth);
-    let row1 = 0;
-    if (!total.hidden) {
-      const ts = getComputedStyle(total);
-      row1 = total.offsetHeight + px(ts.marginTop) + px(ts.marginBottom);
-    }
-    const row2 = Math.max(back.offsetHeight, cta.offsetHeight);
-    const hgt = Math.ceil(pad + row1 + row2);
-    if (!row2 || hgt === footH) return;
-    footH = hgt;
-    document.documentElement.style.setProperty('--footer-h', `${hgt}px`);
-  }
-  let footRo = null;
-  if (typeof ResizeObserver === 'function') {
-    footRo = new ResizeObserver(() => measureFoot());
-    footRo.observe(total);
-    footRo.observe(cta);
-    footRo.observe(back);
-  }
-  requestAnimationFrame(measureFoot);
-
-  return {
-    root: es,
-    body,
-    cta,
-    back,
-    tools,
-    win,
-    foot,
-    wbHost,
-    total,
-    render,
-    setCtaDisabled,
-    setTyping,
-    rerender: () => last && render(last),
-    isTyping: () => typing,
-    onTyping(fn) { typingFns.add(fn); return () => typingFns.delete(fn); },
-    /** The footer's total line was shown or hidden: re-measure now (also observed). */
-    measureFoot,
-    destroy() {
-      offKb();
-      window.removeEventListener('resize', onWinResize);
-      if (window.visualViewport) window.visualViewport.removeEventListener('resize', onWinResize);
-      if (mq.removeEventListener) mq.removeEventListener('change', onMq);
-      if (footRo) footRo.disconnect();
-      typingFns.clear();
-      document.documentElement.style.removeProperty('--footer-h');
-    },
-  };
+  return { root: es, body, cta, back, render, setCtaDisabled, setTyping, rerender: () => last && render(last) };
 }

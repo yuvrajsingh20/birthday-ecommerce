@@ -1,16 +1,8 @@
 /**
- * HTTP plumbing shared by both hosts (Next.js route handlers and the plain Node server):
- *
- *   request   { method, url: URL, headers: {lowercase: value}, ip, proto, body(limit) -> Buffer }
- *   response  { status, headers, body: string | Buffer | null }
- *
- * Handlers take a request and return a response (or throw HttpError); only server/node.js and
- * server/web.js touch the host's own request/response objects. Static files are Node-only: under
- * Next they come from public/ directly.
+ * HTTP plumbing: body reading with limits, JSON responses, security headers, static files.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import zlib from 'node:zlib';
 import { pipeline } from 'node:stream';
 import { config } from './config.js';
 
@@ -55,10 +47,10 @@ export function mimeFor(file) {
  * left were sent by the client and can be forged. IPv6 addresses are grouped by /64, because one
  * machine can usually pick any address in its /64.
  */
-export function clientIp({ remoteAddress, headers }) {
-  let ip = remoteAddress || 'unknown';
+export function clientIp(req) {
+  let ip = req.socket.remoteAddress || 'unknown';
   if (config.trustProxy) {
-    const fwd = String(headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const fwd = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean);
     if (fwd.length) ip = fwd[Math.max(0, fwd.length - config.trustProxy)];
   }
   return addressKey(ip);
@@ -85,8 +77,7 @@ function musicOrigin() {
   return [...origins].join(' ');
 }
 
-/** Headers for every response: set by server/node.js, and by next.config.mjs under Next. */
-export function securityHeaders() {
+export function securityHeaders(res) {
   const music = musicOrigin();
   const csp = [
     "default-src 'self'",
@@ -102,43 +93,25 @@ export function securityHeaders() {
     "form-action 'self'",
     "object-src 'none'",
   ].join('; ');
-  const headers = {
-    'Content-Security-Policy': csp,
-    'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Permissions-Policy': 'camera=(), geolocation=(), microphone=(), payment=(self "https://checkout.razorpay.com" "https://api.razorpay.com")',
-    'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
-  };
-  if (config.baseUrl.startsWith('https://')) headers['Strict-Transport-Security'] = 'max-age=15552000';
-  return headers;
+  res.setHeader('Content-Security-Policy', csp);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (config.baseUrl.startsWith('https://')) res.setHeader('Strict-Transport-Security', 'max-age=15552000');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=(), payment=(self "https://checkout.razorpay.com" "https://api.razorpay.com")');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
 }
 
-/* ------------------------------------------------------------------ responses */
-export function json(status, data, headers = {}) {
-  return { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers }, body: JSON.stringify(data) };
+export function sendJson(res, status, data) {
+  const body = JSON.stringify(data);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(body),
+    'Cache-Control': 'no-store',
+  });
+  res.end(body);
 }
 
-export function empty(status, headers = {}) {
-  return { status, headers, body: null };
-}
-
-/** A thrown error as a response: HttpError says what to send; anything else is logged and hidden. */
-export function errorResponse(err, req) {
-  if (err instanceof HttpError) {
-    const headers = err.status === 429 && err.extra.retryAfter ? { 'Retry-After': String(err.extra.retryAfter) } : {};
-    return json(err.status, { error: err.code, ...err.extra }, headers);
-  }
-  console.error('[error]', req.method, req.url.pathname, err);
-  return json(500, { error: 'server_error' });
-}
-
-/* ------------------------------------------------------------------ request bodies */
 export function readBody(req, limit) {
-  return req.body(limit);
-}
-
-/** Body of a Node request, at most `limit` bytes (413 as soon as it is known to be larger). */
-export function readNodeBody(req, limit) {
   return new Promise((resolve, reject) => {
     const declared = Number(req.headers['content-length'] || 0);
     if (declared > limit) {
@@ -166,31 +139,6 @@ export function readNodeBody(req, limit) {
   });
 }
 
-/** Body of a Web (fetch) Request, at most `limit` bytes. Streams, so an oversized body is not buffered. */
-export async function readWebBody(request, limit) {
-  if (Number(request.headers.get('content-length') || 0) > limit) throw new HttpError(413, 'too_large');
-  if (!request.body) return Buffer.alloc(0);
-  const reader = request.body.getReader();
-  const chunks = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > limit) {
-        reader.cancel().catch(() => {});
-        throw new HttpError(413, 'too_large');
-      }
-      chunks.push(Buffer.from(value.buffer, value.byteOffset, value.byteLength));
-    }
-  } catch (err) {
-    if (err instanceof HttpError) throw err;
-    throw new HttpError(400, 'aborted');
-  }
-  return Buffer.concat(chunks);
-}
-
 export async function readJson(req, limit = 64 * 1024) {
   // Exactly application/json: other sites can only send it after a CORS preflight, which we never
   // allow. ("text/plain; application/json" would pass a substring check without one.)
@@ -211,10 +159,10 @@ export async function readJson(req, limit = 64 * 1024) {
 export function serveFile(req, res, root, relPath, { cache } = {}) {
   const decoded = safeDecode(relPath);
   if (decoded == null) return false;
-  const full = path.resolve(/* turbopackIgnore: true */ root, '.' + path.posix.normalize('/' + decoded));
+  const full = path.resolve(root, '.' + path.posix.normalize('/' + decoded));
   if (!full.startsWith(root + path.sep) && full !== root) return false;
   let stat;
-  try { stat = fs.statSync(/* turbopackIgnore: true */ full); } catch { return false; }
+  try { stat = fs.statSync(full); } catch { return false; }
   if (!stat.isFile()) return false;
 
   const type = mimeFor(full);
@@ -227,24 +175,7 @@ export function serveFile(req, res, root, relPath, { cache } = {}) {
     return true;
   }
 
-  // Code and SVG go out compressed: the vendored 3D engine is ~770 KB as is, ~200 KB gzipped.
-  const encoding = compressible(type, stat.size) ? pickEncoding(req.headers['accept-encoding']) : null;
-  if (encoding) {
-    const body = compressedFile(full, stat, encoding);
-    const zetag = `${etag.slice(0, -1)}-${encoding === 'br' ? 'br' : 'gz'}"`;
-    const zheaders = { 'Content-Type': type, ETag: zetag, 'Cache-Control': cacheControl, 'Content-Encoding': encoding, Vary: 'Accept-Encoding' };
-    if (req.headers['if-none-match'] === zetag) {
-      res.writeHead(304, { ETag: zetag, 'Cache-Control': cacheControl, Vary: 'Accept-Encoding' });
-      res.end();
-      return true;
-    }
-    res.writeHead(200, { ...zheaders, 'Content-Length': body.length });
-    res.end(req.method === 'HEAD' ? undefined : body);
-    return true;
-  }
-
   const headers = { 'Content-Type': type, ETag: etag, 'Cache-Control': cacheControl, 'Accept-Ranges': 'bytes' };
-  if (compressible(type, stat.size)) headers.Vary = 'Accept-Encoding';
   const range = req.headers.range;
   if (range && /^bytes=\d*-\d*$/.test(range) && !isCode) {
     const [s, e] = range.slice(6).split('-');
@@ -259,51 +190,13 @@ export function serveFile(req, res, root, relPath, { cache } = {}) {
     }
     res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${stat.size}`, 'Content-Length': end - start + 1 });
     if (req.method === 'HEAD') { res.end(); return true; }
-    stream(fs.createReadStream(/* turbopackIgnore: true */ full, { start, end }), res);
+    stream(fs.createReadStream(full, { start, end }), res);
     return true;
   }
   res.writeHead(200, { ...headers, 'Content-Length': stat.size });
   if (req.method === 'HEAD') { res.end(); return true; }
-  stream(fs.createReadStream(/* turbopackIgnore: true */ full), res);
+  stream(fs.createReadStream(full), res);
   return true;
-}
-
-/* ------------------------------------------------------------------ compression */
-const COMPRESSIBLE = /^(text\/|application\/(json|manifest\+json)|image\/svg\+xml)/;
-function compressible(type, size) {
-  return size >= 1024 && COMPRESSIBLE.test(type);
-}
-
-/** 'br' or 'gzip' when the client accepts it (q=0 means "not acceptable"), else null. */
-function pickEncoding(header) {
-  const accepted = new Map();
-  for (const part of String(header || '').toLowerCase().split(',')) {
-    const [name, ...params] = part.trim().split(';');
-    if (!name) continue;
-    const q = params.map((p) => /^\s*q=([0-9.]+)\s*$/.exec(p)).find(Boolean);
-    accepted.set(name.trim(), q ? Number(q[1]) : 1);
-  }
-  if ((accepted.get('br') || 0) > 0) return 'br';
-  if ((accepted.get('gzip') || 0) > 0) return 'gzip';
-  return null;
-}
-
-/**
- * Compressed bytes of a static file, made once per file version (path + size + mtime) and kept in
- * memory. Static code is small and fixed, so the cache stays bounded by the public folder's size.
- */
-const zcache = new Map();
-function compressedFile(full, stat, encoding) {
-  const key = `${encoding}:${full}`;
-  const version = `${stat.size}-${stat.mtimeMs}`;
-  const hit = zcache.get(key);
-  if (hit && hit.version === version) return hit.body;
-  const raw = fs.readFileSync(/* turbopackIgnore: true */ full);
-  const body = encoding === 'br'
-    ? zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: raw.length } })
-    : zlib.gzipSync(raw, { level: 9 });
-  zcache.set(key, { version, body });
-  return body;
 }
 
 /**

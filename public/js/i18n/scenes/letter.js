@@ -27,8 +27,8 @@ export default {
     'letter.signatureAnon': '— someone special',
 
     // Only shown if the letter somehow arrives empty.
-    'letter.fallback': 'Happy birthday, {name}! I hope today is as lovely as your smile. May this year bring you slow mornings, big laughs and lots of sweet surprises. Sending you so much love.',
-    'letter.fallbackAnon': 'Happy birthday! I hope today is as lovely as your smile. May this year bring you slow mornings, big laughs and lots of sweet surprises. Sending you so much love.',
+    'letter.fallback': 'Happy birthday, {name}! I hope today is as lovely as your smile. May this year bring you slow mornings, big laughs and lots of sweet surprises. Sending you so much love 💛',
+    'letter.fallbackAnon': 'Happy birthday! I hope today is as lovely as your smile. May this year bring you slow mornings, big laughs and lots of sweet surprises. Sending you so much love 💛',
   },
   hi: {
     'letter.title': 'बस एक आख़िरी बात, {name}',
@@ -46,7 +46,7 @@ export default {
     'letter.signature': '— {from}',
     'letter.signatureAnon': '— कोई ख़ास',
 
-    'letter.fallback': 'जन्मदिन मुबारक हो, {name}! दुआ है कि आज का दिन आपकी मुस्कान जितना ही प्यारा हो। यह साल आपके लिए सुकून भरी सुबहें, खुलकर हँसी और ढेर सारे मीठे सरप्राइज़ लेकर आए। आपको बहुत सारा प्यार।',
-    'letter.fallbackAnon': 'जन्मदिन मुबारक हो! दुआ है कि आज का दिन आपकी मुस्कान जितना ही प्यारा हो। यह साल आपके लिए सुकून भरी सुबहें, खुलकर हँसी और ढेर सारे मीठे सरप्राइज़ लेकर आए। आपको बहुत सारा प्यार।',
+    'letter.fallback': 'जन्मदिन मुबारक हो, {name}! दुआ है कि आज का दिन आपकी मुस्कान जितना ही प्यारा हो। यह साल आपके लिए सुकून भरी सुबहें, खुलकर हँसी और ढेर सारे मीठे सरप्राइज़ लेकर आए। आपको बहुत सारा प्यार 💛',
+    'letter.fallbackAnon': 'जन्मदिन मुबारक हो! दुआ है कि आज का दिन आपकी मुस्कान जितना ही प्यारा हो। यह साल आपके लिए सुकून भरी सुबहें, खुलकर हँसी और ढेर सारे मीठे सरप्राइज़ लेकर आए। आपको बहुत सारा प्यार 💛',
   },
 };

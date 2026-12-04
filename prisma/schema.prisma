@@ -1,45 +1,9 @@
 generator client {
-  provider      = "prisma-client-js"
-  // native for local builds; rhel-openssl-3.0.x is the Vercel (Amazon Linux 2023) runtime.
-  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+  provider = "prisma-client-js"
 }
 
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
-}
-
-/// One gift. `data` is the whole gift document exactly as the app uses it (see server/routes.js);
-/// the columns mirror the fields that queries filter on, so the document can grow without a migration.
-model Gift {
-  id        String    @id
-  status    String
-  createdAt DateTime
-  expiresAt DateTime?
-  /// Set when cleanup removed an expired gift's content (the record stays so the link says "expired").
-  purgedAt  DateTime?
-  data      Json
-  updatedAt DateTime  @updatedAt
-
-  @@index([status, createdAt])
-  @@index([status, expiresAt])
-}
-
-/// Payment order -> gift, so a Razorpay webhook can find the gift it pays for.
-model OrderIndex {
-  orderId String   @id
-  giftId  String
-  at      DateTime @default(now())
-
-  @@index([giftId])
-}
-
-/// Rate-limit windows that must hold across server instances (PIN attempts per gift / per device).
-model RateLimit {
-  key     String   @id
-  count   Int
-  resetAt DateTime @db.Timestamptz(3)
-
-  @@index([resetAt])
 }

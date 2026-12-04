@@ -14,20 +14,12 @@
  *      is ducked while the letter is read. A tap (or Enter / Space) shows the rest at once.
  *   4. The sign-off, a tiny wax-seal sticker, then "Continue" right under the letter.
  *
- * Paid extras (classic rendering, spec §5.1; 2D pieces from ../classic-extras.js):
- *   pet-name     the letter (and the name peeking from the envelope) greets "Dear {pet},"
- *   rose-petals  six dried rose petals slip out as the letter leaves the envelope, flutter down and
- *                settle on the corners of the open letter (they stay); the paper is the flecked
- *                handmade kind. Reduced motion: the petals are simply there once the letter is.
- *
  * The letter, names and initials are user text: they are only ever inserted with textContent.
- * All art is drawn here as inline SVG (no image files); the petals are painted on canvas.
+ * All art is drawn here as inline SVG (no image files).
  */
 import { h, fromHTML, animate, prefersReducedMotion, vibrate, abortError, clamp } from '../../core/dom.js';
 import { register } from '../../core/i18n.js';
 import strings from '../../i18n/scenes/letter.js';
-import { addOn, petName, petalCanvas, petalFlecks, seedOf } from '../classic-extras.js';
-import { makeRandom } from '../../three/random.js';
 
 register(strings);
 
@@ -59,13 +51,6 @@ const T = {
   cta: 560,          // -> continue button
 };
 const CTA_GAP = 20;  // letter -> continue button (the slot under the letter is 20 + 56 px)
-
-/**
- * Where the six rose petals come to rest, as fractions of the open letter's box: its corners and
- * edges, clear of the words (the paper's margins are wider than half a petal), the tape, the wax-seal
- * sticker (bottom right) and the continue button below. [u, v] with 0,0 the top-left corner.
- */
-const PETAL_SPOTS = [[0.04, 0.03], [0.9, 0.025], [1.0, 0.46], [-0.005, 0.64], [0.09, 0.975], [0.62, 0.99]];
 
 /* ------------------------------------------------------------------ art (our own, no user data) */
 
@@ -322,8 +307,6 @@ export default {
     const toName = ctx.names.toFirst;
     const fromName = ctx.names.fromFirst;
     const fontsReady = warmFonts(ctx.gift.letter);
-    const pet = petName(ctx.gift);
-    const withPetals = !!addOn(ctx.gift, 'rose-petals');
 
     /* ---- timers that die with the scene ---- */
     const timers = new Set();
@@ -373,18 +356,11 @@ export default {
     const content = h('div', { class: 'lt-content' }, greet, body, h('div', { class: 'lt-sign' }, signoff, signature), sticker);
     const scroller = h('div', { class: 'lt-scroll', dataset: { fade: 'none' } }, content);
     const tape = h('span', { class: 'lt-tape', attrs: { 'aria-hidden': 'true' } });
-    // rose-petals: the handmade paper has crushed petals in it
-    const flecks = withPetals ? h('span', { class: 'lt-flecks', attrs: { 'aria-hidden': 'true' } }) : null;
-    if (flecks) flecks.style.backgroundImage = `url("${petalFlecks(seedOf(ctx.gift, 'flecks'))}")`;
-    const paper = h('article', { class: ['lt-paper', withPetals && 'has-petals'] }, tape, flecks, scroller);
+    const paper = h('article', { class: 'lt-paper' }, tape, scroller);
     const slot = h('div', { class: 'lt-slot', attrs: { 'aria-hidden': 'true' } });
     const letterView = h('div', { class: 'lt-letter' }, paper, slot);
-    // the loose petals fall in front of everything, then rest on the open letter
-    const petalLayer = withPetals ? h('div', { class: 'lt-petals', attrs: { 'aria-hidden': 'true' } }) : null;
 
-    // (native append() would turn a null into a "null" text node: add the petal layer only if it exists)
     stage.append(intro, letterView);
-    if (petalLayer) stage.append(petalLayer);
 
     /* ---- state ---- */
     let phase = 'closed';      // closed -> opening -> reading -> done
@@ -401,8 +377,7 @@ export default {
     let keyboardMode = false;
 
     /* ---- strings (re-rendered on language change) ---- */
-    // pet-name: "Dear Chinu," (the name only family uses)
-    const greeting = () => (pet ? t('addon.pet-name.dear', { pet }) : toName ? t('letter.greeting', { name: toName }) : t('letter.greetingAnon'));
+    const greeting = () => (toName ? t('letter.greeting', { name: toName }) : t('letter.greetingAnon'));
     const letterText = () => {
       const own = tidyLetter(ctx.gift.letter);
       if (own) return { text: own, fallback: false };
@@ -539,81 +514,6 @@ export default {
       measureRules();
       updateFade();
       if (ctaShown) placeCta();
-      placePetals();
-    }
-
-    /* ---- rose petals: six sprites that fall out of the envelope and rest on the letter's corners ---- */
-    const petals = [];
-    if (petalLayer) {
-      const rand = makeRandom(seedOf(ctx.gift, 'petals'));
-      for (let i = 0; i < 6; i++) {
-        const sprite = petalCanvas(rand, 72);
-        sprite.className = 'lt-petal';
-        const [u, v] = PETAL_SPOTS[i];
-        petals.push({
-          el: sprite,
-          u: u + rand.range(-0.02, 0.02),
-          v: v + rand.range(-0.015, 0.015),
-          rot: rand.range(-180, 180),
-          size: rand.range(0.86, 1.14),
-          sway: rand.range(18, 46) * rand.sign(),
-          spin: rand.range(140, 300) * rand.sign(),
-          delay: i * 120 + rand.range(0, 90),
-          dur: rand.range(1700, 2300),
-          landed: false,
-        });
-        petalLayer.appendChild(sprite);
-      }
-    }
-    /** A petal's resting point on the open letter, in the stage's coordinates. */
-    function petalSpot(p) {
-      const sr = stage.getBoundingClientRect();
-      const pr = paper.getBoundingClientRect();
-      return { x: pr.left - sr.left + p.u * pr.width, y: pr.top - sr.top + p.v * pr.height };
-    }
-    const restTransform = (p, at) => `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -50%) rotate(${p.rot.toFixed(1)}deg) scale(${p.size.toFixed(3)})`;
-    /** Landed petals follow the letter when the window changes size. */
-    function placePetals() {
-      for (const p of petals) if (p.landed) p.el.style.transform = restTransform(p, petalSpot(p));
-    }
-    /** They slip out of the envelope's mouth and flutter down (drag, sway, a tumble that ends flat). */
-    function dropPetals() {
-      if (!petals.length) return;
-      const sr = stage.getBoundingClientRect();
-      const er = env.getBoundingClientRect();
-      petals.forEach((p, i) => {
-        const from = { x: er.left - sr.left + er.width * (0.3 + 0.08 * i), y: er.top - sr.top + er.height * 0.16 };
-        const to = petalSpot(p);
-        const frames = [];
-        const N = 9;
-        for (let k = 0; k <= N; k++) {
-          const t = k / N;
-          const lift = t < 0.2 ? Math.sin((t / 0.2) * Math.PI) * 26 : 0;              // out of the envelope
-          const fall = t < 0.2 ? 0 : ((t - 0.2) / 0.8) ** 1.25;                         // then drag-limited
-          const x = from.x + (to.x - from.x) * fall + p.sway * Math.sin(t * Math.PI * 2.6) * (1 - t);
-          const y = from.y - lift + (to.y - from.y) * fall;
-          const tumble = 62 * Math.sin(t * Math.PI * 3.1 + i) * (1 - t);           // ends flat
-          const rot = p.rot - p.spin * (1 - t);
-          frames.push({ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) perspective(240px) rotateX(${tumble.toFixed(1)}deg) rotate(${rot.toFixed(1)}deg) scale(${p.size.toFixed(3)})`, opacity: t === 0 ? 0 : 1 });
-        }
-        // where it ends up (shown once the fall's last frame lets go), then the fall itself
-        p.el.style.transform = restTransform(p, to);
-        p.el.style.visibility = 'visible';
-        animate(p.el, frames, { duration: p.dur, delay: p.delay, easing: 'linear', fill: 'backwards' }).then(() => {
-          if (signal.aborted) return;
-          p.landed = true;
-          p.el.style.transform = restTransform(p, petalSpot(p));
-        });
-      });
-    }
-    /** Reduced motion: no fall, the petals are already where they came to rest. */
-    function showPetals() {
-      for (const p of petals) {
-        p.landed = true;
-        p.el.style.visibility = 'visible';
-        p.el.style.transform = restTransform(p, petalSpot(p));
-        animate(p.el, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, essential: true });
-      }
     }
     const ro = new ResizeObserver(layoutChanged);
     ro.observe(body);
@@ -696,7 +596,6 @@ export default {
       letterView.classList.add('is-on');
       paper.classList.add('is-ruled');
       await anim(paper, [{ opacity: 0 }, { opacity: 1 }], { duration: 560, delay: 80, easing: 'ease-out', essential: true });
-      showPetals();
     } else {
       // The envelope steadies (its bob and sway ease back to rest), the seal cracks.
       const cs = getComputedStyle(floater);
@@ -726,9 +625,8 @@ export default {
       later(() => flap.classList.add('is-under'), T.flapDur / 2);
       await ctx.sleep(T.card - T.flap);
 
-      // The letter slides all the way out, the recipient's name on top (and the petals slip out with it).
+      // The letter slides all the way out, the recipient's name on top.
       ctx.audio.sfx('swoosh');
-      dropPetals();
       animate(card, [{ transform: 'translateY(0)' }, { transform: 'translateY(-104%)' }], { duration: T.cardDur, easing: 'cubic-bezier(0.25, 0.75, 0.3, 1)' });
       later(() => {
         const r = card.getBoundingClientRect();

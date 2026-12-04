@@ -1,1083 +1,116 @@
 /**
- * Scene "cake" (classic film: no WebGL). The same story as the 3D scene 3 (spec §4.5), told in 2.5D
- * paper: the box lies open on the sheesham table and a round paper cake of eight slice-boxes stands on
- * its floor, inside the low rag walls. Haldi number candles (or rag-and-sindoor spiral ones) wait on
- * top; a sal-leaf pattal waits in the front corner.
+ * Scene "cake": the interactive birthday cake.
  *
- *   1. Tap a candle (or the cake, or Space) to light the next one: a spark at the wick (light), the
- *      flame grows from a dot. Flames are two nested flat teardrops: no blur, no glow.
- *   2. 300 ms after the last one the lamp clicks off (ratchet, the fan spins down): the room goes near
- *      dark except a warm pool of candle light, painted once on a canvas. The song starts.
- *   3. Hold anywhere (.ck-hit, or hold Space) to blow: the flames lean away and gutter; at 100 % they go
- *      out front to back, 80 ms apart, each with a curl of smoke drawn in strokes. 700 ms of dark, then
- *      the lamp clicks back on. trick-candle: one sputters back 900 ms later ("Ha! Once more."), the
- *      lights stay off, and they hold again (data-trick="relit" on the scene meanwhile).
- *   4. Tap the cake: the front slice slides out along its bisector onto the pattal (slice, paper), and
- *      the plate lifts toward the viewer. "The first slice is yours" and "Happy Birthday, {name}!"
- *      wipe in left to right. Tap anywhere: the plate settles back and the film moves on.
+ *   1. A three-layer cake (flavour from gift.cake) builds itself on a cake stand (~1.6 s).
+ *   2. Number candles spell the age (or 5 thin candles). Tap a candle, or the cake, to light one.
+ *   3. All lit: the music-box song plays, the room dims, "make a wish".
+ *   4. Press & hold the cake (1.2 s) to blow them out; the flames lean with the breath.
+ *   5. Smoke, confetti, "wish locked in". Then tap the cake to cut the first slice onto a plate.
+ *   6. "Happy Birthday, {name}" writes itself under the cake.
+ *   7. Tap anywhere: the slice flies up at the viewer, like a bite being offered, then the film moves on.
  *
- * Reduced motion: the flames only flicker in opacity; the switch is instant; blowing fades each flame
- * over 300 ms without a lean; the slice is veiled onto the plate, which does not lift.
- *
- * Paid extras (spec §5.1 "Classic"):
- *   cake-name     the piped line (classic-extras pipedParts, in the GIFT's language) is painted on the
- *                 paper cake's top in Kalam 700, foreshortened like the top it lies on; the first slice
- *                 is cut through it and carries its part of the line onto the plate.
- *   trick-candle  a sindoor-striped number candle (or the haldi-striped spiral one) relights itself.
- *
- * ------------------------------------------------------------------------------------------------
- * THE PAPER BOX KIT (exported: balloons.js and fireworks.js import it from here, so scenes 3, 4 and 8
- * show the same box on the same table under the same kind of light):
- *   createRoom(host, ctx, { time, shot })   a table canvas and a perspective view inside `host`.
- *     shot(W, H) -> { tilt, yaw, dist, target, points, safe, zoom, kMax }: the camera, refitted on
- *       resize (the subject's points are fitted into the safe rect the DOM text leaves free).
- *     room.plane({ w, h, z, pose | hinge, angle, el })   a paper plane: CSS 3D, one matrix3d from the
- *       same camera; hinge planes turn about their bottom edge (angle -90 standing, 0 lying open).
- *     room.sprite(el, z)        a flat screen-space layer (canvases painted from the camera)
- *     room.cam                  { k, proj(x, y, z) -> { x, y, s }, unproject(), floorAt(), patch(), toCam }
- *     room.onLayout(fn)         repaint and reposition after a resize
- *   openBox(room, { walls, L, order, popup })   dabu-and-jaali arms, the rag floor with the standing
- *     walls' shadows, four hinged low rag walls, and (popup: their first name) the die-cut sindoor name
- *     scene 2 stood up on the north arm -> { walls[side], set(side, open), drop(side, opts), popup }
- *   paintCakeArt(cam, opts) / paintCandles(cam, opts)   the paper cake, the first slice, the pattal
- *     and the candles, painted on canvases from the camera
- * World units: 1 = 10 cm. X east, Y south (toward the viewer), Z up. The box floor is 1 x 1 at the
- * origin. Faces are shaded flat by their angle to the scene's one key light; cut card edges are #D9BC93.
- * Paper tiles and painters are made once per page and seeded (the same box for every viewer).
+ * All art is inline SVG drawn here (no image files). The cake lives in one SVG whose user units
+ * are the "stage units" below; the moving slice is a second SVG with the same viewBox on top (so it
+ * animates as a compositor transform), and candles, flames, the hold ring and the hit area are HTML
+ * laid over it in percentages of the same box, so everything scales together.
  */
-import { h, animate, holdGesture, prefersReducedMotion, abortError } from '../../core/dom.js';
+import { h, fromHTML, animate, holdGesture, prefersReducedMotion, vibrate, abortError, charLength } from '../../core/dom.js';
 import { register } from '../../core/i18n.js';
 import strings from '../../i18n/scenes/cake.js';
-import { addOn, pipedParts } from '../classic-extras.js';
-import { haptic } from '../../core/haptics.js';
-import { makeCanvas, paperCanvas, woodCanvas } from '../../three/canvas-tex.js';
-import { makeRandom } from '../../three/random.js';
-import { ensureFont } from '../../three/text.js';
-import { EASE } from '../../three/motion.js';
-import { popupLayout, paintPopupMask } from '../../box/parts/popup.js';
 
 register(strings);
 
-/* ================================================================== the paper box kit */
+/* ------------------------------------------------------------------ geometry (stage units) */
+const W = 340;                 // viewBox width
+const H = 372;                 // viewBox height
+const CX = 170;                // cake centre line
+const R = 120;                 // cake radius (half the drawn width)
+const RY = 28;                 // vertical radius of the top ellipse (seen from a little above)
+const YT = 140;                // centre of the top ellipse
+const HC = 115;                // height of the cake's side
+const YB = YT + HC;            // centre of the bottom ellipse
+const CREAM = 7;               // thickness of the frosting cap on the side
+const ALPHA = (26 * Math.PI) / 180;           // half-angle of the first slice
+const WEDGE_W = R * Math.sin(ALPHA);          // half-width of the slice at the rim
+const WEDGE_DY = RY * Math.cos(ALPHA);        // rim corners sit this far below the centre
+const SKEW = (Math.atan2(WEDGE_DY, WEDGE_W) * 180) / Math.PI;
+const PIVOT = { x: CX, y: 214 };              // visual centre of the slice while it is in the cake
+const PLATE = { x: 246, y: 345 };             // the small plate on the table, in front of the stand
+const SIDE_CX = 5.5;                          // centre of the side-view slice drawing (local units)
+const SIDE_HALF = 72.5;                       // half its height
+const SLICE_SCALE = 0.54;                     // size of the slice once it is on the plate
+const SLICE_REST = { x: PLATE.x + SIDE_CX * SLICE_SCALE, y: PLATE.y - 1 - SIDE_HALF * SLICE_SCALE, rot: -3 }; // centre + tilt of the slice on the plate
+const FEED_SCALE = 2.7;                       // how big the slice gets as it is held out to the viewer
+const HIT = { x0: CX - R - 8, y0: 8, x1: CX + R + 8, y1: YB + RY + 8 };   // candles + flames + cake
+const ANCHOR = { x: CX, y: YT + RY + 52 };    // centre of the cake's front, for gesture hints
+const HEAD = 24;               // room above a candle's art for its flame
+const BLOW_MS = 1200;
 
-const DEG = Math.PI / 180;
+/* side bands measured down from the top rim: [kind, from, to] */
+const BANDS = [['cream', 0, CREAM], ['sponge', 7, 37], ['fill', 37, 46], ['sponge', 46, 76], ['fill', 76, 85], ['sponge', 85, 115]];
+/* drop-in groups, bottom first: [[kind, from, to], ...] */
+const DROPS = [
+  [['sponge', 85, 115], ['fill', 76, 85]],
+  [['sponge', 46, 76], ['fill', 37, 46]],
+  [['sponge', 7, 37]],
+];
+/* frosting drips along the front: u = position across the cake (-1..1), length, width */
+const DRIPS = [
+  { u: -0.93, len: 14, w: 9 }, { u: -0.8, len: 27, w: 12 }, { u: -0.63, len: 17, w: 14 },
+  { u: -0.46, len: 36, w: 15 }, { u: -0.27, len: 21, w: 15 }, { u: -0.08, len: 31, w: 16 },
+  { u: 0.12, len: 15, w: 15 }, { u: 0.3, len: 40, w: 16 }, { u: 0.49, len: 22, w: 15 },
+  { u: 0.66, len: 33, w: 13 }, { u: 0.82, len: 18, w: 11 }, { u: 0.94, len: 11, w: 8 },
+];
 
-/** Palette (spec §2.1). */
-export const PB = Object.freeze({
-  kraft: '#B4875B', cut: '#D9BC93', rag: '#F2E8D5', ragLight: '#FBF6EC', ink: '#221A16', ink700: '#4A3F38',
-  sindoor: '#B8361F', haldi: '#E0A526', neel: '#26305C', pattal: '#6F7A3B', sheesham: '#4A2C1D',
-  light: '#FFE2A6',
-  rooms: Object.freeze({ lamp: '#1E130C', dark: '#0B0705', night: '#0E111D' }),
-});
-
-/** The open box (world units): the floor is 1 x 1, the low inner rag walls 0.25 tall, the arms 1 long. */
-export const BOX = Object.freeze({ wall: 0.25, jaali: 0.9, inset: 0.05 });
-
-/** Canvas font stacks (box/label.js FONTS: every stack has a Devanagari face). */
-export const FONTS = Object.freeze({
-  display: '"Eczar", "Tiro Devanagari Hindi", Georgia, serif',
-  letter: '"Tiro Devanagari Hindi", "Eczar", Georgia, serif',
-  hand: '"Kalam", "Tiro Devanagari Hindi", cursive',
-});
-
-/** Spec §2.5 easings for CSS: sampled into linear() where the browser has it, else a close bezier. */
-const LINEAR_OK = (() => { try { return CSS.supports('transition-timing-function', 'linear(0, 1)'); } catch { return false; } })();
-function cssEase(fn, fallback, n = 28) {
-  if (!LINEAR_OK) return fallback;
-  const pts = [];
-  for (let i = 0; i <= n; i++) pts.push(+fn(i / n).toFixed(4));
-  return `linear(${pts.join(', ')})`;
-}
-export const EZ = Object.freeze({
-  hinge: cssEase(EASE.hinge, 'cubic-bezier(0.6, 0, 0.3, 1)'),
-  settle: cssEase(EASE.settle, 'cubic-bezier(0.25, 1.2, 0.45, 1)'),
-  lift: cssEase(EASE.lift, 'cubic-bezier(0.2, 0.6, 0.35, 1)'),
-  fall: 'cubic-bezier(0.55, 0, 0.9, 0.5)',   // gravity: speeding up into the landing
-  rise: 'cubic-bezier(0.2, 0.55, 0.45, 1)',  // a bounce coming back up, losing speed
-  enter: 'cubic-bezier(0.2, 0.7, 0.2, 1)',
-});
-
-/* 4 x 4 matrices, column-major (the order CSS matrix3d() takes). */
-export const M4 = {
-  mul(a, b) {
-    const o = new Array(16);
-    for (let c = 0; c < 4; c++) {
-      for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
-    }
-    return o;
+const FLAVOURS = {
+  chocolate: {
+    sponge: { dark: '#2c130a', mid: '#4f2617', light: '#743d27', top: '#5f321e', crumb: '#1c0a04' },
+    fill: { dark: '#94603e', mid: '#bf8b63', light: '#e0b78f', top: '#cf9f77' },
+    cream: { dark: '#140602', mid: '#2b120a', light: '#4f2617', top: '#36170c', topHi: '#6a371f' },
+    inner: { cream: '#2b120a', sponge: '#5a2d1b', fill: '#c99670', crumb: '#2a1208' },
+    gloss: 'rgba(255, 224, 204, 0.62)',
+    lip: 'rgba(255, 214, 186, 0.34)',
+    dollop: '#33150b',
+    dollopHi: 'rgba(255, 220, 200, 0.5)',
+    topping: 'gold',
+    wax: [2, 0, 1],
   },
-  chain: (...ms) => ms.reduce((a, b) => M4.mul(a, b)),
-  t: (x, y, z = 0) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1],
-  rx(r) { const c = Math.cos(r); const s = Math.sin(r); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; },
-  ry(r) { const c = Math.cos(r); const s = Math.sin(r); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; },
-  rz(r) { const c = Math.cos(r); const s = Math.sin(r); return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; },
-  ap: (m, x, y, z) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]],
-  css: (m) => `matrix3d(${m.map((v) => (Math.abs(v) < 1e-9 ? 0 : +v.toFixed(6))).join(',')})`,
+  strawberry: {
+    sponge: { dark: '#cc5f7e', mid: '#ec8fa7', light: '#fab9c9', top: '#f2a2b6', crumb: '#bb4a6b' },
+    fill: { dark: '#e5ccce', mid: '#fff0ed', light: '#ffffff', top: '#fff5f3' },
+    cream: { dark: '#e0cbd1', mid: '#fff4f6', light: '#ffffff', top: '#fff8f9', topHi: '#ffffff' },
+    inner: { cream: '#fff4f6', sponge: '#f4a6b9', fill: '#fff0ed', crumb: '#d56685' },
+    gloss: 'rgba(255, 255, 255, 0.85)',
+    lip: 'rgba(255, 255, 255, 0.9)',
+    dollop: '#fff8f9',
+    dollopHi: 'rgba(255, 255, 255, 0.9)',
+    topping: 'strawberry',
+    wax: [1, 2, 3],
+  },
+  vanilla: {
+    sponge: { dark: '#be8536', mid: '#e4b866', light: '#f7d898', top: '#edc67e', crumb: '#b07a2b' },
+    fill: { dark: '#e6d1b5', mid: '#fff3e0', light: '#ffffff', top: '#fff6e8' },
+    cream: { dark: '#e3d2bd', mid: '#fff7ec', light: '#ffffff', top: '#fffaf2', topHi: '#ffffff' },
+    inner: { cream: '#fff7ec', sponge: '#efc97f', fill: '#fff3e0', crumb: '#c4913f' },
+    gloss: 'rgba(255, 255, 255, 0.85)',
+    lip: 'rgba(255, 255, 255, 0.9)',
+    dollop: '#fffaf2',
+    dollopHi: 'rgba(255, 255, 255, 0.9)',
+    topping: 'cherry',
+    wax: [0, 1, 4],
+  },
 };
 
-/** A camera: tilt (deg away from looking straight down), yaw (deg about the vertical), dist (units). */
-function makeCam({ k, tilt, yaw, dist, target, ox, oy }) {
-  const B = M4.chain(M4.t(ox, oy, 0), M4.rx(tilt * DEG), M4.rz(yaw * DEG), M4.t(-target[0] * k, -target[1] * k, -(target[2] || 0) * k));
-  const P = dist * k;
-  const proj = (x, y, z = 0) => {
-    const [px, py, pz] = M4.ap(B, x * k, y * k, z * k);
-    const s = P / Math.max(1e-3, P - pz);
-    return { x: ox + (px - ox) * s, y: oy + (py - oy) * s, s };
-  };
-  const st = Math.sin(tilt * DEG);
-  const toCam = [Math.sin(yaw * DEG) * st, Math.cos(yaw * DEG) * st, Math.cos(tilt * DEG)];
-  /** Screen right and toward-the-viewer, as directions on the floor. */
-  const ux = [Math.cos(yaw * DEG), -Math.sin(yaw * DEG)];
-  const uy = [Math.sin(yaw * DEG), Math.cos(yaw * DEG)];
-  /** A screen point -> (lx, ly) px on the plane whose camera matrix (B · pose) is m; null if behind. */
-  function unproject(sx, sy, m = B) {
-    const u = sx - ox;
-    const v = sy - oy;
-    const a11 = P * m[0] + u * m[2];
-    const a12 = P * m[4] + u * m[6];
-    const a21 = P * m[1] + v * m[2];
-    const a22 = P * m[5] + v * m[6];
-    const b1 = P * (u + ox) - P * m[12] - u * m[14];
-    const b2 = P * (v + oy) - P * m[13] - v * m[14];
-    const det = a11 * a22 - a12 * a21;
-    if (Math.abs(det) < 1e-9) return null;
-    const lx = (b1 * a22 - a12 * b2) / det;
-    const ly = (a11 * b2 - b1 * a21) / det;
-    if (m[2] * lx + m[6] * ly + m[14] > P * 0.97) return null;
-    return [lx, ly];
-  }
-  const floorAt = (sx, sy) => { const p = unproject(sx, sy); return p ? [p[0] / k, p[1] / k] : null; };
-  /** Screen-space affine [a, b, c, d, e, f] of a small patch of a level plane at height z round (x, y):
-      per world unit along the screen's right (a, b) and toward the viewer (c, d). */
-  function patch(x, y, z, d = 0.05, ax = ux, ay = uy) {
-    const o = proj(x, y, z);
-    const a = proj(x + ax[0] * d, y + ax[1] * d, z);
-    const b = proj(x + ay[0] * d, y + ay[1] * d, z);
-    return [(a.x - o.x) / d, (a.y - o.y) / d, (b.x - o.x) / d, (b.y - o.y) / d, o.x, o.y];
-  }
-  return { k, tilt, yaw, dist, P, ox, oy, B, proj, toCam, ux, uy, unproject, floorAt, patch };
-}
+/* candle wax colours: light, base, dark */
+const WAX = [
+  ['#ffd9e5', '#ff8fb2', '#cf4d78'],   // pink
+  ['#d6f1ff', '#79c5ef', '#3889ba'],   // sky
+  ['#fff1c4', '#ffc94f', '#cf8d1f'],   // gold
+  ['#dcf8ec', '#8edbb8', '#43a47e'],   // mint
+  ['#eee3ff', '#b99bff', '#7a56cc'],   // lilac
+];
 
-/** Fit the shot's points into its safe rect. */
-function fitCam(shot) {
-  const { tilt, yaw, dist = 3, target, points, safe, zoom = 1, kMax = Infinity, align = 'center' } = shot;
-  const c1 = makeCam({ k: 1, tilt, yaw, dist, target, ox: 0, oy: 0 });
-  let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
-  for (const p of points) {
-    const q = c1.proj(p[0], p[1], p[2] || 0);
-    x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y);
-  }
-  const sw = Math.max(40, safe.right - safe.left);
-  const sh = Math.max(40, safe.bottom - safe.top);
-  const k = Math.min(kMax, Math.min(sw / Math.max(1e-6, x1 - x0), sh / Math.max(1e-6, y1 - y0)) * zoom);
-  const ox = (safe.left + safe.right) / 2 - (k * (x0 + x1)) / 2;
-  // 'top': the subject hangs from the top of its rect (when its width decides the scale, the room
-  // under it is left free, e.g. for the slips on a phone)
-  const oy = align === 'top' ? safe.top - k * y0 : (safe.top + safe.bottom) / 2 - (k * (y0 + y1)) / 2;
-  return makeCam({ k, tilt, yaw, dist, target, ox, oy });
-}
-
-export const norm3 = (x, y, z) => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
-export const facing = (n, cam) => n[0] * cam.toCam[0] + n[1] * cam.toCam[1] + n[2] * cam.toCam[2] > 0.015;
-/** Flat shading: a face's multiply by its angle to the key light (1 = facing up, under the light). */
-export function shadeOf(n, L) {
-  const d = n[0] * L[0] + n[1] * L[1] + n[2] * L[2];
-  return Math.max(0.5, Math.min(1.04, 0.56 + (0.44 * d) / Math.max(0.2, L[2])));
-}
-/** '#rrggbb' x k (k < 1 darker, k > 1 toward white). */
-export function tone(hex, k) {
-  const v = parseInt(hex.slice(1), 16);
-  const c = [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((x) => Math.round(k <= 1 ? x * k : x + (255 - x) * (k - 1)));
-  return `rgb(${c.map((x) => Math.max(0, Math.min(255, x))).join(',')})`;
-}
-export const rgba = (hex, a) => { const v = parseInt(hex.slice(1), 16); return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${a})`; };
-
-/** Textures made once per page (seeded, so every visit and every viewer gets the same paper). */
-const TILES = new Map();
-export const tile = (key, make) => { if (!TILES.has(key)) TILES.set(key, make()); return TILES.get(key); };
-export const ragTile = () => tile('rag', () => paperCanvas({ size: 256, base: PB.rag, mottle: 0.035, grain: 0.025, fibres: 64, fibreLight: 0.07, fibreDark: 0.05, specks: 8, rand: makeRandom(0x7261) }));
-export const cardTile = (hex) => tile(`card${hex}`, () => paperCanvas({ size: 128, base: hex, mottle: 0.05, grain: 0.03, fibres: 34, fibreLight: 0.08, fibreDark: 0.07, specks: 3, rand: makeRandom(parseInt(hex.slice(1), 16)) }));
-const woodTile = () => tile('wood', () => woodCanvas({ size: 256, rand: makeRandom(0x5e5a) }));
-
-/** Draw at (x, y) and at the copies that wrap across a size-px tile's edges. */
-function wrapDraw(size, x, y, r, fn) {
-  for (const dx of [-size, 0, size]) {
-    for (const dy of [-size, 0, size]) {
-      if (x + dx + r < 0 || y + dy + r < 0 || x + dx - r > size || y + dy - r > size) continue;
-      fn(x + dx, y + dy);
-    }
-  }
-}
-
-/** Dabu (spec §2.3): neel, block-printed four-petal buti in uneven pale ink, misregistered, crackled. */
-function dabuTile() {
-  return tile('dabu', () => {
-    const S = 128;
-    const rand = makeRandom(0xdab0);
-    const canvas = paperCanvas({ size: S, base: PB.neel, mottle: 0.08, grain: 0.04, fibres: 40, fibreLight: 0.05, fibreDark: 0.06, specks: 0, rand });
-    const ctx = canvas.getContext('2d');
-    const step = 32;
-    for (let row = 0; row < S / (step / 2); row++) {
-      for (let gx = (row % 2) * (step / 2); gx < S; gx += step) {
-        const x = gx + rand.range(-1.2, 1.2);
-        const y = row * (step / 2) + rand.range(-1.2, 1.2);
-        const ink = rand.range(0.62, 0.95);
-        wrapDraw(S, x, y, 8, (px, py) => {
-          ctx.fillStyle = `rgba(232,226,206,${ink.toFixed(2)})`;
-          for (let p = 0; p < 4; p++) {
-            const a = Math.PI / 4 + (p * Math.PI) / 2;
-            ctx.beginPath();
-            ctx.ellipse(px + Math.cos(a) * 3, py + Math.sin(a) * 3, 2.7, 1.35, a, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.beginPath();
-          ctx.arc(px, py, 1.1, 0, Math.PI * 2);
-          ctx.fill();
-        });
-      }
-    }
-    // mud-resist crackle: thin pale veins
-    ctx.strokeStyle = 'rgba(232,226,206,0.22)';
-    ctx.lineWidth = 0.6;
-    for (let i = 0; i < 26; i++) {
-      let x = rand.next() * S;
-      let y = rand.next() * S;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      for (let s = 0; s < 4; s++) { x += rand.range(-9, 9); y += rand.range(-9, 9); ctx.lineTo(x, y); }
-      ctx.stroke();
-    }
-    return canvas;
-  });
-}
-
-/** An 8-point star (khatam): two squares, 16 corners. */
-function starPath(ctx, x, y, R, rot = 0) {
-  const r = R * 0.765;
-  ctx.moveTo(x + Math.cos(rot) * R, y + Math.sin(rot) * R);
-  for (let i = 1; i < 16; i++) {
-    const a = rot + (i * Math.PI) / 8;
-    const rr = i % 2 ? r : R;
-    ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
-  }
-  ctx.closePath();
-}
-
-/**
- * One arm of the open cross, 1 x 1 unit at 512 px, its hinge along the bottom edge: the outer wall's
- * dabu lining (kraft cut edge on the three free sides) with the jaali wall lying on it, rag card with a
- * lattice of 8-point stars cut out, its shadow falling into the cuts.
- */
-function armCanvas() {
-  return tile('arm', () => {
-    const S = 512;
-    const { canvas, ctx } = makeCanvas(S);
-    ctx.fillStyle = ctx.createPattern(dabuTile(), 'repeat');
-    ctx.fillRect(0, 0, S, S);
-    ctx.fillStyle = PB.cut;
-    ctx.fillRect(0, 0, S, 3);
-    ctx.fillRect(0, 0, 3, S);
-    ctx.fillRect(S - 3, 0, 3, S);
-    const jx = Math.round(BOX.inset * S);
-    const jw = Math.round(BOX.jaali * S);
-    const jy = S - jw;
-    const jaali = makeCanvas(S);
-    const j = jaali.ctx;
-    j.fillStyle = j.createPattern(ragTile(), 'repeat');
-    j.fillRect(jx, jy, jw, jw);
-    const border = jw * 0.13;
-    const n = 4;
-    const cell = (jw - 2 * border) / n;
-    j.beginPath();
-    for (let cy = 0; cy < n; cy++) for (let cx = 0; cx < n; cx++) starPath(j, jx + border + (cx + 0.5) * cell, jy + border + (cy + 0.5) * cell, cell * 0.4, Math.PI / 8);
-    j.strokeStyle = PB.cut;
-    j.lineWidth = 2.4;
-    j.stroke();
-    j.globalCompositeOperation = 'destination-out';
-    j.fill();
-    j.globalCompositeOperation = 'source-over';
-    j.strokeStyle = PB.cut;
-    j.lineWidth = 2;
-    j.strokeRect(jx + 1, jy + 1, jw - 2, jw - 2);
-    // the jaali's shadow on the dabu (it lies 2 mm above it), then the card itself
-    const sh = makeCanvas(S);
-    sh.ctx.drawImage(jaali.canvas, 0, 0);
-    sh.ctx.globalCompositeOperation = 'source-in';
-    sh.ctx.fillStyle = 'rgba(8,10,22,0.55)';
-    sh.ctx.fillRect(0, 0, S, S);
-    ctx.drawImage(sh.canvas, 4, -3);
-    ctx.drawImage(jaali.canvas, 0, 0);
-    return canvas;
-  });
-}
-
-/** Paint the table: sheesham boards in perspective (row by row through the camera) and the lamp's pool. */
-function paintTable(canvas, cam, W, H, time) {
-  const dpr = Math.min(1.5, window.devicePixelRatio || 1);
-  canvas.width = Math.max(1, Math.round(W * dpr));
-  canvas.height = Math.max(1, Math.round(H * dpr));
-  const ctx = canvas.getContext('2d');
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const room = PB.rooms[time] || PB.rooms.lamp;
-  ctx.fillStyle = room;
-  ctx.fillRect(0, 0, W, H);
-  const pat = ctx.createPattern(woodTile(), 'repeat');
-  const TPU = 256 / 1.35; // texture px per world unit
-  const band = 4;
-  for (let y = 0; y < H; y += band) {
-    const yc = y + band / 2;
-    const a = cam.floorAt(0, yc);
-    const b = cam.floorAt(W, yc);
-    const c = cam.floorAt(0, yc + 1);
-    if (!a || !b || !c) continue;
-    const A0 = (b[0] - a[0]) / W;
-    const A1 = c[0] - a[0];
-    const A2 = (b[1] - a[1]) / W;
-    const A3 = c[1] - a[1];
-    const det = A0 * A3 - A1 * A2;
-    if (Math.abs(det) < 1e-12) continue;
-    const i00 = A3 / det; const i01 = -A1 / det; const i10 = -A2 / det; const i11 = A0 / det;
-    pat.setTransform(new DOMMatrix([i00 / TPU, i10 / TPU, i01 / TPU, i11 / TPU, -(i00 * a[0] + i01 * a[1]), yc - (i10 * a[0] + i11 * a[1])]));
-    ctx.fillStyle = pat;
-    ctx.fillRect(0, y, W, band);
-  }
-  // the lamp's pool on the table: brighter round the box, falling off into the room (painted light)
-  const o = cam.proj(0, 0, 0);
-  const ex = cam.proj(1, 0, 0);
-  const ey = cam.proj(0, 1, 0);
-  const rx = Math.max(20, Math.hypot(ex.x - o.x, ex.y - o.y));
-  const q = Math.max(0.25, Math.min(1.5, Math.hypot(ey.x - o.x, ey.y - o.y) / rx));
-  ctx.save();
-  ctx.translate(o.x, o.y);
-  ctx.scale(1, q);
-  const g = ctx.createRadialGradient(0, 0, rx * 1.1, 0, 0, rx * 3.6);
-  g.addColorStop(0, rgba(room, 0.1));
-  g.addColorStop(0.5, rgba(room, 0.6));
-  g.addColorStop(1, rgba(room, 0.94));
-  ctx.fillStyle = g;
-  ctx.fillRect(-o.x, -o.y / q, W, H / q);
-  ctx.restore();
-  if (time === 'night') {
-    ctx.fillStyle = 'rgba(12,15,24,0.56)';
-    ctx.fillRect(0, 0, W, H);
-  }
-}
-
-/**
- * A table and a perspective view inside `host` (a scene's section), torn down with the scene.
- * shot(W, H) gives the camera; it is refitted when the scene changes size.
- */
-export function createRoom(host, ctx, { time = 'lamp', shot }) {
-  const root = h('div', { class: 'pb-room', attrs: { 'aria-hidden': 'true' } });
-  Object.assign(root.style, { position: 'absolute', inset: '0', overflow: 'hidden', zIndex: '0', backgroundColor: PB.rooms[time] || PB.rooms.lamp, pointerEvents: 'none' });
-  let table = h('canvas', { class: 'pb-table' });
-  const tableStyle = { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', maxWidth: 'none' };
-  Object.assign(table.style, tableStyle);
-  const view = h('div', { class: 'pb-view' });
-  Object.assign(view.style, { position: 'absolute', inset: '0' });
-  root.append(table, view);
-  host.prepend(root);
-  const planes = [];
-  const layoutFns = [];
-  const room = { root, view, cam: null, W: 0, H: 0, time };
-
-  function transformOf(p, angle) {
-    const k = room.cam.k;
-    if (p.hinge) return `${M4.css(M4.mul(room.cam.B, p.hinge(k)))} rotateX(${angle}deg) translateY(${(-p.h * k).toFixed(2)}px)`;
-    return M4.css(M4.mul(room.cam.B, p.pose(k)));
-  }
-  function place(p) {
-    const k = room.cam.k;
-    p.el.style.width = `${(p.w * k).toFixed(2)}px`;
-    p.el.style.height = `${(p.h * k).toFixed(2)}px`;
-    p.el.style.transform = transformOf(p, p.angle);
-  }
-
-  room.plane = ({ w, h: hh, z = 1, pose = null, hinge = null, angle = -90, cls = '', el = null }) => {
-    const node = el || h('div');
-    node.classList.add('pb-plane');
-    for (const c of String(cls).split(' ').filter(Boolean)) node.classList.add(c);
-    Object.assign(node.style, { position: 'absolute', left: '0', top: '0', transformOrigin: '0 0', zIndex: String(z), maxWidth: 'none' });
-    const p = { el: node, w, h: hh, pose, hinge, angle, z };
-    p.transform = (a = p.angle) => transformOf(p, a);
-    p.setZ = (zz) => { p.z = zz; node.style.zIndex = String(zz); };
-    p.place = () => { if (room.cam) place(p); };
-    p.freeze = () => { if (node.tagName === 'CANVAS') freeze(node, ctx, (img) => { p.el = img; }); };
-    planes.push(p);
-    view.appendChild(node);
-    if (room.cam) place(p);
-    return p;
-  };
-  room.sprite = (el, z) => {
-    el.style.position = 'absolute';
-    el.style.maxWidth = 'none';
-    el.style.zIndex = String(z);
-    view.appendChild(el);
-    return el;
-  };
-  room.onLayout = (fn) => { layoutFns.push(fn); if (room.cam) fn(room.cam); };
-  room.ctx = ctx;
-  /** The CSS transform of a plane whose pose (local px -> world px) is m, for this camera. */
-  room.css = (m) => M4.css(M4.mul(room.cam.B, m));
-
-  function layout() {
-    const W = root.clientWidth;
-    const H = root.clientHeight;
-    if (!W || !H) return;
-    room.W = W;
-    room.H = H;
-    room.cam = fitCam(shot(W, H));
-    view.style.perspective = `${room.cam.P.toFixed(1)}px`;
-    view.style.perspectiveOrigin = `${room.cam.ox.toFixed(1)}px ${room.cam.oy.toFixed(1)}px`;
-    for (const p of planes) place(p);
-    repaintTable();
-    for (const fn of layoutFns) { try { fn(room.cam); } catch (err) { console.error(err); } }
-  }
-  /** The table, painted for this camera on a fresh canvas that then freezes into an image. */
-  function repaintTable() {
-    const cv = h('canvas', { class: 'pb-table' });
-    Object.assign(cv.style, tableStyle);
-    paintTable(cv, room.cam, room.W, room.H, room.time);
-    table.replaceWith(cv);
-    table = cv;
-    freeze(cv, ctx, (img) => { if (table === cv) table = img; });
-  }
-  room.layout = layout;
-  room.setTime = (t) => {
-    room.time = t;
-    root.style.backgroundColor = PB.rooms[t] || PB.rooms.lamp;
-    if (room.cam) repaintTable();
-  };
-  layout();
-  let raf = 0;
-  let lastW = room.W;
-  let lastH = room.H;
-  const ro = new ResizeObserver(() => {
-    cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(() => {
-      if (Math.abs(root.clientWidth - lastW) < 1 && Math.abs(root.clientHeight - lastH) < 1) return;
-      lastW = root.clientWidth;
-      lastH = root.clientHeight;
-      layout();
-    });
-  });
-  ro.observe(root);
-  ctx.cleanup(() => { ro.disconnect(); cancelAnimationFrame(raf); });
-  return room;
-}
-
-/** Side -> [hinge start x, y, rotation deg]: the plane runs along +x from the start, front face inward. */
-export const SIDES = Object.freeze({ N: [-0.5, -0.5, 0], E: [0.5, -0.5, 90], S: [0.5, 0.5, 180], W: [-0.5, 0.5, -90] });
-/** A side's hinge frame (for planes standing on, or lying in front of, that wall). */
-export const sideFrame = (side) => { const [x0, y0, rot] = SIDES[side]; return (k) => M4.chain(M4.t(x0 * k, y0 * k), M4.rz(rot * DEG)); };
-
-/** The floor of the box: rag card with the shadows the standing walls throw into it. */
-function floorCanvas(walls, L) {
-  const S = 512;
-  const { canvas, ctx } = makeCanvas(S);
-  ctx.fillStyle = ctx.createPattern(ragTile(), 'repeat');
-  ctx.fillRect(0, 0, S, S);
-  const sx = -L[0] / L[2];
-  const sy = -L[1] / L[2];
-  const hgt = BOX.wall;
-  const toPx = (x, y) => [(x + 0.5) * S, (y + 0.5) * S];
-  ctx.fillStyle = 'rgba(40,26,14,0.2)';
-  for (const side of ['N', 'E', 'S', 'W']) {
-    if (walls[side] !== 'up') continue;
-    const [x0, y0, rot] = SIDES[side];
-    const a = [x0, y0];
-    const b = [x0 + Math.cos(rot * DEG), y0 + Math.sin(rot * DEG)];
-    const pts = [a, b, [b[0] + hgt * sx, b[1] + hgt * sy], [a[0] + hgt * sx, a[1] + hgt * sy]];
-    ctx.beginPath();
-    pts.forEach((p, i) => { const [px, py] = toPx(p[0], p[1]); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
-    ctx.closePath();
-    ctx.fill();
-  }
-  return canvas;
-}
-
-/**
- * The open box on the table: four arms (the outer walls' dabu lining with the jaali walls on it), the
- * rag floor, four low rag walls on hinges. walls: { N, E, S, W: 'up' | 'open' }. L: the key light.
- * order: back-to-front stacking for this camera, far wall first (e.g. ['N', 'W', 'E', 'S']).
- */
-export function openBox(room, { walls, L, order = ['N', 'W', 'E', 'S'], popup = '' }) {
-  const arm = armCanvas();
-  const box = { walls: {}, L };
-  for (const side of ['N', 'E', 'S', 'W']) {
-    const cv = h('canvas', { class: 'pb-arm' });
-    cv.width = arm.width;
-    cv.height = arm.height;
-    cv.getContext('2d').drawImage(arm, 0, 0);
-    room.plane({ el: cv, w: 1, h: 1, z: 1, hinge: sideFrame(side), angle: 0 }).freeze();
-  }
-  box.floor = room.plane({ el: floorCanvas(walls, L), w: 1, h: 1, z: 2, cls: 'pb-floor', pose: (k) => M4.t(-0.5 * k, -0.5 * k) });
-  box.floor.freeze();
-
-  /** The shade a wall shows at a hinge angle (-90 standing, 0 open): of the face that is toward the camera. */
-  function shadeAt(side, angle) {
-    const a = angle * DEG;
-    const ny = -Math.sin(a);
-    const nz = Math.cos(a);
-    const rot = SIDES[side][2] * DEG;
-    let n = [-Math.sin(rot) * ny, Math.cos(rot) * ny, nz];
-    if (room.cam && !facing(n, room.cam)) n = n.map((v) => -v);
-    return shadeOf(n, L);
-  }
-  order.forEach((side, i) => {
-    const el = h('div', { class: 'pb-wall' });
-    const shadeEl = h('div', { class: 'pb-wall__shade' });
-    el.appendChild(shadeEl);
-    Object.assign(el.style, {
-      backgroundColor: PB.rag, backgroundImage: 'var(--paper-rag, none)', backgroundSize: '256px 256px',
-      borderTop: `2px solid ${PB.cut}`, boxSizing: 'border-box',
-    });
-    Object.assign(shadeEl.style, { position: 'absolute', inset: '0', backgroundColor: 'rgb(26,16,10)' });
-    const up = walls[side] === 'up';
-    const p = room.plane({ el, w: 1, h: BOX.wall, z: up ? 4 + i : 3, hinge: sideFrame(side), angle: up ? -90 : 0 });
-    p.side = side;
-    p.order = 4 + i;
-    p.shadeEl = shadeEl;
-    box.walls[side] = p;
-  });
-  const paintShade = (side) => { const p = box.walls[side]; p.shadeEl.style.opacity = (1 - Math.min(1, shadeAt(side, p.angle))).toFixed(3); };
-  room.onLayout(() => { for (const side of order) paintShade(side); });
-
-  box.set = (side, open) => {
-    const p = box.walls[side];
-    p.angle = open ? 0 : -90;
-    p.setZ(open ? 3 : p.order);
-    p.place();
-    paintShade(side);
-  };
-  /** The wall falls open like an inverted pendulum: speeds up, slaps flat, two small bounces. */
-  box.drop = (side, { onLand } = {}) => {
-    const p = box.walls[side];
-    p.setZ(3);
-    const seq = [[-90, 0, EZ.fall], [0, 430, EZ.rise], [-10, 540, EZ.fall], [0, 650, EZ.rise], [-3, 720, EZ.fall], [0, 790]];
-    const T = 790;
-    const frames = seq.map(([a, t, e]) => ({ transform: p.transform(a), offset: t / T, ...(e ? { easing: e } : {}) }));
-    const shades = seq.map(([a, t, e]) => ({ opacity: (1 - Math.min(1, shadeAt(side, a))).toFixed(3), offset: t / T, ...(e ? { easing: e } : {}) }));
-    p.angle = 0;
-    const landing = setTimeout(() => { if (onLand && !room.ctx.signal.aborted) onLand(); }, 430);
-    room.ctx.cleanup(() => clearTimeout(landing));
-    const a1 = p.el.animate(frames, { duration: T, fill: 'none' });
-    p.shadeEl.animate(shades, { duration: T, fill: 'none' });
-    p.place();
-    paintShade(side);
-    return a1.finished.catch(() => {}).then(() => clearTimeout(landing));
-  };
-  box.popup = popup ? namePopup(room, popup, L) : null;
-  return box;
-}
-
-/**
- * Their first name, die-cut from sindoor card: scene 2 stood it up on the far end of the north arm
- * (0.62 from the hinge, where box/parts/popup.js and classic-box.js put it), and it stays there for the
- * rest of the film, facing into the box, its lettered shadow on the arm. The cut is popup.js's (Eczar
- * 800, the letters joined by a baseline bridge); the name is drawn whole, with fillText.
- */
-const POP = Object.freeze({ at: 0.62, h: 0.22, maxW: 0.72 });
-function namePopup(room, name, L) {
-  const { ctx } = room;
-  const yb = -0.5 - POP.at;
-  const pop = { w: POP.maxW, h: POP.h };
-  const card = h('canvas', { class: 'pb-pop' });
-  const shadow = h('canvas', { class: 'pb-pop__shadow' });
-  card.style.visibility = 'hidden';
-  shadow.style.visibility = 'hidden';
-  // the shadow lies on the arm: a point v px down the card (u across) falls along the light
-  const ax = -L[0] / L[2];
-  const ay = -L[1] / L[2];
-  const shadowPlane = room.plane({
-    el: shadow, w: pop.w, h: pop.h, z: 1,
-    pose: (k) => [1, 0, 0, 0, -ax, -ay, 0, 0, 0, 0, 1, 0, (-pop.w / 2 + ax * pop.h) * k, (yb + ay * pop.h) * k, 0.002 * k, 1],
-  });
-  const cardPlane = room.plane({ el: card, w: pop.w, h: pop.h, z: 3, hinge: (k) => M4.t((-pop.w / 2) * k, yb * k), angle: -90 });
-  ensureFont(`800 120px ${FONTS.display}`, name).then(() => {
-    if (ctx.signal.aborted) return;
-    const lay = popupLayout(makeCanvas(4, 4).ctx, name, { size: 150, maxW: 860 });
-    pop.w = (POP.h * lay.W) / lay.H;
-    if (pop.w > POP.maxW) { pop.w = POP.maxW; pop.h = (pop.w * lay.H) / lay.W; }
-    const mask = makeCanvas(lay.W, lay.H);
-    paintPopupMask(mask.ctx, lay, name);
-    // the front: sindoor card in the key light, cut out
-    card.width = lay.W;
-    card.height = lay.H;
-    const g = card.getContext('2d');
-    g.fillStyle = g.createPattern(cardTile(PB.sindoor), 'repeat');
-    g.fillRect(0, 0, lay.W, lay.H);
-    const dark = 1 - Math.min(1, shadeOf([0, 1, 0], L));
-    if (dark > 0.004) { g.fillStyle = `rgba(26,16,10,${dark.toFixed(3)})`; g.fillRect(0, 0, lay.W, lay.H); }
-    g.globalCompositeOperation = 'destination-in';
-    g.drawImage(mask.canvas, 0, 0);
-    // the shadow: the same cut, flat
-    shadow.width = lay.W;
-    shadow.height = lay.H;
-    const s2 = shadow.getContext('2d');
-    s2.drawImage(mask.canvas, 0, 0);
-    s2.globalCompositeOperation = 'source-in';
-    s2.fillStyle = 'rgba(30,18,10,0.3)';
-    s2.fillRect(0, 0, lay.W, lay.H);
-    cardPlane.place();
-    shadowPlane.place();
-    card.style.visibility = 'visible';
-    shadow.style.visibility = 'visible';
-    cardPlane.freeze();
-    shadowPlane.freeze();
-  }, () => {});
-  return { card: cardPlane, shadow: shadowPlane };
-}
-
-/* ================================================================== the paper cake */
-
-/**
- * Where the cake and the plate stand on the box floor (world units). The cake scene looks at the box
- * corner-on (CAKE_YAW): the first slice is the one 25 degrees right of the line toward the viewer, and the
- * pattal waits on that line, in front of it, clear of the near walls.
- */
-export const CAKE_YAW = 40;
-/** The cake scene's camera yaw on this layout (phones corner-on, wide screens nearly square). */
-export const cakeYaw = (W) => (W < 768 ? CAKE_YAW : -9);
-/** The cake's own axes: its piped line and its candles face the cake scene's viewer, whichever scene
-    shows it later (so the same cake looks the same from another side). */
-export function cakeFrame(W) {
-  const y = cakeYaw(W) * DEG;
-  return { ux: [Math.cos(y), -Math.sin(y)], uy: [Math.sin(y), Math.cos(y)] };
-}
-export const CAKE = Object.freeze({
-  x: -0.11, y: -0.1,       // centre of the cake
-  r: 0.26, h: 0.15,        // eight slice-boxes
-  boardR: 0.305, boardT: 0.012,
-  band: 0.032, bead: 0.0105,
-  slice: [2.5, 47.5],      // the first slice, degrees from east toward the viewer (its bisector at 25)
-  out: 0.25,               // how far it slides along its bisector (onto the pattal)
-  pattal: Object.freeze({ x: 0.255, y: 0.07, r: 0.13, t: 0.008 }),
-});
-
-/** Flavour card colours (spec §2.1) and what the slice-boxes are printed with (box/parts/cake.js). */
-export const FLAVOURS = Object.freeze({
-  chocolate: { card: '#5A3324', piping: '#F2E8D5', text: '#F2E8D5', sponge: '#4B2A1B', crumb: '#2A150C', cream: '#E8D3B6', band: 'scallop' },
-  strawberry: { card: '#D97C8A', piping: '#FBF4EE', text: '#FBF4EE', sponge: '#EDB2B3', crumb: '#C97E86', cream: '#FBF4EE', band: 'scallop' },
-  vanilla: { card: '#F0E2C0', piping: '#E0A526', text: '#5A3324', sponge: '#EACB8C', crumb: '#C49A52', cream: '#FBF6EC', band: 'drip' },
-});
-
-const dirOf = (deg) => [Math.cos(deg * DEG), Math.sin(deg * DEG)];
-function pathPts(ctx, pts, close = true) {
-  ctx.beginPath();
-  pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-  if (close) ctx.closePath();
-}
-function arcPts(cam, cx, cy, r, z, a0, a1, step = 3) {
-  const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / step));
-  const out = [];
-  for (let i = 0; i <= n; i++) {
-    const [dx, dy] = dirOf(a0 + ((a1 - a0) * i) / n);
-    out.push(cam.proj(cx + dx * r, cy + dy * r, z));
-  }
-  return out;
-}
-function bounds(pts, pad = 2) {
-  let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
-  for (const p of pts) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
-  return { x0: Math.floor(x0 - pad), y0: Math.floor(y0 - pad), x1: Math.ceil(x1 + pad), y1: Math.ceil(y1 + pad) };
-}
-/** A canvas covering screen box bb (CSS px of the view), drawn in screen coordinates. */
-export function screenCanvas(bb, draw, dprMax = 2) {
-  const dpr = Math.min(dprMax, window.devicePixelRatio || 1);
-  const w = Math.max(1, bb.x1 - bb.x0);
-  const hh = Math.max(1, bb.y1 - bb.y0);
-  const { canvas, ctx } = makeCanvas(Math.max(1, Math.round(w * dpr)), Math.max(1, Math.round(hh * dpr)));
-  ctx.setTransform(dpr, 0, 0, dpr, -bb.x0 * dpr, -bb.y0 * dpr);
-  draw(ctx);
-  canvas.style.position = 'absolute';
-  canvas.style.maxWidth = 'none'; // base.css caps canvases at 100 % of their parent
-  canvas.style.left = `${bb.x0}px`;
-  canvas.style.top = `${bb.y0}px`;
-  canvas.style.width = `${w}px`;
-  canvas.style.height = `${hh}px`;
-  return { canvas, x: bb.x0, y: bb.y0, w, h: hh };
-}
-/**
- * Swap a finished, static canvas for an <img> of itself once its PNG is encoded (off the main thread):
- * an image is uploaded to the compositor once, while a canvas can be re-sent on every frame by some
- * renderers (software compositing on low-end phones). The <img> takes the canvas's class and inline
- * style. onSwap(img) lets the owner update its reference. Object URLs die with the scene.
- */
-const FROZEN = new WeakMap(); // a scene's ctx -> { done, urls }: swaps stop and URLs are freed when it ends
-function frozenFor(ctx) {
-  let f = FROZEN.get(ctx);
-  if (!f) {
-    f = { done: false, urls: [] };
-    FROZEN.set(ctx, f);
-    ctx.cleanup(() => { f.done = true; for (const u of f.urls.splice(0)) URL.revokeObjectURL(u); });
-  }
-  return f;
-}
-export function freeze(canvas, ctx, onSwap) {
-  if (!canvas || !canvas.toBlob || ctx.signal.aborted) return;
-  const f = frozenFor(ctx);
-  canvas.toBlob((blob) => {
-    if (!blob || f.done || ctx.signal.aborted || !canvas.isConnected) return;
-    const url = URL.createObjectURL(blob);
-    const img = new Image();
-    img.decoding = 'async';
-    img.src = url;
-    img.decode().then(() => {
-      if (f.done || ctx.signal.aborted || !canvas.isConnected) { URL.revokeObjectURL(url); return; }
-      img.className = canvas.className;
-      img.style.cssText = canvas.style.cssText;
-      img.alt = '';
-      img.draggable = false;
-      img.setAttribute('aria-hidden', 'true');
-      canvas.replaceWith(img);
-      f.urls.push(url);
-      if (onSwap) onSwap(img);
-    }).catch(() => URL.revokeObjectURL(url));
-  }, 'image/png');
-}
-
-/** Convex hull of screen points (for flat cast shadows). */
-function hull(pts) {
-  const p = pts.slice().sort((a, b) => a.x - b.x || a.y - b.y);
-  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
-  const lower = [];
-  for (const q of p) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], q) <= 0) lower.pop(); lower.push(q); }
-  const upper = [];
-  for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], q) <= 0) upper.pop(); upper.push(q); }
-  return lower.slice(0, -1).concat(upper.slice(0, -1));
-}
-
-/** Fill the current path with a flat colour and a flat shade on top (a face lit by its angle). */
-function fillShaded(ctx, fill, shade) {
-  ctx.fillStyle = fill;
-  ctx.fill();
-  if (shade < 0.995) { ctx.fillStyle = `rgba(20,12,8,${(1 - shade).toFixed(3)})`; ctx.fill(); } else if (shade > 1.005) { ctx.fillStyle = `rgba(255,248,236,${(shade - 1).toFixed(3)})`; ctx.fill(); }
-}
-
-/**
- * A run of slice-boxes from angle `from` to `to` (degrees), standing on height zb: their cast shadow,
- * the cut faces that face the camera, the outer card with the frosting band and seams, and the top with
- * the piped beads and the piped line. Everything is projected through the camera; flat fills only.
- */
-function drawWedges(ctx, cam, o) {
-  const { cx, cy, zb, F, L, from, to, rand, text, shadow, cutFaces = true } = o;
-  const r = CAKE.r;
-  const zt = zb + CAKE.h;
-  const card = ctx.createPattern(cardTile(F.card), 'repeat');
-  if (shadow) {
-    const sx = -L[0] / L[2];
-    const sy = -L[1] / L[2];
-    const pts = [];
-    for (let a = from; a <= to + 0.01; a += 10) {
-      const [dx, dy] = dirOf(a);
-      pts.push(cam.proj(cx + dx * r, cy + dy * r, shadow.z), cam.proj(cx + dx * r + sx * (zt - shadow.z), cy + dy * r + sy * (zt - shadow.z), shadow.z));
-    }
-    if (to - from < 359) pts.push(cam.proj(cx, cy, shadow.z), cam.proj(cx + sx * (zt - shadow.z), cy + sy * (zt - shadow.z), shadow.z));
-    pathPts(ctx, hull(pts));
-    ctx.fillStyle = 'rgba(30,18,10,0.3)';
-    ctx.fill();
-  }
-  // cut faces: at `to` the face's normal turns toward larger angles, at `from` toward smaller ones
-  if (cutFaces && to - from < 359) {
-    for (const [ang, sign] of [[to, 1], [from, -1]]) {
-      const [dx, dy] = dirOf(ang);
-      const n = [-dy * sign, dx * sign, 0];
-      if (!facing(n, cam)) continue;
-      const O0 = cam.proj(cx, cy, zb);
-      const R0 = cam.proj(cx + dx * r, cy + dy * r, zb);
-      const O1 = cam.proj(cx, cy, zt);
-      ctx.save();
-      ctx.transform(R0.x - O0.x, R0.y - O0.y, O1.x - O0.x, O1.y - O0.y, O0.x, O0.y);
-      // the face in unit coordinates: u along the radius (0 axis .. 1 rim), v up (0 .. 1)
-      ctx.beginPath();
-      ctx.rect(0, 0, 1, 1);
-      ctx.fillStyle = F.sponge;
-      ctx.fill();
-      ctx.fillStyle = F.cream;
-      ctx.fillRect(0, 0.3, 1, 0.07);
-      ctx.fillRect(0, 0.62, 1, 0.07);
-      ctx.fillStyle = F.crumb;
-      for (let i = 0; i < 34; i++) {
-        const u = rand.range(0.04, 0.92);
-        const v = rand.pick([rand.range(0.05, 0.27), rand.range(0.4, 0.59), rand.range(0.72, 0.9)]);
-        ctx.globalAlpha = rand.range(0.3, 0.6);
-        ctx.fillRect(u, v, rand.range(0.008, 0.02), rand.range(0.015, 0.04));
-      }
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = F.card;
-      ctx.fillRect(0, 0.92, 1, 0.08);
-      ctx.fillRect(0.955, 0, 0.045, 1);
-      ctx.fillStyle = F.piping;
-      ctx.fillRect(0.955, 0.76, 0.045, 0.24);
-      ctx.restore();
-      pathPts(ctx, [O0, R0, cam.proj(cx + dx * r, cy + dy * r, zt), O1]);
-      const s = shadeOf(n, L);
-      ctx.fillStyle = `rgba(20,12,8,${Math.max(0, 1 - s).toFixed(3)})`;
-      ctx.fill();
-      // the top skin's cut edge
-      ctx.strokeStyle = tone(F.card, 1.25);
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(O1.x, O1.y);
-      const R1 = cam.proj(cx + dx * r, cy + dy * r, zt);
-      ctx.lineTo(R1.x, R1.y);
-      ctx.stroke();
-    }
-  }
-  // the outer card of each slice-box facing the camera, with its frosting band and seams
-  for (let a0 = from; a0 < to - 0.01; a0 += 45) {
-    const a1 = Math.min(to, a0 + 45);
-    const am = (a0 + a1) / 2;
-    const [nx, ny] = dirOf(am);
-    const n = [nx, ny, 0];
-    if (!facing(n, cam)) continue;
-    const s = shadeOf(n, L);
-    const top = arcPts(cam, cx, cy, r, zt, a0, a1);
-    const bottom = arcPts(cam, cx, cy, r, zb, a1, a0);
-    pathPts(ctx, top.concat(bottom));
-    fillShaded(ctx, card, s);
-    // the band: piping colour, scalloped (or dripping) lower edge
-    const band = [];
-    const N = Math.max(12, Math.round((a1 - a0) * 1.6));
-    for (let i = N; i >= 0; i--) {
-      const a = a0 + ((a1 - a0) * i) / N;
-      const ph = (a / 7.5) % 1;
-      let depth = 0.6 + 0.4 * Math.sin(Math.PI * ph);
-      if (F.band === 'drip') {
-        const k = Math.floor(a / 7.5);
-        const long = ((k * 7919) % 5) === 0 ? 1.4 : ((k * 104729) % 3 === 0 ? 0.9 : 0.45);
-        depth = 0.5 + long * Math.pow(Math.sin(Math.PI * ph), 3);
-      }
-      const [dx, dy] = dirOf(a);
-      band.push(cam.proj(cx + dx * r, cy + dy * r, zt - CAKE.band * depth));
-    }
-    pathPts(ctx, top.concat(band));
-    fillShaded(ctx, F.piping, s);
-    // seams down the card at the slice-box edges
-    ctx.strokeStyle = tone(F.card, 0.62 * s);
-    ctx.lineWidth = 1;
-    for (const a of [a0, a1]) {
-      const [dx, dy] = dirOf(a);
-      if (!facing([dx, dy, 0], cam)) continue;
-      const p0 = cam.proj(cx + dx * r, cy + dy * r, zb);
-      const p1 = cam.proj(cx + dx * r, cy + dy * r, zt - CAKE.band * 0.6);
-      ctx.beginPath();
-      ctx.moveTo(p0.x, p0.y);
-      ctx.lineTo(p1.x, p1.y);
-      ctx.stroke();
-    }
-  }
-  // the top
-  const C1 = cam.proj(cx, cy, zt);
-  const rim = arcPts(cam, cx, cy, r, zt, from, to, 2);
-  const topPts = to - from < 359 ? [C1, ...rim] : rim;
-  pathPts(ctx, topPts);
-  fillShaded(ctx, card, 1);
-  ctx.save();
-  pathPts(ctx, topPts);
-  ctx.clip();
-  // seams between the slice-boxes
-  ctx.strokeStyle = tone(F.card, 0.74);
-  ctx.lineWidth = 1;
-  const grid = CAKE.slice[0];
-  const first = Math.ceil((from - grid - 0.01) / 45) * 45 + grid;
-  for (let a = first; a <= to + 0.01; a += 45) {
-    const [dx, dy] = dirOf(a);
-    const p = cam.proj(cx + dx * r, cy + dy * r, zt);
-    ctx.beginPath();
-    ctx.moveTo(C1.x, C1.y);
-    ctx.lineTo(p.x, p.y);
-    ctx.stroke();
-  }
-  // the piped line (cake-name), clipped to this part of the top
-  if (text && text.lines.length) drawPiping(ctx, cam, text, zt, F);
-  ctx.restore();
-  // piped beads round the rim, back to front
-  const beads = [];
-  for (let a = from + 3.75; a < to; a += 7.5) {
-    const [dx, dy] = dirOf(a);
-    const p = cam.proj(cx + dx * (r - 0.017), cy + dy * (r - 0.017), zt + 0.005);
-    beads.push(p);
-  }
-  beads.sort((p, q) => p.y - q.y);
-  for (const p of beads) {
-    const br = CAKE.bead * cam.k * p.s;
-    ctx.fillStyle = tone(F.piping, 0.72);
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, br, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = F.piping;
-    ctx.beginPath();
-    ctx.arc(p.x - br * 0.16, p.y - br * 0.2, br * 0.78, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
-
-/** The piped line on the cake top: whole lines in Kalam 700, foreshortened with the top, raised. */
-function drawPiping(ctx, cam, text, zt, F) {
-  const [a, b, c, d, e, f] = cam.patch(text.x, text.y, zt, 0.05, text.ux, text.uy);
-  const U = 1 / 1000; // text space: 1000 px per world unit
-  ctx.save();
-  ctx.transform(a * U, b * U, c * U, d * U, e, f);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  for (const line of text.lines) {
-    ctx.font = `700 ${line.size}px ${FONTS.hand}`;
-    ctx.fillStyle = tone(F.card, 0.6);
-    ctx.fillText(line.text, 0, line.y + line.size * 0.06);
-    ctx.fillStyle = F.text;
-    ctx.fillText(line.text, 0, line.y);
-  }
-  ctx.restore();
-}
-
-/** Lay the piped line out on the cake top (text space px; the line block sits in front of the centre). */
-export function pipingLayout(parts) {
-  if (!parts || !parts.full) return null;
-  const { ctx } = makeCanvas(8, 8);
-  const deva = /[ऀ-ॿ]/.test(parts.full);
-  const maxW = 380; // 0.38 units
-  const fit = (txt, start, min) => {
-    let s = start;
-    ctx.font = `700 ${s}px ${FONTS.hand}`;
-    while (s > min && ctx.measureText(txt).width > maxW) { s -= 2; ctx.font = `700 ${s}px ${FONTS.hand}`; }
-    return s;
-  };
-  const one = fit(parts.full, deva ? 62 : 58, 30);
-  if (one >= 44 || parts.lines.length < 2) return { deva, lines: [{ text: parts.full, size: one, y: one * 0.32 }] };
-  const s1 = fit(parts.lines[0], deva ? 50 : 46, 26);
-  const s2 = fit(parts.lines[1], deva ? 62 : 58, 28);
-  const lh = (s1 + s2) * 0.5 * (deva ? 1.32 : 1.18);
-  return { deva, lines: [{ text: parts.lines[0], size: s1, y: -lh * 0.42 }, { text: parts.lines[1], size: s2, y: lh * 0.62 }] };
-}
-
-let pattalArt = null;
-/** The pattal's leaves, painted by the same 2D painter as the 3D plate (box/parts/pattal.js). */
-export function pattalCanvas() {
-  if (!pattalArt) {
-    pattalArt = import('../../box/parts/pattal.js').then(({ paintPattal }) => {
-      const { canvas, ctx } = makeCanvas(512);
-      paintPattal(ctx, { size: 512, rand: makeRandom(4243 + 31) });
-      return canvas;
-    }).catch(() => {
-      const { canvas, ctx } = makeCanvas(512);
-      ctx.fillStyle = PB.pattal;
-      ctx.beginPath();
-      ctx.arc(256, 256, 250, 0, Math.PI * 2);
-      ctx.fill();
-      return canvas;
-    });
-  }
-  return pattalArt;
-}
-export const warmPattal = () => pattalCanvas();
-/**
- * Paper for the box, made while an earlier scene plays: one texture per idle moment, so the scene that
- * needs them starts at once and no single task runs long. extra: more tiles to warm (e.g. a cake card).
- */
-export function warmBox(extra = []) {
-  const idle = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 80));
-  const jobs = [woodTile, ragTile, dabuTile, armCanvas, () => cardTile(PB.kraft), ...extra, () => warmPattal()];
-  const next = () => {
-    const job = jobs.shift();
-    if (!job) return;
-    idle(() => { try { job(); } catch { /* painted on demand */ } next(); });
-  };
-  next();
-}
-
-/**
- * Paint the cake from the camera. opts: { flavour, L, piped (pipingLayout), leaves (pattal canvas) }.
- * -> { body, slice (in place), sliceOut (on the plate), plate, pivot: { in, out } } (screen canvases)
- */
-export function paintCakeArt(cam, { flavour = 'chocolate', L, piped = null, leaves = null, frame = cam, parts = null }) {
-  const want = (k) => !parts || parts.includes(k);
-  const F = FLAVOURS[flavour] || FLAVOURS.chocolate;
-  const { x: cx, y: cy, r, h: hh, boardR, boardT } = CAKE;
-  const [s0, s1] = CAKE.slice;
-  const bis = dirOf((s0 + s1) / 2);
-  const zb = boardT;
-  const text = piped ? { x: cx + frame.uy[0] * 0.12 + frame.ux[0] * 0.01, y: cy + frame.uy[1] * 0.12 + frame.ux[1] * 0.01, lines: piped.lines, ux: frame.ux, uy: frame.uy } : null;
-  const P = CAKE.pattal;
-  const out = { dx: bis[0] * CAKE.out, dy: bis[1] * CAKE.out };
-  const zOut = P.t;
-
-  // body: the board (a whole disc) and seven slice-boxes
-  const bodyPts = [...arcPts(cam, cx, cy, boardR, 0, 0, 360, 10), ...arcPts(cam, cx, cy, r, zb + hh + 0.02, 0, 360, 10)];
-  const sxL = -L[0] / L[2];
-  const syL = -L[1] / L[2];
-  bodyPts.push(...arcPts(cam, cx + sxL * (zb + hh), cy + syL * (zb + hh), r, 0, 0, 360, 15));
-  const body = !want('body') ? null : screenCanvas(bounds(bodyPts, 4), (ctx) => {
-    const rand = makeRandom(0xcace);
-    // the cake's flat shadow on the floor, then the board: a kraft disc with its cut edge
-    const pts = [];
-    for (let a = 0; a < 360; a += 10) {
-      const [dx, dy] = dirOf(a);
-      pts.push(cam.proj(cx + dx * boardR, cy + dy * boardR, 0), cam.proj(cx + dx * r + sxL * (zb + hh), cy + dy * r + syL * (zb + hh), 0));
-    }
-    pathPts(ctx, hull(pts));
-    ctx.fillStyle = 'rgba(30,18,10,0.3)';
-    ctx.fill();
-    for (let a0 = 0; a0 < 360; a0 += 15) {
-      const am = a0 + 7.5;
-      const [nx, ny] = dirOf(am);
-      if (!facing([nx, ny, 0], cam)) continue;
-      pathPts(ctx, [...arcPts(cam, cx, cy, boardR, boardT, a0, a0 + 15), ...arcPts(cam, cx, cy, boardR, 0, a0 + 15, a0)]);
-      fillShaded(ctx, PB.cut, shadeOf([nx, ny, 0], L));
-    }
-    pathPts(ctx, arcPts(cam, cx, cy, boardR, boardT, 0, 360));
-    fillShaded(ctx, ctx.createPattern(cardTile(PB.kraft), 'repeat'), 1);
-    drawWedges(ctx, cam, { cx, cy, zb, F, L, from: s1, to: s0 + 360, rand, text, shadow: null });
-  });
-  // the first slice, in place (no shadow, no cut face: its neighbours hide them)
-  const slicePts = [cam.proj(cx, cy, zb), cam.proj(cx, cy, zb + hh + 0.02), ...arcPts(cam, cx, cy, r, zb, s0, s1, 5), ...arcPts(cam, cx, cy, r, zb + hh + 0.02, s0, s1, 5)];
-  const slice = !want('slice') ? null : screenCanvas(bounds(slicePts, 4), (ctx) => {
-    drawWedges(ctx, cam, { cx, cy, zb, F, L, from: s0, to: s1, rand: makeRandom(0x51ce), text, shadow: null, cutFaces: false });
-  });
-  // the slice on the plate: moved along its bisector, raised by the plate, its cut face showing
-  const ox = cx + out.dx;
-  const oy = cy + out.dy;
-  const outText = text ? { ...text, x: text.x + out.dx, y: text.y + out.dy } : null;
-  const outPts = [cam.proj(ox, oy, zOut), cam.proj(ox, oy, zOut + hh + 0.02), ...arcPts(cam, ox, oy, r, zOut, s0, s1, 5), ...arcPts(cam, ox, oy, r, zOut + hh + 0.02, s0, s1, 5),
-    cam.proj(ox + sxL * hh, oy + syL * hh, zOut), ...arcPts(cam, ox + sxL * hh, oy + syL * hh, r, zOut, s0, s1, 10)];
-  const sliceOut = !want('sliceOut') ? null : screenCanvas(bounds(outPts, 4), (ctx) => {
-    drawWedges(ctx, cam, { cx: ox, cy: oy, zb: zOut, F, L, from: s0, to: s1, rand: makeRandom(0x51ce), text: outText, shadow: { z: zOut } });
-  });
-  // the pattal: dried sal leaves pinned into a round, with its rim and a thin shadow
-  const platePts = [...arcPts(cam, P.x, P.y, P.r + 0.012, 0, 0, 360, 12), ...arcPts(cam, P.x, P.y, P.r, P.t, 0, 360, 12)];
-  const plate = !want('plate') ? null : screenCanvas(bounds(platePts, 4), (ctx) => {
-    pathPts(ctx, arcPts(cam, P.x + sxL * P.t * 1.5, P.y + syL * P.t * 1.5, P.r, 0, 0, 360, 6));
-    ctx.fillStyle = 'rgba(30,18,10,0.28)';
-    ctx.fill();
-    for (let a0 = 0; a0 < 360; a0 += 15) {
-      const [nx, ny] = dirOf(a0 + 7.5);
-      if (!facing([nx, ny, 0], cam)) continue;
-      pathPts(ctx, [...arcPts(cam, P.x, P.y, P.r, P.t, a0, a0 + 15), ...arcPts(cam, P.x, P.y, P.r * 0.97, 0, a0 + 15, a0)]);
-      fillShaded(ctx, tone(PB.pattal, 0.82), shadeOf([nx, ny, 0], L));
-    }
-    pathPts(ctx, arcPts(cam, P.x, P.y, P.r, P.t, 0, 360, 4));
-    ctx.fillStyle = tone(PB.pattal, 1.04);
-    ctx.fill();
-    if (leaves) {
-      ctx.save();
-      ctx.clip();
-      const [a, b, c, d, e, f] = cam.patch(P.x, P.y, P.t);
-      const sc = (2 * P.r) / 512;
-      ctx.transform(a * sc, b * sc, c * sc, d * sc, e, f);
-      ctx.drawImage(leaves, -256, -256);
-      ctx.restore();
-    }
-  });
-  const cIn = cam.proj(cx + bis[0] * r * 0.55, cy + bis[1] * r * 0.55, zb + hh);
-  const cOut = cam.proj(ox + bis[0] * r * 0.55, oy + bis[1] * r * 0.55, zOut + hh);
-  const pc = cam.proj(P.x, P.y, P.t);
-  return { body, slice, sliceOut, plate, pivot: { in: cIn, out: cOut, plate: pc } };
-}
-
-/* ------------------------------------------------------------------ candles */
-
-/** Digit centre-lines on a 28 x 44 grid, stroked thick into number candles (base at y 44). */
+/* Digit centre-lines for number candles, drawn on a 28 x 44 grid and stroked thick. */
 const DIGITS = {
   0: 'M14 0C22.6 0 27 9.2 27 22S22.6 44 14 44 1 34.8 1 22 5.4 0 14 0Z',
   1: 'M4.5 10.5 15 1V44',
@@ -1091,462 +124,625 @@ const DIGITS = {
   9: 'M26.8 18.4C24.4 23 20 25.4 14 25.4 6.6 25.4 1.2 20.4 1.2 13S6.6 0 14 0C22.6 0 27.6 7.6 27.6 20.6 27.6 35 22.2 44 13.6 44 9.6 44 6.2 42.6 3.6 39.6',
 };
 const DIGIT_WICK = { 0: 14, 1: 15, 2: 14.6, 3: 14, 4: 21, 5: 15.6, 6: 15.4, 7: 14, 8: 14, 9: 14 };
-const DIGIT_H = 0.115;   // a number candle's height (units)
-const SPIRAL_H = 0.13;
 
-/** Candles for the age (one number candle per digit, at most 3), or five spiral candles. */
-export function candleSpecs(age) {
-  if (Number.isInteger(age) && age > 0) {
-    const digits = String(Math.min(999, age)).split('').map(Number);
-    return digits.map((d, i) => ({ kind: 'digit', d, i, along: (i - (digits.length - 1) / 2) * 0.092, back: 0.07 }));
-  }
-  return [200, 235, 270, 305, 340].map((phi, i) => ({ kind: 'spiral', i, along: Math.cos(phi * DEG) * 0.165, back: -Math.sin(phi * DEG) * 0.165 }));
+/* ------------------------------------------------------------------ small helpers */
+const n = (v) => Math.round(v * 100) / 100;
+const pct = (v, of) => `${n((v / of) * 100)}%`;
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOut = (t) => 1 - (1 - t) ** 3;
+const easeIn = (t) => t * t * t;
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+
+/** Deterministic pseudo-random numbers, so the sprinkles land in the same place every time. */
+function seeded(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let x = s;
+    x = Math.imul(x ^ (x >>> 15), x | 1);
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
 }
-/** Which candle is the trick one: the last digit, or the middle spiral candle. */
-export const trickIndex = (specs) => (specs[0] && specs[0].kind === 'digit' ? specs.length - 1 : Math.floor(specs.length / 2));
 
-/** One candle drawn flat in its own grid space (digit: 28 x 44, spiral: 8 x 48; base at the bottom). */
-function candleFace(c, isTrick, px) {
-  const digit = c.kind === 'digit';
-  const gw = digit ? 40 : 12;
-  const gh = digit ? 58 : 58;
-  const ox = digit ? 6 : 6;
-  const oy = digit ? 8 : 8;
-  const { canvas, ctx } = makeCanvas(Math.ceil(gw * px), Math.ceil(gh * px));
-  ctx.scale(px, px);
-  ctx.translate(ox, oy);
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  let wick;
-  if (digit) {
-    const p = new Path2D(DIGITS[c.d]);
-    // its thickness: the side away from the light, then the face; trick: a sindoor spiral stripe
-    ctx.save();
-    ctx.translate(1.6, 0.7);
-    ctx.strokeStyle = tone(PB.haldi, 0.6);
-    ctx.lineWidth = 8.4;
-    ctx.stroke(p);
-    ctx.restore();
-    const face = makeCanvas(canvas.width, canvas.height);
-    const f = face.ctx;
-    f.scale(px, px);
-    f.translate(ox, oy);
-    f.lineCap = 'round';
-    f.lineJoin = 'round';
-    f.strokeStyle = PB.haldi;
-    f.lineWidth = 8.4;
-    f.stroke(p);
-    f.strokeStyle = 'rgba(255,240,200,0.32)'; // a pale wax edge toward the light
-    f.lineWidth = 1.2;
-    f.save();
-    f.translate(-1.8, -1.2);
-    f.stroke(p);
-    f.restore();
-    if (isTrick) {
-      f.globalCompositeOperation = 'source-atop';
-      f.strokeStyle = PB.sindoor;
-      f.lineWidth = 2.2;
-      for (let x = -46; x < 40; x += 6.4) { f.beginPath(); f.moveTo(x, 52); f.lineTo(x + 34, -8); f.stroke(); }
+/** y of the front (lower) arc of an ellipse centred on the cake axis at yc. */
+function frontY(x, yc, ry = RY) {
+  const u = (x - CX) / R;
+  return yc + ry * Math.sqrt(Math.max(0, 1 - u * u));
+}
+
+/** A ring of the cylinder: front face between two heights, as seen from the front. */
+function band(y0, y1, rx = R, ry = RY, cx = CX) {
+  return `M${n(cx - rx)} ${n(y0)}V${n(y1)}A${rx} ${ry} 0 0 0 ${n(cx + rx)} ${n(y1)}V${n(y0)}A${rx} ${ry} 0 0 1 ${n(cx - rx)} ${n(y0)}Z`;
+}
+
+/** The frosting cap's side: a thin band with drips hanging off it, sampled as a polyline. */
+function dripPath() {
+  const pts = [];
+  for (let x = CX + R; x >= CX - R - 1e-6; x -= 0.5) {
+    let d = 0;
+    for (const dr of DRIPS) {
+      const xi = CX + dr.u * R;
+      const r = Math.min(dr.w / 2, dr.len);
+      const dist = Math.abs(x - xi);
+      const flare = r * 0.6;
+      let v = 0;
+      if (dist <= r) v = dr.len - r + Math.sqrt(r * r - dist * dist);
+      else if (dist < r + flare) v = (dr.len - r) * (1 - (dist - r) / flare) ** 3;
+      if (v > d) d = v;
     }
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(face.canvas, 0, 0);
-    ctx.restore();
-    const wx = DIGIT_WICK[c.d];
-    ctx.strokeStyle = '#2E2119';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(wx, 2.5);
-    ctx.quadraticCurveTo(wx + 1.2, -1.6, wx + 0.4, -4.6);
-    ctx.stroke();
-    wick = { x: wx + 0.4, y: -4.6 };
-  } else {
-    // a slim rag spiral candle with sindoor stripes (haldi on the trick one), its far side in shade
-    ctx.beginPath();
-    ctx.rect(-3.2 + 4, 0, 6.4, 48);
-    ctx.fillStyle = PB.rag;
-    ctx.fill();
-    ctx.save();
-    ctx.clip();
-    ctx.strokeStyle = isTrick ? PB.haldi : PB.sindoor;
-    ctx.lineWidth = 2;
-    for (let y = -8; y < 58; y += 5) { ctx.beginPath(); ctx.moveTo(0, y + 5); ctx.lineTo(8, y - 1); ctx.stroke(); }
-    ctx.fillStyle = 'rgba(20,12,8,0.3)';
-    ctx.fillRect(5.3, 0, 2.2, 48);
-    ctx.restore();
-    ctx.strokeStyle = '#2E2119';
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.moveTo(4, 0.5);
-    ctx.quadraticCurveTo(4.9, -2.4, 4.3, -4.4);
-    ctx.stroke();
-    wick = { x: 4.3, y: -4.4 };
+    pts.push(`${n(x)} ${n(frontY(x, YT + CREAM) + d)}`);
   }
-  return { canvas, ox, oy, wick, gw: digit ? 28 : 8, gh: digit ? 44 : 48 };
+  return `M${CX - R} ${YT}H${CX + R}L${pts.join('L')}Z`;
+}
+
+function dripGloss() {
+  return DRIPS.filter((d) => d.len >= 20).map((d) => {
+    const xi = CX + d.u * R;
+    const x = xi - d.w * 0.2;
+    return `M${n(x)} ${n(frontY(x, YT + CREAM) + 5)}V${n(frontY(xi, YT + CREAM) + d.len - d.w * 0.42)}`;
+  }).join('');
+}
+
+function sideGradient(id, c) {
+  return `<linearGradient id="${id}" x1="0" x2="1" y1="0" y2="0">
+    <stop offset="0" stop-color="${c.dark}"/><stop offset=".13" stop-color="${c.mid}"/>
+    <stop offset=".36" stop-color="${c.light}"/><stop offset=".66" stop-color="${c.mid}"/>
+    <stop offset="1" stop-color="${c.dark}"/></linearGradient>`;
+}
+
+function crumbs(rand, y0, y1, color, count = 12) {
+  let out = '';
+  for (let i = 0; i < count; i++) {
+    const x = CX + (rand() * 2 - 1) * R * 0.86;
+    const top = frontY(x, YT + y0) + 3.5;
+    const bottom = frontY(x, YT + y1) - 3.5;
+    const y = lerp(top, bottom, rand());
+    out += `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(0.7 + rand() * 0.9)}" ry="${n(0.6 + rand() * 0.6)}" fill="${color}" opacity="${n(0.25 + rand() * 0.3)}"/>`;
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ toppings */
+function strawberry(id) {
+  return `<ellipse cx="0" cy="8.6" rx="8.4" ry="2.4" fill="rgba(90, 20, 36, 0.28)"/>
+    <path d="M0 10C-4.8 8.3-8.6 3.9-8.6-1.3-8.6-5.6-5.2-8-1.6-7.6-.9-7.5-.4-7.3 0-7.1.4-7.3.9-7.5 1.6-7.6 5.2-8 8.6-5.6 8.6-1.3 8.6 3.9 4.8 8.3 0 10Z" fill="url(#${id}-berry)"/>
+    <g fill="#ffe7a6" opacity=".9"><ellipse cx="-4.2" cy="-1.6" rx=".55" ry=".85"/><ellipse cx="-.6" cy="-3.4" rx=".55" ry=".85"/><ellipse cx="3.6" cy="-2" rx=".55" ry=".85"/><ellipse cx="-2.8" cy="2.6" rx=".55" ry=".85"/><ellipse cx="1.6" cy="1.4" rx=".55" ry=".85"/><ellipse cx="5" cy="2.2" rx=".55" ry=".85"/><ellipse cx="-.4" cy="5.8" rx=".55" ry=".85"/></g>
+    <ellipse cx="-3.6" cy="-3.2" rx="1.4" ry="2.6" fill="#fff" opacity=".42" transform="rotate(-24 -3.6 -3.2)"/>
+    <path d="M-6.4-6.6-2.4-8.4-1.2-11.8 0-8.8 1.2-11.8 2.4-8.4 6.4-6.6 2.6-6.2 0-4.8-2.6-6.2Z" fill="#3c9b4c"/>
+    <path d="M0-8.6V-12.8" stroke="#2f7d3c" stroke-width="1.3" stroke-linecap="round"/>`;
+}
+
+function cherry(id, f) {
+  return `<ellipse cx="0" cy="4.4" rx="11.6" ry="3.4" fill="rgba(110, 70, 40, 0.18)"/>
+    <ellipse cx="0" cy="1.6" rx="11" ry="5.6" fill="${f.dollop}"/>
+    <path d="M-8.4 1.6C-6.4-2.8 5.8-3 8.2 1.2M-6 3.4C-3.4 0 4 0 6 3.2" fill="none" stroke="${f.cream.dark}" stroke-width="1.1" stroke-linecap="round" opacity=".8"/>
+    <circle cx="0" cy="-5.2" r="7" fill="url(#${id}-cherry)"/>
+    <ellipse cx="-2.6" cy="-8" rx="2" ry="1.3" fill="#fff" opacity=".75" transform="rotate(-25 -2.6 -8)"/>
+    <path d="M.8-11.6C2-14.8 4.6-17.2 8.4-18" fill="none" stroke="#5d3a1f" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M6.6-17.6C9.4-20.6 13-20.2 14.6-18 11.8-16.2 8.8-16.4 6.6-17.6Z" fill="#4fa35a"/>`;
+}
+
+function dragee(id, x, y, r = 2.3) {
+  return `<circle cx="${n(x)}" cy="${n(y)}" r="${r}" fill="url(#${id}-gold)"/><circle cx="${n(x - r * 0.35)}" cy="${n(y - r * 0.4)}" r="${n(r * 0.32)}" fill="#fffbe6" opacity=".9"/>`;
+}
+
+function sprinkles(rand, colors, count, { rx = R * 0.84, ry = RY * 0.8, cy = YT } = {}) {
+  let out = '';
+  for (let i = 0; i < count; i++) {
+    const a = rand() * Math.PI * 2;
+    const d = Math.sqrt(rand());
+    const x = CX + Math.cos(a) * rx * d;
+    const y = cy + Math.sin(a) * ry * d;
+    const rot = Math.round(rand() * 180);
+    out += `<rect x="-2.6" y="-.85" width="5.2" height="1.7" rx=".85" fill="${colors[i % colors.length]}" transform="translate(${n(x)} ${n(y)}) rotate(${rot}) scale(1 .78)"/>`;
+  }
+  return out;
+}
+
+/** Things on top of the cake. Each is wrapped so it can pop in. */
+function toppingsMarkup(id, f) {
+  const rand = seeded(7);
+  const items = [];
+  const at = (deg, rr) => {
+    const t = (deg * Math.PI) / 180;
+    return { x: CX + Math.sin(t) * R * rr, y: YT + Math.cos(t) * RY * rr };
+  };
+  if (f.topping === 'gold') {
+    items.push(`<g class="ck-pop">${sprinkles(rand, ['#f7cf63', '#ffe39a', '#e3a737'], 40)}</g>`);
+    const front = at(0, 0.5);
+    items.push(`<g transform="translate(${n(front.x)} ${n(front.y)})"><g class="ck-pop">${dragee(id, -6, 1.5, 2.6)}${dragee(id, 5.5, 2.5, 2.3)}${dragee(id, 0, -3.5, 2.1)}${dragee(id, 10, -2, 1.7)}</g></g>`);
+    for (const [deg, rr] of [[62, 0.7], [-70, 0.66], [120, 0.72], [-128, 0.7]]) {
+      const p = at(deg, rr);
+      items.push(`<g transform="translate(${n(p.x)} ${n(p.y)})"><g class="ck-pop">${dragee(id, 0, 0, 2.2)}</g></g>`);
+    }
+  } else if (f.topping === 'strawberry') {
+    for (const [deg, rr, s] of [[138, 0.78, 0.92], [-138, 0.78, 0.92], [40, 0.74, 1], [-40, 0.74, 1], [0, 0.6, 1.08]]) {
+      const p = at(deg, rr);
+      items.push(`<g transform="translate(${n(p.x)} ${n(p.y - 4)}) scale(${s})"><g class="ck-pop">${strawberry(id)}</g></g>`);
+    }
+  } else {
+    items.push(`<g class="ck-pop">${sprinkles(rand, ['#ff7fa6', '#6cc7f2', '#ffd166', '#8edb9f', '#b896ff'], 34)}</g>`);
+    const p = at(0, 0.8);
+    items.push(`<g transform="translate(${n(p.x)} ${n(p.y - 2.5)})"><g class="ck-pop">${cherry(id, f)}</g></g>`);
+  }
+  return items.join('');
+}
+
+/* Piped dollops along the back half of the top rim. */
+function dollops(f) {
+  let out = '';
+  for (let i = 0; i < 11; i++) {
+    const t = ((96 + i * 16.8) * Math.PI) / 180;
+    const x = CX + Math.sin(t) * R * 0.9;
+    const y = YT + Math.cos(t) * RY * 0.86 - 1.5;
+    out += `<g transform="translate(${n(x)} ${n(y)})"><ellipse cx="0" cy="1.4" rx="7.4" ry="3.6" fill="rgba(0,0,0,.14)"/><path d="M-6.6 1.2C-6.6-2.6-3.4-5-.2-6.2 1.6-4.6 6.6-3 6.6 1.2 6.6 3.4 3.6 4.4 0 4.4S-6.6 3.4-6.6 1.2Z" fill="${f.dollop}"/><path d="M-3.6-.4C-2.6-2.6-.6-3.8.8-4.2" fill="none" stroke="${f.dollopHi}" stroke-width="1.3" stroke-linecap="round"/></g>`;
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ the cake SVG */
+function wedgePath() {
+  const l = CX - WEDGE_W;
+  const r = CX + WEDGE_W;
+  const y = YT + WEDGE_DY;
+  return `M${CX} ${YT}L${n(l)} ${n(y)}V${n(y + HC)}A${R} ${RY} 0 0 0 ${n(r)} ${n(y + HC)}V${n(y)}Z`;
+}
+
+/** One cut face of the remaining cake (inside the notch), drawn flat then skewed into place. */
+function cutFace(id, f, side, rand) {
+  const sign = side === 'left' ? -1 : 1;
+  const x0 = side === 'left' ? -WEDGE_W : 0;
+  let rows = '';
+  for (const [kind, a, b] of BANDS) rows += `<rect x="${n(x0)}" y="${a}" width="${n(WEDGE_W)}" height="${b - a}" fill="${f.inner[kind]}"/>`;
+  let dots = '';
+  for (const [kind, a, b] of BANDS) {
+    if (kind !== 'sponge') continue;
+    for (let i = 0; i < 7; i++) {
+      dots += `<circle cx="${n(x0 + 3 + rand() * (WEDGE_W - 6))}" cy="${n(a + 3 + rand() * (b - a - 6))}" r="${n(0.6 + rand() * 0.8)}" fill="${f.inner.crumb}" opacity="${n(0.3 + rand() * 0.3)}"/>`;
+    }
+  }
+  return `<g transform="translate(${CX} ${YT}) skewY(${n(sign * SKEW)})">${rows}${dots}<rect x="${n(x0)}" y="0" width="${n(WEDGE_W)}" height="${HC}" fill="url(#${id}-shade-${side})"/></g>`;
+}
+
+/** The slice seen from its side, standing on the plate. Local origin: bottom-centre of the cut face. */
+function sliceSide(id, f) {
+  const L = 60;
+  let face = '';
+  for (const [kind, a, b] of BANDS) face += `<rect x="${-L}" y="${-HC + a}" width="${2 * L}" height="${b - a}" fill="${f.inner[kind]}"/>`;
+  const rand = seeded(11);
+  let dots = '';
+  for (const [kind, a, b] of BANDS) {
+    if (kind !== 'sponge') continue;
+    for (let i = 0; i < 12; i++) dots += `<circle cx="${n(-L + 4 + rand() * (2 * L - 8))}" cy="${n(-HC + a + 3 + rand() * (b - a - 6))}" r="${n(0.7 + rand() * 0.9)}" fill="${f.inner.crumb}" opacity="${n(0.3 + rand() * 0.3)}"/>`;
+  }
+  let crust = '';
+  for (const [kind, a, b] of BANDS) crust += `<rect x="0" y="${-HC + a}" width="11" height="${b - a}" fill="${f[kind].mid}"/>`;
+  const cy = -HC - 11 * Math.tan((24 * Math.PI) / 180);
+  const topD = `M${-L} ${-HC}L${L} ${-HC}L${L + 11} ${n(cy)}Q${L + 2} ${-HC - 27} 8 ${-HC - 30}Z`;
+  let topping = '';
+  if (f.topping === 'strawberry') topping = `<g transform="translate(34 ${-HC - 11}) scale(1.05)">${strawberry(id)}</g>`;
+  else if (f.topping === 'cherry') topping = `<g transform="translate(32 ${-HC - 9})">${cherry(id, f)}</g>`;
+  else {
+    topping = `<g>${dragee(id, 24, -HC - 11, 2.6)}${dragee(id, 35, -HC - 9, 2.3)}${dragee(id, 29, -HC - 16, 2.1)}</g>
+      <g fill="#f7cf63"><rect x="-2.6" y="-.85" width="5.2" height="1.7" rx=".85" transform="translate(8 ${-HC - 8}) rotate(20)"/><rect x="-2.6" y="-.85" width="5.2" height="1.7" rx=".85" transform="translate(-14 ${-HC - 4}) rotate(-35)"/><rect x="-2.6" y="-.85" width="5.2" height="1.7" rx=".85" transform="translate(48 ${-HC - 5}) rotate(70)" fill="#ffe39a"/><rect x="-2.6" y="-.85" width="5.2" height="1.7" rx=".85" transform="translate(-30 ${-HC - 2}) rotate(10)" fill="#e3a737"/></g>`;
+  }
+  return `<g transform="translate(${n(PIVOT.x - SIDE_CX)} ${n(PIVOT.y + SIDE_HALF)})">
+    <g transform="translate(${L} 0) skewY(-24)">${crust}<rect x="0" y="${-HC}" width="11" height="${HC}" fill="rgba(0,0,0,.16)"/>
+      <rect x="2.6" y="${-HC + 3}" width="5.2" height="23" rx="2.6" fill="${f.cream.mid}"/><rect x="0" y="${-HC}" width="11" height="${CREAM}" fill="${f.cream.mid}"/></g>
+    ${face}${dots}
+    <rect x="${-L}" y="${-HC}" width="${2 * L}" height="${HC}" fill="url(#${id}-sideshade)"/>
+    <path d="${topD}" fill="url(#${id}-top)"/>
+    <path d="M${-L + 4} ${-HC + 1.1}H${L - 2}" stroke="${f.lip}" stroke-width="1.6" stroke-linecap="round"/>
+    ${topping}
+  </g>`;
+}
+
+function cakeSvg(id, f) {
+  const rand = seeded(3);
+  const layers = DROPS.map((group) => {
+    let g = '';
+    for (const [kind, a, b] of group) {
+      const c = f[kind];
+      g += `<path d="${band(YT + a, YT + b)}" fill="url(#${id}-${kind})"/>`;
+      if (kind === 'sponge') g += crumbs(rand, a, b, c.crumb);
+      else g += `<path d="M${n(CX - R * 0.92)} ${n(frontY(CX - R * 0.92, YT + a) + 1.6)}Q${CX} ${n(YT + a + RY + 3.4)} ${n(CX + R * 0.92)} ${n(frontY(CX + R * 0.92, YT + a) + 1.6)}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/>`;
+      g += `<ellipse cx="${CX}" cy="${YT + a}" rx="${R}" ry="${RY}" fill="${c.top}"/>`;
+    }
+    return `<g class="ck-layer">${g}</g>`;
+  }).join('');
+
+  const lip = [];
+  for (let x = CX - R * 0.82; x <= CX - R * 0.12; x += 4) lip.push(`${n(x)} ${n(frontY(x, YT) + 2.2)}`);
+
+  const cap = `<g class="ck-layer ck-cap">
+      <g class="ck-drips"><path d="${dripPath()}" fill="url(#${id}-cream)"/>
+        <path d="${dripGloss()}" fill="none" stroke="${f.gloss}" stroke-width="1.7" stroke-linecap="round" opacity=".5"/></g>
+      <ellipse cx="${CX}" cy="${YT}" rx="${R + 1}" ry="${RY + 0.6}" fill="url(#${id}-top)"/>
+      <path d="M${lip.join('L')}" fill="none" stroke="${f.lip}" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M${CX - 82} ${YT - 8}Q${CX - 34} ${YT - 24} ${CX + 30} ${YT - 21.5}" fill="none" stroke="${f.gloss}" stroke-width="3" stroke-linecap="round" opacity=".42"/>
+      <g class="ck-pop">${dollops(f)}</g>
+      ${toppingsMarkup(id, f)}
+    </g>`;
+
+  const l = CX - WEDGE_W;
+  const r = CX + WEDGE_W;
+  const wy = YT + WEDGE_DY;
+  const plateY = YB + 4;
+  const faceRand = seeded(5);
+
+  return `<svg class="ck-art" viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false">
+  <defs>
+    ${sideGradient(`${id}-sponge`, f.sponge)}
+    ${sideGradient(`${id}-fill`, f.fill)}
+    ${sideGradient(`${id}-cream`, f.cream)}
+    <radialGradient id="${id}-top" cx=".4" cy=".34" r=".75"><stop offset="0" stop-color="${f.cream.topHi}"/><stop offset=".55" stop-color="${f.cream.top}"/><stop offset="1" stop-color="${f.cream.dark}"/></radialGradient>
+    <linearGradient id="${id}-shade-left" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".3"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient>
+    <linearGradient id="${id}-shade-right" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity=".06"/></linearGradient>
+    <linearGradient id="${id}-sideshade" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".16"/><stop offset=".5" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".08"/></linearGradient>
+    <radialGradient id="${id}-berry" cx=".38" cy=".3" r=".8"><stop offset="0" stop-color="#ff6f7f"/><stop offset=".6" stop-color="#e8263f"/><stop offset="1" stop-color="#a5122a"/></radialGradient>
+    <radialGradient id="${id}-cherry" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#ff5d6c"/><stop offset=".6" stop-color="#d0122e"/><stop offset="1" stop-color="#7c0618"/></radialGradient>
+    <radialGradient id="${id}-gold" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff3bf"/><stop offset=".5" stop-color="#f3c14d"/><stop offset="1" stop-color="#b8801c"/></radialGradient>
+    <radialGradient id="${id}-porcelain" cx=".45" cy=".38" r=".7"><stop offset="0" stop-color="#fffdfd"/><stop offset=".7" stop-color="#f6ebf0"/><stop offset="1" stop-color="#e3d0da"/></radialGradient>
+    <linearGradient id="${id}-porcelain-side" x1="0" x2="1"><stop offset="0" stop-color="#cdb2c0"/><stop offset=".3" stop-color="#f7eef3"/><stop offset=".62" stop-color="#e9dbe3"/><stop offset="1" stop-color="#bfa2b2"/></linearGradient>
+    <radialGradient id="${id}-blush" cx=".45" cy=".38" r=".72"><stop offset="0" stop-color="#fff8fa"/><stop offset=".65" stop-color="#fbe3ea"/><stop offset="1" stop-color="#eec3d0"/></radialGradient>
+    <linearGradient id="${id}-blush-side" x1="0" x2="1"><stop offset="0" stop-color="#d79bb0"/><stop offset=".3" stop-color="#f8dfe7"/><stop offset=".65" stop-color="#efc9d6"/><stop offset="1" stop-color="#c98aa1"/></linearGradient>
+    <radialGradient id="${id}-table" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#0d0309" stop-opacity=".55"/><stop offset="1" stop-color="#0d0309" stop-opacity="0"/></radialGradient>
+    <clipPath id="${id}-wedge"><path d="${wedgePath()}"/></clipPath>
+    <clipPath id="${id}-notch"><path clip-rule="evenodd" d="M-20 -20H${W + 20}V${H + 20}H-20Z${wedgePath()}"/></clipPath>
+  </defs>
+
+  <g class="ck-stand">
+    <ellipse cx="${CX}" cy="331" rx="116" ry="11" fill="url(#${id}-table)"/>
+    <path d="${band(316, 320, 54, 9.5)}" fill="url(#${id}-porcelain-side)"/>
+    <ellipse cx="${CX}" cy="316" rx="54" ry="9.5" fill="url(#${id}-porcelain)"/>
+    <path d="M${CX - 24} 293C${CX - 16} 298 ${CX - 12} 301 ${CX - 12} 305C${CX - 12} 309 ${CX - 20} 312 ${CX - 33} 314H${CX + 33}C${CX + 20} 312 ${CX + 12} 309 ${CX + 12} 305C${CX + 12} 301 ${CX + 16} 298 ${CX + 24} 293Z" fill="url(#${id}-porcelain-side)"/>
+    <path d="${band(plateY, plateY + 7, 150, 33)}" fill="url(#${id}-porcelain-side)"/>
+    <ellipse cx="${CX}" cy="${plateY}" rx="150" ry="33" fill="url(#${id}-porcelain)"/>
+    <ellipse cx="${CX}" cy="${plateY}" rx="140" ry="30" fill="none" stroke="#e8b85a" stroke-width="1.6" opacity=".85"/>
+    <ellipse cx="${CX}" cy="${YB + 3}" rx="${R + 7}" ry="${RY + 3.5}" fill="#5a2032" opacity=".22"/>
+  </g>
+
+  <g class="ck-bodywrap"><g id="${id}-body">${layers}${cap}</g></g>
+
+  <g class="ck-faces" style="display:none">
+    <path d="M${n(l)} ${n(wy + HC)}L${CX} ${YB}L${n(r)} ${n(wy + HC)}A${R} ${RY} 0 0 1 ${n(l)} ${n(wy + HC)}Z" fill="#5a2032" opacity=".25"/>
+    ${cutFace(id, f, 'left', faceRand)}
+    ${cutFace(id, f, 'right', faceRand)}
+    <path d="M${CX} ${YT + 1}V${YB}" stroke="#000" stroke-opacity=".22" stroke-width="1"/>
+  </g>
+
+  <g class="ck-cutlines" style="display:none" fill="none" stroke="#fff8ee" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="100 120" stroke-dashoffset="100">
+    <path pathLength="100" d="M${n(l)} ${n(wy)}L${CX} ${YT}L${n(r)} ${n(wy)}"/>
+    <path pathLength="100" d="M${n(l)} ${n(wy)}V${n(wy + HC)}"/>
+    <path pathLength="100" d="M${n(r)} ${n(wy)}V${n(wy + HC)}"/>
+  </g>
+
+  <g class="ck-plate" style="display:none">
+    <ellipse cx="${PLATE.x}" cy="${PLATE.y + 9}" rx="74" ry="13" fill="url(#${id}-table)"/>
+    <path d="${band(PLATE.y, PLATE.y + 4, 64, 16, PLATE.x)}" fill="url(#${id}-blush-side)"/>
+    <ellipse cx="${PLATE.x}" cy="${PLATE.y}" rx="64" ry="16" fill="url(#${id}-blush)"/>
+    <ellipse cx="${PLATE.x}" cy="${PLATE.y + 0.8}" rx="45" ry="10.4" fill="#f1cbd6" opacity=".7"/>
+    <ellipse cx="${PLATE.x}" cy="${PLATE.y}" rx="56" ry="13.6" fill="none" stroke="#e8b85a" stroke-width="1.3" opacity=".9"/>
+    <ellipse class="ck-plate__shadow" cx="${PLATE.x - 2}" cy="${PLATE.y + 0.6}" rx="36" ry="6" fill="#5a2032" opacity="0"/>
+  </g>
+</svg>`;
 }
 
 /**
- * Paint every candle onto one canvas from the camera: each stands on the cake top, seen from above (so
- * shorter than it is tall), its shadow cast across the top by the key light. -> { sprite, candles: [{ i,
- * d, kind, s, wick: {x, y}, rect: {x, y, w, h} }] } (screen px). trick: the trick candle's index or -1.
+ * The first slice lives in its own SVG laid exactly over the cake (same viewBox), so moving it is a
+ * compositor transform on that element instead of a repaint of the whole cake every frame. It
+ * reuses the cake's body, clip paths and gradients by id (ids are document-wide).
  */
-export function paintCandles(cam, { specs, L, trick = -1, frame = cam }) {
-  const zt = CAKE.boardT + CAKE.h;
-  const sx = -L[0] / L[2];
-  const sy = -L[1] / L[2];
-  const placed = specs.map((sp) => {
-    const x = CAKE.x + frame.ux[0] * sp.along - frame.uy[0] * sp.back;
-    const y = CAKE.y + frame.ux[1] * sp.along - frame.uy[1] * sp.back;
-    const tall = sp.kind === 'digit' ? DIGIT_H : SPIRAL_H;
-    const g = tall / (sp.kind === 'digit' ? 44 : 48);           // units per grid step
-    const p0 = cam.proj(x, y, zt);
-    const pu = cam.proj(x + frame.ux[0] * 0.1, y + frame.ux[1] * 0.1, zt);
-    const pz = cam.proj(x, y, zt + 0.1);
-    const ax = { x: ((pu.x - p0.x) / 0.1) * g, y: ((pu.y - p0.y) / 0.1) * g };   // screen per grid step across
-    const az = { x: ((pz.x - p0.x) / 0.1) * g, y: ((pz.y - p0.y) / 0.1) * g };   // screen per grid step up
-    // the shadow: height runs along the floor in the light's direction
-    const ps = cam.proj(x + sx * 0.1, y + sy * 0.1, zt);
-    const as = { x: ((ps.x - p0.x) / 0.1) * g, y: ((ps.y - p0.y) / 0.1) * g };
-    return { ...sp, x, y, p0, ax, az, as, g };
-  }).sort((a, b) => a.p0.y - b.p0.y);
-  const corners = [];
-  const map = (c, gx, gy, up = c.az) => ({ x: c.p0.x + gx * c.ax.x + gy * up.x, y: c.p0.y + gx * c.ax.y + gy * up.y });
-  for (const c of placed) {
-    const w = c.kind === 'digit' ? 14 : 4;
-    for (const [gx, gy] of [[-w - 4, -2], [w + 4, -2], [-w - 4, 52], [w + 4, 52]]) corners.push(map(c, gx, gy), map(c, gx, gy, c.as));
+function sliceSvg(id, f) {
+  return `<svg class="ck-slice-art" viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false">
+  <g class="ck-slice__front"><use href="#${id}-body" clip-path="url(#${id}-wedge)"/></g>
+  <g class="ck-slice__side" style="opacity:0">${sliceSide(id, f)}</g>
+</svg>`;
+}
+
+/* ------------------------------------------------------------------ candles */
+function candleSpecs(age, cake) {
+  const f = FLAVOURS[cake] || FLAVOURS.chocolate;
+  if (age && age < 1000) {
+    const digits = String(age).split('').map(Number);
+    const k = [1.42, 1.3, 1.06][digits.length - 1];
+    const gap = 40 * k + 5;
+    return digits.map((d, i) => ({ kind: 'digit', d, k, x: CX + (i - (digits.length - 1) / 2) * gap, y: YT - 6, wax: WAX[f.wax[i % f.wax.length]] }));
   }
-  const bb = bounds(corners, 6);
-  const out = [];
-  const sprite = screenCanvas(bb, (ctx) => {
-    // shadows first, on the cake top only
-    ctx.save();
-    pathPts(ctx, arcPts(cam, CAKE.x, CAKE.y, CAKE.r, zt, 0, 360, 4));
-    ctx.clip();
-    for (const c of placed) {
-      const digit = c.kind === 'digit';
-      const cx = digit ? 14 : 0;
-      const base = digit ? 44 : 48;
-      ctx.save();
-      // grid (gx, gy) -> p0 + (gx - cx) ax + (base - gy) as
-      ctx.transform(c.ax.x, c.ax.y, -c.as.x, -c.as.y, c.p0.x - cx * c.ax.x + base * c.as.x, c.p0.y - cx * c.ax.y + base * c.as.y);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = 'rgba(22,10,4,0.34)';
-      ctx.fillStyle = 'rgba(22,10,4,0.34)';
-      if (digit) { ctx.lineWidth = 8.4; ctx.stroke(new Path2D(DIGITS[c.d])); } else ctx.fillRect(-3.2, 0, 6.4, 48);
-      ctx.restore();
-    }
-    ctx.restore();
-    for (const c of placed) {
-      const isTrick = c.i === trick;
-      const digit = c.kind === 'digit';
-      const scr = Math.hypot(c.az.x, c.az.y);
-      const art = candleFace(c, isTrick, Math.max(2, Math.min(8, scr * 2.2)));
-      const cx = digit ? 14 : 4;
-      const base = digit ? 44 : 48;
-      const px = art.canvas.width / (digit ? 40 : 12);
-      ctx.save();
-      // grid (gx, gy) -> p0 + (gx - cx) ax + (base - gy) az, through the face canvas's own offset and scale
-      ctx.transform(c.ax.x, c.ax.y, -c.az.x, -c.az.y, c.p0.x - cx * c.ax.x + base * c.az.x, c.p0.y - cx * c.ax.y + base * c.az.y);
-      ctx.drawImage(art.canvas, -art.ox, -art.oy, art.canvas.width / px, art.canvas.height / px);
-      ctx.restore();
-      const wick = map(c, art.wick.x - cx, base - art.wick.y);
-      const top = map(c, 0, base + 6);
-      const w = digit ? 15 : 6;
-      const pts = [map(c, -w, -2), map(c, w, -2), map(c, -w, base + 2), map(c, w, base + 2), top];
-      const rb = bounds(pts, 0);
-      out.push({ i: c.i, d: c.d, kind: c.kind, trick: isTrick, s: c.p0.s, wick, rect: { x: rb.x0, y: rb.y0, w: rb.x1 - rb.x0, h: rb.y1 - rb.y0 } });
-    }
-  });
-  out.sort((a, b) => a.i - b.i);
-  return { sprite, candles: out };
+  const dx = [-80, -40, 0, 40, 80];
+  const dy = [2, -7, -10, -7, 2];
+  return dx.map((x, i) => ({ kind: 'thin', k: 1, x: CX + x, y: YT + dy[i], wax: WAX[i] }));
 }
 
-/* ------------------------------------------------------------------ flame, smoke and spark (DOM) */
+/* Art box for each candle kind (stage units): x0, y0, w, h, and the point that stands on the cake. */
+const ART = {
+  digit: { x0: -9, y0: -18, w: 46, h: 70, baseX: 14, baseY: 50, flameW: 17, flameH: 30 },
+  thin: { x0: -14, y0: -18, w: 36, h: 70, baseX: 4, baseY: 50, flameW: 15, flameH: 27 },
+};
 
-const FLAME_SVG = '<svg class="ck-flame__fire" viewBox="0 0 20 34" aria-hidden="true" focusable="false">'
-  + '<path d="M10 1C13.4 7.8 18.4 13.2 18.4 21.4 18.4 28.6 14.7 33 10 33S1.6 28.6 1.6 21.4C1.6 13.2 6.6 7.8 10 1Z" fill="#E0A526"/>'
-  + '<path d="M10 12.2C11.9 16 14 19.2 14 23.8 14 28.2 12.3 30.8 10 30.8S6 28.2 6 23.8C6 19.2 8.1 16 10 12.2Z" fill="#FFE2A6"/></svg>';
-const SMOKE_SVG = '<svg class="ck-smoke__svg" viewBox="0 0 24 60" aria-hidden="true" focusable="false" fill="none" stroke-linecap="round">'
-  + '<path pathLength="100" d="M12 59C7 53 17 47 12 40 7 33 16 27 12 20 9.6 15.6 11.6 10 14.4 6.4" stroke="#D9CFBD" stroke-width="1.6"/>'
-  + '<path pathLength="100" d="M12.6 59C16.6 54 9.4 48.6 13 42.6 16.6 36.6 10 31 13.4 25" stroke="#A89F92" stroke-width="1.1"/></svg>';
-// a struck match: a few uneven flecks thrown up and sideways (not a star)
-const SPARK_SVG = '<svg class="ck-spark__svg" viewBox="-12 -12 24 24" aria-hidden="true" focusable="false" stroke-linecap="round">'
-  + '<path d="M-0.4-3.2-1.6-9.8M2.2-2.4 7.4-7.2M-2.8-1.2-8.6-3.4M2.6 0.4 6.2 1.6" stroke="#FFE2A6" stroke-width="1.5"/>'
-  + '<path d="M1.2-6 2.4-10.4M-4.4-4.8-6.4-7.6M4.6-0.8 9.4-2.2" stroke="#E0A526" stroke-width="1"/></svg>';
+function candleArt(id, spec, i) {
+  const [light, base, dark] = spec.wax;
+  const a = ART[spec.kind];
+  const grad = `<defs><linearGradient id="${id}-wax${i}" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="${light}"/><stop offset=".55" stop-color="${base}"/><stop offset="1" stop-color="${dark}"/></linearGradient>
+    <pattern id="${id}-stripes${i}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(36)"><rect width="2.8" height="7" fill="#fff"/></pattern></defs>`;
+  let body;
+  let wick;
+  if (spec.kind === 'digit') {
+    const p = DIGITS[spec.d];
+    const wx = DIGIT_WICK[spec.d];
+    body = `<ellipse cx="14" cy="50" rx="17" ry="3.4" fill="rgba(40, 12, 20, 0.3)"/>
+      <path d="${p}" fill="none" stroke="${dark}" stroke-width="13.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${p}" fill="none" stroke="url(#${id}-wax${i})" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${p}" fill="none" stroke="url(#${id}-stripes${i})" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity=".62"/>
+      <path d="${p}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".5" transform="translate(-2.2 -1.9)"/>`;
+    wick = { x: wx, y: -5, tip: -13 };
+  } else {
+    body = `<ellipse cx="4" cy="50" rx="8.6" ry="2.6" fill="rgba(40, 12, 20, 0.3)"/>
+      <rect x="0" y="4" width="8" height="46" rx="3" fill="url(#${id}-wax${i})" stroke="${dark}" stroke-width=".9"/>
+      <rect x="0" y="4" width="8" height="46" rx="3" fill="url(#${id}-stripes${i})" opacity=".6"/>
+      <rect x="1.5" y="6.5" width="1.7" height="40" rx=".85" fill="#fff" opacity=".55"/>`;
+    wick = { x: 4, y: 5, tip: -4 };
+  }
+  const svg = `<svg class="ck-candle__art" viewBox="${a.x0} ${a.y0} ${a.w} ${a.h}" aria-hidden="true" focusable="false">${grad}${body}
+    <path d="M${wick.x} ${wick.y}C${wick.x + 1.3} ${wick.y - 3} ${wick.x - 1} ${wick.y - 5.5} ${wick.x + 0.4} ${wick.tip}" fill="none" stroke="#3a2824" stroke-width="1.8" stroke-linecap="round"/>
+    <circle class="ck-ember" cx="${wick.x + 0.4}" cy="${wick.tip}" r="1.5" fill="#ff8a3d" opacity="0"/></svg>`;
+  return { svg, wick };
+}
 
-/** Back in a promise that rejects when the scene is torn down. */
-function guardWith(signal) {
-  const aborted = new Promise((_, reject) => {
+const FLAME_SVG = (id) => `<svg class="ck-flame__fire" viewBox="0 0 20 34" aria-hidden="true" focusable="false">
+  <path d="M10 1C13.6 7.6 18.6 13 18.6 21.2 18.6 28.4 14.8 33 10 33S1.4 28.4 1.4 21.2C1.4 13 6.4 7.6 10 1Z" fill="url(#${id}-fl-o)"/>
+  <path d="M10 10.6C12.1 14.6 14.6 18 14.6 23 14.6 27.6 12.6 30.6 10 30.6S5.4 27.6 5.4 23C5.4 18 7.9 14.6 10 10.6Z" fill="url(#${id}-fl-i)"/>
+  <ellipse cx="10" cy="29" rx="2.8" ry="3.4" fill="url(#${id}-fl-c)"/></svg>`;
+
+const FLAME_DEFS = (id) => `<svg class="ck-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+  <radialGradient id="${id}-fl-o" cx=".5" cy=".72" r=".62"><stop offset="0" stop-color="#fff1a8"/><stop offset=".42" stop-color="#ffb347"/><stop offset=".78" stop-color="#ff7a2e"/><stop offset="1" stop-color="#ff5a24" stop-opacity=".0"/></radialGradient>
+  <radialGradient id="${id}-fl-i" cx=".5" cy=".7" r=".6"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#fff6c8"/><stop offset="1" stop-color="#ffd76e"/></radialGradient>
+  <radialGradient id="${id}-fl-c" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="#8fb8ff" stop-opacity=".85"/><stop offset="1" stop-color="#8fb8ff" stop-opacity="0"/></radialGradient>
+</defs></svg>`;
+
+const SMOKE_SVG = `<svg class="ck-smoke" viewBox="0 0 24 50" aria-hidden="true" focusable="false" fill="none" stroke-linecap="round">
+  <path pathLength="100" d="M12 49C6.5 43 17.5 37 12 31 6.5 25 16.5 19 12 12.5 9.5 8.6 11.4 4.6 13.6 2" stroke="rgba(236, 228, 238, 0.22)" stroke-width="7"/>
+  <path pathLength="100" d="M12 49C6.5 43 17.5 37 12 31 6.5 25 16.5 19 12 12.5 9.5 8.6 11.4 4.6 13.6 2" stroke="rgba(246, 240, 246, 0.92)" stroke-width="2.6"/>
+  <path pathLength="100" d="M12.6 49C18 44 8.4 38.4 13.4 32.4 18.4 26.4 9.6 21 13.8 14.6" stroke="rgba(240, 232, 240, 0.6)" stroke-width="1.8"/></svg>`;
+
+const STAR_PATH = 'M7 0C7.6 4.6 9.4 6.4 14 7 9.4 7.6 7.6 9.4 7 14 6.4 9.4 4.6 7.6 0 7 4.6 6.4 6.4 4.6 7 0Z';
+const WIND_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+  <path d="M3 8.5h10.5a2.6 2.6 0 1 0-2.6-2.6"/><path d="M3 12.5h15a2.8 2.8 0 1 1-2.8 2.8"/><path d="M3 16.5h7"/></svg>`;
+
+function graphemes(text, lang) {
+  if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+    return Array.from(new Intl.Segmenter(lang === 'hi' ? 'hi' : 'en', { granularity: 'grapheme' }).segment(text), (s) => s.segment);
+  }
+  return Array.from(text);
+}
+
+/** rAF tween that stops when the scene is torn down. fn(t) gets 0..1. */
+function tween(signal, ms, fn) {
+  return new Promise((resolve, reject) => {
     if (signal.aborted) { reject(abortError()); return; }
-    signal.addEventListener('abort', () => reject(abortError()), { once: true });
+    if (ms <= 0) { fn(1); resolve(); return; }
+    let raf = 0;
+    const t0 = performance.now();
+    const onAbort = () => { cancelAnimationFrame(raf); reject(abortError()); };
+    signal.addEventListener('abort', onAbort, { once: true });
+    const step = (now) => {
+      const t = Math.min(1, (now - t0) / ms);
+      fn(t);
+      if (t < 1) raf = requestAnimationFrame(step);
+      else { signal.removeEventListener('abort', onAbort); resolve(); }
+    };
+    raf = requestAnimationFrame(step);
   });
-  aborted.catch(() => {});
-  return (p) => Promise.race([p, aborted]);
 }
 
-/* ================================================================== the scene */
-
-const BLOW_MS = 1200;
-/** The key light for the scenes looking from the front: upper left, a little toward the viewer. */
-export const LIGHT_FRONT = norm3(-0.55, 0.35, 0.76);
-
+/* ------------------------------------------------------------------ scene */
 export default {
   id: 'cake',
-  backdrop: 'none',
+  backdrop: 'night',
   chrome: 'dark',
 
   preload(gift, ctx) {
     try { ctx.audio.preload('birthday'); } catch { /* best effort */ }
-    const F = FLAVOURS[gift.cake] || FLAVOURS.chocolate;
-    warmBox([() => cardTile(F.card)]);
   },
 
   async play(stage, ctx) {
     const reduced = prefersReducedMotion();
-    const { t } = ctx;
-    const guard = guardWith(ctx.signal);
-    const flavour = FLAVOURS[ctx.gift.cake] ? ctx.gift.cake : 'chocolate';
-    const specs = candleSpecs(ctx.gift.age);
+    const id = `ck${Math.random().toString(36).slice(2, 8)}`;
+    const flavour = FLAVOURS[ctx.gift.cake] || FLAVOURS.chocolate;
+    const specs = candleSpecs(ctx.gift.age, ctx.gift.cake);
     const total = specs.length;
-    const trick = !!addOn(ctx.gift, 'trick-candle');
-    const trickAt = trick ? trickIndex(specs) : -1;
-    const pipedText = addOn(ctx.gift, 'cake-name') ? pipedParts(ctx.gift, ctx.names.toFirst) : null;
-    const L = LIGHT_FRONT;
-    let phase = 'light';
+    let phase = 'build';
     let litCount = 0;
-    let blowTotal = total;
-    let keyboardMode = false;
+    let prompt = { key: 'cake.building', vars: {}, twinkle: false };
+    let promptVersion = 0;
+    const typing = { started: false, done: false };
     let lastFreshKey = 0;
-    let lastPress = 0;
     let cutArmedAt = 0;
     let resolveLit = null;
     let resolveCut = null;
 
     try { ctx.audio.preload('birthday'); } catch { /* best effort */ }
-    if (ctx.audio.ambience) ctx.audio.ambience('fan', { fade: 1.2 });
 
-    /* ---------- DOM: the caption over the dark room, the controls */
-    const eyebrow = h('p', { class: 'bx-caption__eyebrow ck-cap__eyebrow' });
-    const title = h('h2', { class: 'bx-caption__title ck-cap__title' });
-    const sub = h('p', { class: 'bx-caption__sub ck-cap__sub' });
-    const cap = h('div', { class: 'bx-caption ck-cap' }, eyebrow, title, sub);
-    const hit = h('button', { class: 'ck-hit', type: 'button' });
-    const ring = h('span', { class: 'ck-focus', attrs: { 'aria-hidden': 'true' } });
-    const candleBtns = h('div', { class: 'ck-candles' });
-    const anchor = h('span', { class: 'ck-anchor', attrs: { 'aria-hidden': 'true' } }); // where the hints sit: the cake
-    stage.append(cap, hit, ring, candleBtns, anchor);
-    eyebrow.textContent = t('cake.title');
-    title.textContent = t('cake.lightTitle', { total });
-    sub.textContent = t('cake.lightSub', { n: total, total });
+    const aborted = new Promise((_, reject) => {
+      const fail = () => reject(abortError());
+      if (ctx.signal.aborted) { fail(); return; }
+      ctx.signal.addEventListener('abort', fail, { once: true });
+      // The signal belongs to the whole film run and outlives this scene: let go of it when done.
+      ctx.cleanup(() => ctx.signal.removeEventListener('abort', fail));
+    });
+    aborted.catch(() => {});
+    const guard = (p) => Promise.race([p, aborted]);
 
-    /* ---------- the room: the open box with the cake inside */
-    const shot = (W, H) => {
-      const phone = W < 768;
-      const capBottom = cap.offsetTop + Math.max(cap.offsetHeight, phone ? 150 : 150);
-      const safe = phone
-        ? { left: 4, right: W - 4, top: capBottom + 16, bottom: H - 74 }
-        : { left: Math.max(W * 0.36, Math.min(W * 0.56, cap.offsetLeft + cap.offsetWidth + 28)), right: W - 36, top: 64, bottom: H - 64 };
-      const pts = [];
-      const { x, y, boardR, pattal } = CAKE;
-      for (let a = 0; a < 360; a += 30) { const [dx, dy] = dirOf(a); pts.push([x + dx * boardR, y + dy * boardR, 0], [pattal.x + dx * pattal.r, pattal.y + dy * pattal.r, 0]); }
-      pts.push([x, y, 0.42]);
-      if (phone) pts.push([-0.5, -0.5, BOX.wall]); // the far corner stays under the caption
-      else pts.push([-0.5, -0.5, BOX.wall], [0.5, -0.5, BOX.wall], [-0.5, 0.5, 0], [0.5, 0.5, 0]);
-      // phones look at the box corner-on, so the far corner leaves dark table under the caption; wide
-      // screens look at it nearly square, so the arms stay out of the caption's corner
-      return { tilt: 40, yaw: cakeYaw(W), dist: 3.4, target: [x, y, 0.1], points: pts, safe, zoom: 0.92, kMax: phone ? 760 : 700 };
-    };
-    const room = createRoom(stage, ctx, { time: 'lamp', shot });
-    const box = openBox(room, { walls: { N: 'up', E: 'up', S: 'up', W: 'up' }, L, order: ['N', 'W', 'E', 'S'], popup: ctx.names.toFirst || '' });
-    box.walls.S.setZ(20);
+    /* ---------- DOM */
+    const star = (cls) => fromHTML(`<svg class="ck-twinkle ${cls}" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><path d="${STAR_PATH}" fill="currentColor"/></svg>`);
+    const title = h('h2', { class: 'scene-title ck-title' });
+    const promptText = h('span', { class: 'ck-prompt__text' });
+    // The stars sit inline with the words, so they stay beside the text when it wraps on phones.
+    const promptEl = h('p', { class: 'scene-sub ck-prompt' }, h('span', { class: 'ck-prompt__line' }, star('is-a'), promptText, star('is-b')));
+    const head = h('header', { class: 'ck-head' }, title, promptEl);
 
-    // painted layers (repainted with the camera), z: plate 11, body 12, slice 13, S wall 20,
-    // dark 30-31, candles 29 (under the dark, inside the pool), flames 33, smoke 34, lifted plate 40
-    const layers = { body: null, slice: null, sliceOut: null, plate: null, candles: null };
-    const plateWrap = room.sprite(h('div', { class: 'ck-plate' }), 13);
-    plateWrap.style.left = '0';
-    plateWrap.style.top = '0';
-    const flamesWrap = room.sprite(h('div', { class: 'ck-flames' }), 33);
-    Object.assign(flamesWrap.style, { left: '0', top: '0', width: '100%', height: '100%' });
-    flamesWrap.style.setProperty('--blow', '0');
-    const smokeWrap = room.sprite(h('div', { class: 'ck-smokes' }), 34);
-    Object.assign(smokeWrap.style, { left: '0', top: '0', width: '100%', height: '100%' });
-    const pool = { el: room.sprite(h('canvas', { class: 'ck-dark ck-dark--pool' }), 30) };
-    const darkFull = room.sprite(h('div', { class: 'ck-dark ck-dark--full' }), 31);
-    Object.assign(pool.el.style, { left: '0', top: '0', width: '100%', height: '100%', opacity: '0' });
-    Object.assign(darkFull.style, { left: '0', top: '0', width: '100%', height: '100%', opacity: '0', backgroundColor: PB.rooms.dark });
+    const art = fromHTML(cakeSvg(id, flavour));
+    const q = (sel) => art.querySelector(sel);
+    const stand = q('.ck-stand');
+    const layerEls = Array.from(art.querySelectorAll('.ck-layer'));
+    const drips = q('.ck-drips');
+    const pops = Array.from(art.querySelectorAll('.ck-pop'));
+    const bodyWrap = q('.ck-bodywrap');
+    const faces = q('.ck-faces');
+    const cutLines = q('.ck-cutlines');
+    const plate = q('.ck-plate');
+    const plateShadow = q('.ck-plate__shadow');
+    const slice = fromHTML(sliceSvg(id, flavour));
+    slice.style.transformOrigin = `${pct(PIVOT.x, W)} ${pct(PIVOT.y, H)}`;
+    const sliceFront = slice.querySelector('.ck-slice__front');
+    const sliceSideEl = slice.querySelector('.ck-slice__side');
 
-    const candles = specs.map((sp, i) => {
-      const btn = h('button', { class: ['ck-candle', `is-${sp.kind}`], type: 'button' });
-      candleBtns.appendChild(btn);
-      const fire = h('div', { class: 'ck-flame__lean' });
-      fire.innerHTML = `<div class="ck-flame__flick">${FLAME_SVG}</div>`; // our own art, no user text
-      const flame = h('div', { class: 'ck-flame', attrs: { 'aria-hidden': 'true' } }, fire);
-      flame.style.setProperty('--lean', String((sp.along < -0.01 ? -1 : sp.along > 0.01 ? 1 : (i % 2 ? 1 : -1)) * (16 + (i % 3) * 4)));
-      flamesWrap.appendChild(flame);
-      return { ...sp, i, btn, flame, fire, lit: false, art: null };
+    const light = h('div', { class: 'ck-light', attrs: { 'aria-hidden': 'true' } });
+    const hit = h('button', {
+      class: 'ck-hit',
+      type: 'button',
+      style: { left: pct(HIT.x0, W), top: pct(HIT.y0, H), width: pct(HIT.x1 - HIT.x0, W), height: pct(HIT.y1 - HIT.y0, H) },
+    });
+    const anchor = h('span', { class: 'ck-anchor', attrs: { 'aria-hidden': 'true' }, style: { left: pct(ANCHOR.x, W), top: pct(ANCHOR.y, H) } });
+    const ringSvg = fromHTML('<svg class="ck-ring__svg" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><circle class="ck-ring__track" cx="50" cy="50" r="44"/><circle class="ck-ring__fill" cx="50" cy="50" r="44" pathLength="100"/></svg>');
+    const ringFill = ringSvg.querySelector('.ck-ring__fill');
+    const ring = h('div', { class: 'ck-ring', attrs: { 'aria-hidden': 'true' } }, ringSvg, h('span', { class: 'ck-ring__icon' }, fromHTML(WIND_SVG)));
+
+    const candlesWrap = h('div', { class: 'ck-candles' });
+    const candles = specs.map((spec, i) => {
+      const a = ART[spec.kind];
+      const { svg, wick } = candleArt(id, spec, i);
+      const k = spec.k;
+      const boxH = a.h + HEAD;
+      const flameW = a.flameW / Math.sqrt(k);   // big number candles get only slightly bigger flames
+      const flameH = a.flameH / Math.sqrt(k);
+      const fx = wick.x - flameW / 2 - a.x0;
+      const fy = wick.tip - flameH * 0.86 - (a.y0 - HEAD);
+      const flame = h('span', {
+        class: 'ck-flame',
+        attrs: { 'aria-hidden': 'true' },
+        style: { left: pct(fx, a.w), top: pct(fy, boxH), width: pct(flameW, a.w), height: pct(flameH, boxH), '--ck-lean': (0.8 + ((i * 37) % 5) * 0.1).toFixed(2) },
+      }, h('span', { class: 'ck-flame__pop' }, h('span', { class: 'ck-flame__glow' }), fromHTML(FLAME_SVG(id))));
+      const fire = flame.querySelector('.ck-flame__fire');
+      fire.style.animationDelay = `${-(i * 0.23 + 0.1).toFixed(2)}s`;
+      const smoke = fromHTML(SMOKE_SVG);
+      const smokeW = 19 / Math.sqrt(k);
+      const smokeH = smokeW * (50 / 24);
+      smoke.style.left = pct(wick.x - smokeW / 2 - a.x0, a.w);
+      smoke.style.width = pct(smokeW, a.w);
+      smoke.style.height = pct(smokeH, boxH);
+      smoke.style.top = pct(wick.tip - smokeH + 1 - (a.y0 - HEAD), boxH);
+      const artEl = fromHTML(svg);
+      artEl.style.top = pct(HEAD, boxH);
+      artEl.style.height = pct(a.h, boxH);
+      const inner = h('span', { class: 'ck-candle__in' }, artEl, smoke, flame);
+      const btn = h('button', {
+        class: ['ck-candle', `is-${spec.kind}`],
+        type: 'button',
+        style: {
+          left: pct(spec.x - (a.baseX - a.x0) * k, W),
+          top: pct(spec.y - (a.baseY - a.y0 + HEAD) * k, H),
+          width: pct(a.w * k, W),
+          height: pct(boxH * k, H),
+          zIndex: String(Math.round(spec.y)),
+        },
+      }, inner);
+      candlesWrap.appendChild(btn);
+      return { spec, i, btn, inner, flame, pop: flame.querySelector('.ck-flame__pop'), smoke, ember: artEl.querySelector('.ck-ember'), lit: false };
     });
 
-    let leaves = null;
-    let piped = null;
-    let sliceState = 'in'; // in | moving | out | lifted
-    function paintAll(cam, parts = null) {
-      const art = paintCakeArt(cam, { flavour, L, piped, leaves, parts });
-      for (const key of ['body', 'slice', 'sliceOut', 'plate']) {
-        if (!art[key]) continue;
-        const old = layers[key];
-        const nu = art[key].canvas;
-        nu.classList.add('ck-art', `ck-art--${key}`);
-        if (key === 'plate' || key === 'sliceOut') {
-          if (old) old.replaceWith(nu); else plateWrap.appendChild(nu);
-        } else if (old) { nu.style.zIndex = old.style.zIndex; old.replaceWith(nu); } else room.sprite(nu, key === 'body' ? 12 : 14);
-        layers[key] = nu;
-        // frozen into an image once painted, unless it is moving right now
-        if (sliceState === 'in' || sliceState === 'out') freeze(nu, ctx, (img) => { if (layers[key] === nu) layers[key] = img; });
-      }
-      if (layers.plate.nextSibling !== layers.sliceOut) plateWrap.appendChild(layers.sliceOut);
-      layers.pivot = art.pivot;
-      layers.sliceOut.style.visibility = sliceState === 'in' ? 'hidden' : 'visible';
-      layers.slice.style.visibility = sliceState === 'in' ? 'visible' : 'hidden';
-      plateWrap.style.transformOrigin = `${art.pivot.plate.x}px ${art.pivot.plate.y}px`;
-      if (parts) return; // the leaves or the piping's face came in: only those layers change
-      // candles
-      const cv = paintCandles(cam, { specs, L, trick: trickAt });
-      cv.sprite.canvas.classList.add('ck-art', 'ck-art--candles');
-      if (layers.candles) { cv.sprite.canvas.style.zIndex = '29'; layers.candles.replaceWith(cv.sprite.canvas); } else room.sprite(cv.sprite.canvas, 29);
-      layers.candles = cv.sprite.canvas;
-      { const cc = cv.sprite.canvas; freeze(cc, ctx, (img) => { if (layers.candles === cc) layers.candles = img; }); }
-      for (const c of cv.candles) {
-        const cd = candles[c.i];
-        cd.art = c;
-        const fh = 0.088 * cam.k * c.s;
-        const fw = fh * 0.56;
-        Object.assign(cd.flame.style, { left: `${(c.wick.x - fw / 2).toFixed(1)}px`, top: `${(c.wick.y - fh * 0.96).toFixed(1)}px`, width: `${fw.toFixed(1)}px`, height: `${fh.toFixed(1)}px` });
-        const r = c.rect;
-        const bw = Math.max(44, r.w + 10);
-        const bh = Math.max(44, r.h + fh * 0.6);
-        Object.assign(cd.btn.style, { left: `${(r.x + r.w / 2 - bw / 2).toFixed(1)}px`, top: `${(r.y + r.h - bh).toFixed(1)}px`, width: `${bw.toFixed(1)}px`, height: `${bh.toFixed(1)}px` });
-      }
-      // the focus ring for keyboard users sits round the cake
-      const bb = { x: art.body.x, y: art.body.y, w: art.body.w, h: art.body.h };
-      Object.assign(ring.style, { left: `${bb.x}px`, top: `${bb.y}px`, width: `${bb.w}px`, height: `${bb.h}px` });
-      const mid = cam.proj(CAKE.x, CAKE.y, CAKE.boardT + CAKE.h);
-      Object.assign(anchor.style, { left: `${mid.x.toFixed(1)}px`, top: `${(mid.y + 0.06 * cam.k).toFixed(1)}px` });
-      paintPool();
-    }
-    room.onLayout((cam) => paintAll(cam));
-    // the leaves and the piping's face arrive asynchronously: paint again when they do
-    pattalCanvas().then((cv) => { if (ctx.signal.aborted) return; leaves = cv; if (room.cam) paintAll(room.cam, ['plate', 'sliceOut']); });
-    if (pipedText) {
-      const sample = pipedText.full;
-      ensureFont(`700 40px ${FONTS.hand}`, sample).then(() => {
-        if (ctx.signal.aborted) return;
-        piped = pipingLayout(pipedText);
-        if (room.cam) paintAll(room.cam, ['body', 'slice', 'sliceOut']);
-      });
-      ctx.listen(document.fonts, 'loadingdone', () => { if (!ctx.signal.aborted && pipedText) { piped = pipingLayout(pipedText); if (room.cam) paintAll(room.cam, ['body', 'slice', 'sliceOut']); } });
-    }
+    const stageEl = h('div', { class: 'ck-stage' }, fromHTML(FLAME_DEFS(id)), art, slice, light, hit, anchor, candlesWrap, ring);
+    const wishGhost = h('span', { class: 'ck-wish__ghost', attrs: { 'aria-hidden': 'true' } });
+    const wishTyped = h('span', { class: 'ck-wish__typed', attrs: { 'aria-hidden': 'true' } });
+    const wishSr = h('span', { class: 'sr-only' });
+    const wish = h('p', { class: 'ck-wish' }, wishGhost, wishTyped, wishSr);
+    const layout = h('div', { class: 'ck-layout' }, head, h('div', { class: 'ck-stage-wrap' }, stageEl), wish, h('div', { class: 'ck-foot', attrs: { 'aria-hidden': 'true' } }));
+    const dim = h('div', { class: 'ck-dim', attrs: { 'aria-hidden': 'true' } });
+    stage.append(dim, layout);
+    // Only the candles and the light read these, so set them there (keeps the cake SVG out of
+    // the per-frame style work while the viewer is blowing).
+    const setBlow = (v) => { candlesWrap.style.setProperty('--ck-blow', v); light.style.setProperty('--ck-blow', v); };
+    const setLit = (v) => light.style.setProperty('--ck-lit', v);
+    setBlow('0');
+    setLit('0');
 
-    /** The near-dark, with a warm pool of candle light round the flames (painted once, as the light). */
-    function paintPool() {
-      const cam = room.cam;
-      if (!cam) return;
-      const W = room.W;
-      const H = room.H;
-      const dpr = Math.min(1.25, window.devicePixelRatio || 1);
-      const cv = h('canvas', { class: 'ck-dark ck-dark--pool' });
-      cv.width = Math.round(W * dpr);
-      cv.height = Math.round(H * dpr);
-      cv.style.cssText = pool.el.style.cssText;
-      const c2 = cv.getContext('2d');
-      c2.setTransform(dpr, 0, 0, dpr, 0, 0);
-      c2.fillStyle = 'rgba(11,7,5,0.92)';
-      c2.fillRect(0, 0, W, H);
-      const lit = candles.filter((c) => c.art);
-      if (!lit.length) { pool.el.replaceWith(cv); pool.el = cv; return; }
-      const cx = lit.reduce((s, c) => s + c.art.wick.x, 0) / lit.length;
-      const cy = lit.reduce((s, c) => s + c.art.wick.y, 0) / lit.length + 0.06 * cam.k;
-      const rx = 0.56 * cam.k;
-      const q = 0.72;
-      c2.save();
-      c2.translate(cx, cy);
-      c2.scale(1, q);
-      c2.globalCompositeOperation = 'destination-out';
-      const g = c2.createRadialGradient(0, 0, 0, 0, 0, rx);
-      g.addColorStop(0, 'rgba(0,0,0,0.62)');
-      g.addColorStop(0.3, 'rgba(0,0,0,0.5)');
-      g.addColorStop(0.65, 'rgba(0,0,0,0.2)');
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      c2.fillStyle = g;
-      c2.fillRect(-rx, -rx, rx * 2, rx * 2);
-      c2.globalCompositeOperation = 'source-over';
-      const w = c2.createRadialGradient(0, 0, 0, 0, 0, rx * 0.8);
-      w.addColorStop(0, 'rgba(255,170,80,0.2)');
-      w.addColorStop(0.6, 'rgba(255,170,80,0.08)');
-      w.addColorStop(1, 'rgba(255,170,80,0)');
-      c2.fillStyle = w;
-      c2.fillRect(-rx, -rx, rx * 2, rx * 2);
-      c2.restore();
-      pool.el.replaceWith(cv);
-      pool.el = cv;
-      freeze(cv, ctx, (img) => { if (pool.el === cv) pool.el = img; });
-    }
-
-    /* ---------- the caption */
-    let capState = { eyebrow: 'cake.title', title: 'cake.lightTitle', sub: 'cake.lightSub', vars: { n: total, total } };
-    function renderCaption() {
-      const v = capState.vars || {};
-      eyebrow.textContent = capState.eyebrow ? t(capState.eyebrow, v) : '';
-      eyebrow.hidden = !capState.eyebrow;
-      title.textContent = capState.titleText || t(capState.title, v);
-      sub.textContent = capState.sub ? t(capState.sub, v) : '';
-      sub.hidden = !capState.sub;
-      // the "tap anywhere" hint sits under the caption, over the dark table (never on the lit paper)
-      stage.style.setProperty('--ck-tap-top', `${Math.round(cap.offsetTop + cap.offsetHeight + 6)}px`);
-    }
-    let capVersion = 0;
-    function setCaption(next, { wipe = false } = {}) {
-      capState = next;
-      const v = ++capVersion;
-      if (reduced) { renderCaption(); return; }
-      animate(cap, [{ opacity: 1 }, { opacity: 0, transform: 'translateY(-2px)' }], { duration: 200, easing: 'ease-in' }).then(() => {
-        if (v !== capVersion || ctx.signal.aborted) return;
-        renderCaption();
-        animate(cap, [{ opacity: 0, transform: 'translateY(2px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: EZ.enter });
-        if (wipe) animate(title, [{ clipPath: 'inset(-10% 100% -10% 0)' }, { clipPath: 'inset(-10% 0% -10% 0)' }], { duration: 900, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' });
-      });
-    }
-    const subOnly = (key, vars) => { capState = { ...capState, sub: key, vars: { ...capState.vars, ...vars } }; sub.textContent = t(key, capState.vars); sub.hidden = false; };
-    const wishText = () => (ctx.names.toFirst ? t('cake.happy', { name: ctx.names.toFirst }) : t('cake.happyAnon'));
+    /* ---------- text */
+    const wishText = () => (ctx.names.toFirst ? ctx.t('cake.happy', { name: ctx.names.toFirst }) : ctx.t('cake.happyAnon'));
     const hitKey = () => ({ light: 'cake.hitLight', blow: 'cake.hitBlow', cut: 'cake.hitCut' }[phase] || 'cake.hitIdle');
     function renderAria() {
-      hit.setAttribute('aria-label', t(hitKey(), { total: blowTotal }));
+      hit.setAttribute('aria-label', ctx.t(hitKey(), { total }));
       for (const c of candles) {
-        const vars = { i: c.i + 1, n: total, d: c.kind === 'digit' ? c.d : undefined };
-        c.btn.setAttribute('aria-label', t(c.lit ? 'cake.candleLit' : (c.kind === 'digit' ? 'cake.candleDigit' : 'cake.candle'), vars));
+        const vars = { i: c.i + 1, n: total, d: c.spec.kind === 'digit' ? c.spec.d : undefined };
+        c.btn.setAttribute('aria-label', ctx.t(c.lit ? 'cake.candleLit' : (c.spec.kind === 'digit' ? 'cake.candleDigit' : 'cake.candle'), vars));
       }
     }
-    renderCaption();
-    renderAria();
-    ctx.onLang(() => {
-      if (capState.done) capState.titleText = wishText();
-      renderCaption();
+    // A long name (up to 30 letters, no spaces) must shrink rather than break mid-word: measure the
+    // line with word breaking off and scale the font until the longest word fits the column.
+    function fitWish() {
+      if (ctx.signal.aborted || !wish.isConnected) return;
+      wish.style.removeProperty('--ck-fit');
+      wish.classList.add('is-measuring');
+      const avail = wishGhost.clientWidth;
+      const need = wishGhost.scrollWidth;
+      wish.classList.remove('is-measuring');
+      if (avail > 0 && need > avail + 1) wish.style.setProperty('--ck-fit', Math.max(0.5, (avail - 2) / need).toFixed(3));
+    }
+    function renderWish() {
+      const full = wishText();
+      wishGhost.textContent = full;
+      wish.dataset.long = charLength(full) > 24 ? (charLength(full) > 34 ? '2' : '1') : '0';
+      fitWish();
+      if (typing.started) { // language changed mid-way: show the whole line in the new language
+        typing.done = true;
+        wishSr.textContent = full;
+        wishTyped.textContent = full;
+      }
+    }
+    function renderAll() {
+      title.textContent = ctx.t('cake.title');
+      promptText.textContent = ctx.t(prompt.key, prompt.vars);
       renderAria();
-    });
-    animate(cap, [{ opacity: 0, transform: 'translateY(2px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: 120, easing: EZ.enter });
+      renderWish();
+    }
+    function setPrompt(key, vars = {}, { twinkle = false } = {}) {
+      prompt = { key, vars, twinkle };
+      const v = ++promptVersion;
+      const apply = () => {
+        promptText.textContent = ctx.t(key, vars);
+        promptEl.classList.toggle('is-twinkle', twinkle);
+      };
+      if (reduced || !promptText.textContent) { apply(); return; }
+      animate(promptEl, [{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-5px)' }], { duration: 150, easing: 'ease-in' }).then(() => {
+        if (v !== promptVersion || ctx.signal.aborted) return;
+        apply();
+        animate(promptEl, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 280 });
+      });
+    }
+    renderAll();
+    ctx.onLang(renderAll);
+    ctx.listen(window, 'resize', fitWish);
+    if (document.fonts) {
+      ctx.listen(document.fonts, 'loadingdone', fitWish); // the handwriting face may arrive late
+      if (document.fonts.ready) document.fonts.ready.then(fitWish, () => {});
+    }
 
     /* ---------- gesture hints after a short idle */
     let hintTimer = 0;
     let hintOff = null;
-    const clearHint = () => { clearTimeout(hintTimer); hintTimer = 0; if (hintOff) { hintOff(); hintOff = null; } };
+    const clearHint = () => {
+      clearTimeout(hintTimer);
+      hintTimer = 0;
+      if (hintOff) { hintOff(); hintOff = null; }
+    };
     const showHint = (el, kind, delay) => {
       clearHint();
       hintTimer = setTimeout(() => { if (!ctx.signal.aborted) hintOff = ctx.gestureHint(el, kind); }, delay);
     };
     ctx.cleanup(clearHint);
 
-    /* ---------- keyboard: the cake is focused for keyboard users only */
+    // Keyboard users get the cake focused for them; mouse and touch users never see a focus ring.
+    let keyboardMode = false;
     ctx.listen(document, 'keydown', (e) => {
       if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ' || e.key.startsWith('Arrow')) keyboardMode = true;
     }, true);
@@ -1554,10 +750,18 @@ export default {
     const nothingFocused = () => !document.activeElement || document.activeElement === document.body;
     const focusHit = () => {
       const a = document.activeElement;
-      if ((a && a !== document.body && stage.contains(a)) || (keyboardMode && nothingFocused())) {
+      const inside = a && a !== document.body && stage.contains(a);
+      if (inside || (keyboardMode && nothingFocused())) {
         try { hit.focus({ preventScroll: true }); } catch { /* ignore */ }
       }
     };
+
+    const clientPoint = (el, fx = 0.5, fy = 0.5) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width * fx, y: r.top + r.height * fy };
+    };
+
+    /* ---------- input */
     ctx.listen(hit, 'keydown', (e) => {
       if (e.key !== ' ' && e.key !== 'Enter') return;
       if (!e.repeat) lastFreshKey = performance.now();
@@ -1569,19 +773,18 @@ export default {
       clearHint();
       if (resolveCut) resolveCut();
     };
-    ctx.listen(stage, 'click', (e) => {
+    ctx.listen(stageEl, 'click', (e) => {
       if (phase === 'light') {
-        const btn = e.target.closest && e.target.closest('.ck-candle');
+        const btn = e.target.closest('.ck-candle');
         let c = btn ? candles.find((k) => k.btn === btn) : null;
         if (!c || c.lit) c = candles.find((k) => !k.lit);
-        if (c && (btn || e.target === hit)) ignite(c);
-      } else if (phase === 'cut' && e.target === hit) {
-        // only a press that started after the cut was offered (a long blow's release must not cut)
-        if (e.detail === 0 ? lastFreshKey < cutArmedAt : lastPress < cutArmedAt) return;
+        if (c) ignite(c);
+      } else if (phase === 'cut') {
+        if (e.detail === 0 && lastFreshKey < cutArmedAt) return;
         tryCut();
       }
     });
-    ctx.listen(hit, 'pointerdown', () => { lastPress = performance.now(); });
+    // Space / Enter with nothing focused still works: it focuses the cake and acts on it.
     ctx.listen(document, 'keydown', (e) => {
       if ((e.key !== ' ' && e.key !== 'Enter') || !nothingFocused()) return;
       if (phase !== 'light' && phase !== 'blow' && phase !== 'cut') return;
@@ -1589,39 +792,84 @@ export default {
       try { hit.focus({ preventScroll: true }); } catch { /* ignore */ }
       if (e.repeat) return;
       lastFreshKey = performance.now();
-      if (phase === 'light') { const c = candles.find((k) => !k.lit); if (c) ignite(c); } else if (phase === 'blow') hit.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, bubbles: true, cancelable: true }));
-      else tryCut();
+      if (phase === 'light') {
+        const c = candles.find((k) => !k.lit);
+        if (c) ignite(c);
+      } else if (phase === 'blow') {
+        hit.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, bubbles: true, cancelable: true }));
+      } else tryCut();
     });
 
-    /* ---------- 1. light the candles */
-    function spark(c) {
-      if (!c.art || reduced) return;
-      const s = h('div', { class: 'ck-spark', attrs: { 'aria-hidden': 'true' } });
-      s.innerHTML = SPARK_SVG; // our own art
-      const size = Math.max(16, 0.07 * room.cam.k);
-      Object.assign(s.style, { left: `${(c.art.wick.x - size / 2).toFixed(1)}px`, top: `${(c.art.wick.y - size / 2).toFixed(1)}px`, width: `${size.toFixed(1)}px`, height: `${size.toFixed(1)}px` });
-      smokeWrap.appendChild(s);
-      animate(s, [{ opacity: 1, transform: 'scale(0.35)' }, { opacity: 1, transform: 'scale(1)', offset: 0.55 }, { opacity: 0, transform: 'scale(1.15)' }], { duration: 280, easing: 'ease-out' }).then(() => s.remove());
+    /* ---------- 1. build the cake */
+    function hideForBuild() {
+      stand.style.opacity = '0';
+      for (const el of layerEls) el.style.opacity = '0';
+      drips.style.transform = 'scaleY(0)';
+      for (const el of pops) el.style.opacity = '0';
+      for (const c of candles) c.inner.style.opacity = '0';
     }
-    function flameOn(c, { sputter = false } = {}) {
-      c.flame.classList.add('is-lit');
-      if (reduced) { animate(c.flame, [{ opacity: 0 }, { opacity: 1 }], { duration: 150, essential: true, fill: 'none' }); return; }
-      const frames = sputter
-        ? [{ transform: 'scale(0.08)', opacity: 0 }, { transform: 'scale(0.5)', opacity: 0.9, offset: 0.2 }, { transform: 'scale(0.22)', opacity: 0.4, offset: 0.36 }, { transform: 'scale(0.7)', opacity: 1, offset: 0.55 }, { transform: 'scale(0.5)', opacity: 0.7, offset: 0.7 }, { transform: 'scale(1)', opacity: 1 }]
-        : [{ transform: 'scale(0.06)', opacity: 0.6 }, { transform: 'scale(1)', opacity: 1 }];
-      animate(c.fire, frames, { duration: sputter ? 900 : 400, easing: sputter ? 'ease-out' : EZ.settle, fill: 'none' });
+    async function buildIn() {
+      setPrompt('cake.building');
+      if (reduced) {
+        await Promise.all([stand, ...layerEls, ...pops, ...candles.map((c) => c.inner)].map((el) => animate(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, essential: true })));
+        drips.style.transform = '';
+        await ctx.sleep(500);
+        return;
+      }
+      animate(stand, [{ opacity: 0, transform: 'translateY(14px) scale(0.94)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }], { duration: 420 });
+      await ctx.sleep(100);
+      for (const el of layerEls) {
+        animate(el, [
+          { opacity: 0, transform: 'translateY(-96px) scale(1, 1)', easing: 'cubic-bezier(0.55, 0, 0.9, 0.55)' },
+          { opacity: 1, transform: 'translateY(0) scale(1, 1)', offset: 0.6 },
+          { opacity: 1, transform: 'translateY(0) scale(1.04, 0.9)', offset: 0.76 },
+          { opacity: 1, transform: 'translateY(0) scale(0.99, 1.03)', offset: 0.9 },
+          { opacity: 1, transform: 'translateY(0) scale(1, 1)' },
+        ], { duration: 430, easing: 'ease-out' });
+        await ctx.sleep(220);
+      }
+      await ctx.sleep(90);
+      animate(drips, [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 540, easing: 'cubic-bezier(0.3, 0.7, 0.35, 1)' });
+      await ctx.sleep(220);
+      pops.forEach((el, i) => {
+        animate(el, [
+          { opacity: 0, transform: 'scale(0.2)' },
+          { opacity: 1, transform: 'scale(1.18)', offset: 0.6 },
+          { opacity: 1, transform: 'scale(1)' },
+        ], { duration: 380, delay: i * 45 });
+      });
+      ctx.audio.sfx('pop', { pitch: 1.3 });
+      await ctx.sleep(100);
+      candles.forEach((c, i) => {
+        animate(c.inner, [
+          { opacity: 0, transform: 'translateY(-26%)' },
+          { opacity: 1, transform: 'translateY(3%)', offset: 0.7 },
+          { opacity: 1, transform: 'translateY(0)' },
+        ], { duration: 380, delay: i * 80, easing: 'cubic-bezier(0.3, 0.8, 0.4, 1)' });
+      });
+      await ctx.sleep(320 + (total - 1) * 80);
     }
+
+    /* ---------- 2. light the candles */
     function ignite(c) {
       if (c.lit || phase !== 'light') return;
+      // Always called from a tap or key press: if sound is still locked (no earlier gesture), this
+      // gesture unlocks it, so the song below can actually start.
       if (!ctx.audio.isUnlocked()) ctx.audio.unlock();
       c.lit = true;
       litCount++;
-      c.btn.setAttribute('aria-disabled', 'true');
       c.btn.classList.add('is-lit');
+      c.btn.setAttribute('aria-disabled', 'true');
+      setLit((litCount / total).toFixed(3));
       ctx.audio.sfx('light');
-      haptic('tick');
-      spark(c);
-      flameOn(c);
+      vibrate(8);
+      animate(c.pop, [
+        { opacity: 0, transform: 'scale(0.15)' },
+        { opacity: 1, transform: 'scale(1.35)', offset: 0.45 },
+        { opacity: 1, transform: 'scale(1)' },
+      ], { duration: 460, fill: 'none' });
+      const p = clientPoint(c.flame, 0.5, 0.75);
+      ctx.fx.sparkles({ x: p.x, y: p.y, count: 9, radius: 22, colors: ['#fff6c8', '#ffd166', '#ffb36b', '#ffffff'] });
       renderAria();
       clearHint();
       if (litCount >= total) {
@@ -1629,246 +877,342 @@ export default {
         renderAria();
         if (resolveLit) resolveLit();
       } else {
-        subOnly('cake.lightSub', { n: total - litCount, total });
+        setPrompt('cake.light', { n: total - litCount, total });
         showHint(candles.find((k) => !k.lit).btn, 'tap', 2600);
       }
     }
 
-    /* ---------- 2. the lamp */
-    // An overlay's inline opacity is the truth, set at once; the animation (fill none) only shows the way
-    // there. So overlapping fades, a repaint that swaps the pool's element, or a late commit can never
-    // leave the room dark.
-    const fades = new WeakMap();
-    function fadeTo(el, to, ms, easing = 'linear') {
-      const run = fades.get(el);
-      const from = Number(getComputedStyle(el).opacity);
-      if (run) run.cancel();
-      el.style.opacity = String(to);
-      if (reduced || !ms || !(Math.abs(from - to) > 0.004)) return;
-      fades.set(el, el.animate([{ opacity: from }, { opacity: to }], { duration: ms, easing, fill: 'none' }));
-    }
-    function lightsOff() {
-      ctx.audio.sfx('ratchet');
-      if (ctx.audio.ambience) ctx.audio.ambience(null, { fade: 1.5 });
-      fadeTo(darkFull, 0, 0);
-      fadeTo(pool.el, 1, 120);
-    }
-    function dimTo(lit) {
-      fadeTo(darkFull, Number((Math.max(0, 1 - lit / Math.max(1, total)) * 0.62).toFixed(3)), 160, 'ease-out');
-    }
-    function lightsOn() {
-      ctx.audio.sfx('ratchet');
-      if (ctx.audio.ambience) ctx.audio.ambience('fan', { fade: 1.4 });
-      fadeTo(pool.el, 0, 120);
-      fadeTo(darkFull, 0, 120);
-    }
-
-    /* ---------- 3. blow them out */
-    async function blowOut(list) {
-      ctx.audio.sfx('whoosh', { duration: 0.4 });
-      haptic('pop');
-      flamesWrap.classList.remove('is-blowing');
-      flamesWrap.style.setProperty('--blow', '0');
-      const order = list.slice().sort((a, b) => (b.art ? b.art.wick.y : 0) - (a.art ? a.art.wick.y : 0)); // front first
-      let lit = candles.filter((c) => c.lit).length;
-      for (const [j, c] of order.entries()) {
-        if (j) await ctx.sleep(reduced ? 60 : 80);
-        c.lit = false;
-        c.btn.classList.remove('is-lit');
-        lit--;
-        dimTo(lit);
-        if (reduced) {
-          animate(c.flame, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, essential: true, fill: 'none' }).then(() => c.flame.classList.remove('is-lit'));
-          continue;
-        }
-        animate(c.flame, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.25, 0.1)' }], { duration: 140, easing: 'ease-in', fill: 'none' }).then(() => c.flame.classList.remove('is-lit'));
-        smoke(c);
+    /* ---------- 4/5. blow them out */
+    function placeRing(pt) {
+      const r = stageEl.getBoundingClientRect();
+      let x = ANCHOR.x / W;
+      let y = ANCHOR.y / H;
+      if (pt && r.width) {
+        x = Math.min(0.85, Math.max(0.15, (pt.x - r.left) / r.width));
+        y = Math.min(0.85, Math.max(0.1, (pt.y - r.top) / r.height));
       }
-      await ctx.sleep(reduced ? 300 : 160);
-    }
-    function smoke(c) {
-      if (!c.art) return;
-      const s = h('div', { class: 'ck-smoke', attrs: { 'aria-hidden': 'true' } });
-      s.innerHTML = SMOKE_SVG; // our own art
-      const hh = 0.19 * room.cam.k * c.art.s;
-      const w = hh * 0.4;
-      Object.assign(s.style, { left: `${(c.art.wick.x - w / 2).toFixed(1)}px`, top: `${(c.art.wick.y - hh).toFixed(1)}px`, width: `${w.toFixed(1)}px`, height: `${hh.toFixed(1)}px` });
-      smokeWrap.appendChild(s);
-      for (const p of s.querySelectorAll('path')) animate(p, [{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 900, easing: 'ease-out', fill: 'forwards' });
-      const drift = c.i % 2 ? -6 : 7;
-      animate(s, [{ opacity: 0.95, transform: 'translateY(0)' }, { opacity: 0.85, transform: `translate(${drift * 0.4}px, -14px)`, offset: 0.5 }, { opacity: 0, transform: `translate(${drift}px, -30px)` }], { duration: 1700, easing: 'ease-out' }).then(() => s.remove());
-    }
-    /** trick-candle: it sputters back to life on its own. */
-    function relight(c) {
-      c.lit = true;
-      c.btn.classList.add('is-lit');
-      ctx.audio.sfx('light');
-      haptic('tick');
-      flameOn(c, { sputter: true });
-      dimTo(1);
+      ring.style.left = `${n(x * 100)}%`;
+      ring.style.top = `${n(y * 100)}%`;
     }
 
-    /* ---------- 4. the cut */
-    function pivotShift() {
-      const a = layers.pivot.in;
-      const b = layers.pivot.out;
-      return { dx: a.x - b.x, dy: a.y - b.y, s: a.s / b.s, ox: b.x, oy: b.y };
+    async function blowOut() {
+      ctx.audio.sfx('whoosh');
+      setPrompt('cake.wished');
+      vibrate([20, 50, 30]);
+      ring.classList.remove('is-on');
+      for (const c of candles) {
+        animate(c.pop, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.1) translateY(20%)' }], { duration: 220, easing: 'ease-in' });
+      }
+      await ctx.sleep(reduced ? 0 : 200);
+      for (const c of candles) {
+        c.btn.classList.remove('is-lit');
+        animate(c.ember, [{ opacity: 1 }, { opacity: 0.8, offset: 0.3 }, { opacity: 0 }], { duration: 1500, fill: 'none' });
+        if (!reduced) {
+          const drift = c.i % 2 ? -10 : 12;
+          animate(c.smoke, [
+            { opacity: 0, transform: 'translate(0, 12%) scale(0.8, 0.7)' },
+            { opacity: 1, transform: 'translate(0, -4%) scale(1, 1)', offset: 0.28 },
+            { opacity: 0, transform: `translate(${drift}%, -38%) scale(1.25, 1.2)` },
+          ], { duration: 2000, delay: c.i * 70, easing: 'ease-out', fill: 'none' });
+          for (const p of c.smoke.querySelectorAll('path')) {
+            animate(p, [{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }], { duration: 900, delay: c.i * 60, easing: 'ease-out', fill: 'none' });
+          }
+        }
+      }
+      stageEl.classList.remove('is-blowing');
+      setBlow('0');
+      setLit('0');
+      await ctx.sleep(reduced ? 0 : 240);
+      ctx.audio.sfx('success');
+      ctx.fx.confettiCannons();
+      stage.classList.remove('is-dim');
+    }
+
+    /* ---------- 6. cut the first slice */
+    // The slice layer has the cake's viewBox and box, and its transform-origin is the pivot, so this
+    // CSS transform equals the SVG one "translate(px py) rotate(rot) scale(sx sy) translate(-pivot)".
+    const pcts = (v, of) => `${((v / of) * 100).toFixed(3)}%`;
+    function sliceTransform(px, py, rot, sx, sy) {
+      return `translate(${pcts(px - PIVOT.x, W)}, ${pcts(py - PIVOT.y, H)}) rotate(${rot.toFixed(2)}deg) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
     }
     async function cutSlice() {
       ctx.audio.sfx('slice');
-      haptic('knock');
+      const hideLines = setTimeout(() => { cutLines.style.display = 'none'; }, reduced ? 0 : 560);
+      ctx.cleanup(() => clearTimeout(hideLines));
+      vibrate([12, 30, 12]);
+      cutLines.style.display = '';
+      const lines = Array.from(cutLines.querySelectorAll('path'));
+      if (!reduced) {
+        lines.forEach((p, i) => animate(p, [{ strokeDashoffset: 100, opacity: 1 }, { strokeDashoffset: 0, opacity: 1, offset: 0.5 }, { strokeDashoffset: 0, opacity: 0 }], { duration: 400, delay: i * 35, easing: 'ease-out', fill: 'none' }));
+        await ctx.sleep(170);
+      }
+      bodyWrap.setAttribute('clip-path', `url(#${id}-notch)`);
+      faces.style.display = '';
+      slice.style.transform = sliceTransform(PIVOT.x, PIVOT.y, 0, 1, 1);
+      slice.classList.add('is-out');
+
+      const { x: endX, y: endY, rot: endRot } = SLICE_REST;
+      let swapped = false;
+      const swap = () => {
+        if (swapped) return;
+        swapped = true;
+        sliceFront.style.display = 'none';
+        sliceSideEl.style.opacity = '1';
+      };
       if (reduced) {
-        await ctx.veil(() => {
-          sliceState = 'out';
-          layers.slice.style.visibility = 'hidden';
-          layers.sliceOut.style.visibility = 'visible';
-        }, PB.rooms.lamp);
+        swap();
+        slice.style.transform = sliceTransform(endX, endY, endRot, SLICE_SCALE, SLICE_SCALE);
+        plateShadow.setAttribute('opacity', '0.3');
+        cutLines.style.display = 'none';
         return;
       }
-      sliceState = 'moving';
-      const { dx, dy, s, ox, oy } = pivotShift();
-      const o = layers.sliceOut;
-      const lx = ox - parseFloat(o.style.left);
-      const ly = oy - parseFloat(o.style.top);
-      o.style.transformOrigin = `${lx}px ${ly}px`;
-      layers.slice.style.visibility = 'hidden';
-      o.style.visibility = 'visible';
-      const lift = 0.03 * room.cam.k;
-      await animate(o, [
-        { transform: `translate(${dx}px, ${dy}px) scale(${s})` },
-        { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - lift}px) scale(${1 + (s - 1) * 0.45})`, offset: 0.55 },
-        { transform: 'none' },
-      ], { duration: 700, easing: EZ.settle, fill: 'none' });
-      sliceState = 'out';
-      ctx.audio.sfx('paper');
-      haptic('land');
+      const T = 1080;
+      const LIFT = 22;
+      slice.classList.add('is-moving');
+      let shadow = 0;
+      await tween(ctx.signal, T, (t) => {
+        const ms = t * T;
+        let px; let py; let rot; let sx; let sy;
+        if (ms < 260) { // ease forward, out of the cake
+          const u = easeOut(ms / 260);
+          px = PIVOT.x;
+          py = PIVOT.y + 16 * u;
+          sx = sy = 1 + 0.05 * u;
+          rot = 0;
+        } else if (ms < 780) { // lift, turn to show the cut face, glide to the plate
+          const u = (ms - 260) / 520;
+          const e = easeInOut(u);
+          const s = lerp(1.05, SLICE_SCALE, e);
+          if (u >= 0.5) swap();
+          px = lerp(PIVOT.x, endX, e);
+          py = lerp(PIVOT.y + 16, endY - LIFT, e) - 26 * Math.sin(Math.PI * u);
+          rot = lerp(0, -9, e);
+          sx = s * Math.max(0.02, Math.abs(Math.cos(Math.PI * u)));
+          sy = s;
+        } else { // settle onto the plate with a soft squash
+          swap();
+          const u = (ms - 780) / (T - 780);
+          const drop = Math.min(1, u / 0.4);
+          const squash = u < 0.4 ? 0 : Math.sin(((u - 0.4) / 0.6) * Math.PI) * (1 - (u - 0.4) / 0.6) * 1.6;
+          px = endX;
+          rot = lerp(-9, endRot, easeOut(u));
+          sx = SLICE_SCALE * (1 + 0.05 * squash);
+          sy = SLICE_SCALE * (1 - 0.08 * squash);
+          py = lerp(endY - LIFT, endY, easeIn(drop)) + SIDE_HALF * SLICE_SCALE * 0.08 * squash;
+          // the shadow under the slice lives in the cake SVG: touch it only when it visibly changes
+          const s = Math.round(Math.min(0.3, Math.max(0, (u - 0.4) * 0.75)) * 20) / 20;
+          if (s !== shadow) { shadow = s; plateShadow.setAttribute('opacity', String(s)); }
+        }
+        slice.style.transform = sliceTransform(px, py, rot, sx, sy);
+      });
+      plateShadow.setAttribute('opacity', '0.3');
+      slice.classList.remove('is-moving'); // re-rasterised once, crisp at its final size
     }
-    async function liftPlate() {
+
+    /* ---------- 7. the handwritten line */
+    async function typeWish() {
+      typing.started = true;
+      const full = wishText();
+      wishSr.textContent = full;
+      wish.classList.add('is-typing');
+      if (reduced) {
+        wishTyped.textContent = full;
+      } else {
+        const parts = graphemes(full, ctx.lang());
+        for (let i = 1; i <= parts.length && !typing.done; i++) {
+          wishTyped.textContent = parts.slice(0, i).join('');
+          await ctx.sleep(/[,،!।]/.test(parts[i - 1]) ? 170 : 45);
+        }
+      }
+      typing.done = true;
+      wishTyped.textContent = wishText();
+      wish.classList.remove('is-typing');
+      wish.classList.add('is-done');
+    }
+
+    /* ---------- 8. feed the viewer: the slice flies at the screen, then the film moves on */
+    async function feedViewer() {
       if (reduced) return;
-      sliceState = 'lifted';
-      plateWrap.style.zIndex = '40';
-      const k = room.cam.k;
-      plateWrap.style.transform = `translate(${(-0.05 * k).toFixed(1)}px, ${(-0.2 * k).toFixed(1)}px) scale(1.3)`;
-      await animate(plateWrap, [{ transform: 'none' }, { transform: plateWrap.style.transform }], { duration: 800, easing: EZ.lift, fill: 'none' });
-    }
-    async function settlePlate() {
-      if (reduced || sliceState !== 'lifted') return;
-      const from = plateWrap.style.transform;
-      plateWrap.style.transform = 'none';
-      await animate(plateWrap, [{ transform: from }, { transform: 'none' }], { duration: 320, easing: EZ.settle, fill: 'none' });
-      plateWrap.style.zIndex = '13';
-      sliceState = 'out';
+      const r = stageEl.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      // the viewer: the middle of the screen, a little below centre, in stage units
+      const aimPt = { x: window.innerWidth / 2, y: window.innerHeight * 0.78 };
+      const aimX = ((aimPt.x - r.left) / r.width) * W;
+      const aimY = ((aimPt.y - r.top) / r.height) * H;
+      const rest = { x: SLICE_REST.x, y: SLICE_REST.y, rot: SLICE_REST.rot, s: SLICE_SCALE };
+      const pull = { x: rest.x - 8, y: rest.y + 6, rot: -7, s: SLICE_SCALE * 0.92 }; // a small pull back, like a spoon
+      const T = 1500;
+      let shadow = 0.3;
+      let bit = false;
+      ctx.audio.sfx('whoosh');
+      slice.classList.add('is-moving', 'is-feeding');
+      await tween(ctx.signal, T, (t) => {
+        const ms = t * T;
+        // the shadow on the plate goes as the slice leaves it
+        const sh = Math.round(0.3 * (1 - Math.min(1, ms / 260)) * 20) / 20;
+        if (sh !== shadow) { shadow = sh; plateShadow.setAttribute('opacity', String(sh)); }
+        let px; let py; let rot; let sx; let sy; let op = 1;
+        if (ms < 160) { // pull back a touch
+          const u = easeOut(ms / 160);
+          px = lerp(rest.x, pull.x, u);
+          py = lerp(rest.y, pull.y, u);
+          rot = lerp(rest.rot, pull.rot, u);
+          sx = sy = lerp(rest.s, pull.s, u);
+        } else if (ms < 1000) { // fly in: swoop up and across, growing as it comes at the viewer
+          const u = (ms - 160) / 840;
+          const e = easeInOut(u);
+          px = lerp(pull.x, aimX, e);
+          py = lerp(pull.y, aimY, e) - 60 * Math.sin(Math.PI * u);
+          rot = lerp(pull.rot, 0, e);
+          sx = sy = lerp(pull.s, FEED_SCALE, easeIn(u));
+        } else if (ms < 1200) { // arrive: a small squash, like a bite
+          const u = (ms - 1000) / 200;
+          const k = Math.sin(Math.PI * u);
+          px = aimX;
+          py = aimY;
+          rot = 0;
+          sx = FEED_SCALE * (1 + 0.05 * k);
+          sy = FEED_SCALE * (1 - 0.07 * k);
+          if (!bit) { bit = true; ctx.fx.sparkles({ x: aimPt.x, y: aimPt.y, count: 16, radius: 70 }); }
+        } else { // pass the viewer and fade out
+          const u = (ms - 1200) / 300;
+          px = aimX;
+          py = aimY;
+          rot = 0;
+          sx = sy = FEED_SCALE * (1 + 0.15 * u);
+          op = 1 - u;
+        }
+        slice.style.transform = sliceTransform(px, py, rot, sx, sy);
+        if (op < 1) slice.style.opacity = String(op);
+      });
+      slice.classList.remove('is-out', 'is-moving', 'is-feeding');
     }
 
     /* ================================================================ run */
+    hideForBuild();
+    await buildIn();
+
+    // 2. light
     phase = 'light';
-    stage.classList.add('is-lighting');
+    stageEl.classList.add('is-lighting');
     renderAria();
+    setPrompt('cake.light', { n: total, total });
     focusHit();
     const lit = new Promise((resolve) => { resolveLit = resolve; });
     showHint(candles[0].btn, 'tap', 1800);
     await guard(lit);
-    stage.classList.remove('is-lighting');
-    if (candleBtns.contains(document.activeElement)) { try { hit.focus({ preventScroll: true }); } catch { /* ignore */ } }
+    stageEl.classList.remove('is-lighting');
+    // From here on the whole cake is the control. Retire the candle buttons, and keep a keyboard
+    // user's focus on the cake rather than on a button that is leaving the accessibility tree.
+    if (candlesWrap.contains(document.activeElement)) {
+      try { hit.focus({ preventScroll: true }); } catch { /* ignore */ }
+    }
     for (const c of candles) c.btn.tabIndex = -1;
-    candleBtns.inert = true;
-    candleBtns.setAttribute('aria-hidden', 'true');
+    candlesWrap.inert = true;
+    candlesWrap.setAttribute('aria-hidden', 'true');
+    setPrompt('cake.allLit', { total }, { twinkle: true });
 
-    // the lamp clicks off 300 ms after the last candle; the song; make a wish
-    await ctx.sleep(300);
-    lightsOff();
+    // 3. all lit: song, dim the room, make a wish
+    await ctx.sleep(reduced ? 150 : 380);
     ctx.audio.playMusic('birthday', { then: 'theme' });
-    setCaption({ eyebrow: 'cake.wishEyebrow', title: 'cake.wishTitle', sub: 'cake.wishSub', vars: { total } });
-    await ctx.sleep(reduced ? 200 : 500);
+    ctx.audio.sfx('sparkle');
+    stage.classList.add('is-dim');
+    {
+      const r = candlesWrap.getBoundingClientRect();
+      ctx.fx.sparkles({ x: r.left + r.width / 2, y: r.top + r.height * 0.22, count: 16, radius: 60, colors: ['#fff6c8', '#ffd166', '#ffffff', '#ffc2d4'] });
+    }
+    await ctx.sleep(2400);
 
+    // 4. press & hold to blow
+    phase = 'blow';
+    stageEl.classList.add('is-holdable');
+    renderAria();
+    setPrompt('cake.blow', { total });
+    focusHit();
+    showHint(anchor, 'hold', 450);
     let loop = null;
+    let lastPointer = null;
     let lastP = 0;
     let maxP = 0;
     const stopLoop = () => { if (loop) { loop.stop(); loop = null; } };
     ctx.cleanup(stopLoop);
-    async function holdToBlow(hintDelay) {
-      phase = 'blow';
-      stage.classList.add('is-holdable');
-      renderAria();
-      focusHit();
-      showHint(anchor, 'hold', hintDelay);
-      await holdGesture(hit, {
-        ms: BLOW_MS,
-        signal: ctx.signal,
-        onStart() {
-          clearHint();
-          if (!reduced) flamesWrap.classList.add('is-blowing');
-          lastP = 0;
-          maxP = 0;
-          stopLoop();
-          loop = ctx.audio.blowLoop();
-          subOnly('cake.blowing', {});
-        },
-        onProgress(p) {
-          if (p === 0 && lastP > 0) flamesWrap.classList.remove('is-blowing');
-          lastP = p;
-          maxP = Math.max(maxP, p);
-          if (!reduced) flamesWrap.style.setProperty('--blow', p.toFixed(3));
-          if (loop) loop.setLevel(p);
-        },
-        onCancel() {
-          flamesWrap.classList.remove('is-blowing');
-          flamesWrap.style.setProperty('--blow', '0');
-          stopLoop();
-          if (maxP < 0.18) { subOnly('cake.wishSub', {}); showHint(anchor, 'hold', 300); } else { subOnly('cake.blowAgain', {}); showHint(anchor, 'hold', 2400); }
-        },
-      });
-      stopLoop();
-      clearHint();
-      phase = 'blown';
-      stage.classList.remove('is-holdable');
-      capState = { ...capState, sub: null };
-      sub.hidden = true; // the wish is made: no instruction while the smoke rises
-      renderAria();
-    }
-    await holdToBlow(450);
-    if (trick) {
-      await blowOut(candles.filter((c) => c.lit));
-      await ctx.sleep(900);
-      const tc = candles[trickAt];
-      relight(tc);
-      blowTotal = 1;
-      stage.dataset.trick = 'relit';
-      setCaption({ eyebrow: 'cake.wishEyebrow', title: 'addon.trick-candle.again', sub: 'cake.wishSub', vars: { total: 1 } });
-      await holdToBlow(1500);
-      delete stage.dataset.trick;
-      await blowOut([tc]);
-    } else {
-      await blowOut(candles.filter((c) => c.lit));
-    }
-    // 700 ms of dark with the smoke rising, then the lamp clicks back on
-    await ctx.sleep(reduced ? 300 : 700);
-    lightsOn();
-    await ctx.sleep(reduced ? 100 : 300);
+    ctx.listen(hit, 'pointerdown', (e) => { lastPointer = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+    await holdGesture(hit, {
+      ms: BLOW_MS,
+      signal: ctx.signal,
+      onStart() {
+        clearHint();
+        placeRing(lastPointer && performance.now() - lastPointer.t < 150 ? lastPointer : null);
+        stageEl.classList.add('is-blowing');
+        ring.classList.add('is-on');
+        ringFill.style.strokeDashoffset = '100';
+        lastP = 0;
+        maxP = 0;
+        stopLoop();
+        loop = ctx.audio.blowLoop();
+        setPrompt('cake.blowing');
+      },
+      onProgress(p) {
+        if (p === 0 && lastP > 0) stageEl.classList.remove('is-blowing'); // released: let the flames spring back
+        lastP = p;
+        maxP = Math.max(maxP, p);
+        setBlow(p.toFixed(3));
+        ringFill.style.strokeDashoffset = String(n(100 - p * 100));
+        if (loop) loop.setLevel(p);
+      },
+      onCancel() {
+        stageEl.classList.remove('is-blowing');
+        ring.classList.remove('is-on');
+        stopLoop();
+        // a quick tap gets the instruction again; a real attempt gets encouragement
+        if (maxP < 0.18) {
+          setPrompt('cake.blow', { total });
+          showHint(anchor, 'hold', 300);
+        } else {
+          setPrompt('cake.blowAgain');
+          showHint(anchor, 'hold', 2400);
+        }
+      },
+    });
+    stopLoop();
+    clearHint();
+    phase = 'blown';
+    stageEl.classList.remove('is-holdable');
+    renderAria();
+    await blowOut();
+    await ctx.sleep(1400);
 
-    // cut the first slice
+    // 6. cut a slice
     phase = 'cut';
     cutArmedAt = performance.now();
     renderAria();
-    setCaption({ eyebrow: null, title: 'cake.cutTitle', sub: 'cake.cutSub', vars: {} });
+    setPrompt('cake.cut');
+    plate.style.display = '';
+    animate(plate, [{ opacity: 0, transform: 'translateY(10px) scale(0.9)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }], { duration: 420, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' });
     focusHit();
-    showHint(anchor, 'tap', 900);
+    showHint(anchor, 'tap', 700);
     const cut = new Promise((resolve) => { resolveCut = resolve; });
     await guard(cut);
     renderAria();
     await cutSlice();
-    await liftPlate();
+    ctx.audio.sfx('sparkle');
+    {
+      const r = stageEl.getBoundingClientRect();
+      ctx.fx.sparkles({ x: r.left + (PLATE.x / W) * r.width, y: r.top + ((PLATE.y - 40) / H) * r.height, count: 14, radius: 44 });
+    }
 
-    // the first slice is theirs
+    // 7. the first slice + handwritten line
     phase = 'done';
     if (document.activeElement === hit) hit.blur();
-    hit.hidden = true;
+    hit.hidden = true; // nothing left to do with the cake; "tap anywhere" takes over
     renderAria();
-    capState = { eyebrow: 'cake.done', title: null, titleText: wishText(), sub: null, done: true, vars: {} };
-    setCaption(capState, { wipe: true });
-    ctx.audio.sfx('chime', { notes: 3 });
-    await ctx.sleep(reduced ? 300 : 1100);
+    setPrompt('cake.sliced');
+    await ctx.sleep(reduced ? 0 : 260);
+    await typeWish();
+    await ctx.sleep(reduced ? 0 : 350);
+
+    // 8. tap anywhere: the slice is fed to the viewer, then the film moves on
     await ctx.tapAnywhere();
-    await settlePlate();
+    await feedViewer();
   },
 };

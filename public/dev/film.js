@@ -8,10 +8,6 @@
  *   &reasons=0..5  &photos=0..5  &age=23|none  &cake=chocolate|strawberry|vanilla
  *   &name=...  &from=...  &letter=short|long
  *   &autostart=1                         skip the "Start" button (no audio until a tap)
- *   &addons=a,b,c                        paid extras by id (a text add-on: id:text, e.g. &addons=topper:Ananya)
- *   &gl=off|low|mid|high                 classic scenes, or force a 3D performance tier
- *   &s3d=cake,letter                     play these scenes' 3D versions even if not listed in SCENES_3D
- *   scene=_probe                         a probe of the 3D film world (box, camera, anchored button)
  *
  * Automation: window.__film = { ready, scene, log[], player, gift }. The current scene id is also
  * on .film[data-scene]; it becomes "ended" after the last scene.
@@ -49,10 +45,6 @@ const draft = {
   photos: Array.from({ length: nP }, (_, i) => ({ url: `/dev/samples/photo-${i + 1}.jpg`, caption: CAPTIONS[i], w: 800, h: 600 })),
   letter: q.get('letter') === 'short' ? LETTER_SHORT : LETTER_LONG,
   lang: i18n.getLang(),
-  addOns: Object.fromEntries((q.get('addons') || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
-    const i = x.indexOf(':');
-    return i > 0 ? [x.slice(0, i), decodeURIComponent(x.slice(i + 1))] : [x, true];
-  })),
 };
 const gift = normaliseGift(draft);
 const state = { ready: false, scene: null, log: [], player: null, gift };
@@ -86,7 +78,7 @@ async function boot() {
   const start = q.get('scene');
   if (start && q.get('only') === '1') ids = [start];
   else if (start && SCENE_IDS.includes(start)) ids = SCENE_IDS.slice(SCENE_IDS.indexOf(start));
-  const scenes = start === '_smoke' ? [SMOKE] : start === '_probe' ? [(await import('./probe-scene.js')).default] : await loadScenes(ids);
+  const scenes = start === '_smoke' ? [SMOKE] : await loadScenes(ids);
   const preview = q.get('preview') === '1';
   const player = createPlayer({
     gift,

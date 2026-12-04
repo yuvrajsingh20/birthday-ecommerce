@@ -6,47 +6,12 @@
  *   names: { to, toFirst, from, fromFirst }, pinLength, hint, preview,
  *   verify: async (pin) => ({ ok: true } | { ok: false, error: 'wrong'|'locked'|'network', attemptsLeft, retryAfter }),
  *   onBackToEdit, onChangePin,
- *   world,   // optional film world (box/film-world.js), or a promise of one (or of null): the 3D box
- *            // with its brass number lock sits behind the screen; each typed digit rolls a dial, a wrong
- *            // PIN jerks the shackle, the right one springs it open and the lock drops onto the table.
- *            // The screen never waits for it: with a promise it shows at once over the dark room, the
- *            // box fades in when ready, and if it resolves to null the classic art comes back.
  * }) -> { el, done: Promise<void>, destroy() }
  */
-import { h, fromHTML, animate, sleep, vibrate, toAsciiDigits, prefersReducedMotion } from '../core/dom.js';
+import { h, fromHTML, animate, sleep, vibrate, toAsciiDigits } from '../core/dom.js';
 import * as i18n from '../core/i18n.js';
 import * as audio from '../core/audio.js';
 import { icon } from '../core/ui.js';
-import { haptic } from '../core/haptics.js';
-import { onKeyboard } from '../core/viewport.js';
-
-const BLANK_FACE = 10; // three/parts/numlock.js BLANK (the dot face)
-
-/**
- * The classic screens' picture of the box: the lid label painted in 2D (box/label.js painters) on a
- * kraft tile, rotated -2°. Gold foil is drawn flat when that extra was bought. Lazy: the painters
- * live in the box module, loaded only here.
- */
-function labelArt(names, exterior = {}) {
-  const wrap = h('div', { class: 'lock__label', attrs: { 'aria-hidden': 'true' } });
-  const canvas = document.createElement('canvas');
-  canvas.width = 640;
-  canvas.height = 366;
-  canvas.className = 'lock__label-canvas';
-  wrap.appendChild(canvas);
-  import('../box/label.js').then(async (L) => {
-    const lang = i18n.getLang();
-    const opts = {
-      name: names.to || names.toFirst || '',
-      forLine: lang === 'hi' ? 'के लिए' : 'FOR',
-      forPos: lang === 'hi' ? 'after' : 'before',
-      nameStyle: exterior['gold-foil-name'] ? 'foil-flat' : 'ink',
-    };
-    await L.labelFonts(opts);
-    L.paintLabel(canvas.getContext('2d'), canvas.width, canvas.height, opts);
-  }).catch(() => { /* the screen works without its picture */ });
-  return wrap;
-}
 
 const ENVELOPE = `
 <svg viewBox="0 0 240 150" aria-hidden="true">
@@ -69,9 +34,7 @@ const ENVELOPE = `
   </g>
 </svg>`;
 
-export function showLock({ names, pinLength = 4, hint = '', preview = false, verify, onBackToEdit, onChangePin, mount = document.body, world: worldIn = null, exterior = {} }) {
-  let world = worldIn && typeof worldIn.then !== 'function' ? worldIn : null;
-  const pending = worldIn && typeof worldIn.then === 'function' ? worldIn : null;
+export function showLock({ names, pinLength = 4, hint = '', preview = false, verify, onBackToEdit, onChangePin, mount = document.body }) {
   const n = pinLength === 6 ? 6 : 4;
   const cells = Array.from({ length: n }, (_, i) => h('span', { class: 'lock__cell', attrs: { 'aria-hidden': 'true' }, dataset: { i: String(i) } }));
   const input = h('input', {
@@ -85,18 +48,18 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
   const sub = h('p', { class: 'lock__sub' });
   const msg = h('p', { class: 'lock__msg', attrs: { role: 'status', 'aria-live': 'polite' } });
   const hintText = h('span');
-  const hintBox = hint ? h('div', { class: 'lock__hint' }, hintText) : null;
+  const hintBox = hint ? h('div', { class: 'lock__hint' }, icon('bulb'), hintText) : null;
   const openBtn = h('button', { class: 'btn btn-primary lock__open', type: 'button' });
   const backLink = preview ? h('button', { class: 'btn-link', type: 'button' }) : null;
   const changeLink = preview ? h('button', { class: 'btn-link', type: 'button' }) : null;
   const tag = preview ? h('div', { class: 'lock__tag' }) : null;
   const langHost = h('div', { class: 'lock__lang' });
 
-  // Classic (no 3D): the painted lid label instead of the old envelope. 3D: hidden (the box is there).
-  const art = h('div', { class: 'lock__art' }, labelArt(names, exterior));
-  void ENVELOPE;
-  const inner = h('div', { class: 'lock__inner' },
-      art,
+  const el = h('section', { class: 'lock', attrs: { role: 'dialog', 'aria-modal': 'true' } },
+    tag,
+    langHost,
+    h('div', { class: 'lock__inner' },
+      h('div', { class: 'lock__art' }, fromHTML(ENVELOPE)),
       eyebrow,
       title,
       sub,
@@ -104,58 +67,9 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
       msg,
       hintBox,
       openBtn,
-      preview ? h('div', { class: 'lock__links' }, backLink, changeLink) : null);
-  const el = h('section', { class: ['lock', (world || pending) && 'lock--3d'], attrs: { role: 'dialog', 'aria-modal': 'true' } },
-    tag,
-    langHost,
-    inner);
+      preview ? h('div', { class: 'lock__links' }, backLink, changeLink) : null));
 
   const langSwitch = i18n.mountLangSwitch(langHost);
-
-  /* ---- the 3D box behind the screen ---- */
-  function frameWorld(cut = false, scale = 1) {
-    if (!world) return;
-    const T = world.THREE;
-    world.frame({
-      center: new T.Vector3(0.05, 0.84, 0.22),
-      radius: 0.66 * scale,
-      dir: new T.Vector3(0.28, 0.86, 0.74),
-      fov: 30,
-      // the box sits in whatever the PIN panel leaves free (it moves when the phone keyboard opens)
-      safe: (sz) => {
-        const r = inner.getBoundingClientRect();
-        return sz.w >= 900
-          ? { top: 64, bottom: 40, left: 24, right: Math.max(0, sz.w - r.left + 24) }
-          : { top: 60, bottom: Math.max(0, sz.h - r.top + 10), left: 10, right: 10 };
-      },
-    }, { cut, duration: cut ? 0 : 1400 });
-  }
-  /** On arrival the camera leans in a touch (so a gold-foil highlight travels); a cut when reduced. */
-  function arrive() {
-    if (!world) return;
-    frameWorld(true, prefersReducedMotion() ? 1 : 1.06);
-    if (!prefersReducedMotion()) requestAnimationFrame(() => frameWorld(false, 1));
-  }
-  function syncDials() {
-    if (!world) return;
-    const v = input.value;
-    for (let i = 0; i < n; i++) if (v[i] !== undefined) world.lock.setDigit(i, Number(v[i]));
-  }
-  const onResize = () => frameWorld(false);
-  window.addEventListener('resize', onResize);
-  // the keyboard opening moves the sheet up (world.css: bottom: var(--kb)); reframe onto the dials
-  const offKb = onKeyboard(() => requestAnimationFrame(() => frameWorld(false)));
-  if (pending) {
-    pending.then((w) => {
-      if (destroyed) return;
-      if (!w) { el.classList.remove('lock--3d'); return; } // no 3D after all: the classic art
-      world = w;
-      arrive();
-      syncDials();
-    }, () => { if (!destroyed) el.classList.remove('lock--3d'); });
-  }
-  /** A 3D beat that must not hold the screen up for long (slow GPU, lost context). */
-  const capped = (p, ms) => Promise.race([Promise.resolve(p).catch(() => {}), sleep(ms)]);
 
   let defaultMsg = '';
   let msgFn = null; // the message under the cells (null = the default "ask {from}" line)
@@ -227,26 +141,9 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
     if (res && res.ok) {
       state = 'ok';
       setMsg(() => i18n.t('lock.opening'), 'ok');
-      if (world) {
-        syncDials();
-        await sleep(260);
-        await capped(world.lock.open(), 1300);  // the shackle springs (clunk) and swings aside
-        if (destroyed) return;
-        await capped(world.dropLock(), 1700);   // slides down the string and lands on the table
-        // The sheet stays put: its words dissolve, and the gate's words take their place on top.
-        await Promise.all([...inner.children].map((c) => animate(c, [{ opacity: 1 }, { opacity: 0 }], { duration: 240 })));
-        if (destroyed) return;
-        resolveDone();
-        setTimeout(() => {
-          if (destroyed) return;
-          animate(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 260 }).then(() => destroy());
-        }, 160);
-        return;
-      } else {
-        audio.sfx('success');
-        vibrate(12);
-        await sleep(450);
-      }
+      audio.sfx('success');
+      vibrate(12);
+      await sleep(450);
       await animate(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 380 });
       if (destroyed) return;
       destroy();
@@ -264,10 +161,6 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
     }
     input.value = '';
     paint();
-    if (world) {
-      world.lock.jerk(); // the shackle tugs against the thread (clunk)
-      for (let i = n - 1; i >= 0; i--) setTimeout(() => { if (!destroyed && world) world.lock.setDigit(i, 0); }, 380 + (n - 1 - i) * 40);
-    } else haptic('wrong');
     const left = res && Number.isFinite(res.attemptsLeft) ? res.attemptsLeft : null;
     setMsg(() => (left != null && left <= 3 ? i18n.t('lock.wrongLeft', { n: left }) : i18n.t('lock.wrong')), 'error');
     shake();
@@ -279,7 +172,6 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
     state = 'locked';
     input.disabled = true;
     openBtn.disabled = true;
-    if (world) for (let i = 0; i < n; i++) world.lock.setDigit(i, BLANK_FACE);
     const until = Date.now() + seconds * 1000;
     const tick = () => {
       const left = Math.max(0, until - Date.now());
@@ -307,8 +199,6 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
     if (digits !== input.value) input.value = digits;
     if (msg.classList.contains('is-error') && state === 'idle') setMsg(null);
     paint();
-    syncDials();
-    if (digits) haptic('tick');
     if (digits.length === n) setTimeout(() => { if (input.value.length === n) submit(); }, 160);
   });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
@@ -326,8 +216,6 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
     destroyed = true;
     clearTimeout(lockTimer);
     document.removeEventListener('keydown', onEscape);
-    window.removeEventListener('resize', onResize);
-    offKb();
     offLang();
     langSwitch.dispose();
     el.remove();
@@ -335,20 +223,14 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
 
   mount.appendChild(el);
   paint();
-  if (world) requestAnimationFrame(arrive); // once the panel is laid out: the shot avoids it
   // Focus without popping the keyboard over the title on small phones until the user taps.
   if (window.matchMedia('(min-width: 700px)').matches) setTimeout(() => input.focus({ preventScroll: true }), 300);
 
   return { el, done, destroy };
 }
 
-/**
- * "Dear {name}" gate shown to recipients after unlocking. Resolves on "Unwrap it". world: see showLock.
- * gift (after the PIN): with the pet-name extra the greeting uses it and, in 3D, a rubber stamp presses
- * "aka {pet}" onto the lid label.
- */
-export function showGate({ names, mount = document.body, world = null, gift = null }) {
-  const pet = gift && gift.addOns && typeof gift.addOns['pet-name'] === 'string' ? gift.addOns['pet-name'] : '';
+/** "Dear {name}" gate shown to recipients after unlocking. Resolves on "Unwrap it". */
+export function showGate({ names, mount = document.body }) {
   const dear = h('p', { class: 'gate__dear' });
   const text = h('p', { class: 'gate__text' });
   const from = h('p', { class: 'gate__from' });
@@ -356,31 +238,20 @@ export function showGate({ names, mount = document.body, world = null, gift = nu
   const sound = h('p', { class: 'gate__sound' }, icon('soundOn'));
   const soundText = h('span');
   sound.appendChild(soundText);
-  const floats = []; // (the old floating emoji are gone: nothing floats without a source)
+  const floats = ['🎈', '✨', '💛', '🎀', '🎂'].map((e, i) => h('span', {
+    class: 'gate__float',
+    text: e,
+    attrs: { 'aria-hidden': 'true' },
+    style: { left: `${8 + i * 20}%`, top: `${i % 2 ? 12 : 78}%`, animationDelay: `${i * -1.3}s` },
+  }));
   const langHost = h('div', { class: 'lock__lang' });
-  const card = h('div', { class: 'gate__card' }, dear, text, from, cta, sound);
-  const el = h('section', { class: ['gate', world && 'gate--3d'], attrs: { role: 'dialog', 'aria-modal': 'true' } },
+  const el = h('section', { class: 'gate', attrs: { role: 'dialog', 'aria-modal': 'true' } },
     floats,
     langHost,
-    card);
-  const frameGate = () => {
-    if (!world) return;
-    // lean in over the lid: their name on the label, your name on the tag
-    const T = world.THREE;
-    const lidTop = world.box.lidTop;
-    world.frame({
-      center: new T.Vector3(0.08, lidTop, 0.06),
-      radius: 0.62,
-      dir: new T.Vector3(0.12, 1.0, 0.62),
-      safe: (sz) => {
-        const r = card.getBoundingClientRect();
-        return sz.w >= 900 ? { top: 60, bottom: 40, left: 24, right: Math.max(0, sz.w - r.left + 24) } : { top: 60, bottom: Math.max(0, sz.h - r.top + 10), left: 10, right: 10 };
-      },
-    }, { duration: 1400 });
-  };
+    h('div', { class: 'gate__card' }, dear, text, from, cta, sound));
   const langSwitch = i18n.mountLangSwitch(langHost);
   const render = () => {
-    dear.textContent = pet && i18n.has('addon.pet-name.dear') ? i18n.t('addon.pet-name.dear', { pet }) : i18n.t('gate.dear', { name: pet || names.toFirst || names.to });
+    dear.textContent = i18n.t('gate.dear', { name: names.toFirst || names.to });
     text.textContent = i18n.t('gate.text');
     from.textContent = names.from ? i18n.t('gate.from', { from: names.from }) : '';
     cta.textContent = i18n.t('gate.cta');
@@ -389,81 +260,17 @@ export function showGate({ names, mount = document.body, world = null, gift = nu
   render();
   const off = i18n.onLangChange(render);
   mount.appendChild(el);
-  const reduced = prefersReducedMotion();
-  // the gate's words fade in on the sheet the lock's words just left
-  if (world) [...card.children].forEach((c) => animate(c, [{ opacity: 0 }, { opacity: 1 }], { duration: 240 }));
-  /* 3D: the camera leans over the lid, the 'from' tag lifts toward it, and a pet name is stamped. */
-  let tagPivot = null;
-  if (world) {
-    requestAnimationFrame(frameGate); // once the card is laid out: the shot avoids it
-    world.precompile();
-    liftTag(world, reduced).then((p) => { tagPivot = p; });
-    if (pet) setTimeout(() => { stampPet(world, pet).catch(() => {}); }, reduced ? 0 : 1700);
-  }
   setTimeout(() => cta.focus({ preventScroll: true }), 400);
   return new Promise((resolve) => {
     cta.addEventListener('click', async () => {
       audio.unlock();
       audio.sfx('paper');
       vibrate(10);
-      if (world) {
-        const wide = window.innerWidth >= 900;
-        settleTag(world, tagPivot, reduced);
-        await animate(card, reduced ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: 'translate(0, 0)' }, { transform: wide ? 'translateX(110%)' : 'translateY(110%)' }], { duration: reduced ? 200 : 420, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', essential: true });
-      } else {
-        await animate(el, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.04)' }], { duration: 520 });
-      }
+      await animate(el, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.04)' }], { duration: 520 });
       off();
       langSwitch.dispose();
       el.remove();
       resolve();
     }, { once: true });
-  });
-}
-
-/* ---- gate choreography on the box (3D) ---- */
-
-/** The 'from' tag lifts on its thread and tilts its written face up toward the camera. */
-async function liftTag(world, reduced) {
-  const T = world.THREE;
-  const tag = world.tag.object;
-  const { tween, EASE } = await import('../three/motion.js');
-  const from = { y: tag.position.y, rx: tag.rotation.x };
-  tag.userData.rest = { ...from };
-  if (reduced) { tag.position.y = from.y + 0.03; tag.rotation.x = -0.55; world.renderOnce(); return tag; }
-  await sleep(1100); // after the camera starts its lean
-  audio.sfx('paper');
-  await tween(world.scope, { duration: 520, ease: EASE.hinge, onUpdate: (e) => { tag.position.y = from.y + 0.03 * e; tag.rotation.x = from.rx - 0.55 * e; } });
-  void T;
-  return tag;
-}
-
-function settleTag(world, tag, reduced) {
-  if (!tag || !tag.userData.rest) return;
-  const rest = tag.userData.rest;
-  import('../three/motion.js').then(({ tween, EASE }) => {
-    const y0 = tag.position.y;
-    const r0 = tag.rotation.x;
-    tween(world.scope, { duration: reduced ? 0 : 380, ease: EASE.settle, onUpdate: (e) => { tag.position.y = y0 + (rest.y - y0) * e; tag.rotation.x = r0 + (rest.rx - r0) * e; } });
-  });
-}
-
-/** A rubber stamp comes down onto the label and leaves "aka {pet}" under their name. */
-async function stampPet(world, pet) {
-  const T = world.THREE;
-  const { createStamp } = await import('../box/parts/stamp.js');
-  const stamp = world.parts.stamp || world.keep('stamp', createStamp(T, world.kit));
-  const label = world.label;
-  // under the name, toward the label's lower left (label-local: x right, z toward the viewer)
-  const at = label.object.localToWorld(new T.Vector3(-label.width * 0.26, 0.002, label.depth * 0.3));
-  const words = i18n.tIn(world.lang, 'box.aka', { pet });
-  world.wake();
-  await stamp.press(at, {
-    rotate: label.object.rotation.y,
-    onContact: () => {
-      label.repaint({ aka: words });
-      audio.sfx('thud');
-      haptic('land');
-    },
   });
 }

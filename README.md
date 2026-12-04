@@ -17,16 +17,12 @@ language it was made in.
 
 ```bash
 node --version          # 20.10 or newer (its Unicode data counts Hindi characters the way browsers do)
-npm install
 cp .env.example .env    # optional; defaults work locally
-npm run dev             # Next.js: http://localhost:3000
-npm run dev:node        # or the plain Node server, same routes
+npm start               # http://localhost:3000
 ```
 
-The browser code is plain ES modules in `public/` (no build step). The server runs inside a thin
-Next.js shell (`app/**/route.js` → `server/web.js`) so it deploys to Vercel; `server/index.js`
-serves the same routes from a plain Node process. Without `DATABASE_URL`, gifts are JSON files under
-`DATA_DIR`; with it they live in Postgres (Prisma). Photos go to Supabase Storage when it is set up.
+There are no npm dependencies: the server uses only Node's standard library and the browser code
+is plain ES modules (no build step).
 
 Without Razorpay keys the app runs in **demo payment mode**: the checkout shows a "demo mode"
 note and gifts activate without charging. Demo mode is off automatically when `NODE_ENV=production`.
@@ -44,11 +40,8 @@ Useful pages while developing (not served in production):
 | `PORT` | 3000 | |
 | `BASE_URL` | request host | Public origin for share links, e.g. `https://gifts.example.com` |
 | `NODE_ENV` | development | `production` disables demo payments and `/dev/` |
-| `TRUST_PROXY` | 0 (1 on Vercel) | Number of reverse proxies in front of the app: 1 behind the host's proxy or nginx, 2 if a CDN such as Cloudflare is also in front |
-| `DATA_DIR` | `data` | Local store when there is no database / Supabase: gifts, photos and the order index (back this up) |
-| `DATABASE_URL` / `DIRECT_URL` | empty | Postgres (Supabase pooler) for gifts, orders and PIN limits; required on Vercel. Run `npm run db:migrate` |
-| `SUPABASE_URL` / `SUPABASE_SECRET_KEY` / `SUPABASE_BUCKET` | empty / empty / `gift-media` | Supabase Storage for photos (private bucket, created on first upload); required on Vercel |
-| `CRON_SECRET` | empty | Enables `GET /api/cron/cleanup` (Vercel Cron sends it as a Bearer token) |
+| `TRUST_PROXY` | 0 | Number of reverse proxies in front of the app: 1 behind the host's proxy or nginx, 2 if a CDN such as Cloudflare is also in front |
+| `DATA_DIR` | `data` | Gifts, photos and the order index (back this up) |
 | `BRAND_NAME` | Birthday Surprise | Shown in Razorpay Checkout |
 | `PRICE_INR` | 199 | |
 | `MRP_INR` | empty | Optional real "regular price" shown struck through |
@@ -57,7 +50,7 @@ Useful pages while developing (not served in production):
 | `RAZORPAY_WEBHOOK_SECRET` | empty | Enables the webhook (recommended) |
 | `MUSIC_THEME` | acoustic | Built-in soundtrack when `MUSIC_URL` is empty: `acoustic` or `musicbox` |
 | `MUSIC_URL` | empty | Replace the built-in soundtrack with a track you are licensed to use (or drop the file at `public/audio/licensed-theme.mp3`) |
-| `VIDEO_URL` | `/video/birthday-wish.mp4` if present | The birthday video (9:16 MP4). `off` disables the scene. On Vercel set it to the clip's public Supabase URL |
+| `VIDEO_URL` | `/video/birthday-wish.mp4` if present | The birthday video (9:16 MP4). `off` disables the scene |
 
 ## Payments (Razorpay)
 
@@ -127,28 +120,20 @@ you use. With `VIDEO_URL=off`, or no file, the fireworks scene plays instead.
 ## Project layout
 
 ```
-app/               Next.js App Router shell: route handlers only, no React pages
-server/
-  routes.js        API + pages: dispatch(request) -> response, shared by both hosts
-  web.js           Next.js adapter (Web Request/Response)
-  node.js          plain Node adapter + static files; index.js is its entry (npm run start:node)
-  http.js          request/response helpers, body limits, security headers, static files
-  store.js         gifts + orders (Postgres via Prisma, or JSON files locally), photos (Supabase or disk)
-  db.js            Prisma client
-  limits.js        PIN-attempt limits shared by all server instances (Postgres)
-  supabase.js      Supabase Storage over plain fetch
+server/            zero-dependency Node server
+  index.js         entry (npm start)
+  routes.js        API + pages
+  store.js         file storage (swap for a database later without touching routes)
   payments.js      Razorpay orders, signatures, webhook, demo mode
   validate.js      gift payload validation
-  security.js      ids, scrypt PIN hashing, in-memory rate limiter
-prisma/            schema + migrations (Gift, OrderIndex, RateLimit)
+  security.js      ids, scrypt PIN hashing, rate limiter
 public/
   index.html       the builder            js/builder/*   css/builder.css, commerce.css
   gift.html        the recipient page     js/gift.js
   js/film/         the film player, lock screen and scenes (scenes/<id>.js + css/scenes/<id>.css)
   js/core/         i18n, audio engine, effects, DOM helpers, draft store, API client
   js/i18n/         English + Hindi strings (scene strings in js/i18n/scenes/)
-scripts/make-music.mjs        renders the soundtrack
-scripts/import-json-to-db.mjs copies a disk store (DATA_DIR) into Postgres + Supabase
+scripts/make-music.mjs   renders the soundtrack
 ```
 
 Adding or reordering scenes: edit `SCENE_IDS` in `public/js/film/scenes/index.js`. The contract
@@ -159,37 +144,16 @@ copy is written to be gender-neutral, because the app never knows the sender's o
 
 ## Deploying
 
-### Vercel (Next.js + Supabase)
-
-1. **Database.** In `.env`, set `DATABASE_URL` (Supabase transaction pooler, port 6543,
-   `?pgbouncer=true`) and `DIRECT_URL` (port 5432) with the real password, then create the tables:
-   `npm run db:migrate`. Optional: `npm run db:import` copies gifts from a local `data/` folder.
-2. **Environment variables** (Vercel → Project → Settings → Environment Variables):
-   `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_BUCKET`,
-   `VIDEO_URL` (the clip's public Supabase URL), `BASE_URL=https://<your-domain>`,
-   `CRON_SECRET` (any long random string; enables the daily cleanup in `vercel.json`), and the
-   Razorpay keys with `RAZORPAY_WEBHOOK_SECRET`. `ALLOW_DEMO_PAYMENTS=1` only on a staging project.
-   `NODE_ENV` and `TRUST_PROXY=1` are already right on Vercel.
-3. **Project settings.** `vercel.json` sets the framework to Next.js and `npm run build`; clear any
-   old Output Directory override (e.g. `public` from a static deploy). Functions run in `syd1`, next
-   to the database (`ap-southeast-2`); change `regions` if the database moves.
-4. Push to the production branch. Check `https://<your-domain>/api/config`: `payments.provider` should
-   be `razorpay` and `video.url` set. Razorpay webhook: `https://<your-domain>/api/payments/razorpay/webhook`
-   (events `payment.captured`, `order.paid`).
-
-Run new migrations (`npm run db:migrate`) before or with the deploy that needs them. A missing
-`RateLimit` table only makes PIN limits per instance until it exists; a missing `Gift` table stops gifts.
-
-### A Node host with a persistent disk
-
 Any host that runs Node 20.10+ works (Hostinger Node.js hosting, a VPS, Render, Railway…):
 
-1. `npm install`, then set the environment variables, at least `NODE_ENV=production`, `BASE_URL`,
-   and the Razorpay keys.
-2. Start command: `npm run start:node` (or `npm run build && npm start` for Next.js). Put it behind
-   HTTPS (the host's proxy or nginx) and set `TRUST_PROXY=1` (or 2 with a CDN in front).
-3. Without `DATABASE_URL`, make sure `DATA_DIR` is on persistent storage and back it up: it holds every
-   paid gift. With several instances, use Postgres (`DATABASE_URL`) and Supabase Storage.
+1. Upload the project (no `npm install` needed) and set the environment variables, at least
+   `NODE_ENV=production`, `BASE_URL`, and the Razorpay keys.
+2. Start command: `npm start`. Put it behind HTTPS (the host's proxy or nginx) and set `TRUST_PROXY=1`
+   (or 2 with a CDN in front).
+3. Make sure `DATA_DIR` is on persistent storage and back it up. It holds every paid gift.
+
+The file store suits a single server. For several instances, replace `server/store.js` with a
+database-backed version; the route code doesn't change.
 
 ## Deliberate choices
 

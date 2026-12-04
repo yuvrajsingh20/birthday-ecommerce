@@ -1,7 +1,7 @@
 /**
  * Client for the server API (see server/routes.js for the other side).
  *
- *   getConfig({ fresh })                GET  /api/config  (cached; fresh: true asks again)
+ *   getConfig()                         GET  /api/config
  *   uploadPhoto(blob, { onProgress })   POST /api/uploads            raw image body
  *   createGift(payload)                 POST /api/gifts               -> { giftId, ownerKey, payment }
  *   confirmPayment(giftId, body)        POST /api/gifts/:id/confirm   -> { status, url, expiresAt }
@@ -47,20 +47,14 @@ async function request(method, path, { body, timeout = 20000, headers = {} } = {
 }
 
 let configPromise = null;
-/**
- * The page's config. The first success is cached for every later caller; `{ fresh: true }` asks the
- * server again (e.g. after it said a price changed) and the answer replaces the cached one. A failed
- * fresh read rejects for its caller and leaves the last good config cached.
- */
-export function getConfig({ fresh = false } = {}) {
-  if (configPromise && !fresh) return configPromise;
-  const previous = configPromise;
-  const p = request('GET', '/api/config').catch((err) => {
-    if (configPromise === p) configPromise = previous;
-    throw err;
-  });
-  configPromise = p;
-  return p;
+export function getConfig() {
+  if (!configPromise) {
+    configPromise = request('GET', '/api/config').catch((err) => {
+      configPromise = null;
+      throw err;
+    });
+  }
+  return configPromise;
 }
 
 /** Upload one compressed image. Resolves { id, url, w, h }. Uses XHR for progress events. */
