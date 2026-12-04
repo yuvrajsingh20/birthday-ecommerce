@@ -47,7 +47,9 @@ export async function record(type, fields = {}) {
     await ensureDirs();
     await fsp.appendFile(path.join(LEDGER_DIR, `${entry.at.slice(0, 7)}.jsonl`), `${JSON.stringify(entry)}\n`, { mode: 0o600 });
   } catch (err) {
-    console.error('[ledger] write failed', err.code || err.message, JSON.stringify(entry));
+    // The gift id is a private link: the console (kept by the host) only gets its first characters.
+    const shown = entry.giftId ? { ...entry, giftId: `${String(entry.giftId).slice(0, 4)}…` } : entry;
+    console.error('[ledger] write failed', err.code || err.message, JSON.stringify(shown));
   }
   return entry;
 }
@@ -76,34 +78,54 @@ export function eventIdFor(header, rawBody) {
 
 const eventFile = (id) => path.join(EVENTS_DIR, `${id}.json`);
 
-/**
- * Claim an event before handling it. Returns 'new' (handle it), 'done' (already handled: a duplicate
- * delivery) or 'processing' (another delivery of it is being handled right now). The claim is an
- * exclusive file create, so two deliveries can never both get 'new'.
- */
-export async function claimEvent(id) {
-  await ensureDirs();
+let tmpSeq = 0;
+/** Create `file` with `data` only if it doesn't exist, never leaving a half-written file (temp + link). */
+async function createExclusive(file, data) {
+  const tmp = `${file}.${process.pid}.${Date.now()}.${++tmpSeq}.tmp`;
+  await fsp.writeFile(tmp, data, { flag: 'wx', mode: 0o600 });
   try {
-    await fsp.writeFile(eventFile(id), JSON.stringify({ state: 'processing', at: Date.now() }), { flag: 'wx', mode: 0o600 });
-    return 'new';
+    await fsp.link(tmp, file);
+    return true;
   } catch (err) {
-    if (err.code !== 'EEXIST') throw err;
-  }
-  try {
-    const rec = JSON.parse(await fsp.readFile(eventFile(id), 'utf8'));
-    // A claim left behind by a crash mid-handling would block the event for ever: let it be retried.
-    if (rec.state === 'processing' && Date.now() - rec.at > 10 * 60 * 1000) {
-      await fsp.writeFile(eventFile(id), JSON.stringify({ state: 'processing', at: Date.now() }));
-      return 'new';
-    }
-    return rec.state === 'done' ? 'done' : 'processing';
-  } catch {
-    return 'processing'; // being written this instant
+    if (err.code === 'EEXIST') return false;
+    throw err;
+  } finally {
+    await fsp.rm(tmp, { force: true });
   }
 }
 
+/** Replace a claim file atomically. */
+async function writeClaim(file, rec) {
+  const tmp = `${file}.${process.pid}.${Date.now()}.${++tmpSeq}.tmp`;
+  await fsp.writeFile(tmp, JSON.stringify(rec), { mode: 0o600 });
+  await fsp.rename(tmp, file);
+}
+
+/**
+ * Claim an event before handling it. Returns 'new' (handle it), 'done' (already handled: a duplicate
+ * delivery) or 'processing' (another delivery of it is being handled right now). The claim is an
+ * exclusive, all-or-nothing file create, so two deliveries can never both get 'new'.
+ */
+export async function claimEvent(id) {
+  await ensureDirs();
+  const file = eventFile(id);
+  if (await createExclusive(file, JSON.stringify({ state: 'processing', at: Date.now() }))) return 'new';
+  let rec = null;
+  try { rec = JSON.parse(await fsp.readFile(file, 'utf8')); } catch { rec = null; }
+  const st = await fsp.stat(file).catch(() => null);
+  const age = st ? Date.now() - st.mtimeMs : 0;
+  // A claim left behind by a crash mid-handling, or an unreadable one (e.g. a claim from an older
+  // version), would block the event for ever: let it be retried.
+  if ((rec && rec.state === 'processing' && Date.now() - rec.at > 10 * 60 * 1000) || (!rec && age > 5000)) {
+    await writeClaim(file, { state: 'processing', at: Date.now() });
+    return 'new';
+  }
+  if (!rec) return 'processing';
+  return rec.state === 'done' ? 'done' : 'processing';
+}
+
 export async function completeEvent(id) {
-  await fsp.writeFile(eventFile(id), JSON.stringify({ state: 'done', at: Date.now() }));
+  await writeClaim(eventFile(id), { state: 'done', at: Date.now() });
 }
 
 /** Give a claim back after a failure, so Razorpay's retry of the event gets handled. */
