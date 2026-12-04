@@ -335,6 +335,7 @@ async function cleanupGiftsDb(now) {
     await purge(gift, now);
     removed++;
   }
+  await prisma.$executeRaw`DELETE FROM "RateLimit" WHERE "resetAt" < now()`.catch(() => {}); // table may predate its migration
   return removed;
 }
 

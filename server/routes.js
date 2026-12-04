@@ -12,8 +12,12 @@ import * as store from './store.js';
 import * as payments from './payments.js';
 import { validateGiftPayload, ValidationError } from './validate.js';
 import { publicCatalog, addOnsTotal, addOnLines, exteriorFlags } from './addons.js';
+import { dbEnabled } from './db.js';
+import { DbLimiter } from './limits.js';
 
 const limiter = new RateLimiter();
+// PIN attempts are counted across all server instances when there is a database.
+const pins = dbEnabled ? new DbLimiter(limiter) : limiter;
 const DAY = 24 * 3600 * 1000;
 
 /* ------------------------------------------------------------------ helpers */
@@ -250,18 +254,18 @@ async function postUnlock(req, { id }) {
   // counting afterwards let hundreds of parallel requests through while their hashes were computed.
   const ipKey = `pin:${id}:${req.ip}`;
   const giftKey = `pin:${id}`;
-  const a = limiter.hit(ipKey, PIN_PER_IP, 600 * 1000);
+  const a = await pins.hit(ipKey, PIN_PER_IP, 600 * 1000);
   if (!a.ok) throw new HttpError(429, 'locked', { retryAfter: a.retryAfter });
-  const b = limiter.hit(giftKey, PIN_PER_GIFT, 3600 * 1000);
+  const b = await pins.hit(giftKey, PIN_PER_GIFT, 3600 * 1000);
   if (!b.ok) {
-    limiter.refund(ipKey);
+    await pins.refund(ipKey);
     throw new HttpError(429, 'locked', { retryAfter: b.retryAfter });
   }
   const dayKey = `pin:day:${id}`;
-  const d = limiter.hit(dayKey, PIN_PER_GIFT_DAY, 24 * 3600 * 1000);
+  const d = await pins.hit(dayKey, PIN_PER_GIFT_DAY, 24 * 3600 * 1000);
   if (!d.ok) {
-    limiter.refund(ipKey);
-    limiter.refund(giftKey);
+    await pins.refund(ipKey);
+    await pins.refund(giftKey);
     throw new HttpError(429, 'locked', { retryAfter: d.retryAfter });
   }
   if (!/^\d{4,6}$/.test(pin) || !(await verifyPin(pin, gift.pin))) {
@@ -272,9 +276,9 @@ async function postUnlock(req, { id }) {
     }
     throw new HttpError(401, 'wrong_pin', { attemptsLeft });
   }
-  limiter.reset(ipKey);
-  limiter.refund(giftKey);
-  limiter.refund(dayKey);
+  await pins.reset(ipKey);
+  await pins.refund(giftKey);
+  await pins.refund(dayKey);
   const c = gift.content;
   return json(200, {
     gift: {
@@ -323,8 +327,12 @@ const PUBLIC = path.join(ROOT, 'public');
 let giftTemplate = null;
 async function giftPage(req, { id }) {
   if (!giftTemplate || !config.isProd) giftTemplate = fs.readFileSync(path.join(PUBLIC, 'gift.html'), 'utf8');
-  // Link previews (WhatsApp etc.) show who the box is for. Names are escaped.
-  const gift = await store.getGift(id);
+  // Link previews (WhatsApp etc.) show who the box is for. Names are escaped. The lookup is only
+  // for the preview: if it fails, the page still loads and reports the problem itself.
+  const gift = await store.getGift(id).catch((err) => {
+    console.error('[gift page]', id, err.message || err);
+    return null;
+  });
   const name = gift && gift.content && giftStatus(gift) === 'active' ? gift.content.recipient : '';
   const hi = gift && gift.lang === 'hi';
   const title = hi

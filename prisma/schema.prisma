@@ -34,3 +34,12 @@ model OrderIndex {
 
   @@index([giftId])
 }
+
+/// Rate-limit windows that must hold across server instances (PIN attempts per gift / per device).
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime @db.Timestamptz(3)
+
+  @@index([resetAt])
+}
