@@ -6,7 +6,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/**
+ * Project root for content/, public/, data/.
+ * On Vercel/Lambda, webpack can bake a machine-local file:// path into import.meta.url;
+ * process.cwd() is the function bundle root where NFT placed those folders.
+ */
+export const ROOT = (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME)
+  ? process.cwd()
+  : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 loadDotEnv(path.join(ROOT, '.env'));
 
