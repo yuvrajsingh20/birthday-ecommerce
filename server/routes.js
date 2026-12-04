@@ -157,6 +157,9 @@ async function postConfirm(req, res, { id }) {
   if (!ownerOk(gift, body.ownerKey)) throw new HttpError(403, 'forbidden');
 
   let current = gift;
+  // A different payment for a gift that is already paid (two tabs) or closed (deleted while the
+  // checkout was open): make sure it is recorded for a refund, then answer as usual.
+  if ((gift.status === 'active' || isClosed(gift.status)) && gift.payment.provider === 'razorpay') await recordExtraPayment(gift, body);
   if (isClosed(gift.status)) throw new HttpError(410, 'removed');
   if (gift.status !== 'active') {
     if (gift.payment.provider === 'demo') {
@@ -188,6 +191,27 @@ async function postConfirm(req, res, { id }) {
   }
   if (!current || current.status !== 'active') throw new HttpError(409, 'not_active');
   sendJson(res, 200, { status: 'active', url: shareUrl(req, current), expiresAt: current.expiresAt, invoiceNo: current.invoiceNo || null });
+}
+
+/**
+ * A signed checkout payment that isn't the one the gift was paid with. Captured: recorded through
+ * orders.handleCaptured (duplicate or closed-gift payment, flagged for refund). Only authorized: we
+ * don't capture it (Razorpay releases uncaptured payments); it is logged for review.
+ */
+async function recordExtraPayment(gift, body) {
+  const orderId = String(body.razorpay_order_id || '');
+  const paymentId = String(body.razorpay_payment_id || '');
+  if (!paymentId || paymentId === gift.payment.paymentId || orderId !== gift.payment.orderId) return;
+  if ((gift.payment.duplicates || []).some((d) => d.paymentId === paymentId)) return;
+  if (!payments.verifyCheckoutSignature({ orderId, paymentId, signature: String(body.razorpay_signature || '') })) return;
+  try {
+    const p = payments.paymentSummary(await payments.fetchPayment(paymentId));
+    if (!p) return;
+    if (p.status === 'captured') await orders.handleCaptured({ orderId, payment: p, via: 'checkout' });
+    else if (p.status === 'authorized') await ledger.record('extra_payment_authorized', { giftId: gift.id, orderId, paymentId, amount: p.amount, currency: p.currency, via: 'checkout', status: 'needs_review', note: 'second payment for this gift, not captured by us' });
+  } catch (err) {
+    await ledger.record('extra_payment_unchecked', { giftId: gift.id, orderId, paymentId, via: 'checkout', status: 'needs_review', note: err.message });
+  }
 }
 
 async function getOwner(req, res, { id }) {
@@ -539,7 +563,8 @@ export async function handle(req, res) {
       sendJson(res, err.status, { error: err.code, ...err.extra });
       return;
     }
-    console.error('[error]', req.method, url.pathname, err);
+    // Gift ids in paths are private links: log only their first characters.
+    console.error('[error]', req.method, url.pathname.replace(/\/(gifts|g|m)\/([A-Za-z0-9]{8,32})/g, (m0, kind, gid) => `/${kind}/${orders.logId(gid)}`), err);
     sendJson(res, 500, { error: 'server_error' });
   }
 }

@@ -155,11 +155,15 @@ export async function readJson(req, limit = 64 * 1024) {
   const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
   if (type !== 'application/json') throw new HttpError(415, 'unsupported_media_type');
   const buf = await readBody(req, limit);
+  let value;
   try {
-    return JSON.parse(buf.toString('utf8') || '{}');
+    value = JSON.parse(buf.toString('utf8') || '{}');
   } catch {
     throw new HttpError(400, 'invalid_json');
   }
+  // Every endpoint expects an object: `null`, arrays and bare values would crash handlers.
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new HttpError(400, 'invalid_json');
+  return value;
 }
 
 /**

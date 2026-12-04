@@ -28,6 +28,9 @@ export function giftStatus(gift) {
 
 const isClosed = (gift) => gift.status === 'deleted' || gift.status === 'revoked';
 
+/** The gift's photo file names (<uploadId>.<ext>), before its content is purged. */
+const photoFiles = (g) => ((g.content && Array.isArray(g.content.photos)) ? g.content.photos.map((p) => p.file).filter(Boolean) : []);
+
 /** A gift id is the private link: logs (which hosts keep) get only its first characters. */
 export const logId = (id) => `${String(id).slice(0, 4)}…`;
 
@@ -75,6 +78,9 @@ export async function activate(giftId, { paymentId = '', method = '', via = 'che
   if (activated) {
     console.log(`[gift] ${logId(giftId)} activated via ${via}`);
     await store.savePaymentIndex(paymentId, giftId, gift.payment.orderId).catch(() => {});
+    // The photos now live in the gift's own folder: drop the originals so they stop being reachable
+    // at /u/<file>. Not critical (stale uploads are pruned after a few days anyway).
+    store.removeUploads(photoFiles(gift)).catch((err) => ledger.record('upload_cleanup_failed', { giftId, note: err.message }));
     await ledger.record('gift_activated', { ...base, invoiceNo: gift.invoiceNo });
     if (invoiceError) await ledger.record('invoice_failed', { giftId, code: invoiceError.code, note: invoiceError.message });
     // Verified revenue only, once per gift, in the background (server/analytics.js). Its save merges
@@ -128,6 +134,13 @@ export async function handleCaptured({ orderId, payment, via = 'webhook', eventI
     await ledger.record('orphan_payment', { ...base, status: 'needs_refund', note: 'captured payment without a matching gift' });
     return { outcome: 'orphan' };
   }
+  // The payment that already paid for this gift (or an already-recorded duplicate): a repeat report
+  // (order.paid after payment.captured, a retry, a late event after deletion) changes nothing.
+  const known = payment.id === gift.payment.paymentId || (gift.payment.duplicates || []).some((d) => d.paymentId === payment.id);
+  if (known) {
+    await ledger.record('payment_already_recorded', { ...base, status: gift.status });
+    return { outcome: 'already_recorded', gift };
+  }
   if (payment.amount !== gift.payment.amount || payment.currency !== gift.payment.currency) {
     await ledger.record('amount_mismatch', { ...base, status: 'needs_review', note: `expected ${gift.payment.amount} ${gift.payment.currency}` });
     return { outcome: 'mismatch' };
@@ -137,6 +150,15 @@ export async function handleCaptured({ orderId, payment, via = 'webhook', eventI
     return { outcome: 'closed' };
   }
   const r = await activate(gift.id, { paymentId: payment.id, method: payment.method, via });
+  if (!r.gift) {
+    // Removed while we were handling it (e.g. abandoned-gift cleanup): the money has no gift.
+    await ledger.record('orphan_payment', { ...base, status: 'needs_refund', note: 'gift removed while the payment was being recorded' });
+    return { outcome: 'orphan' };
+  }
+  if (isClosed(r.gift)) {
+    await ledger.record('payment_for_closed_gift', { ...base, status: 'needs_refund', note: `gift is ${r.gift.status}` });
+    return { outcome: 'closed' };
+  }
   return { outcome: r.activated ? 'activated' : r.duplicate ? 'duplicate' : 'already_active', gift: r.gift };
 }
 
@@ -173,7 +195,8 @@ function refundedFor(g, paymentId) {
 export async function recordRefund({ refund, via = 'webhook', reason = '', eventId = '' }) {
   const giftId = await store.giftIdForPayment(refund.paymentId);
   if (!giftId) {
-    await ledger.record('refund_unmatched', { paymentId: refund.paymentId, refundId: refund.id, amount: refund.amount, status: refund.status, via, eventId });
+    // A refund for a payment with no gift (an orphan refunded by support): logged like any refund.
+    await ledger.record(`refund_${refund.status}`, { paymentId: refund.paymentId, refundId: refund.id, amount: refund.amount, currency: refund.currency, status: refund.status, via, eventId, note: 'no gift for this payment' });
     return null;
   }
   let changed = false;
@@ -272,6 +295,7 @@ export async function purgeGift(giftId, { by = 'owner', status = 'deleted', reas
       g.deletedAt = now;
       g.deletedBy = by;
     }
+    g.mediaFiles = photoFiles(g); // exact names, so deletion doesn't depend on listing storage
     store.purgeContent(g, now);
     g.mediaPurgePending = true;
     purged = true;
@@ -285,11 +309,19 @@ export async function purgeGift(giftId, { by = 'owner', status = 'deleted', reas
   return store.getGift(giftId);
 }
 
-/** Delete a gift's photos; on failure the flag stays set and maintenance tries again. */
+/** Delete a gift's photos (gift folder + original uploads); on failure the flag stays set and maintenance retries. */
 async function removeMediaFor(giftId) {
   try {
-    await store.removeGiftMedia(giftId);
-    await store.updateGift(giftId, (g) => { if (!g.mediaPurgePending) return false; delete g.mediaPurgePending; return undefined; });
+    const g = await store.readGiftFile(giftId);
+    const files = (g && Array.isArray(g.mediaFiles)) ? g.mediaFiles : [];
+    await store.removeGiftMedia(giftId, files);
+    await store.removeUploads(files);
+    await store.updateGift(giftId, (x) => {
+      if (!x.mediaPurgePending && !x.mediaFiles) return false;
+      delete x.mediaPurgePending;
+      delete x.mediaFiles;
+      return undefined;
+    });
     return true;
   } catch (err) {
     console.error('[gift] media delete failed', logId(giftId), err.message || err);
@@ -377,11 +409,28 @@ export async function runMaintenance({ now = Date.now() } = {}) {
           state = 'unknown'; // keys removed: we can't check, so we keep the gift
         }
         if (state === 'unpaid' && age > retention.pendingTtlMs) {
-          await store.removeGiftMedia(id);
-          await store.deleteGiftRecord(id);
-          await store.deleteOrderIndex(gift.payment.orderId);
-          await ledger.record('abandoned_deleted', { giftId: id, orderId: gift.payment.orderId, via: 'maintenance' });
-          counts.abandoned++;
+          // Delete only if, under the gift's lock, it is still unpaid: a payment may have been
+          // confirmed (webhook, checkout) while we were asking Razorpay.
+          const outcome = await store.withGiftLock(id, async () => {
+            const fresh = await store.readGiftFile(id);
+            if (!fresh || fresh.status !== 'pending' || now - (fresh.createdAt || 0) <= retention.pendingTtlMs) return 'changed';
+            if (fresh.payment.provider === 'razorpay' && fresh.payment.orderId && payments.provider() === 'razorpay') {
+              const again = await orderPaymentState(fresh);
+              if (again.state !== 'unpaid') return again.state; // 'paid' is activated on the next pass / by the webhook
+            }
+            await store.removeGiftMedia(id, photoFiles(fresh));
+            await store.deleteGiftRecord(id);
+            await store.deleteOrderIndex(fresh.payment.orderId);
+            return 'deleted';
+          });
+          if (outcome === 'deleted') {
+            await ledger.record('abandoned_deleted', { giftId: id, orderId: gift.payment.orderId, via: 'maintenance' });
+            counts.abandoned++;
+          } else if (outcome === 'paid') {
+            const latest = await store.readGiftFile(id);
+            const s2 = latest && latest.status === 'pending' ? await orderPaymentState(latest) : { state: 'gone' };
+            if (s2.state === 'paid') { const r = await activate(id, { paymentId: s2.payment.id, method: s2.payment.method, via: 'reconcile' }); if (r.activated) counts.activated++; }
+          }
         }
         continue;
       }
@@ -396,6 +445,7 @@ export async function runMaintenance({ now = Date.now() } = {}) {
       if (gift && gift.status === 'active' && gift.expiresAt && now > gift.expiresAt && !gift.purgedAt) {
         await store.updateGift(id, (g) => {
           if (g.purgedAt) return false;
+          g.mediaFiles = photoFiles(g);
           store.purgeContent(g, now);
           g.mediaPurgePending = true;
           return undefined;

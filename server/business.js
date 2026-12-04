@@ -151,6 +151,8 @@ export function complianceWarnings() {
   else if (/^rzp_test_/.test(rz.keyId) && config.isProd) out.push('Razorpay TEST keys are in use in production: switch to live keys after activation');
   if (!rz.webhookSecret) out.push('RAZORPAY_WEBHOOK_SECRET is not set: closed-tab payments, failures and refunds will not sync automatically');
   if (config.demoPayments && config.isProd) out.push('Demo payments are on in production (ALLOW_DEMO_PAYMENTS): gifts activate without payment');
+  // A struck-through 'regular price' must be a real price the product was sold at (CCPA dark-patterns guidelines).
+  if (config.mrpInr > config.priceInr) out.push(`MRP_INR=${config.mrpInr} shows a struck-through regular price: keep it only if the product really sold at that price (otherwise remove it)`);
   return out;
 }
 

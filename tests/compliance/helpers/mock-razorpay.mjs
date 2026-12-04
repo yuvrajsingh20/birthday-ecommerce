@@ -134,10 +134,19 @@ export async function startMockRazorpay({ keyId = '', keySecret = '', port = 0 }
     return copy(p);
   }
 
-  /** Move a refund on (Razorpay sets 'processed' once the bank has the money). */
+  /**
+   * Move a refund on: 'processed' once the bank has the money, or 'failed' (the amount becomes
+   * refundable again, as on Razorpay).
+   */
   function setRefundStatus(refundId, status) {
     const r = refunds.get(refundId);
     if (!r) throw new Error(`mock: no refund ${refundId}`);
+    const p = payments.get(r.payment_id);
+    if (status === 'failed' && r.status !== 'failed' && p) {
+      p.amount_refunded -= r.amount;
+      p.refund_status = p.amount_refunded > 0 ? 'partial' : null;
+      if (p.status === 'refunded') p.status = 'captured';
+    }
     r.status = status;
     if (status === 'processed') r.speed_processed = 'normal';
     return copy(r);

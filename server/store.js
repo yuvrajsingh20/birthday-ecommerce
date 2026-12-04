@@ -36,12 +36,28 @@ const ORDER_ID_RE = /^[A-Za-z0-9_]{6,64}$/;
 const PAYMENT_ID_RE = /^[A-Za-z0-9_]{6,64}$/;
 
 let tmpSeq = 0;
+/** A file's identity: inode + size + nanosecond mtime. Every atomic write makes a new inode. */
+const sigOf = (st) => (st ? `${st.ino}:${st.size}:${st.mtimeNs}` : null);
+
+/**
+ * Write JSON atomically (temp file + rename) and return the new file's identity. The temp file's
+ * inode becomes the final file's, so its stat taken before the rename can't be confused with a write
+ * another process makes right after ours.
+ */
 async function writeJsonAtomic(file, data) {
   // Unique per write: two saves of one gift in the same millisecond used to share a temp file
   // (one rename then failed, or the file was left half-overwritten).
   const tmp = `${file}.${process.pid}.${Date.now()}.${++tmpSeq}.tmp`;
-  await fsp.writeFile(tmp, JSON.stringify(data, null, 1), { mode: 0o600 });
+  const handle = await fsp.open(tmp, 'wx', 0o600);
+  let sig;
+  try {
+    await handle.writeFile(JSON.stringify(data, null, 1));
+    sig = sigOf(await handle.stat({ bigint: true }));
+  } finally {
+    await handle.close();
+  }
   await fsp.rename(tmp, file);
+  return sig;
 }
 
 async function readJsonFile(file) {
@@ -120,6 +136,20 @@ export async function readMedia(giftId, name) {
 export const uploadsDir = DIRS.uploads;
 export const mediaDir = DIRS.media;
 
+const PHOTO_FILE_RE = /^[A-Za-z0-9]{12,32}\.(webp|jpg|png)$/;
+
+/**
+ * Delete the original uploads of the named photo files (<uploadId>.<ext>), on disk and in Supabase.
+ * Used once a gift is paid (its photos now live in media/<giftId>/) and when a gift is purged, so a
+ * photo is never left reachable at /u/<file>. Throws when Supabase refuses, so the caller can retry.
+ */
+export async function removeUploads(files) {
+  const names = (files || []).filter((f) => PHOTO_FILE_RE.test(String(f)));
+  if (!names.length) return;
+  for (const f of names) await fsp.rm(path.join(DIRS.uploads, f), { force: true });
+  if (sb.supabaseEnabled) await sb.removeObjects(names.map((f) => `uploads/${f}`));
+}
+
 /** Delete stale uploads (photos that never became part of a saved gift). */
 export async function pruneUploads(maxAgeMs = UPLOAD_TTL_MS) {
   const now = Date.now();
@@ -150,38 +180,39 @@ export async function pruneUploads(maxAgeMs = UPLOAD_TTL_MS) {
 
 /* ------------------------------------------------------------------ gifts */
 const giftFile = (id) => path.join(DIRS.gifts, `${id}.json`);
-const cache = new Map(); // giftId -> { gift, mtimeMs } (small, hot: lock screens hit it often)
+const cache = new Map(); // giftId -> { gift, sig } (small, hot: lock screens hit it often)
 const loading = new Map(); // giftId -> read in progress, so parallel requests share one object
 
-function remember(gift, mtimeMs) {
+function remember(gift, sig) {
   cache.delete(gift.id);
-  cache.set(gift.id, { gift, mtimeMs });
+  if (sig) cache.set(gift.id, { gift, sig });
   while (cache.size > 500) cache.delete(cache.keys().next().value);
 }
 
-async function mtimeOf(id) {
-  const st = await fsp.stat(giftFile(id)).catch(() => null);
-  return st ? st.mtimeMs : null;
+async function fileSig(id) {
+  return sigOf(await fsp.stat(giftFile(id), { bigint: true }).catch(() => null));
 }
 
 /**
- * Read a gift (cached). The cache is checked against the file's modification time, so a change
- * written by another process (scripts/admin.mjs) is picked up on the next read.
+ * Read a gift (cached). The cache is checked against the file's identity (inode, size, nanosecond
+ * mtime), so a change written by another process (scripts/admin.mjs) is seen on the next read, even
+ * within the same clock tick.
  */
 export async function getGift(id) {
   if (!isId(id)) return null;
   const hit = cache.get(id);
   if (hit) {
-    const m = await mtimeOf(id);
-    if (m === null) { cache.delete(id); return null; }
-    if (m === hit.mtimeMs) return hit.gift;
+    const sig = await fileSig(id);
+    if (sig === null) { cache.delete(id); return null; }
+    if (sig === hit.sig) return hit.gift;
   }
   // Two requests reading the same gift at once share one read (and one object).
   if (!loading.has(id)) {
     loading.set(id, (async () => {
-      const m = await mtimeOf(id);
+      const sig = await fileSig(id);
       const gift = await readJsonFile(giftFile(id));
-      if (gift) remember(gift, m);
+      // Only cache when the file didn't change while we read it.
+      if (gift && sig && sig === await fileSig(id)) remember(gift, sig);
       return gift;
     })().finally(() => loading.delete(id)));
   }
@@ -190,34 +221,74 @@ export async function getGift(id) {
 
 /** Write a whole gift. Prefer updateGift() for changes to an existing gift. */
 export async function saveGift(gift) {
-  await writeJsonAtomic(giftFile(gift.id), gift);
-  remember(gift, await mtimeOf(gift.id));
+  remember(gift, await writeJsonAtomic(giftFile(gift.id), gift));
   return gift;
 }
 
-const locks = new Map(); // giftId -> tail of its change queue
+/* ------------------------------------------------------------------ per-gift locking */
+const locks = new Map(); // giftId -> tail of its change queue (this process)
+const LOCK_STALE_MS = 60_000; // a lock older than this was left by a crashed process
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Change a gift safely: changes to one gift run one at a time, each on a fresh read of the file.
- * `mutator(gift)` edits the object in place (it may be async) and returns false to skip saving.
- * Resolves the saved (or unchanged) gift, or null when the gift does not exist.
+ * Exclusive lock file gifts/<id>.lock, shared by every process using DATA_DIR (the server and
+ * scripts/admin.mjs). Waits up to ~20 s; a lock older than LOCK_STALE_MS is taken over.
  */
-export function updateGift(id, mutator) {
-  if (!isId(id)) return Promise.resolve(null);
+async function acquireFileLock(id) {
+  const file = path.join(DIRS.gifts, `${id}.lock`);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const h = await fsp.open(file, 'wx', 0o600);
+      await h.writeFile(`${process.pid} ${Date.now()}`);
+      await h.close();
+      return file;
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err;
+    }
+    const st = await fsp.stat(file).catch(() => null);
+    if (st && Date.now() - st.mtimeMs > LOCK_STALE_MS) { await fsp.rm(file, { force: true }); continue; }
+    if (attempt >= 400) throw Object.assign(new Error('gift is locked by another process'), { code: 'ELOCKED' });
+    await sleep(Math.min(50, 5 + attempt * 2));
+  }
+}
+
+/**
+ * Run fn() while holding the gift's lock: one holder at a time per gift, across this process (queue)
+ * and other processes (lock file). Never call updateGift/withGiftLock for the SAME gift inside fn:
+ * it would wait for itself.
+ */
+export function withGiftLock(id, fn) {
   const prev = locks.get(id) || Promise.resolve();
   const run = prev.catch(() => {}).then(async () => {
-    const gift = await readJsonFile(giftFile(id));
-    if (!gift) return null;
-    const result = await mutator(gift);
-    if (result === false) {
-      remember(gift, await mtimeOf(id));
-      return gift;
+    const lockFile = await acquireFileLock(id);
+    try {
+      return await fn();
+    } finally {
+      await fsp.rm(lockFile, { force: true });
     }
-    return saveGift(gift);
   });
   locks.set(id, run);
   run.catch(() => {}).finally(() => { if (locks.get(id) === run) locks.delete(id); });
   return run;
+}
+
+/**
+ * Change a gift safely: changes to one gift run one at a time (in every process), each on a fresh
+ * read of the file. `mutator(gift)` edits the object in place (it may be async) and returns false to
+ * skip saving. Resolves the saved (or unchanged) gift, or null when the gift does not exist.
+ */
+export function updateGift(id, mutator) {
+  if (!isId(id)) return Promise.resolve(null);
+  return withGiftLock(id, async () => {
+    const gift = await readJsonFile(giftFile(id));
+    if (!gift) return null;
+    const result = await mutator(gift);
+    if (result === false) {
+      remember(gift, await fileSig(id));
+      return gift;
+    }
+    return saveGift(gift);
+  });
 }
 
 export async function giftExists(id) {
@@ -322,16 +393,19 @@ async function linkOrCopy(src, dest) {
   }
 }
 
-/** Remove a gift's photo folder (on disk and in Supabase Storage). */
-export async function removeGiftMedia(giftId) {
+/**
+ * Remove a gift's photo folder (on disk and in Supabase Storage). `files` are the photo file names
+ * the gift had (deleted by exact path, so a failing listing can't leave them behind); the folder is
+ * also listed to catch anything else. Throws when Supabase fails, so callers keep a retry flag.
+ */
+export async function removeGiftMedia(giftId, files = []) {
   if (!isId(giftId)) return;
   if (sb.supabaseEnabled) {
-    const rows = await sb.listObjects(`media/${giftId}/`).catch(() => []);
+    const paths = new Set((files || []).filter((f) => PHOTO_FILE_RE.test(String(f))).map((f) => `media/${giftId}/${f}`));
     // list returns files under the prefix with just the filename in `.name`
-    const clean = rows
-      .filter((r) => r.name && !String(r.name).endsWith('/'))
-      .map((r) => `media/${giftId}/${r.name}`);
-    if (clean.length) await sb.removeObjects(clean);
+    const rows = await sb.listObjects(`media/${giftId}/`);
+    for (const r of rows) if (r.name && !String(r.name).endsWith('/')) paths.add(`media/${giftId}/${r.name}`);
+    if (paths.size) await sb.removeObjects([...paths]);
   }
   await fsp.rm(path.join(DIRS.media, giftId), { recursive: true, force: true });
 }

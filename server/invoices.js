@@ -8,9 +8,12 @@
  * (CGST Rules, rule 46(b), for when the business is GST-registered). Demo payments use a separate
  * DEMO series so they never consume real numbers.
  *
- * A number is taken by creating its file exclusively, so two processes (the server and the admin
- * CLI) can never issue the same one. Records are kept after a gift's content is purged: they are
- * accounting records, and they hold no message, photo or recipient data.
+ * A number is taken by linking a fully written temp file into its slot (link() fails if the slot is
+ * taken), so two processes (the server and the admin CLI) can never issue the same number and a slot
+ * is never left half-written. Each gift also claims invoices/by-gift/<giftId>.json, so a retried
+ * activation gets the same invoice back instead of a second number. Records are kept after a
+ * gift's content is purged: they are accounting records, and they hold no message, photo or
+ * recipient data.
  */
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -18,6 +21,7 @@ import { config } from './config.js';
 import { businessInfo, taxInfo, splitTax, invoiceSettings } from './business.js';
 
 const ROOT_DIR = path.join(config.dataDir, 'invoices');
+const BY_GIFT_DIR = path.join(ROOT_DIR, 'by-gift');
 const IST_OFFSET_MS = 330 * 60 * 1000;
 const NUMBER_RE = /^([A-Z0-9]{1,4})\/(\d{4})\/(\d{6})$/;
 
@@ -43,31 +47,61 @@ async function lastNumber(dir) {
   return max;
 }
 
+let tmpSeq = 0;
+/** Write `data` to a temp file, then link it to `target`. Resolves false if `target` already exists. */
+async function createComplete(target, data) {
+  const tmp = `${target}.${process.pid}.${Date.now()}.${++tmpSeq}.tmp`;
+  await fsp.writeFile(tmp, data, { flag: 'wx', mode: 0o600 });
+  try {
+    await fsp.link(tmp, target);
+    return true;
+  } catch (err) {
+    if (err.code === 'EEXIST') return false;
+    throw err;
+  } finally {
+    await fsp.rm(tmp, { force: true });
+  }
+}
+
+const byGiftFile = (giftId) => path.join(BY_GIFT_DIR, `${giftId}.json`);
+
+/** The invoice already issued for a gift, or null. */
+export async function invoiceForGift(giftId) {
+  try {
+    const { number } = JSON.parse(await fsp.readFile(byGiftFile(giftId), 'utf8'));
+    return await readInvoice(number);
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Issue an invoice for a paid gift and return the record. `gift` must be active with a payment.
- * Callers (orders.activate) make sure this runs once per gift.
+ * Issue the invoice for a paid gift and return the record, or the one already issued for it (a retry
+ * after a failed save, a second process): one gift never gets two invoice numbers.
  */
 export async function issueInvoice(gift, { now = Date.now() } = {}) {
+  const existing = await invoiceForGift(gift.id);
+  if (existing) return existing;
   const demo = gift.payment.provider !== 'razorpay';
   const prefix = demo ? 'DEMO' : invoiceSettings.prefix;
   const fy = financialYear(now);
   const dir = seriesDir(prefix, fy);
   await fsp.mkdir(dir, { recursive: true, mode: 0o700 });
+  await fsp.mkdir(BY_GIFT_DIR, { recursive: true, mode: 0o700 });
   const record = buildRecord(gift, { now, demo });
   for (let seq = (await lastNumber(dir)) + 1; seq < 1e6; seq++) {
-    const file = path.join(dir, `${pad(seq)}.json`);
-    let handle;
-    try {
-      handle = await fsp.open(file, 'wx', 0o600);
-    } catch (err) {
-      if (err.code === 'EEXIST') continue; // taken a moment ago by another process: try the next one
-      throw err;
-    }
-    try {
-      record.number = `${prefix}/${fy}/${pad(seq)}`;
-      await handle.writeFile(JSON.stringify(record, null, 1));
-    } finally {
-      await handle.close();
+    record.number = `${prefix}/${fy}/${pad(seq)}`;
+    // Taken a moment ago by another process: try the next number.
+    if (!(await createComplete(path.join(dir, `${pad(seq)}.json`), JSON.stringify(record, null, 1)))) continue;
+    if (!(await createComplete(byGiftFile(gift.id), JSON.stringify({ number: record.number, at: now })))) {
+      // Another process issued this gift's invoice at the same moment (the per-gift lock normally
+      // prevents this): keep theirs and mark our number void, so the series shows the gap honestly
+      // instead of a second invoice for the same sale.
+      const slot = path.join(dir, `${pad(seq)}.json`);
+      const voided = JSON.stringify({ v: 1, number: record.number, issuedAt: now, void: true, note: 'not used: invoice already issued for this sale' }, null, 1);
+      await fsp.writeFile(`${slot}.void.tmp`, voided, { mode: 0o600 });
+      await fsp.rename(`${slot}.void.tmp`, slot);
+      return (await invoiceForGift(gift.id)) || record;
     }
     return record;
   }
@@ -124,7 +158,7 @@ export async function readInvoice(number) {
   try {
     return JSON.parse(await fsp.readFile(path.join(seriesDir(m[1], m[2]), `${m[3]}.json`), 'utf8'));
   } catch (err) {
-    if (err.code === 'ENOENT') return null;
+    if (err.code === 'ENOENT' || err instanceof SyntaxError) return null;
     throw err;
   }
 }
