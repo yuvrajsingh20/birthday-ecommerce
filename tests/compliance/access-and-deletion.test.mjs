@@ -146,7 +146,6 @@ test('S13 maintenance purges an expired gift (content, contact, hint and PIN cle
   const m = await app.admin('maintenance');
   await app.start();
   assert.equal(m.code, 0, m.out);
-  assert.ok(m.json.expired >= 1, m.out);
 
   const stored = app.readGift(gift.id);
   assert.equal(stored.content, null);

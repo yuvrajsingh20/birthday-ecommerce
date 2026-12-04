@@ -474,6 +474,9 @@ test('demo payments (development, no keys) activate with a DEMO/<fy>/000001 invo
     assert.equal(invoices[0].record.demo, true);
     assert.match(invoices[0].record.gateway, /Demo/);
     assert.equal(demo.ledger({ type: 'gift_activated', giftId: gift.id })[0].via, 'demo');
+    const refund = await demo.admin('refund', gift.id, '--reason', 'test', '--yes');
+    assert.equal(refund.code, 1, 'a demo gift has nothing to refund');
+    assert.match(refund.stderr, /demo/i);
     assert.deepEqual(demo.blockedRequests(), []);
   } finally {
     await demo.close();
