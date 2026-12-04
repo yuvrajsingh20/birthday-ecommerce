@@ -1,0 +1,16 @@
+Competitor research (subagent, 2026-12-04, US-based search tool; Fiverr/Adobe 403 not verified)
+1 OurMoments https://ourmoments.live/birthday/ India; 3 cakes, balloons reasons, 5 photos fairy lights, 500-char letter, optional midnight unlock. Birthday page "Launch offer 60% off ₹499 −₹300 To pay ₹199" + "Offer price ends in 10:00" timer; homepage ₹199 per occasion. Free preview. Title "Send a Birthday Surprise 🎂 | OurMoments"; H1 "Happy Birthday" (preview). Landing: /girlfriend/ /friendship/ /anniversary/ /surprise/ /apology/ /puzzle/. No blog. Chat-style FAQ homepage. WhatsApp/Instagram screenshot testimonials. English only.
+2 MailMyCard https://www.mailmycard.com/digital-birthday-cards Bengaluru, global pricing. Cake cutting, candles, up to 12 photos + video/voice, scheduled opening. $4.99/$6.99/$9.99, $39/yr; "digital cards from ₹249". Free to write/preview. Exact-match pages: /birthday-surprise-link ("A birthday surprise link that opens at midnight"), /birthday-website, /virtual-birthday-gift. Blog about handwritten mail. FAQ. USD-first. Telangana Today coverage 26 Nov 2026.
+3 Surprises.Gift https://surprises.gift/ global, free virtual gifts (scratch card, puzzle, group card, love letter); paid custom cartoon from $29, song from $39. ~100 blog guides. Same title/H1 on many pages. AdSense.
+4 Just Meant For You https://justmeantforyou.com/ private page builder (photos, Spotify, countdown, password). Free ₹0 (1 page, 7 days); Premium ₹99/month localised. Blog guide "Birthday Website: Create a Personal Gift They Can Open Anywhere". Claims 66'000+.
+5 Topmate creator templates (topmate.io/codedwithlovee/2229566, topmate.io/atc/2125721) India DIY HTML templates ₹99 (₹299 struck), ₹3 prompt pack; buyer hosts.
+6 CherishX https://cherishx.com/experience/1767/pune/secret-message-surprise India surprise planner; QR vouchers ₹399 vs ₹599.
+7 Kudoboard https://www.kudoboard.com/pricing group boards $6.99-$19.99; business focus.
+8 GroupTogether https://www.grouptogether.com/us/group-cards/birthday/ $5.50 group card.
+9 SendWishOnline https://sendwishonline.com/en/group-cards/happy-birthday-cards free group eCards.
+10 VidDay https://www.vidday.com/pricing group video montage $5-$75.
+11 Framer "Many Happy Returns" template free https://www.framer.com/marketplace/templates/many-happy-returns/
+12 Fiverr custom surprise sites (not verified, 403).
+Gaps: Hindi (no Hindi-UI competitor); no-code "how to make birthday website for gf/bf" (GitHub/Topmate dominate); family relationships (mummy/papa/didi/bhai) untargeted; privacy/PIN as selling point; INR one-time vs subscription comparisons; midnight & long-distance editorial (gift stores dominate); OurMoments has no blog.
+SERP types: product/tool pages (Framer, Mobirise, Nicepage, video makers), Fiverr gigs, GitHub repos (gf/bf), birthday-wish listicles (MomJunction, Pinkvilla), gift stores (giftstoindia24x7, IndiaMart, FNP blog), UK card retailers for e-cards, group-card specialists.
+Backlinks: Product Hunt (itsyourbday, WowWishes, CoBirthday, From Me To You), LBB lbb.in digital gifting roundups, Telangana Today / YourStory founder pitch, GyFTR & Stashfin last-minute gift lists, GroupTogether comparison posts, Peerlist, open-source cake animation on GitHub, genuine disclosed Reddit/So.city answers.
