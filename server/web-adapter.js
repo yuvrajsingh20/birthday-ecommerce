@@ -83,7 +83,19 @@ function createShim(request) {
       if (Array.isArray(v)) v.forEach((item) => h.append(k, String(item)));
       else h.set(k, String(v));
     }
-    resolveDone(new Response(request.method === 'HEAD' ? null : body, { status: statusCode, headers: h }));
+    // Fetch forbids a body on null-body statuses (204/304/…) and on HEAD.
+    // An empty Buffer still counts as a body and throws, which left `done`
+    // unresolved and hung the serverless invocation until maxDuration.
+    const nullBody = request.method === 'HEAD' || statusCode === 101 || statusCode === 204 || statusCode === 205 || statusCode === 304;
+    try {
+      resolveDone(new Response(nullBody ? null : body, { status: statusCode, headers: h }));
+    } catch (err) {
+      console.error('[web-adapter] Response build failed', statusCode, err);
+      resolveDone(new Response(JSON.stringify({ error: 'server_error' }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      }));
+    }
   };
 
   const res = new Writable({
