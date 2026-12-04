@@ -59,6 +59,15 @@ test('S13 the right PIN opens an active gift: its content and photo URLs; photos
   assert.match(photo.headers.get('x-robots-tag'), /noindex/);
 });
 
+test('S13 once a gift is paid, the original upload URL of its photo stops working (photos are served only from the gift)', T, async () => {
+  const uploadId = await app.uploadPhoto();
+  const before = await app.get(`/u/${uploadId}.png`);
+  assert.equal(before.status, 200, 'the builder can show its own upload');
+  const { gift } = await app.paidGift({ photos: [{ uploadId, caption: 'x', w: 1, h: 1 }] });
+  await waitFor(async () => (await app.get(`/u/${uploadId}.png`)).status === 404, { what: 'the upload URL to stop serving the photo' });
+  assert.equal((await app.get(`/m/${gift.id}/${uploadId}.png`)).status, 200, 'still served from the gift');
+});
+
 test('S13 a wrong PIN answers 401 wrong_pin with attemptsLeft and is not recorded as an opening', T, async () => {
   const { gift } = await app.paidGift();
   const ip = '10.250.0.1';

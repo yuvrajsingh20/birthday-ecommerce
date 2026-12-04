@@ -258,6 +258,57 @@ test('S7 five parallel confirmations activate once: one invoice file and one gif
   assert.equal(app.ledger({ type: 'duplicate_payment', giftId: gift.id }).length, 0, 'the same payment is not a duplicate');
 });
 
+test('S7 a second captured payment confirmed from another tab after activation is recorded as a duplicate needing a refund; the answer is unchanged', T, async () => {
+  const { gift, payment, invoiceNo } = await app.paidGift();
+  const second = rzp.createPayment({ orderId: gift.orderId, status: 'captured' });
+  let r = await app.confirm(gift, second.id);
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.body.invoiceNo, invoiceNo);
+  let stored = app.readGift(gift.id);
+  assert.equal(stored.payment.paymentId, payment.id, 'the first payment stays the gift\'s payment');
+  assert.deepEqual((stored.payment.duplicates || []).map((d) => d.paymentId), [second.id]);
+  const dup = app.ledger({ type: 'duplicate_payment', giftId: gift.id });
+  assert.equal(dup.length, 1);
+  assert.equal(dup[0].paymentId, second.id);
+  assert.equal(dup[0].status, 'needs_refund');
+  assert.equal(app.invoices({ giftId: gift.id }).length, 1, 'no second invoice');
+
+  r = await app.confirm(gift, second.id);
+  assert.equal(r.status, 200, r.text);
+  r = await app.confirm(gift, 'pay_Forged00000001', { signature: 'deadbeef' });
+  assert.equal(r.status, 200, 'an active gift answers as before');
+  stored = app.readGift(gift.id);
+  assert.equal(stored.payment.duplicates.length, 1, 'neither the repeat nor an unsigned payment adds a duplicate');
+  assert.equal(app.ledger({ type: 'duplicate_payment', giftId: gift.id }).length, 1);
+});
+
+test('S7 a second payment that is only authorized is neither captured nor used, and is logged for review', T, async () => {
+  const { gift, payment } = await app.paidGift();
+  const second = rzp.createPayment({ orderId: gift.orderId, status: 'authorized' });
+  const r = await app.confirm(gift, second.id);
+  assert.equal(r.status, 200, r.text);
+  assert.equal(rzp.requests({ method: 'POST', path: `/v1/payments/${second.id}/capture` }).length, 0, 'not captured');
+  assert.equal(rzp.payment(second.id).status, 'authorized');
+  assert.equal(app.readGift(gift.id).payment.paymentId, payment.id);
+  assert.ok(app.ledger({ paymentId: second.id }).some((e) => e.status === 'needs_review'), JSON.stringify(app.ledger({ paymentId: second.id })));
+});
+
+test('S9 a captured payment confirmed for a gift deleted while the checkout was open answers 410 and is flagged payment_for_closed_gift (needs_refund)', T, async () => {
+  const gift = await app.createGift();
+  const del = await app.post(`/api/gifts/${gift.id}/delete`, { ownerKey: gift.ownerKey });
+  assert.equal(del.status, 200, del.text);
+  const payment = rzp.createPayment({ orderId: gift.orderId, status: 'captured' });
+  const r = await app.confirm(gift, payment.id);
+  assert.equal(r.status, 410, r.text);
+  assert.equal(r.body.error, 'removed');
+  assert.equal(app.readGift(gift.id).status, 'deleted', 'never brought back');
+  const flagged = app.ledger({ type: 'payment_for_closed_gift', giftId: gift.id });
+  assert.equal(flagged.length, 1);
+  assert.equal(flagged[0].paymentId, payment.id);
+  assert.equal(flagged[0].status, 'needs_refund');
+  assert.equal(app.invoices({ giftId: gift.id }).length, 0);
+});
+
 test('invoice API: owner key required in the X-Owner-Key header (403 without, with a wrong key or with the key in the URL), 404 before payment, 200 after', T, async () => {
   const gift = await app.createGift();
   let r = await app.invoice(gift);
@@ -321,10 +372,40 @@ test('S10 a storage failure while activating (gifts folder read-only) answers 5x
   }
 });
 
-test('S10 after a failed save and a successful retry the gift has exactly one invoice (the series has no orphan invoice for it)', { ...T, skip: ROOT_SKIP, todo: 'BUG-1: the invoice number is taken before the gift is saved; when the save fails the retry issues a second invoice' }, () => {
+test('S10 after a failed save and a successful retry the gift has exactly one invoice (the series has no orphan invoice for it)', { ...T, skip: ROOT_SKIP }, () => {
   assert.ok(storageFailure, 'the previous test ran');
   const mine = storageFailure.invoices.filter((i) => i.record && i.record.giftId === storageFailure.giftId);
   assert.deepEqual(mine.map((i) => i.number), [storageFailure.invoiceNo], 'one invoice record for the gift, the one it shows');
+});
+
+test('S10 when the per-gift invoice claim cannot be written, the number already taken does not stay a second invoice for the sale', { ...T, skip: ROOT_SKIP, todo: 'BUG-4: issueInvoice fills the number slot before writing invoices/by-gift/<id>.json; when that claim write fails the slot stays a complete invoice for the gift and the late issue takes another number' }, async () => {
+  const local = await startApp({ mock: rzp });
+  try {
+    const gift = await local.createGift();
+    const payment = rzp.createPayment({ orderId: gift.orderId, status: 'captured' });
+    const claims = local.path('invoices', 'by-gift');
+    fs.mkdirSync(claims, { recursive: true, mode: 0o700 });
+    fs.chmodSync(claims, 0o500);
+    let r;
+    try {
+      r = await local.confirm(gift, payment.id);
+    } finally {
+      fs.chmodSync(claims, 0o700);
+    }
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.body.invoiceNo, null, 'the invoice could not be issued');
+    assert.equal(local.ledger({ type: 'invoice_failed', giftId: gift.id }).length, 1);
+
+    await local.stop();
+    const m = await local.admin('maintenance');
+    assert.equal(m.code, 0, m.out);
+    const stored = local.readGift(gift.id);
+    assert.ok(stored.invoiceNo, 'issued late by maintenance');
+    const mine = local.invoices({ giftId: gift.id }).filter((i) => !i.record.void);
+    assert.deepEqual(mine.map((i) => i.number), [stored.invoiceNo], 'one (non-void) invoice record for the sale');
+  } finally {
+    await local.close();
+  }
 });
 
 test('S10 an invoice storage failure does not block the gift: it activates with its link, invoice_failed is logged, and maintenance issues the invoice later', { ...T, skip: ROOT_SKIP }, async () => {
@@ -408,9 +489,9 @@ test('invoice numbers are consecutive, unique per gift and at most 16 characters
     assert.ok(inv.number.length <= 16, `${inv.number} is longer than 16 characters`);
     assert.equal(inv.number, `INV/${fy}/${String(i + 1).padStart(6, '0')}`, 'no gaps in the series');
     assert.equal(inv.record.number, inv.number);
-    assert.equal(app.readGift(inv.record.giftId).invoiceNo, inv.number, 'the gift shows this invoice');
+    if (!inv.record.void) assert.equal(app.readGift(inv.record.giftId).invoiceNo, inv.number, 'the gift shows this invoice');
   });
-  const gifts = all.map((i) => i.record.giftId);
+  const gifts = all.filter((i) => !i.record.void).map((i) => i.record.giftId);
   assert.equal(new Set(gifts).size, gifts.length, 'one invoice per gift');
 });
 

@@ -75,15 +75,16 @@ export function setToastOffset(px) {
 
 /* ------------------------------------------------------------------ modal */
 /**
- * openModal({ content: Node, label, dismissible = true, sheet = true, onClose, className })
+ * openModal({ content: Node, label, dismissible = true, sheet = true, onClose, className, closeLabel })
+ * closeLabel: the close button's accessible name in the page language (default 'Close').
  * Returns { root, modal, close(result) , closed: Promise }.
  */
-export function openModal({ content, label = '', dismissible = true, sheet = true, onClose, className = '', showClose = true } = {}) {
+export function openModal({ content, label = '', dismissible = true, sheet = true, onClose, className = '', showClose = true, closeLabel = 'Close' } = {}) {
   const previouslyFocused = document.activeElement;
   const modal = h('div', { class: ['modal', className], attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': label || null } });
   const root = h('div', { class: ['modal-root', sheet && 'is-sheet'] }, modal);
   if (dismissible && showClose) {
-    const x = h('button', { class: 'modal-close', type: 'button', attrs: { 'aria-label': 'Close' } }, icon('close'));
+    const x = h('button', { class: 'modal-close', type: 'button', attrs: { 'aria-label': closeLabel || 'Close' } }, icon('close'));
     x.addEventListener('click', () => close());
     modal.appendChild(x);
   }

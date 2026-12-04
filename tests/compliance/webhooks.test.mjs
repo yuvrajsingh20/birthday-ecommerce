@@ -334,7 +334,7 @@ test('a webhook that fails while saving (gifts folder read-only) answers 500 and
   }
 });
 
-test('after a failed webhook and its retry the gift has exactly one invoice', { ...T, skip: ROOT_SKIP, todo: 'BUG-1: the invoice number is taken before the gift is saved; the retried webhook issues a second invoice' }, () => {
+test('after a failed webhook and its retry the gift has exactly one invoice', { ...T, skip: ROOT_SKIP }, () => {
   assert.ok(webhookFailure, 'the previous test ran');
   const mine = webhookFailure.invoices.filter((i) => i.record && i.record.giftId === webhookFailure.giftId);
   assert.deepEqual(mine.map((i) => i.number), [webhookFailure.invoiceNo]);
