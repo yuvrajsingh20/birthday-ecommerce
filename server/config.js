@@ -68,6 +68,48 @@ export const config = Object.freeze({
   musicTheme: env.MUSIC_THEME === 'musicbox' ? 'musicbox' : 'acoustic',
   videoUrl: env.VIDEO_URL === 'off' ? '' : (env.VIDEO_URL || dropIn('video/birthday-wish.mp4')),
   supportWhatsApp: env.SUPPORT_WHATSAPP || '',
+  /** Public support email shown on the contact page and in Organization structured data. */
+  supportEmail: env.SUPPORT_EMAIL || '',
+
+  /**
+   * Search and discovery (see docs/seo/TECHNICAL_SEO_IMPLEMENTATION.md).
+   * SITE_URL is the canonical origin used in canonical tags, the sitemap, Open Graph and JSON-LD.
+   * It falls back to BASE_URL. When both are empty the request's own origin is used, which is fine
+   * locally but must not happen in production (the server warns at start-up).
+   */
+  siteUrl: (env.SITE_URL || env.BASE_URL || '').replace(/\/+$/, ''),
+  /**
+   * SEO_INDEXING=on|off. Off sends "noindex" on every page and a robots.txt that disallows
+   * everything: for staging and preview hosts. Defaults to on in production, off elsewhere.
+   */
+  indexing: bool(env.SEO_INDEXING, isProd),
+  /**
+   * CANONICAL_REDIRECT=on 301-redirects GET requests for another host (www vs non-www, a temporary
+   * host name) or plain http to SITE_URL. Off by default: turn it on once the proxy in front of the
+   * app is known to send X-Forwarded-Proto / X-Forwarded-Host (and TRUST_PROXY is set).
+   */
+  canonicalRedirect: bool(env.CANONICAL_REDIRECT, false),
+  /** Search engine ownership tokens (only the token value, never the whole meta tag). */
+  googleSiteVerification: env.GOOGLE_SITE_VERIFICATION || '',
+  bingSiteVerification: env.BING_SITE_VERIFICATION || '',
+  /** IndexNow key (8–128 letters, digits or dashes); served at /<key>.txt when set. */
+  indexNowKey: /^[A-Za-z0-9-]{8,128}$/.test(env.INDEXNOW_KEY || '') ? env.INDEXNOW_KEY : '',
+  /** Public profiles of the business (comma-separated URLs) for Organization "sameAs". */
+  socialProfiles: (env.SOCIAL_PROFILES || '').split(',').map((s) => s.trim()).filter((s) => /^https:\/\/\S+$/.test(s)),
+  /**
+   * Link previews of a gift (/g/:id) are generic by default, so a forwarded or cached preview never
+   * shows a customer's name. OG_SHOW_RECIPIENT_NAME=on puts the recipient's first name back in.
+   */
+  ogShowRecipientName: bool(env.OG_SHOW_RECIPIENT_NAME, false),
+
+  /**
+   * Analytics (see docs/seo/ORGANIC_ANALYTICS_SPEC.md). Off unless GA4_MEASUREMENT_ID is set.
+   * GA4_API_SECRET enables the server-side purchase event (Measurement Protocol).
+   */
+  ga4: Object.freeze({
+    measurementId: /^G-[A-Z0-9]{4,20}$/.test(env.GA4_MEASUREMENT_ID || '') ? env.GA4_MEASUREMENT_ID : '',
+    apiSecret: env.GA4_API_SECRET || '',
+  }),
 
   /**
    * Supabase Storage for photos/videos. Enabled when SUPABASE_URL + SUPABASE_SECRET_KEY are set.

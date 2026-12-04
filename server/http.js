@@ -3,6 +3,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { pipeline } from 'node:stream';
 import { config } from './config.js';
 
@@ -34,6 +36,9 @@ const MIME = {
   '.ogg': 'audio/ogg',
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
+  '.avif': 'image/avif',
+  '.woff': 'font/woff',
   '.webmanifest': 'application/manifest+json',
 };
 
@@ -77,16 +82,20 @@ function musicOrigin() {
   return [...origins].join(' ');
 }
 
+/** Google Analytics hosts, allowed by the CSP only when GA4_MEASUREMENT_ID is set. */
+const GA_SCRIPT = config.ga4.measurementId ? ' https://www.googletagmanager.com' : '';
+const GA_CONNECT = config.ga4.measurementId ? ' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com' : '';
+
 export function securityHeaders(res) {
   const music = musicOrigin();
   const csp = [
     "default-src 'self'",
-    "script-src 'self' https://checkout.razorpay.com",
+    `script-src 'self' https://checkout.razorpay.com${GA_SCRIPT}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https:",
     `media-src 'self' blob: data:${music ? ' ' + music : ''}`,
-    `connect-src 'self' https://*.razorpay.com${music ? ' ' + music : ''}`,
+    `connect-src 'self' https://*.razorpay.com${music ? ' ' + music : ''}${GA_CONNECT}`,
     'frame-src https://*.razorpay.com',
     "frame-ancestors 'none'",
     "base-uri 'self'",
@@ -153,10 +162,11 @@ export async function readJson(req, limit = 64 * 1024) {
 }
 
 /**
- * Serve a file from `root`. Never escapes root. HTML/JS/CSS revalidate on every load;
- * media is cached for a day.
+ * Serve a file from `root`. Never escapes root. HTML/JS/CSS revalidate on every load (or are
+ * cached for a year when `cache` says so, for versioned ?v= URLs); media is cached for a day.
+ * Text responses are compressed (brotli or gzip) when the client accepts it.
  */
-export function serveFile(req, res, root, relPath, { cache } = {}) {
+export function serveFile(req, res, root, relPath, { cache, headers: extra = {} } = {}) {
   const decoded = safeDecode(relPath);
   if (decoded == null) return false;
   const full = path.resolve(root, '.' + path.posix.normalize('/' + decoded));
@@ -168,16 +178,27 @@ export function serveFile(req, res, root, relPath, { cache } = {}) {
   const type = mimeFor(full);
   const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
   const isCode = /text\/html|javascript|text\/css|json/.test(type);
+  const compressible = isCode || /text\/|xml|svg/.test(type);
   const cacheControl = cache || (isCode ? 'no-cache' : 'public, max-age=86400');
   if (req.headers['if-none-match'] === etag) {
-    res.writeHead(304, { ETag: etag, 'Cache-Control': cacheControl });
+    res.writeHead(304, { ETag: etag, 'Cache-Control': cacheControl, ...(compressible ? { Vary: 'Accept-Encoding' } : {}), ...extra });
     res.end();
     return true;
   }
 
-  const headers = { 'Content-Type': type, ETag: etag, 'Cache-Control': cacheControl, 'Accept-Ranges': 'bytes' };
+  const headers = { 'Content-Type': type, ETag: etag, 'Cache-Control': cacheControl, ...extra };
+  if (compressible) {
+    // Small text files: read, compress once per version, keep in memory.
+    const body = compressedFile(full, stat, req);
+    headers.Vary = 'Accept-Encoding';
+    if (body.encoding) headers['Content-Encoding'] = body.encoding;
+    res.writeHead(200, { ...headers, 'Content-Length': body.buffer.length });
+    res.end(req.method === 'HEAD' ? undefined : body.buffer);
+    return true;
+  }
+  headers['Accept-Ranges'] = 'bytes';
   const range = req.headers.range;
-  if (range && /^bytes=\d*-\d*$/.test(range) && !isCode) {
+  if (range && /^bytes=\d*-\d*$/.test(range)) {
     const [s, e] = range.slice(6).split('-');
     let start = s === '' ? stat.size - Number(e) : Number(s);
     let end = s === '' || e === '' ? stat.size - 1 : Number(e);
@@ -197,6 +218,64 @@ export function serveFile(req, res, root, relPath, { cache } = {}) {
   if (req.method === 'HEAD') { res.end(); return true; }
   stream(fs.createReadStream(full), res);
   return true;
+}
+
+/* ------------------------------------------------------------------ compression */
+const MAX_COMPRESS_BYTES = 2 * 1024 * 1024;
+const compressCache = new Map(); // full path -> { key, raw, br, gz }
+
+/** The client's preferred encoding we can produce: 'br', 'gzip' or ''. */
+export function acceptedEncoding(req) {
+  const ae = String(req.headers['accept-encoding'] || '');
+  if (/\bbr\b/.test(ae)) return 'br';
+  if (/\bgzip\b/.test(ae)) return 'gzip';
+  return '';
+}
+
+function encodeBuffer(buf, encoding) {
+  if (encoding === 'br') return zlib.brotliCompressSync(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: buf.length } });
+  return zlib.gzipSync(buf, { level: 9 });
+}
+
+function compressedFile(full, stat, req) {
+  const key = `${stat.size}-${stat.mtimeMs}`;
+  let entry = compressCache.get(full);
+  if (!entry || entry.key !== key) {
+    entry = { key, raw: fs.readFileSync(full) };
+    compressCache.set(full, entry);
+    while (compressCache.size > 400) compressCache.delete(compressCache.keys().next().value);
+  }
+  return pickEncoding(entry, req);
+}
+
+function pickEncoding(entry, req) {
+  const enc = entry.raw.length > 1024 && entry.raw.length <= MAX_COMPRESS_BYTES ? acceptedEncoding(req) : '';
+  if (!enc) return { buffer: entry.raw, encoding: '' };
+  if (!entry[enc]) entry[enc] = encodeBuffer(entry.raw, enc);
+  return { buffer: entry[enc], encoding: enc };
+}
+
+/**
+ * Send a generated text body (an HTML page, the sitemap…) with a strong ETag, 304 support and
+ * compression. `memo` is an optional object reused across requests to keep the compressed copies.
+ */
+export function sendText(req, res, status, body, { type = 'text/html; charset=utf-8', cache = 'no-cache', headers = {}, memo = null } = {}) {
+  let entry = memo;
+  if (!entry || entry.body !== body) {
+    entry = { body, raw: Buffer.from(body, 'utf8') };
+    entry.etag = `"${crypto.createHash('sha1').update(entry.raw).digest('base64url').slice(0, 22)}"`;
+    if (memo) { for (const k of Object.keys(memo)) delete memo[k]; Object.assign(memo, entry); entry = memo; }
+  }
+  const base = { 'Content-Type': type, 'Cache-Control': cache, ETag: entry.etag, Vary: 'Accept-Encoding', ...headers };
+  if (status === 200 && req.headers['if-none-match'] === entry.etag) {
+    res.writeHead(304, base);
+    res.end();
+    return;
+  }
+  const out = pickEncoding(entry, req);
+  if (out.encoding) base['Content-Encoding'] = out.encoding;
+  res.writeHead(status, { ...base, 'Content-Length': out.buffer.length });
+  res.end(req.method === 'HEAD' ? undefined : out.buffer);
 }
 
 /**
