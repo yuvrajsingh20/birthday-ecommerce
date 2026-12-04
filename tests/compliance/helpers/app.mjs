@@ -86,7 +86,7 @@ const BASE_ENV = {
   PRICE_INR: '199',
   LINK_EXPIRY_DAYS: '90',
   TRUST_PROXY: '1',
-  BRAND_NAME: 'mylifafa',
+  BRAND_NAME: 'Wishora',
 };
 
 /**

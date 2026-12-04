@@ -18,7 +18,7 @@ Live checks on 2026-12-04 between 15:27 and 15:34 UTC (evidence: `docs/seo/evide
 |---|---|
 | 1 | Keep www as the primary domain (`wishora.store` redirects to it) and set `SITE_URL=https://www.wishora.store`. `SITE_URL` must be the host that answers 200. |
 | 2 | Make `birthday-ecommerce.vercel.app` redirect (308) to the chosen host. |
-| 3 | In Vercel Production, set `BRAND_NAME=MyLifafa` or delete it so the code default applies. Check your local `.env` too. |
+| 3 | In Vercel Production, set `BRAND_NAME=Wishora` or delete it so the code default applies. Check your local `.env` too. |
 | 4 | Review the working-tree changes, then commit and deploy them yourself. Another Claude session ("birthday-ecommerce-47") was fixing the code side of the domain migration in this same working tree during the sprint. Check that its work is finished, and read its `MYLIFAFA_DOMAIN_MIGRATION_AUDIT.md`, before you commit. |
 | 5 | After deploying, re-check with curl: the canonical tag on `/`; the host in sitemap `<loc>`; no `{{` in `/pricing` or `/llms.txt`; and `cache-control: public, max-age=31536000, immutable` on a `?v=` image. |
 | 6 | Git index: 29 files are staged (`A`/`M`), including unreviewed drafts and early skeleton versions of docs. No Claude session's log shows a `git add`, so who staged them is unknown (perhaps your editor's source control). The staged set differs from the tested working tree. After both other sessions report done, run `git restore --staged .`, review `git diff`, and stage deliberately. |

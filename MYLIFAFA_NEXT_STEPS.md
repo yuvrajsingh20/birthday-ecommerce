@@ -28,7 +28,7 @@ The code builds all of these from the `SITE_URL` environment variable. The domai
 |---|---|
 | `SITE_URL` | `https://www.wishora.store` |
 | `BASE_URL` | Same value as `SITE_URL`. Share links for new gifts are built from it. Links already sent on the vercel.app host keep working while that host stays attached to the project, which Vercel does by default. |
-| `BRAND_NAME` | `MyLifafa`, or delete the variable (the code default is now `MyLifafa`). Production currently shows lowercase `mylifafa`. |
+| `BRAND_NAME` | `Wishora`, or delete the variable (the code default is `Wishora`). |
 | `BRAND_TAGLINE` | Optional. Defaults to `Digital Surprises, Wrapped With Love.` |
 | `SEO_INDEXING` | Leave empty. Production indexes by default, and preview deployments now default to noindex. |
 | `CANONICAL_REDIRECT` | Leave **off**. Let Vercel's Domains settings handle www/apex. Turning it on while Vercel redirects the other way would loop. |

@@ -62,9 +62,9 @@ test('indexing: on in production, off on Vercel preview deployments unless SEO_I
   assert.equal(configWith({ NODE_ENV: 'development' }).indexing, false);
 });
 
-test('brand defaults: MyLifafa with its tagline; BRAND_TAGLINE=off hides it', () => {
+test('brand defaults: Wishora with its tagline; BRAND_TAGLINE=off hides it', () => {
   const c = configWith({ NODE_ENV: 'production' });
-  assert.equal(c.brandName, 'MyLifafa');
+  assert.equal(c.brandName, 'Wishora');
   assert.equal(c.brandTagline, 'Digital Surprises, Wrapped With Love.');
   assert.equal(configWith({ NODE_ENV: 'production', BRAND_TAGLINE: 'off' }).brandTagline, '');
 });

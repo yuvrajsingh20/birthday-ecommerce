@@ -108,7 +108,7 @@ export const config = Object.freeze({
    */
   trustProxy: proxyHops(env.TRUST_PROXY !== undefined && env.TRUST_PROXY !== '' ? env.TRUST_PROXY : (onVercel ? '1' : '0')),
 
-  brandName: env.BRAND_NAME || 'MyLifafa',
+  brandName: env.BRAND_NAME || 'Wishora',
   /** Short brand line, used in the footer, Organization "slogan" and llms.txt. BRAND_TAGLINE=off hides it. */
   brandTagline: env.BRAND_TAGLINE === 'off' ? '' : (env.BRAND_TAGLINE || 'Digital Surprises, Wrapped With Love.'),
   priceInr: int(env.PRICE_INR, 199),

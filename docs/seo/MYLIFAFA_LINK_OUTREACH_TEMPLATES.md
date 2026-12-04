@@ -1,4 +1,4 @@
-# MyLifafa link outreach templates
+# Wishora link outreach templates
 
 > STATUS (2026-12-04): TEMPLATES ONLY. Nothing has been sent, submitted or posted. No backlinks have been acquired. Every send is OWNER ACTION REQUIRED, from the owner's own mailbox, one prospect at a time. Prospects and their verified URLs are in `docs/seo/MYLIFAFA_BACKLINK_OPPORTUNITIES.md`.
 
@@ -15,11 +15,11 @@
 
 Short product description (paste as is):
 
-> MyLifafa is a personalised birthday surprise that opens like a little film: a cake they light and cut, balloons that carry your reasons, your photos, a letter and music. You fill it in, watch the full preview free, and pay ₹199 once to get a private link locked with a PIN. It works in English and Hindi, and the person you send it to needs no app or account.
+> Wishora is a personalised birthday surprise that opens like a little film: a cake they light and cut, balloons that carry your reasons, your photos, a letter and music. You fill it in, watch the full preview free, and pay ₹199 once to get a private link locked with a PIN. It works in English and Hindi, and the person you send it to needs no app or account.
 
 ## Merge fields
 
-`{{first_name}}` editor's first name (only if shown on the site; otherwise "Hi {{publication}} team") · `{{publication}}` · `{{article_title}}` · `{{article_url}}` · `{{specific_detail}}` one real, specific thing you read in their article · `{{reader_problem}}` e.g. partner in another city, forgot until the last day · `{{our_page_url}}` the most useful MyLifafa page for their readers (a published guide, /demo, or a recipient page) · `{{demo_url}}` https://www.wishora.store/demo · `{{test_offer}}` the free test surprise (OWNER ACTION REQUIRED: decide how to provide it; nothing like a voucher exists in code today) · `{{short product description}}` the paragraph above · `{{guidelines_url}}` the site's public contributor page · `{{working_title}}` · `{{original_subject}}` · `{{sender_name}}`, `{{sender_role}}` (owner fills in; never automated).
+`{{first_name}}` editor's first name (only if shown on the site; otherwise "Hi {{publication}} team") · `{{publication}}` · `{{article_title}}` · `{{article_url}}` · `{{specific_detail}}` one real, specific thing you read in their article · `{{reader_problem}}` e.g. partner in another city, forgot until the last day · `{{our_page_url}}` the most useful Wishora page for their readers (a published guide, /demo, or a recipient page) · `{{demo_url}}` https://www.wishora.store/demo · `{{test_offer}}` the free test surprise (OWNER ACTION REQUIRED: decide how to provide it; nothing like a voucher exists in code today) · `{{short product description}}` the paragraph above · `{{guidelines_url}}` the site's public contributor page · `{{working_title}}` · `{{original_subject}}` · `{{sender_name}}`, `{{sender_role}}` (owner fills in; never automated).
 
 ## Template 1: product feature / editorial mention
 
@@ -36,9 +36,9 @@ Body:
 >
 > I read {{article_title}} and liked {{specific_detail}}.
 >
-> I'm {{sender_name}}, {{sender_role}} of MyLifafa. {{short product description}}
+> I'm {{sender_name}}, {{sender_role}} of Wishora. {{short product description}}
 >
-> Why it might suit {{publication}}: many of your readers have someone in another city or country, or remember a birthday late. MyLifafa is made for that moment, and it costs the same ₹199 whether they open it once or fifty times.
+> Why it might suit {{publication}}: many of your readers have someone in another city or country, or remember a birthday late. Wishora is made for that moment, and it costs the same ₹199 whether they open it once or fifty times.
 >
 > You can see the whole thing without paying here: {{demo_url}}. If you'd like to try it properly, I can {{test_offer}}.
 >
@@ -62,13 +62,13 @@ Body:
 >
 > Your guide {{article_title}} ({{article_url}}) is one of the more useful ones I've found, especially {{specific_detail}}.
 >
-> One gap I noticed: almost every pick has to be shipped, which doesn't help a reader whose partner is abroad or who remembers on the day. MyLifafa might fit there. {{short product description}}
+> One gap I noticed: almost every pick has to be shipped, which doesn't help a reader whose partner is abroad or who remembers on the day. Wishora might fit there. {{short product description}}
 >
 > If it helps, here is a page written for your readers' situation: {{our_page_url}}. The free preview needs no sign-up: {{demo_url}}. I can also {{test_offer}} so you can judge it yourself.
 >
 > If you add it, please describe it however you think is fair. If it's not right for the list, that's completely fine.
 >
-> {{sender_name}}, MyLifafa
+> {{sender_name}}, Wishora
 
 ## Template 3: guest contribution
 
@@ -89,11 +89,11 @@ Body:
 > Outline: 3 to 5 bullet points
 > Why your readers: {{reader_problem}}
 >
-> I run MyLifafa, a digital birthday surprise, so I'll say that in my bio. The article itself will be useful on its own: it won't be a product pitch, and I'll only mention MyLifafa where your guidelines allow and where it helps the reader. Any link is your editorial decision, including rel="sponsored" or "nofollow" if that is your policy.
+> I run Wishora, a digital birthday surprise, so I'll say that in my bio. The article itself will be useful on its own: it won't be a product pitch, and I'll only mention Wishora where your guidelines allow and where it helps the reader. Any link is your editorial decision, including rel="sponsored" or "nofollow" if that is your policy.
 >
 > The article has not been published anywhere else, and I won't republish it.
 >
-> {{sender_name}}, MyLifafa
+> {{sender_name}}, Wishora
 
 ## Follow-up template (send once, 5 to 7 days later, then stop)
 
@@ -119,7 +119,7 @@ Do:
 
 Don't:
 - Don't pay for links unless they are marked rel="sponsored" (or nofollow). Any paid placement (including "advertise" pages) is advertising, not a backlink.
-- Don't offer or accept link exchanges ("I'll link to you if you link to me"), including reciprocal links from the MyLifafa blog.
+- Don't offer or accept link exchanges ("I'll link to you if you link to me"), including reciprocal links from the Wishora blog.
 - Don't write fake guest posts, use made-up author names, or spin one article across sites.
 - Don't invent reviews, testimonials, user numbers, press mentions or awards.
 - Don't buy listings in "100 directories" packages or post on spam sites, copied pages or staging domains.
@@ -134,6 +134,6 @@ Don't:
   - `content/pages/pricing.html` ("per surprise, paid once", INR, English or Hindi with switching);
   - the home FAQ (unlimited opens, no own song or video, "they light and cut the cake");
   - `terms-and-conditions.html` (§5 "No accounts: your access lives in your browser", §13 Razorpay).
-- **VERIFIED:** nothing in this file claims that an email was sent or that a link was acquired. It contains no email addresses, form URLs or social handles. The one URL is the merge-field value https://mylifafa.co/demo, which 308-redirects to https://www.mylifafa.co/demo (200).
+- **VERIFIED:** nothing in this file claims that an email was sent or that a link was acquired. It contains no email addresses, form URLs or social handles. The one URL is the merge-field value https://www.wishora.store/demo.
 - **UNSUPPORTED, removed:** "(made in India)" in Template 1's subject line. No product source states where it is made (OWNER ACTION REQUIRED: confirm before using it).
 - **OWNER ACTION REQUIRED:** at verification time, live pages declared `https://birthday-ecommerce.vercel.app/…` as their canonical. Fix this before sending any pitch that links to the site.
