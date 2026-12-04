@@ -19,6 +19,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { config } from './config.js';
 import { businessInfo, taxInfo, splitTax, invoiceSettings } from './business.js';
+import { getPrisma } from './prisma.js';
 
 const ROOT_DIR = path.join(config.dataDir, 'invoices');
 const BY_GIFT_DIR = path.join(ROOT_DIR, 'by-gift');
@@ -74,6 +75,10 @@ async function voidSlot(slot, number, now, note) {
 
 /** The invoice already issued for a gift, or null. */
 export async function invoiceForGift(giftId) {
+  if (config.useDb) {
+    const row = await getPrisma().invoice.findFirst({ where: { giftId, void: false } });
+    return row && !row.data?.void ? row.data : null;
+  }
   try {
     const { number } = JSON.parse(await fsp.readFile(byGiftFile(giftId), 'utf8'));
     return await readInvoice(number);
@@ -82,11 +87,57 @@ export async function invoiceForGift(giftId) {
   }
 }
 
+async function issueInvoiceDb(gift, now) {
+  const existing = await invoiceForGift(gift.id);
+  if (existing) return existing;
+  const demo = gift.payment.provider !== 'razorpay';
+  const prefix = demo ? 'DEMO' : invoiceSettings.prefix;
+  const fy = financialYear(now);
+  const record = buildRecord(gift, { now, demo });
+  const prisma = getPrisma();
+  const prefixFy = `${prefix}/${fy}/`;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const latest = await prisma.invoice.findMany({
+      where: { number: { startsWith: prefixFy } },
+      select: { number: true },
+      orderBy: { number: 'desc' },
+      take: 1,
+    });
+    let seq = 1;
+    if (latest[0]) {
+      const m = NUMBER_RE.exec(latest[0].number);
+      if (m) seq = Number(m[3]) + 1;
+    }
+    record.number = `${prefix}/${fy}/${pad(seq)}`;
+    try {
+      await prisma.invoice.create({
+        data: {
+          number: record.number,
+          giftId: gift.id,
+          data: record,
+          issuedAt: BigInt(now),
+          void: false,
+        },
+      });
+      return record;
+    } catch (err) {
+      if (err.code === 'P2002') {
+        const again = await invoiceForGift(gift.id);
+        if (again) return again;
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new Error('invoice series full');
+}
+
 /**
  * Issue the invoice for a paid gift and return the record, or the one already issued for it (a retry
  * after a failed save, a second process): one gift never gets two invoice numbers.
  */
 export async function issueInvoice(gift, { now = Date.now() } = {}) {
+  if (config.useDb) return issueInvoiceDb(gift, now);
   const existing = await invoiceForGift(gift.id);
   if (existing) return existing;
   const demo = gift.payment.provider !== 'razorpay';
@@ -168,6 +219,11 @@ function buildRecord(gift, { now, demo }) {
 export async function readInvoice(number) {
   const m = NUMBER_RE.exec(String(number || ''));
   if (!m) return null;
+  if (config.useDb) {
+    const row = await getPrisma().invoice.findUnique({ where: { number: String(number) } });
+    if (!row || row.void || row.data?.void) return null;
+    return row.data;
+  }
   try {
     return JSON.parse(await fsp.readFile(path.join(seriesDir(m[1], m[2]), `${m[3]}.json`), 'utf8'));
   } catch (err) {

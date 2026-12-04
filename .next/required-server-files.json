@@ -22,7 +22,7 @@
     ],
     "instrumentationClientInject": [],
     "instrumentationInject": [],
-    "poweredByHeader": false,
+    "poweredByHeader": true,
     "compress": true,
     "images": {
       "deviceSizes": [
@@ -343,20 +343,36 @@
     "bundlePagesRouterDependencies": false,
     "configFileName": "next.config.mjs",
     "outputFileTracingIncludes": {
-      "/g/[id]": [
-        "./public/gift.html"
+      "/api/**/*": [
+        "./content/**/*",
+        "./public/**/*",
+        "./server/**/*"
+      ],
+      "/g/**/*": [
+        "./content/**/*",
+        "./public/**/*",
+        "./server/**/*"
+      ],
+      "/m/**/*": [
+        "./content/**/*",
+        "./public/**/*",
+        "./server/**/*"
+      ],
+      "/u/**/*": [
+        "./content/**/*",
+        "./public/**/*",
+        "./server/**/*"
+      ],
+      "/*": [
+        "./content/**/*",
+        "./public/**/*",
+        "./server/**/*"
       ]
     },
-    "outputFileTracingExcludes": {
-      "*": [
-        "./data/**",
-        "./Bday-Wish.mp4",
-        "./public/video/**",
-        "./public/audio/**",
-        "./public/dev/**",
-        "./tests/**"
-      ]
-    },
+    "serverExternalPackages": [
+      "@prisma/client",
+      "prisma"
+    ],
     "repoRoot": "/home/yuvraj/birthday-ecommerce",
     "turbopack": {
       "root": "/home/yuvraj/birthday-ecommerce"

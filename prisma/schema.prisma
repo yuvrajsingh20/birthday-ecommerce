@@ -7,3 +7,56 @@ datasource db {
   url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
 }
+
+/// Full gift record as JSON (same shape as the former DATA_DIR/gifts/*.json files).
+model Gift {
+  id        String   @id
+  status    String
+  data      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+}
+
+model OrderIndex {
+  orderId String @id
+  giftId  String
+  at      BigInt
+
+  @@index([giftId])
+}
+
+model PaymentIndex {
+  paymentId String @id
+  giftId    String
+  orderId   String @default("")
+  at        BigInt
+
+  @@index([giftId])
+}
+
+model Invoice {
+  number   String @id
+  giftId   String @unique
+  data     Json
+  issuedAt BigInt
+  void     Boolean @default(false)
+
+  @@index([giftId])
+}
+
+model WebhookEvent {
+  id     String @id
+  state  String
+  at     BigInt
+}
+
+model LedgerEntry {
+  id    String   @id @default(cuid())
+  month String
+  at    DateTime @default(now())
+  data  Json
+
+  @@index([month, at])
+}

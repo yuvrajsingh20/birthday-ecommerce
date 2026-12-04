@@ -44,11 +44,14 @@ server.listen(config.port, config.host, () => {
 });
 
 // Housekeeping: stale uploads, abandoned unpaid gifts, paid-but-unconfirmed orders, expired gifts.
-const runCleanup = () => runMaintenance()
-  .then((c) => { const n = Object.values(c).reduce((a, b) => a + b, 0); if (n) console.log('[maintenance]', JSON.stringify(c)); })
-  .catch((err) => console.error('[maintenance]', err));
-setTimeout(runCleanup, 10_000).unref();
-setInterval(runCleanup, 6 * 3600 * 1000).unref();
+// On Vercel, use GET /api/cron/cleanup (vercel.json) instead of process timers.
+if (!config.onVercel) {
+  const runCleanup = () => runMaintenance()
+    .then((c) => { const n = Object.values(c).reduce((a, b) => a + b, 0); if (n) console.log('[maintenance]', JSON.stringify(c)); })
+    .catch((err) => console.error('[maintenance]', err));
+  setTimeout(runCleanup, 10_000).unref();
+  setInterval(runCleanup, 6 * 3600 * 1000).unref();
+}
 
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {

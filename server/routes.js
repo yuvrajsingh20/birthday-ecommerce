@@ -70,6 +70,10 @@ function sniffImage(buf) {
 
 async function postUpload(req, res) {
   limit(req, 'upload', 60, 3600 * 1000);
+  if (config.useDb || config.onVercel) {
+    const { supabaseEnabled } = await import('./supabase.js');
+    if (!supabaseEnabled) throw new HttpError(503, 'storage_unavailable');
+  }
   const declared = String(req.headers['content-type'] || '').split(';')[0].trim();
   if (!store.EXT[declared]) throw new HttpError(415, 'unsupported_type');
   const buf = await readBody(req, config.limits.uploadBytes);
@@ -420,11 +424,12 @@ async function postDeleteGift(req, res, { id }) {
 
 /* ------------------------------------------------------------------ pages + media */
 let giftTemplate = null;
-function giftPage(req, res, { id }) {
+async function giftPage(req, res, { id }) {
   if (!giftTemplate || !config.isProd) giftTemplate = fs.readFileSync(path.join(PUBLIC, 'gift.html'), 'utf8');
   // Link previews are generic unless OG_SHOW_RECIPIENT_NAME=on: previews are cached by chat apps
   // and social networks and travel with forwarded links, so by default they carry no customer data.
-  store.getGift(id).then((gift) => {
+  try {
+    const gift = await store.getGift(id);
     const name = config.ogShowRecipientName && gift && gift.content && giftStatus(gift) === 'active' ? gift.content.recipient.split(/\s+/)[0] : '';
     const hi = gift && gift.lang === 'hi';
     const title = hi
@@ -449,11 +454,13 @@ function giftPage(req, res, { id }) {
     const html = giftTemplate.replace('<!--OG-->', () => og);
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' });
     res.end(html);
-  }).catch((err) => {
+  } catch (err) {
     console.error(err);
-    res.writeHead(500);
-    res.end();
-  });
+    if (!res.headersSent) {
+      res.writeHead(500);
+      res.end();
+    }
+  }
 }
 
 /** Customer photos: never indexed, never stored by shared caches. */
@@ -514,10 +521,19 @@ const ROUTES = [
   ['POST', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/delete$/, postDeleteGift],
   ['GET', /^\/api\/invoices\/sample$/, getSampleInvoice],
   ['POST', /^\/api\/payments\/razorpay\/webhook$/, postWebhook],
+  ['GET', /^\/api\/cron\/cleanup$/, getCronCleanup],
   ['GET', /^\/g\/(?<id>[A-Za-z0-9]{8,32})\/?$/, giftPage],
   ['GET', /^\/m\/(?<id>[A-Za-z0-9]{8,32})\/(?<file>[^/]+)$/, serveMedia],
   ['GET', /^\/u\/(?<file>[^/]+)$/, serveUpload],
 ];
+
+async function getCronCleanup(req, res) {
+  const auth = String(req.headers.authorization || '');
+  const secret = config.cronSecret;
+  if (!secret || auth !== `Bearer ${secret}`) throw new HttpError(401, 'unauthorized');
+  const counts = await orders.runMaintenance();
+  sendJson(res, 200, { ok: true, ...counts });
+}
 
 export async function handle(req, res) {
   let url;
@@ -547,7 +563,7 @@ export async function handle(req, res) {
     // Public pages: home, landing pages, blog, sitemap, robots.txt, the builder at /birthday, /demo.
     if (handleSite(req, res, url)) return;
     // Without a home page in content/, "/" falls back to the builder as before.
-    const rel = url.pathname === '/' ? '/index.html' : url.pathname;
+    const rel = url.pathname === '/' ? '/birthday.html' : url.pathname;
     // ?v=<hash> URLs (written by the page templates) never change, so they can be cached for a year.
     const cache = url.searchParams.has('v') ? 'public, max-age=31536000, immutable' : undefined;
     if (serveFile(req, res, PUBLIC, rel, { cache })) return;

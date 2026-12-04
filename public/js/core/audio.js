@@ -127,6 +127,9 @@ export async function playMusic(name = 'theme', { fade = 1.6, then = null } = {}
   if (!state.ctx) return;
   if (state.current && state.current.name === name) return;
 
+  // Birthday cue: snap in faster so the melody hits with the "all lit" moment.
+  if (name === 'birthday' && fade > 0.5) fade = 0.35;
+
   if (name === 'theme' && state.customMusicUrl) {
     fadeOutCurrent(fade);
     playCustom(fade);

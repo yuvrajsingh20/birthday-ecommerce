@@ -1,10 +1,20 @@
 {
   "version": 1,
   "functions": {
-    "/[...rest]": {},
-    "/api/[[...path]]": {},
-    "/g/[id]": {},
-    "/m/[id]/[file]": {},
-    "/u/[file]": {}
+    "/[[...rest]]": {
+      "maxDuration": 60
+    },
+    "/api/[[...path]]": {
+      "maxDuration": 60
+    },
+    "/g/[id]": {
+      "maxDuration": 60
+    },
+    "/m/[id]/[file]": {
+      "maxDuration": 60
+    },
+    "/u/[file]": {
+      "maxDuration": 60
+    }
   }
 }

@@ -1112,9 +1112,9 @@ export default {
     candlesWrap.setAttribute('aria-hidden', 'true');
     setPrompt('cake.allLit', { total }, { twinkle: true });
 
-    // 3. all lit: song, dim the room, make a wish
+    // 3. all lit: song, dim the room, make a wish — wait for birthday to start so it lands on the cue
     await ctx.sleep(reduced ? 150 : 380);
-    ctx.audio.playMusic('birthday', { then: 'theme' });
+    await ctx.audio.playMusic('birthday', { fade: 0.35, then: 'theme' });
     ctx.audio.sfx('sparkle');
     stage.classList.add('is-dim');
     {
@@ -1180,6 +1180,8 @@ export default {
     stageEl.classList.remove('is-holdable');
     renderAria();
     await blowOut();
+    // Hand the soundtrack back to the theme after the blow — don't let Happy Birthday run into balloons.
+    ctx.audio.playMusic('theme', { fade: 1.2 });
     await ctx.sleep(1400);
 
     // 6. cut a slice

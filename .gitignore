@@ -8,6 +8,8 @@ data/
 tests/output/
 /Bday-Wish.mp4
 *.md
+.next/
+.vercel/
 
 # SEO, content and analytics docs are part of the project (everything else *.md stays ignored)
 !docs/**/*.md

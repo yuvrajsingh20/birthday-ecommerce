@@ -8,13 +8,18 @@
     "node": ">=20.10"
   },
   "scripts": {
-    "start": "node server/index.js",
-    "dev": "node --watch-path=server server/index.js",
+    "dev": "next dev -p 3000",
+    "dev:node": "node --watch-path=server server/index.js",
+    "build": "prisma generate && next build",
+    "start": "next start -p ${PORT:-3000}",
+    "start:node": "node server/index.js",
+    "postinstall": "prisma generate",
     "music": "node scripts/make-music.mjs",
     "test:e2e": "node tests/e2e.mjs --lang en && node tests/e2e.mjs --lang hi --mobile",
     "test:film": "node tests/film-walk.mjs --url \"http://localhost:3000/dev/film.html?autostart=1&lang=en&preview=1\"",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev",
+    "prisma:migrate": "prisma migrate deploy",
+    "prisma:migrate:dev": "prisma migrate dev",
     "test": "node --test tests/unit/*.test.mjs tests/compliance/*.test.mjs",
     "test:unit": "node --test tests/unit/*.test.mjs",
     "test:compliance": "node --test tests/compliance/*.test.mjs",
@@ -30,7 +35,8 @@
     "prisma": "^6.19.3"
   },
   "dependencies": {
-    "@prisma/client": "^6.19.3"
+    "@prisma/client": "^6.19.3",
+    "next": "^16.5.0"
   },
   "allowScripts": {
     "@prisma/client@6.19.3": true,

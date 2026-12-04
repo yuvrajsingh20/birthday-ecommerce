@@ -34,12 +34,21 @@ const bool = (v, d) => (v === undefined || v === '' ? d : /^(1|true|yes|on)$/i.t
 const proxyHops = (v) => (/^(true|yes|on)$/i.test(String(v || '')) ? 1 : Math.max(0, int(v, 0)));
 
 const isProd = env.NODE_ENV === 'production';
+const onVercel = Boolean(env.VERCEL);
 const razorpayKeyId = env.RAZORPAY_KEY_ID || '';
 const razorpayKeySecret = env.RAZORPAY_KEY_SECRET || '';
 const hasRazorpay = Boolean(razorpayKeyId && razorpayKeySecret);
+/**
+ * Postgres gift store: always on Vercel; locally only when USE_DB=on (needs a reachable DATABASE_URL).
+ * Keeps DATA_DIR working for offline/local when the Supabase pooler is unreachable.
+ */
+const useDb = onVercel || bool(env.USE_DB, false);
 
 export const config = Object.freeze({
   isProd,
+  onVercel,
+  /** True when gifts/orders live in Postgres (Prisma) instead of DATA_DIR JSON. */
+  useDb,
   port: int(env.PORT, 3000),
   host: env.HOST || '0.0.0.0',
   /** Public origin used in share links, e.g. https://gifts.example.com (no trailing slash). */
@@ -48,17 +57,23 @@ export const config = Object.freeze({
   /**
    * Number of trusted proxies (0 = none). The client address is read that many entries from the
    * right of X-Forwarded-For, so a forged value sent by the client is never used. Use 2 when a
-   * CDN sits in front of the host's proxy.
+   * CDN sits in front of the host's proxy. Defaults to 1 on Vercel.
    */
-  trustProxy: proxyHops(env.TRUST_PROXY),
+  trustProxy: proxyHops(env.TRUST_PROXY !== undefined && env.TRUST_PROXY !== '' ? env.TRUST_PROXY : (onVercel ? '1' : '0')),
 
   brandName: env.BRAND_NAME || 'Birthday Surprise',
   priceInr: int(env.PRICE_INR, 199),
   /** Optional "regular price" shown struck through. Leave empty to show no discount. */
   mrpInr: int(env.MRP_INR, 0),
   linkExpiryDays: int(env.LINK_EXPIRY_DAYS, 90),
-  /** Optional licensed background track that replaces the built-in theme. */
-  musicUrl: env.MUSIC_URL || dropIn('audio/licensed-theme.mp3'),
+  /**
+   * Optional licensed background track that replaces the built-in theme.
+   * Only used when MUSIC_URL is set explicitly — never auto-picked from a drop-in file
+   * (that 270s loop was drowning out the seamless built-in theme).
+   */
+  musicUrl: env.MUSIC_URL || '',
+  /** Cron secret for GET /api/cron/cleanup (Vercel Cron Authorization: Bearer …). */
+  cronSecret: env.CRON_SECRET || '',
   /**
    * Optional birthday video (9:16 MP4, H.264/AAC, a few seconds long) played between the letter and
    * the finale. Defaults to public/video/birthday-wish.mp4 when that file exists; set VIDEO_URL=off

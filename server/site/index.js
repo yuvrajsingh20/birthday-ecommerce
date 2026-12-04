@@ -102,7 +102,7 @@ function shellHead(html, { origin, pathName, title, description, image = OG_IMAG
 }
 
 function serveBuilder(req, res, origin) {
-  const html = shellHead(readShell('index.html'), {
+  const html = shellHead(readShell('birthday.html'), {
     origin,
     pathName: CREATE_PATH,
     title: `Create a birthday surprise | ${config.brandName}`,

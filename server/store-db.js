@@ -1,0 +1,215 @@
+/**
+ * Postgres-backed gift/order/payment store (Supabase Postgres via Prisma).
+ * Photo bytes still go through server/supabase.js (required on Vercel).
+ */
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import { config } from './config.js';
+import { isId } from './security.js';
+import { retention } from './business.js';
+import * as sb from './supabase.js';
+import { getPrisma } from './prisma.js';
+
+export const UPLOAD_TTL_MS = retention.uploadTtlMs;
+export const PENDING_TTL_MS = retention.pendingTtlMs;
+export const EXT = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' };
+const ORDER_ID_RE = /^[A-Za-z0-9_]{6,64}$/;
+const PAYMENT_ID_RE = /^[A-Za-z0-9_]{6,64}$/;
+const PHOTO_FILE_RE = /^[A-Za-z0-9]{12,32}\.(webp|jpg|png)$/;
+
+// Keep path exports for routes that fall back to disk serveFile (unused when Supabase is on).
+export const uploadsDir = path.join(config.dataDir, 'uploads');
+export const mediaDir = path.join(config.dataDir, 'media');
+
+const prisma = () => {
+  const p = getPrisma();
+  if (!p) throw new Error('DATABASE_URL is required for the Postgres store');
+  return p;
+};
+
+const locks = new Map();
+
+export async function saveUpload(id, ext, buffer) {
+  if (!sb.supabaseEnabled) throw new Error('Supabase Storage is required when using the Postgres store');
+  await sb.uploadObject(sb.uploadPath(id, ext), buffer, sb.contentTypeFor(ext));
+  return sb.uploadPath(id, ext);
+}
+
+export async function findUpload(id) {
+  if (!isId(id, 12, 32)) return null;
+  if (!sb.supabaseEnabled) return null;
+  for (const ext of ['webp', 'jpg', 'png']) {
+    const objectPath = sb.uploadPath(id, ext);
+    if (await sb.objectExists(objectPath)) return { objectPath, ext, via: 'supabase' };
+  }
+  return null;
+}
+
+export async function readUpload(id, ext) {
+  if (!isId(id, 12, 32) || !['webp', 'jpg', 'png'].includes(ext)) return null;
+  if (!sb.supabaseEnabled) return null;
+  const hit = await sb.downloadObject(sb.uploadPath(id, ext));
+  return hit ? { ...hit, ext } : null;
+}
+
+export async function readMedia(giftId, name) {
+  if (!isId(giftId) || !PHOTO_FILE_RE.test(name)) return null;
+  if (!sb.supabaseEnabled) return null;
+  return sb.downloadObject(sb.mediaPath(giftId, name));
+}
+
+export async function removeUploads(files) {
+  const names = (files || []).filter((f) => PHOTO_FILE_RE.test(String(f)));
+  if (!names.length || !sb.supabaseEnabled) return;
+  await sb.removeObjects(names.map((f) => `uploads/${f}`));
+}
+
+export async function pruneUploads(maxAgeMs = UPLOAD_TTL_MS) {
+  if (!sb.supabaseEnabled) return 0;
+  const now = Date.now();
+  const rows = await sb.listObjects('uploads/').catch(() => []);
+  const stale = [];
+  for (const row of rows) {
+    if (!row.name || String(row.name).endsWith('/')) continue;
+    const created = row.created_at ? Date.parse(row.created_at) : 0;
+    if (created && now - created > maxAgeMs) stale.push(`uploads/${row.name}`);
+  }
+  if (stale.length) await sb.removeObjects(stale);
+  return stale.length;
+}
+
+export async function getGift(id) {
+  if (!isId(id)) return null;
+  const row = await prisma().gift.findUnique({ where: { id } });
+  return row ? row.data : null;
+}
+
+export async function saveGift(gift) {
+  const data = gift;
+  await prisma().gift.upsert({
+    where: { id: gift.id },
+    create: { id: gift.id, status: gift.status || 'pending', data, createdAt: new Date(gift.createdAt || Date.now()) },
+    update: { status: gift.status || 'pending', data },
+  });
+  return gift;
+}
+
+export function withGiftLock(id, fn) {
+  const prev = locks.get(id) || Promise.resolve();
+  const run = prev.catch(() => {}).then(() => fn());
+  locks.set(id, run);
+  run.catch(() => {}).finally(() => { if (locks.get(id) === run) locks.delete(id); });
+  return run;
+}
+
+export function updateGift(id, mutator) {
+  if (!isId(id)) return Promise.resolve(null);
+  return withGiftLock(id, async () => {
+    const gift = await getGift(id);
+    if (!gift) return null;
+    const result = await mutator(gift);
+    if (result === false) return gift;
+    return saveGift(gift);
+  });
+}
+
+export async function giftExists(id) {
+  if (!isId(id)) return false;
+  const row = await prisma().gift.findUnique({ where: { id }, select: { id: true } });
+  return Boolean(row);
+}
+
+export async function deleteGiftRecord(id) {
+  if (!isId(id)) return;
+  await prisma().gift.delete({ where: { id } }).catch(() => {});
+}
+
+export async function listGiftIds() {
+  const rows = await prisma().gift.findMany({ select: { id: true } });
+  return rows.map((r) => r.id).filter((id) => isId(id));
+}
+
+export async function readGiftFile(id) {
+  return getGift(id);
+}
+
+export function purgeContent(gift, now = Date.now()) {
+  gift.content = null;
+  gift.contact = null;
+  gift.hint = '';
+  gift.pin = null;
+  if (gift.analytics) {
+    const { cid, sid, ...rest } = gift.analytics;
+    void cid; void sid;
+    gift.analytics = rest;
+  }
+  gift.purgedAt = now;
+  return gift;
+}
+
+export async function attachPhotos(giftId, photos) {
+  if (!sb.supabaseEnabled) throw new Error('Supabase Storage is required when using the Postgres store');
+  const out = [];
+  for (const p of photos) {
+    const found = await findUpload(p.uploadId);
+    if (!found) continue;
+    const name = `${p.uploadId}.${found.ext}`;
+    const dest = sb.mediaPath(giftId, name);
+    try {
+      if (found.via === 'supabase') {
+        await sb.copyObject(found.objectPath, dest);
+      } else {
+        const buf = await fsp.readFile(found.file);
+        await sb.uploadObject(dest, buf, sb.contentTypeFor(found.ext));
+      }
+    } catch (err) {
+      if (/not.?found|404|ENOENT/i.test(String(err.message || err.code))) continue;
+      throw err;
+    }
+    out.push({ file: name, caption: p.caption, w: p.w || 0, h: p.h || 0 });
+  }
+  return out;
+}
+
+export async function removeGiftMedia(giftId, files = []) {
+  if (!isId(giftId) || !sb.supabaseEnabled) return;
+  const paths = new Set((files || []).filter((f) => PHOTO_FILE_RE.test(String(f))).map((f) => `media/${giftId}/${f}`));
+  const rows = await sb.listObjects(`media/${giftId}/`);
+  for (const r of rows) if (r.name && !String(r.name).endsWith('/')) paths.add(`media/${giftId}/${r.name}`);
+  if (paths.size) await sb.removeObjects([...paths]);
+}
+
+export async function saveOrderIndex(orderId, giftId) {
+  if (!ORDER_ID_RE.test(String(orderId))) return;
+  await prisma().orderIndex.upsert({
+    where: { orderId },
+    create: { orderId, giftId, at: BigInt(Date.now()) },
+    update: { giftId, at: BigInt(Date.now()) },
+  });
+}
+
+export async function giftIdForOrder(orderId) {
+  if (!ORDER_ID_RE.test(String(orderId))) return null;
+  const row = await prisma().orderIndex.findUnique({ where: { orderId } });
+  return row ? row.giftId : null;
+}
+
+export async function deleteOrderIndex(orderId) {
+  if (!ORDER_ID_RE.test(String(orderId))) return;
+  await prisma().orderIndex.delete({ where: { orderId } }).catch(() => {});
+}
+
+export async function savePaymentIndex(paymentId, giftId, orderId = '') {
+  if (!PAYMENT_ID_RE.test(String(paymentId))) return;
+  await prisma().paymentIndex.upsert({
+    where: { paymentId },
+    create: { paymentId, giftId, orderId, at: BigInt(Date.now()) },
+    update: { giftId, orderId, at: BigInt(Date.now()) },
+  });
+}
+
+export async function giftIdForPayment(paymentId) {
+  if (!PAYMENT_ID_RE.test(String(paymentId))) return null;
+  const row = await prisma().paymentIndex.findUnique({ where: { paymentId } });
+  return row ? row.giftId : null;
+}
