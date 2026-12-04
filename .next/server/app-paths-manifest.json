@@ -1,9 +1,0 @@
-{
-  "/[[...rest]]/route": "app/[[...rest]]/route.js",
-  "/_global-error/page": "app/_global-error/page.js",
-  "/_not-found/page": "app/_not-found/page.js",
-  "/api/[[...path]]/route": "app/api/[[...path]]/route.js",
-  "/g/[id]/route": "app/g/[id]/route.js",
-  "/m/[id]/[file]/route": "app/m/[id]/[file]/route.js",
-  "/u/[file]/route": "app/u/[file]/route.js"
-}
