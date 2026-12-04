@@ -108,7 +108,9 @@ for (const [p, page] of pages) {
 
   ok(title.length >= 15 && title.length <= 70, `${p}: title length ${title.length} ("${title}")`);
   warn(title.length <= 62, `${p}: title may be truncated in results (${title.length} chars)`);
-  ok(desc.length >= 70 && desc.length <= 170, `${p}: description length ${desc.length}`);
+  // Long descriptions are not penalised, only truncated (or rewritten) in results: warn past ~160.
+  ok(desc.length >= 70 && desc.length <= 200, `${p}: description length ${desc.length}`);
+  warn(desc.length <= 160, `${p}: description may be truncated in results (${desc.length} chars)`);
   ok(h1.length === 1, `${p}: ${h1.length} <h1> elements`);
   ok(canonical === `${origin}${p}`, `${p}: canonical ${canonical} should be ${origin}${p}`);
   if (indexingOn && isSitemapPage) ok(/^index, follow/.test(robotsMeta) && !page.headers.get('x-robots-tag'), `${p}: in sitemap but not indexable (${robotsMeta})`);
@@ -212,7 +214,7 @@ ok(/noindex/.test(api.headers.get('x-robots-tag') || ''), '/api/*: should send X
 const nf = await get('/this-page-does-not-exist');
 ok(nf.status === 404 && /noindex/.test(nf.headers.get('x-robots-tag') || ''), 'unknown page: should be a real 404 with noindex (not a redirect)');
 
-for (const [from, to] of [['/birthday/', '/birthday'], ['/index.html', '/birthday'], ['/demo/', '/demo'], ['/birthday-website/', '/birthday-website'], ['/Birthday-Website', '/birthday-website'], ['/blog/', '/blog']]) {
+for (const [from, to] of [['/birthday/', '/birthday'], ['/index.html', '/birthday'], ['/birthday.html', '/birthday'], ['/demo.html', '/demo'], ['/gift.html', '/'], ['/demo/', '/demo'], ['/birthday-website/', '/birthday-website'], ['/Birthday-Website', '/birthday-website'], ['/blog/', '/blog']]) {
   const r = await get(from);
   ok(r.status === 301 && new URL(r.headers.get('location'), BASE).pathname === to, `redirect ${from} -> ${to} (got ${r.status} ${r.headers.get('location')})`);
 }

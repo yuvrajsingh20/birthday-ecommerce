@@ -161,3 +161,53 @@ See [BLOG_PUBLISHING_GUIDELINES.md](BLOG_PUBLISHING_GUIDELINES.md). In short:
 2. Run the server and `tests/seo.mjs`.
 3. Deploy. The sitemap, footer and `llms.txt` update automatically.
 4. Run `npm run indexnow` and, for important pages, request indexing in Search Console.
+
+## 2026-12-04 — 40-minute run
+
+Audit: [MYLIFAFA_40MIN_AUDIT.md](MYLIFAFA_40MIN_AUDIT.md). Live evidence: [evidence/live-technical-check-2026-12-04-techseo.txt](evidence/live-technical-check-2026-12-04-techseo.txt). AEO/GEO: [MYLIFAFA_AEO_GEO_IMPLEMENTATION.md](MYLIFAFA_AEO_GEO_IMPLEMENTATION.md).
+Everything below was checked against a hermetic production-mode server (`NODE_ENV=production SEO_INDEXING=on
+SITE_URL=https://mylifafa.co`, all `.env` / `.env.example` names blanked, scratch `DATA_DIR`, non-localhost fetch blocked).
+
+### What changed
+
+| Change | Where | Why |
+|---|---|---|
+| Homepage FAQ rewritten to answer the target questions directly (9 questions; old "How does it work", "Is it free?", "app or account", "How long does the link last?", "midnight" merged in, nothing duplicated) | `content/pages/home.html:14-24` | AEO: direct answers to "What is MyLifafa?", "How do I create a birthday website?", "How can I surprise someone online?", features, cost, preview, sharing link |
+| Hero intro names the brand in the first screen: "MyLifafa makes personalised online birthday surprises: …" | `content/pages/home.html:9` | Entity clarity for search and answer engines |
+| `llmsTxt(origin, fill)` fills `{{tokens}}` in page titles/descriptions; router passes the layout filler | `server/site/seo.js:293-301`, `server/site/index.js:19,152` | llms.txt printed `{{polPrice}}` and `{{brand}}` raw (bug) |
+| Versioned public assets (`/img`, `/fonts`, `/css`, `/js`, `/audio`, `/video` with `?v=`) get `Cache-Control: public, max-age=31536000, immutable` on Vercel too; mirrors the Node router rule (`server/routes.js:567-568`). Matching uses `has: [{ type: 'query', key: 'v' }]` (Next 16 docs, `next-config-js/headers.md` line 185: no value = any value). Unversioned files are unchanged | `next.config.mjs` `headers()` | Live (15:33 UTC) versioned image and font URLs returned `public, max-age=0, must-revalidate`, so every repeat visit revalidated every asset |
+| New unit test: drafts never in `sitemapEntries()`, `articles()` or llms.txt; `getPage()` is null in production; outside production a draft is served only as noindex; served llms.txt has no raw tokens | `tests/unit/seo-drafts.test.mjs` | Five pillar drafts are being added now; guards the publish workflow |
+
+The test copies `content/{pages,blog,legal}` into a temporary root (plus a draft fixture) and points the server modules at it
+through `AWS_LAMBDA_FUNCTION_NAME` + `cwd` (config.js uses `process.cwd()` as ROOT on serverless hosts), so it never writes to
+`content/` and never reads `.env`. It also checks every real draft it finds (today: `personalised-birthday-website-guide`).
+
+### Verified unchanged (no edit needed)
+
+- `SITE_URL` drives canonical, `og:url`, `og:image`, `twitter:image`, sitemap `<loc>`, robots `Sitemap:` and JSON-LD URLs (all
+  `https://mylifafa.co/…` in the rendered output).
+- Homepage `<title>` = `MyLifafa – Create Personalised Online Birthday Surprises` and the owner's description render exactly; no
+  other sitemap URL shares the title or description (20 URLs fetched and compared).
+- robots.txt: search bots and `*` allowed except `/api/ /m/ /u/ /dev/`; training bots (GPTBot, ClaudeBot, Google-Extended,
+  Applebot-Extended, CCBot) follow `AI_TRAINING_CRAWLERS`, default **allow** (owner's decision). `/g/` is intentionally crawlable so
+  its `noindex` header is seen; gift content needs the PIN.
+- Private routes: `/g/<id>` → `X-Robots-Tag: noindex, nofollow, noarchive` + robots meta; `/m/`, `/u/`, `/api/` → `noindex`.
+- JSON-LD parses on home and an article; WebApplication offer is the real price (199 INR), no rating or review.
+- Hero image eager + `fetchpriority="high"` with width/height; other images lazy; no third-party script by default.
+
+### Tests run
+
+- `node --test tests/unit/seo-drafts.test.mjs` — 3/3 pass (re-run 15:34 UTC with all five pillar drafts present in
+  `content/blog/`, each `"status": "draft"`, plus the fixture: none in sitemap, blog index or llms.txt; all 404 in production).
+- `npm run test:unit` (after all changes, 15:31 UTC) — 20/20 pass.
+- `npm run test:compliance` (hermetic harness, after all changes) — 104/104 pass.
+- Manual: hermetic production-mode server on 127.0.0.1:3901 — `/`, `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/g/<id>`, `/m/`, `/u/`, `/api/health`, draft URL (404) checked with curl; server stopped afterwards.
+
+### Left to do
+
+- OWNER ACTION REQUIRED: choose the canonical host. Live today: `mylifafa.co` 308 → `www.mylifafa.co`, and the live canonical,
+  `og:url` and sitemap say `https://birthday-ecommerce.vercel.app/`. Either make the apex primary in Vercel Domains and set
+  `SITE_URL=https://mylifafa.co`, or set `SITE_URL=https://www.mylifafa.co`. Then redeploy.
+- OWNER ACTION REQUIRED: check `BRAND_NAME` on Vercel (live llms.txt says `# mylifafa`); use `MyLifafa` or leave it unset.
+- NOT VERIFIED ON VERCEL: the new `next.config.mjs` cache rule (below) only takes effect after a deploy; check with
+  `curl -sI 'https://<host>/img/site/scene-cake-600.webp?v=<hash>'` that `cache-control` is `public, max-age=31536000, immutable`.

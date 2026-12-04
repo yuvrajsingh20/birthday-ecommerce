@@ -1,0 +1,2265 @@
+{
+ "source": "Google autocomplete public suggest endpoint",
+ "endpoint": "https://suggestqueries.google.com/complete/search?client=firefox&hl=en&gl=COUNTRY&q=QUERY",
+ "accessed": "2026-12-04T15:26:58.676Z",
+ "note": "Requests sent from the session machine (location not controlled). gl parameter may not override IP-based localisation; see KEYWORD_RESEARCH.md which observed near-identical gl=in vs gl=us results.",
+ "results": [
+  {
+   "q": "personalised birthday",
+   "gl": "us",
+   "status": 200,
+   "raw": [
+    "personalised birthday",
+    [
+     "personalised birthday cards",
+     "personalised birthday message from celebrities",
+     "personalised birthday banners",
+     "personalised birthday cakes",
+     "personalised birthday gifts",
+     "personalised birthday balloons",
+     "personalised birthday gifts for her",
+     "personalised birthday plate",
+     "personalised birthday cards uk",
+     "personalised birthday decorations"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "personalised birthday",
+   "gl": "gb",
+   "status": 200,
+   "raw": [
+    "personalised birthday",
+    [
+     "personalised birthday cards",
+     "personalised birthday banners",
+     "personalised birthday cakes",
+     "personalised birthday gifts",
+     "personalised birthday cards uk",
+     "personalised birthday decorations",
+     "personalised birthday pyjamas",
+     "personalised birthday invitations",
+     "personalised birthday bunting",
+     "personalised birthday stickers"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "personalised birthday",
+   "gl": "ca",
+   "status": 200,
+   "raw": [
+    "personalised birthday",
+    [
+     "personalised birthday cards",
+     "personalised birthday message from celebrities",
+     "personalised birthday banners",
+     "personalised birthday cakes",
+     "personalised birthday gifts",
+     "personalised birthday cards uk",
+     "personalised birthday decorations",
+     "personalised birthday pyjamas",
+     "personalised birthday invitations",
+     "personalised birthday bunting"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "personalised birthday",
+   "gl": "au",
+   "status": 200,
+   "raw": [
+    "personalised birthday",
+    [
+     "personalised birthday cards",
+     "personalised birthday banner",
+     "personalised birthday gifts",
+     "personalised birthday cards australia",
+     "personalised birthday plate",
+     "personalised birthday book",
+     "personalised birthday decorations",
+     "personalised birthday cake",
+     "personalised birthday cake toppers",
+     "personalised birthday sign"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "personalized birthday",
+   "gl": "us",
+   "status": 200,
+   "raw": [
+    "personalized birthday",
+    [
+     "personalized birthday cards",
+     "personalized birthday banner",
+     "personalized birthday gifts",
+     "personalized birthday decorations",
+     "personalized birthday invitations",
+     "personalized birthday plate",
+     "personalized birthday cake",
+     "personalized birthday song",
+     "personalized birthday book",
+     "personalized birthday cakes near me"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "personalized birthday",
+   "gl": "gb",
+   "status": 200,
+   "raw": [
+    "personalized birthday",
+    [
+     "personalized birthday cards",
+     "personalized birthday banner",
+     "personalized birthday gifts",
+     "personalized birthday decorations",
+     "personalized birthday cake",
+     "personalized birthday invitations",
+     "personalized birthday gift for women",
+     "personalized birthday plate",
+     "personalized birthday song",
+     "personalized birthday book"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "personalized birthday",
+   "gl": "ca",
+   "status": 200,
+   "raw": [
+    "personalized birthday",
+    [
+     "personalized birthday cards",
+     "personalized birthday gifts",
+     "personalized birthday banner",
+     "personalized birthday decorations",
+     "personalized birthday invitations",
+     "personalized birthday plate",
+     "personalized birthday song",
+     "personalized birthday cake",
+     "personalized birthday cakes near me",
+     "personalized birthday gifts for men"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "personalized birthday",
+   "gl": "au",
+   "status": 200,
+   "raw": [
+    "personalized birthday",
+    [
+     "personalized birthday cards",
+     "personalized birthday gifts",
+     "personalized birthday plate",
+     "personalized birthday banner",
+     "personalized birthday decorations",
+     "personalized birthday cake",
+     "personalized birthday invitations",
+     "personalized birthday gift for women",
+     "personalized birthday song",
+     "personalized birthday book"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "online birthday surprise",
+   "gl": "us",
+   "status": 200,
+   "raw": [
+    "online birthday surprise",
+    [
+     "online birthday surprise link",
+     "online birthday surprise",
+     "online birthday surprise link free",
+     "online birthday surprise ideas",
+     "online birthday surprise for girlfriend",
+     "online birthday surprise for boyfriend",
+     "online birthday surprise free",
+     "online birthday surprise website",
+     "online birthday surprise ideas for best friend",
+     "online birthday surprise delivery"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       22,
+       30
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "online birthday surprise",
+   "gl": "gb",
+   "status": 200,
+   "raw": [
+    "online birthday surprise",
+    [
+     "online birthday surprise link",
+     "online birthday surprise",
+     "online birthday surprise link free",
+     "online birthday surprise ideas",
+     "online birthday surprise for girlfriend",
+     "online birthday surprise for boyfriend",
+     "online birthday surprise free",
+     "online birthday surprise website",
+     "online birthday surprise ideas for best friend",
+     "online birthday surprise delivery"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       22,
+       30
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "online birthday surprise",
+   "gl": "ca",
+   "status": 200,
+   "raw": [
+    "online birthday surprise",
+    [
+     "online birthday surprise link",
+     "online birthday surprise",
+     "online birthday surprise link free",
+     "online birthday surprise ideas",
+     "online birthday surprise for girlfriend",
+     "online birthday surprise for boyfriend",
+     "online birthday surprise free",
+     "online birthday surprise website",
+     "online birthday surprise ideas for best friend",
+     "online birthday surprise delivery"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       22,
+       30
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "online birthday surprise",
+   "gl": "au",
+   "status": 200,
+   "raw": [
+    "online birthday surprise",
+    [
+     "online birthday surprise link",
+     "online birthday surprise",
+     "online birthday surprise link free",
+     "online birthday surprise ideas",
+     "online birthday surprise for girlfriend",
+     "online birthday surprise for boyfriend",
+     "online birthday surprise free",
+     "online birthday surprise website",
+     "online birthday surprise ideas for best friend",
+     "online birthday surprise delivery"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       22,
+       30
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "birthday surprise ideas",
+   "gl": "us",
+   "status": 200,
+   "raw": [
+    "birthday surprise ideas",
+    [
+     "birthday surprise ideas",
+     "birthday surprise ideas for husband",
+     "birthday surprise ideas for wife",
+     "birthday surprise ideas for boyfriend",
+     "birthday surprise ideas for him",
+     "birthday surprise ideas for girlfriend",
+     "birthday surprise ideas for kids",
+     "birthday surprise ideas for her",
+     "birthday surprise ideas for mom",
+     "birthday surprise ideas for best friend"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "birthday surprise ideas",
+   "gl": "gb",
+   "status": 200,
+   "raw": [
+    "birthday surprise ideas",
+    [
+     "birthday surprise ideas",
+     "birthday surprise ideas for husband",
+     "birthday surprise ideas for boyfriend",
+     "birthday surprise ideas for wife",
+     "birthday surprise ideas for girlfriend",
+     "birthday surprise ideas for him",
+     "birthday surprise ideas for best friend",
+     "birthday surprise ideas for husband at home",
+     "birthday surprise ideas for her",
+     "birthday surprise ideas in home"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "birthday surprise ideas",
+   "gl": "ca",
+   "status": 200,
+   "raw": [
+    "birthday surprise ideas",
+    [
+     "birthday surprise ideas",
+     "birthday surprise ideas for husband",
+     "birthday surprise ideas for him",
+     "birthday surprise ideas for her",
+     "birthday surprise ideas for mom",
+     "birthday surprise ideas for boyfriend",
+     "birthday surprise ideas for wife",
+     "birthday surprise ideas for girlfriend",
+     "birthday surprise ideas for best friend",
+     "birthday surprise ideas for husband at home"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "birthday surprise ideas",
+   "gl": "au",
+   "status": 200,
+   "raw": [
+    "birthday surprise ideas",
+    [
+     "birthday surprise ideas for her",
+     "birthday surprise ideas for him",
+     "birthday surprise ideas",
+     "birthday surprise ideas for husband",
+     "birthday surprise ideas for boyfriend",
+     "birthday surprise ideas for wife",
+     "birthday surprise ideas for girlfriend",
+     "birthday surprise ideas for best friend",
+     "birthday surprise ideas for husband at home",
+     "birthday surprise ideas in home"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "digital birthday card",
+   "gl": "us",
+   "status": 200,
+   "raw": [
+    "digital birthday card",
+    [
+     "digital birthday cards",
+     "digital birthday cards free",
+     "digital birthday cards that everyone can sign",
+     "digital birthday card maker",
+     "digital birthday cards funny",
+     "digital birthday cards animated",
+     "digital birthday cards online",
+     "digital birthday card invitation",
+     "digital birthday cards canva",
+     "digital birthday card with money"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512,
+       433
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "digital birthday card",
+   "gl": "gb",
+   "status": 200,
+   "raw": [
+    "digital birthday card",
+    [
+     "digital birthday cards",
+     "digital birthday cards free",
+     "digital birthday card maker",
+     "digital birthday card animated",
+     "digital birthday cards that everyone can sign",
+     "digital birthday cards uk",
+     "digital birthday card website",
+     "digital birthday card maker free",
+     "digital birthday cards australia",
+     "digital birthday card ideas"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "digital birthday card",
+   "gl": "ca",
+   "status": 200,
+   "raw": [
+    "digital birthday card",
+    [
+     "digital birthday cards",
+     "digital birthday cards free",
+     "digital birthday cards canada",
+     "digital birthday cards reddit",
+     "digital birthday card maker",
+     "digital birthday card animated",
+     "digital birthday cards that everyone can sign",
+     "digital birthday cards uk",
+     "digital birthday card website",
+     "digital birthday card maker free"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "digital birthday card",
+   "gl": "au",
+   "status": 200,
+   "raw": [
+    "digital birthday card",
+    [
+     "digital birthday card",
+     "digital birthday cards free",
+     "digital birthday cards australia",
+     "digital birthday card maker",
+     "digital birthday card animated",
+     "digital birthday cards that everyone can sign",
+     "digital birthday cards uk",
+     "digital birthday card website",
+     "digital birthday card maker free",
+     "digital birthday card ideas"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "birthday e card",
+   "gl": "us",
+   "status": 200,
+   "raw": [
+    "birthday e card",
+    [
+     "birthday e cards",
+     "birthday e cards free",
+     "birthday e cards online free",
+     "birthday e cards funny",
+     "birthday e cards online",
+     "birthday e card invitation",
+     "birthday e card design",
+     "birthday e card maker",
+     "birthday e card invitation free",
+     "birthday e card template"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "birthday e card",
+   "gl": "gb",
+   "status": 200,
+   "raw": [
+    "birthday e card",
+    [
+     "birthday e cards",
+     "birthday e cards free",
+     "birthday e card invitation",
+     "birthday e cards online free",
+     "birthday e card design",
+     "birthday e cards funny",
+     "birthday e card maker",
+     "birthday e cards online",
+     "birthday e card invitation free",
+     "birthday e card template"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "birthday e card",
+   "gl": "ca",
+   "status": 200,
+   "raw": [
+    "birthday e card",
+    [
+     "birthday e cards",
+     "birthday e cards free",
+     "birthday e card invitation",
+     "birthday e cards online free",
+     "birthday e card design",
+     "birthday e cards funny",
+     "birthday e card maker",
+     "birthday e cards online",
+     "birthday e card invitation free",
+     "birthday e card template"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "birthday e card",
+   "gl": "au",
+   "status": 200,
+   "raw": [
+    "birthday e card",
+    [
+     "birthday e cards",
+     "birthday e cards free",
+     "birthday e card invitation",
+     "birthday e cards online free",
+     "birthday e card design",
+     "birthday e cards funny",
+     "birthday e card maker",
+     "birthday e cards online",
+     "birthday e card invitation free",
+     "birthday e card template"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "birthday website",
+   "gl": "us",
+   "status": 200,
+   "raw": [
+    "birthday website",
+    [
+     "birthday website",
+     "birthday website free",
+     "birthday website templates",
+     "birthday website maker",
+     "birthday website link",
+     "birthday website ideas",
+     "birthday website for girlfriend",
+     "birthday website templates free",
+     "birthday website maker free",
+     "birthday website ideas for gf"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "birthday website",
+   "gl": "gb",
+   "status": 200,
+   "raw": [
+    "birthday website",
+    [
+     "birthday website",
+     "birthday website free",
+     "birthday website maker",
+     "birthday website link",
+     "birthday website templates",
+     "birthday website templates free",
+     "birthday website for girlfriend",
+     "birthday website maker free",
+     "birthday website ideas",
+     "birthday website github"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "birthday website",
+   "gl": "ca",
+   "status": 200,
+   "raw": [
+    "birthday website",
+    [
+     "birthday website",
+     "birthday website maker",
+     "birthday website free",
+     "birthday website template",
+     "birthday website for girlfriend",
+     "birthday website link",
+     "birthday website templates free",
+     "birthday website maker free",
+     "birthday website ideas",
+     "birthday website github"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "birthday website",
+   "gl": "au",
+   "status": 200,
+   "raw": [
+    "birthday website",
+    [
+     "birthday website",
+     "birthday website free",
+     "birthday website maker",
+     "birthday website link",
+     "birthday website templates",
+     "birthday website templates free",
+     "birthday website for girlfriend",
+     "birthday website maker free",
+     "birthday website ideas",
+     "birthday website github"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "digital birthday gift",
+   "gl": "us",
+   "status": 200,
+   "raw": [
+    "digital birthday gift",
+    [
+     "digital birthday gifts",
+     "digital birthday gift cards",
+     "digital birthday gift ideas",
+     "digital birthday gifts free",
+     "digital birthday gifts for her",
+     "digital birthday gifts for him",
+     "digital birthday gift website",
+     "digital birthday gift for girlfriend",
+     "digital birthday gift for boyfriend",
+     "digital birthday present ideas"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512,
+       650,
+       390
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "digital birthday gift",
+   "gl": "gb",
+   "status": 200,
+   "raw": [
+    "digital birthday gift",
+    [
+     "digital birthday gift",
+     "digital birthday gift ideas",
+     "digital birthday gift card",
+     "digital birthday gift free",
+     "digital birthday gift website",
+     "digital birthday gift for girlfriend",
+     "digital birthday gifts for her",
+     "digital birthday gifts for him",
+     "digital birthday gift for boyfriend",
+     "digital birthday present ideas"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512,
+       650,
+       390
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "digital birthday gift",
+   "gl": "ca",
+   "status": 200,
+   "raw": [
+    "digital birthday gift",
+    [
+     "digital birthday gifts",
+     "digital birthday gifts for her",
+     "digital birthday gift ideas",
+     "digital birthday gift card",
+     "digital birthday gift free",
+     "digital birthday gift website",
+     "digital birthday gift for girlfriend",
+     "digital birthday gifts for him",
+     "digital birthday gift for boyfriend",
+     "digital birthday present ideas"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512,
+       650,
+       390
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "digital birthday gift",
+   "gl": "au",
+   "status": 200,
+   "raw": [
+    "digital birthday gift",
+    [
+     "digital birthday gift",
+     "digital birthday gift ideas",
+     "digital birthday gift card",
+     "digital birthday gift free",
+     "digital birthday gift website",
+     "digital birthday gift for girlfriend",
+     "digital birthday gifts for her",
+     "digital birthday gifts for him",
+     "digital birthday gift for boyfriend",
+     "digital birthday present ideas"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512,
+       650,
+       390
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "virtual birthday surprise",
+   "gl": "us",
+   "status": 200,
+   "raw": [
+    "virtual birthday surprise",
+    [
+     "virtual birthday surprise",
+     "virtual birthday surprise link",
+     "virtual birthday surprise free",
+     "virtual birthday surprise link free",
+     "virtual birthday surprise website",
+     "virtual birthday surprise ideas",
+     "virtual birthday surprise ideas for boyfriend",
+     "virtual birthday surprise ideas for best friend",
+     "online birthday surprise link",
+     "online birthday surprise"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "virtual birthday surprise",
+   "gl": "gb",
+   "status": 200,
+   "raw": [
+    "virtual birthday surprise",
+    [
+     "virtual birthday surprise",
+     "virtual birthday surprise link",
+     "virtual birthday surprise free",
+     "virtual birthday surprise link free",
+     "virtual birthday surprise website",
+     "virtual birthday surprise ideas",
+     "virtual birthday surprise ideas for boyfriend",
+     "virtual birthday surprise ideas for best friend",
+     "online birthday surprise link",
+     "online birthday surprise"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "virtual birthday surprise",
+   "gl": "ca",
+   "status": 200,
+   "raw": [
+    "virtual birthday surprise",
+    [
+     "virtual birthday surprise",
+     "virtual birthday surprise link",
+     "virtual birthday surprise free",
+     "virtual birthday surprise link free",
+     "virtual birthday surprise website",
+     "virtual birthday surprise ideas",
+     "virtual birthday surprise ideas for boyfriend",
+     "virtual birthday surprise ideas for best friend",
+     "online birthday surprise link",
+     "online birthday surprise"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "virtual birthday surprise",
+   "gl": "au",
+   "status": 200,
+   "raw": [
+    "virtual birthday surprise",
+    [
+     "virtual birthday surprise",
+     "virtual birthday surprise link",
+     "virtual birthday surprise free",
+     "virtual birthday surprise link free",
+     "virtual birthday surprise website",
+     "virtual birthday surprise ideas",
+     "virtual birthday surprise ideas for boyfriend",
+     "virtual birthday surprise ideas for best friend",
+     "online birthday surprise link",
+     "online birthday surprise"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "birthday surprise for girlfriend",
+   "gl": "us",
+   "status": 200,
+   "raw": [
+    "birthday surprise for girlfriend",
+    [
+     "birthday surprise for girlfriend",
+     "birthday surprise for girlfriend long distance",
+     "birthday surprise for girlfriend in mumbai",
+     "birthday surprise for girlfriend in delhi",
+     "birthday surprise for girlfriend in bangalore",
+     "birthday surprise for girlfriend online",
+     "birthday surprise for girlfriend in hyderabad",
+     "birthday gift for girlfriend",
+     "birthday present for girlfriend",
+     "birthday ideas for girlfriend"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "birthday surprise for girlfriend",
+   "gl": "gb",
+   "status": 200,
+   "raw": [
+    "birthday surprise for girlfriend",
+    [
+     "birthday surprise for girlfriend",
+     "birthday surprise for girlfriend long distance",
+     "birthday surprise for girlfriend in mumbai",
+     "birthday surprise for girlfriend in delhi",
+     "birthday surprise for girlfriend in bangalore",
+     "birthday surprise for girlfriend online",
+     "birthday surprise for girlfriend in hyderabad",
+     "birthday gift for girlfriend",
+     "birthday present for girlfriend",
+     "birthday ideas for girlfriend"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "birthday surprise for girlfriend",
+   "gl": "ca",
+   "status": 200,
+   "raw": [
+    "birthday surprise for girlfriend",
+    [
+     "birthday surprise for girlfriend",
+     "birthday surprise for girlfriend long distance",
+     "birthday surprise for girlfriend in mumbai",
+     "birthday surprise for girlfriend in delhi",
+     "birthday surprise for girlfriend in bangalore",
+     "birthday surprise for girlfriend online",
+     "birthday surprise for girlfriend in hyderabad",
+     "birthday gift for girlfriend",
+     "birthday present for girlfriend",
+     "birthday ideas for girlfriend"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "q": "birthday surprise for girlfriend",
+   "gl": "au",
+   "status": 200,
+   "raw": [
+    "birthday surprise for girlfriend",
+    [
+     "birthday surprise for girlfriend",
+     "birthday surprise for girlfriend long distance",
+     "birthday surprise for girlfriend in mumbai",
+     "birthday surprise for girlfriend in delhi",
+     "birthday surprise for girlfriend in bangalore",
+     "birthday surprise for girlfriend online",
+     "birthday surprise for girlfriend in hyderabad",
+     "birthday gift for girlfriend",
+     "birthday present for girlfriend",
+     "birthday ideas for girlfriend"
+    ],
+    [],
+    {
+     "google:suggestsubtypes": [
+      [
+       512
+      ],
+      [
+       512
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ],
+      [
+       22,
+       30
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

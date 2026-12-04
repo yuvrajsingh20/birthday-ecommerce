@@ -189,7 +189,7 @@ function footer() {
   return `<footer class="site-footer">
   <div class="wrap">
     <div class="site-footer__grid">${groups}</div>
-    <p class="site-footer__note">${esc(config.brandName)}: personalised online birthday surprises, made in a few minutes and shared as a private link. Prices in Indian rupees.</p>
+    <p class="site-footer__note">${config.brandTagline ? `${esc(config.brandName)} · ${esc(config.brandTagline)} Personalised` : `${esc(config.brandName)}: personalised`} online birthday surprises, made in a few minutes and shared as a private link. Prices in Indian rupees.</p>
     <p class="site-footer__copy">© ${new Date().getFullYear()} ${esc(config.brandName)}</p>
   </div>
 </footer>`;
@@ -429,6 +429,7 @@ function homeHero(page) {
     <div class="hero__copy">
       <div class="hero__lede">
         <p class="hero__brand">${esc(config.brandName)}</p>
+        ${config.brandTagline ? `<p class="hero__tagline">${esc(config.brandTagline)}</p>` : ''}
         <h1>${esc(fillText(page.h1))}</h1>
       </div>
       <div class="hero__action">

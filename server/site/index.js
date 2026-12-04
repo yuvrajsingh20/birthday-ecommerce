@@ -16,7 +16,7 @@ import { config, ROOT } from '../config.js';
 import { sendText } from '../http.js';
 import { esc } from './html.js';
 import { getPage } from './content.js';
-import { renderPage, renderBlogIndex, renderNotFound, asset, CREATE_PATH } from './layout.js';
+import { renderPage, renderBlogIndex, renderNotFound, asset, CREATE_PATH, fillTokens } from './layout.js';
 import { siteOrigin, absUrl, robotsFor, isIndexable, sitemapEntries, sitemapFiles, sitemapXml, robotsTxt, llmsTxt, OG_IMAGE } from './seo.js';
 
 const PUBLIC = path.join(ROOT, 'public');
@@ -37,14 +37,37 @@ const noindexHeaders = (strong = false) => ({ 'X-Robots-Tag': strong ? 'noindex,
  * Only for page requests: API calls, webhooks and health checks are never redirected.
  */
 export function canonicalRedirect(req, res, url) {
-  if (!config.canonicalRedirect || !config.siteUrl) return false;
+  // Only toward a SITE_URL someone set: the built-in default could loop against a host-level redirect.
+  if (!config.canonicalRedirect || !config.siteUrl || config.siteUrlIsDefault) return false;
   if (!['GET', 'HEAD'].includes(req.method) || url.pathname.startsWith('/api/')) return false;
-  const want = new URL(config.siteUrl);
+  let want;
+  try { want = new URL(config.siteUrl); } catch { return false; } // a malformed SITE_URL must not break pages
   const host = String((config.trustProxy && req.headers['x-forwarded-host']) || req.headers.host || '').split(',')[0].trim().toLowerCase();
   const proto = config.trustProxy && req.headers['x-forwarded-proto'] ? String(req.headers['x-forwarded-proto']).split(',')[0].trim() : (req.socket.encrypted ? 'https' : 'http');
   if (!host) return false;
   if (host === want.host.toLowerCase() && `${proto}:` === want.protocol) return false;
   redirect(res, 301, `${want.origin}${url.pathname}${url.search}`);
+  return true;
+}
+
+/**
+ * Public pages asked for on a former production host (config.legacyHosts, by default
+ * birthday-ecommerce.vercel.app) 301 to the same path on the canonical origin, so search engines
+ * fold the old host into the real domain. Only page-like paths move: API calls (webhooks, cron),
+ * gift links, media, the builder, the demo and static files keep answering on the old host.
+ * Called from handleSite, which only sees GET/HEAD requests that no app route answered.
+ */
+export function legacyHostRedirect(req, res, url) {
+  if (!config.legacyHosts.length || !config.siteUrl) return false;
+  const host = String((config.trustProxy && req.headers['x-forwarded-host']) || req.headers.host || '').split(',')[0].trim().toLowerCase();
+  if (!host || !config.legacyHosts.includes(host)) return false;
+  let want;
+  try { want = new URL(config.siteUrl); } catch { return false; } // a malformed SITE_URL must not break pages
+  if (want.host.toLowerCase() === host) return false; // SITE_URL is the old host: nothing to move to
+  const p = url.pathname;
+  if (/^\/(?:api|g|m|u|dev|demo)(?:\/|$)/.test(p) || p === CREATE_PATH || p.startsWith(`${CREATE_PATH}/`)) return false;
+  if (/\.[a-z0-9]{1,8}$/i.test(p) && !/^\/(?:robots\.txt|llms\.txt|sitemap(?:-\d+)?\.xml)$/.test(p)) return false;
+  redirect(res, 301, `${want.origin}${p}${url.search}`);
   return true;
 }
 
@@ -127,11 +150,14 @@ export function handleSite(req, res, url) {
   const p = url.pathname;
   const origin = siteOrigin(req);
 
+  if (legacyHostRedirect(req, res, url)) return true;
+
   const moved = editorialRedirect(p.toLowerCase().replace(/\/+$/, '') || '/');
   if (moved) { redirect(res, 301, `${moved}${url.search}`); return true; }
 
   // One URL per page.
-  if (p === '/index.html' || p === '/birthday/' || p === '/birthday/index.html') { redirect(res, 301, `${CREATE_PATH}${url.search}`); return true; }
+  // (On Vercel, public/*.html is served before this router runs: next.config.mjs repeats these.)
+  if (p === '/index.html' || p === '/birthday.html' || p === '/birthday/' || p === '/birthday/index.html') { redirect(res, 301, `${CREATE_PATH}${url.search}`); return true; }
   if (p === '/demo.html' || p === '/demo/') { redirect(res, 301, `/demo${url.search}`); return true; }
   if (p === '/gift.html') { redirect(res, 301, '/'); return true; }
   if (p.length > 1 && p.endsWith('/') && !p.startsWith('/g/')) {
@@ -148,7 +174,7 @@ export function handleSite(req, res, url) {
     return true;
   }
   if (p === '/llms.txt') {
-    sendText(req, res, 200, llmsTxt(origin), { type: 'text/plain; charset=utf-8', cache: 'public, max-age=3600', headers: noindexHeaders(), memo: memo('llms') });
+    sendText(req, res, 200, llmsTxt(origin, (text) => fillTokens(text, { html: false })), { type: 'text/plain; charset=utf-8', cache: 'public, max-age=3600', headers: noindexHeaders(), memo: memo('llms') });
     return true;
   }
   if (config.indexNowKey && p === `/${config.indexNowKey}.txt`) {

@@ -38,6 +38,39 @@ const nextConfig = {
   },
   // Server code imports Node built-ins; keep them external.
   serverExternalPackages: ['@prisma/client', 'prisma'],
+  // Next serves files in public/ before the catch-all route reaches the Node router, so the
+  // router's own 301s for these app shells (server/site/index.js) never run on Vercel. Without
+  // these, /birthday.html, /demo.html and /gift.html answer 200 with no canonical and no noindex:
+  // crawlable duplicates of /birthday and /demo. Redirects are checked before public/ files.
+  async redirects() {
+    return [
+      { source: '/birthday.html', destination: '/birthday', permanent: true },
+      { source: '/demo.html', destination: '/demo', permanent: true },
+      { source: '/gift.html', destination: '/', permanent: true },
+    ];
+  },
+  // Pages that must stay reachable but never be indexed. /invoice.html is linked from the builder;
+  // /dev/ is the local film harness (the Node router 404s it in production, Next serves it anyway).
+  //
+  // Versioned assets: the templates write /img|/fonts|/css|/js URLs as ?v=<content hash>
+  // (server/site/layout.js asset()), and the Node router caches those for a year
+  // (server/routes.js). On Vercel, public/ files are served before the router and came back with
+  // "max-age=0, must-revalidate", so mirror the router here. Only URLs that carry ?v= match;
+  // unversioned files (og image, builder files) keep the default revalidation.
+  async headers() {
+    const noindex = [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }];
+    const immutable = [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }];
+    const versioned = ['img', 'fonts', 'css', 'js', 'audio', 'video'].map((dir) => ({
+      source: `/${dir}/:path*`,
+      has: [{ type: 'query', key: 'v' }],
+      headers: immutable,
+    }));
+    return [
+      ...versioned,
+      { source: '/dev/:path*', headers: noindex },
+      { source: '/invoice.html', headers: noindex },
+    ];
+  },
 };
 
 export default nextConfig;

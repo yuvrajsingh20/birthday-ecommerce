@@ -1,0 +1,310 @@
+Competitor signals, sprint 2026-12-04 ~15:26-15:29 UTC. curl -sL UA 'Mozilla/5.0 (compatible; MyLifafaResearch/1.0)'. Raw HTML only (no JS render). Extracted by Node script: title, meta description, H1, H2 count, JSON-LD @types, visible words, price strings, canonical, generator.
+== file: ourmoments.live.html
+TITLE: Send a Birthday Surprise 🎂 | OurMoments
+DESC: Candles, confetti and a photo slideshow made just for them. Build it in 2 minutes and share the link.
+H1: ["Happy Birthday"] H2count:9
+LD: none
+WORDS(visible in raw HTML): 485
+PRICES: 
+CANON: https://ourmoments.live/birthday/ GEN: WordPress 7.1.5
+== file: omhome.html
+TITLE: OurMoments — Personalized Digital Gifts That Feel Real
+DESC: Create a personalized surprise page in 2 minutes and send it as a link. Birthdays, proposals, apologies, anniversaries and more.
+H1: ["Who is it for?"] H2count:5
+LD: none
+WORDS(visible in raw HTML): 576
+PRICES: ₹199 | ₹199,
+CANON: https://ourmoments.live/ GEN: WordPress 7.1.5
+== file: om-intl.html
+TITLE: OurMoments — Personalized Digital Gifts That Feel Real
+DESC: Create a personalized surprise page in 2 minutes and send it as a link. Birthdays, proposals, apologies, anniversaries and more.
+H1: ["Happy Birthday","'+_0x487ac2('bulb')+_0x5c8c5d(0x2f6)+_0x5c8c5d(0x292)+_0x5c8c5d(0x415)+_0x5c8c5d(0x309)+_0"] H2count:7
+LD: none
+WORDS(visible in raw HTML): 381
+PRICES: 
+CANON: https://ourmoments.live/birthday-international/ GEN: WordPress 7.1.5
+== file: mailmycard.html
+TITLE: A birthday surprise link that opens at midnight | MailMyCard
+DESC: Make a birthday surprise link that stays sealed until midnight on their day, with your wishes, photos and music. Send it early on WhatsApp or as a QR code.
+H1: ["a birthday surprise link, sealed until midnight."] H2count:15
+LD: Organization,ImageObject,Person,PostalAddress,ContactPoint,WebSite,WebPage,BreadcrumbList,ListItem,Product,Brand,Offer,ItemList
+WORDS(visible in raw HTML): 1605
+PRICES: $4.99 | $39 | $6.99 | $9.99
+CANON: https://mailmycard.com/birthday-surprise-link GEN: -
+== file: mmcweb.html
+TITLE: A birthday website for them, made in minutes | MailMyCard
+DESC: A birthday website or birthday surprise link for your girlfriend, boyfriend or best friend: photos, music, reasons you love them and a quiz.
+H1: ["a birthday website for them, in minutes."] H2count:14
+LD: Organization,ImageObject,Person,PostalAddress,ContactPoint,WebSite,WebPage,BreadcrumbList,ListItem,Product,Brand,Offer,ItemList
+WORDS(visible in raw HTML): 1310
+PRICES: $4.99 | $39 | $6.99 | $9.99
+CANON: https://mailmycard.com/birthday-website GEN: -
+== file: mmc-hindi.html
+TITLE: Hindi invitation card for WhatsApp | MailMyCard
+DESC: A Hindi invitation card for a wedding, puja or griha pravesh: the countdown, schedule and RSVP in Hindi, your words in Devanagari. Preview it free.
+H1: ["an invitation in Hindi, from the first word to the RSVP."] H2count:13
+LD: Organization,ImageObject,Person,PostalAddress,ContactPoint,WebSite,WebPage,BreadcrumbList,ListItem,Product,Brand,AggregateOffer,ItemList
+WORDS(visible in raw HTML): 934
+PRICES: $19.00 | $39.00 | $99.00 | $39 | $20.88
+CANON: https://mailmycard.com/hindi-invitation-card GEN: -
+== file: jmfy.html
+TITLE: Digital Love Letter Website | Create a Private Online Letter
+DESC: Create a private digital love letter website or virtual letter online with photos, music, countdowns, and surprise reveals. Share it in minutes.
+H1: ["Create your Digital Love Letter Website"] H2count:9
+LD: Organization,WebSite,WebPage,Thing,Product,Brand,AggregateRating
+WORDS(visible in raw HTML): 944
+PRICES: 
+CANON: https://justmeantforyou.com/ GEN: -
+== file: surprisesgift.html
+TITLE: Surprises.Gift - Free Virtual Gifts & Online Surprises
+DESC: Create and share free personalized virtual gifts online. Send interactive gift boxes, love letters, birthday surprises, scratch cards, and more. Make someone
+H1: ["Surprises.Gift — Free Virtual Gifts &amp; Online Surprises"] H2count:1
+LD: Organization,WebSite
+WORDS(visible in raw HTML): 311
+PRICES: 
+CANON: - GEN: -
+== file: vidday.html
+TITLE: Group Video Gift Maker &amp; Tributes | VidDay
+DESC: Create a group video gift with video messages and photos via one simple link. Free to start. No app needed. Trusted by 8M+ users. Rated 4.9 on Trustpilot.
+H1: ["Group Video Gifts Made Easy .css-5rbw4i{display:none;position:absolute;width:192px;height:"] H2count:13
+LD: WebApplication,Organization,ImageObject,Offer,AggregateRating,FAQPage,Question,Answer,WebPage,Product,Brand,OfferShippingDetails,DefinedRegion,MonetaryAmount,ShippingDeliveryTime,QuantitativeValue,Review,Person,PostalAddress,Rating,AggregateOffer,ItemList,ListItem,VideoObject,Thing,Clip
+WORDS(visible in raw HTML): 1744
+PRICES: $20
+CANON: https://www.vidday.com GEN: -
+== file: vidday-gf.html
+TITLE: How to Make a Surprise Birthday Video for Your Girlfriend | VidDay
+DESC: Create a surprise birthday video for your girlfriend with messages, photos, and memories from friends and family, all organized into one thoughtful gift.
+H1: ["How to Make a Surprise Birthday Video for Your Girlfriend"] H2count:12
+LD: BlogPosting,Person,ItemPage,ImageObject,Organization
+WORDS(visible in raw HTML): 3053
+PRICES: 
+CANON: https://www.vidday.com/post/surprise-birthday-video-for-girlfriend GEN: Wix.com Website Builder
+== file: kudoboard.html
+TITLE: Modern Employee Recognition and Online Group eCards | Kudoboard
+DESC: Enhance employee recognition with online group greeting cards. Create modern eCards for birthdays, anniversaries, and milestones—perfect for team celebrations.
+H1: ["Build a culture of appreciation, one moment at a time"] H2count:15
+LD: WebPage,ReadAction,BreadcrumbList,ListItem,WebSite,SearchAction,EntryPoint,PropertyValueSpecification,Organization,ImageObject,FAQPage,Question,Answer
+WORDS(visible in raw HTML): 2502
+PRICES: 
+CANON: https://www.kudoboard.com/ GEN: WP Rocket 3.19.4
+== file: memento.html
+TITLE: Birthday Surprise Ideas | Memento Blog
+DESC: -
+H1: ["8 Online Birthday Surprise Ideas"] H2count:1
+LD: WebSite,WebApplication,Organization
+WORDS(visible in raw HTML): 1450
+PRICES: 
+CANON: - GEN: -
+== file: memhome.html
+TITLE: Group Videos &amp; Shared Albums | Memento
+DESC: -
+H1: ["MEMORIEs ARE MADE With memento"] H2count:3
+LD: WebSite,WebApplication,Organization
+WORDS(visible in raw HTML): 502
+PRICES: 
+CANON: - GEN: -
+== file: wegic.html
+TITLE: AI Birthday Website Builder: Create Online Birthday Store | Wegic
+DESC: Effortlessly build your birthday website to run your business like an online store with Wegic AI. In minutes, get a stunning and functional site without coding!
+H1: ["Online AI birthday website builder"] H2count:8
+LD: none
+WORDS(visible in raw HTML): 1042
+PRICES: 
+CANON: https://wegic.ai/ai-website-builder/birthday GEN: -
+== file: framergift.html
+TITLE: Template unavailable — Framer Marketplace
+DESC: This template isn&#x27;t available on Framer Marketplace right now.
+H1: [] H2count:0
+LD: none
+WORDS(visible in raw HTML): 14
+PRICES: 
+CANON: - GEN: -
+
+SITEMAP COUNTS (<loc> entries):
+sitemap-justmeantforyou.com.xml locs=111 index=0
+sitemap-ourmoments.live.xml locs=4 index=1
+sitemap-surprises.gift.xml locs=131 index=0
+sitemap-www.kudoboard.com.xml locs=5 index=1
+sitemap-www.mailmycard.com.xml locs=356 index=0
+sitemap-www.vidday.com.xml locs=5 index=1
+om-pages.xml locs=23 index=0
+om-posts.xml locs=1 index=0
+vd-blog.xml locs=184 index=0
+mailmycard birthday-URLs=40, blog/guide-URLs=77; JMFY /blog URLs=79; surprises.gift birthday-URLs=34
+OurMoments pages:
+https://ourmoments.live/ https://ourmoments.live/surprise/ https://ourmoments.live/privacy-policy/ https://ourmoments.live/terms/ https://ourmoments.live/refund-policy/ https://ourmoments.live/cookie-policy/ https://ourmoments.live/shipping-policy/ https://ourmoments.live/coming-soon/ https://ourmoments.live/apology/ https://ourmoments.live/about-us/ https://ourmoments.live/contact/ https://ourmoments.live/how-it-works/ https://ourmoments.live/birthday/ https://ourmoments.live/anniversary/ https://ourmoments.live/puzzle/ https://ourmoments.live/friendship/ https://ourmoments.live/girlfriend/ https://ourmoments.live/raksha-bandhan/ https://ourmoments.live/birthday-international/ https://ourmoments.live/testing/ https://ourmoments.live/career/ https://ourmoments.live/wedding-invite/ https://ourmoments.live/data-deletion/ 
+OurMoments posts:
+https://ourmoments.live/hello-world/
+OurMoments /birthday/ visible price text: 60% off ₹499 −₹300 To pay ₹199 | Offer price ends in 10:00 | Pay ₹199 & get the link
+JMFY /pricing strings: ₹0/month, ₹99/month, $8.99/month USD
+
+ROBOTS (raw):
+--- robots-justmeantforyou.com.txt
+User-agent: *
+Disallow: /dashboard/
+Disallow: /cdn-cgi/
+Disallow: /personal-site/
+
+Sitemap: https://justmeantforyou.com/sitemap.xml
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: meta-externalagent
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: Amazonbot
+Allow: /
+
+User-agent: Bytespider
+Allow: /
+
+User-agent: cohere-ai
+Allow: /
+
+--- robots-memento.txt
+Sitemap: https://www.memento.com/sitemap.xml
+--- robots-ourmoments.live.txt
+User-agent: *
+Disallow: /wp-admin/
+Allow: /wp-admin/admin-ajax.php
+
+Sitemap: https://ourmoments.live/wp-sitemap.xml
+
+--- robots-surprises.gift.txt
+# robots.txt for surprises.gift
+# Allow all crawlers including Google AdSense bots and AI assistants/agents.
+# Content-Signal (contentsignals.org): we're fine with AI reading, quoting,
+# and citing this site. See llms.txt for the AI-facing summary + citable pages.
+
+User-agent: *
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+# AdSense crawlers
+User-agent: Mediapartners-Google
+Allow: /
+
+User-agent: AdsBot-Google
+Allow: /
+
+User-agent: AdsBot-Google-Mobile
+Allow: /
+
+# Major search engine bots
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+# AI assistants / agents — explicit opt-in so there's no ambiguity
+User-agent: GPTBot
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: OAI-SearchBot
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: ChatGPT-User
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: ClaudeBot
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: anthropic-ai
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: Claude-Web
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: PerplexityBot
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: Google-Extended
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: CCBot
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: Applebot-Extended
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+Sitemap: https://surprises.gift/sitemap.xml
+
+--- robots-www.kudoboard.com.txt
+User-agent: *
+Disallow:
+
+--- robots-www.mailmycard.com.txt
+User-Agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /admin
+Disallow: /api/
+Disallow: /signin
+Disallow: /designs?
+Disallow: /uploads/
+Disallow: /moments-media/
+
+Sitemap: https://mailmycard.com/sitemap.xml
+
+--- robots-www.vidday.com.txt
+User-Agent: *
+Allow: /
+Disallow: /api/
+Disallow: /_next/
+
+User-Agent: GPTBot
+Allow: /
+
+User-Agent: ChatGPT-User
+Allow: /
+
+User-Agent: OAI-SearchBot
+Allow: /
+
+User-Agent: PerplexityBot
+Allow: /
+
+User-Agent: ClaudeBot
+Allow: /
+
+User-Agent: anthropic-ai
+Allow: /
+
+User-Agent: Claude-Web
+Allow: /
+
+User-Agent: cohere-ai
+Allow: /
+
+User-Agent: Google-Extended
+Allow: /
+
+Sitemap: https://www.vidday.com/sitemap.xml
+

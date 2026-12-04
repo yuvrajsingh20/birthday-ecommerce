@@ -42,6 +42,36 @@ const proxyHops = (v) => (/^(true|yes|on)$/i.test(String(v || '')) ? 1 : Math.ma
 
 const isProd = env.NODE_ENV === 'production';
 const onVercel = Boolean(env.VERCEL);
+/** Vercel preview/development deployments run with NODE_ENV=production too; they must not be indexed. */
+const vercelNonProduction = onVercel && Boolean(env.VERCEL_ENV) && env.VERCEL_ENV !== 'production';
+/** The live production deployment on Vercel (not a preview, not a local run). */
+const vercelProduction = onVercel && env.VERCEL_ENV === 'production';
+
+/**
+ * The production site's canonical origin, in one place. On the Vercel production deployment it is
+ * used whenever SITE_URL (or BASE_URL) is empty or names a *.vercel.app host, so a stale project
+ * setting can no longer put the deployment host into canonical tags, the sitemap or robots.txt.
+ * SITE_URL set to another https domain (for example https://www.mylifafa.co) still wins.
+ */
+export const PRODUCTION_SITE_URL = 'https://mylifafa.co';
+/** Hosts that used to serve the production site; their public pages 301 to the canonical origin. */
+const DEFAULT_LEGACY_HOSTS = 'birthday-ecommerce.vercel.app';
+
+const isVercelAppUrl = (u) => { try { return /\.vercel\.app$/i.test(new URL(u).hostname); } catch { return false; } };
+const isHttpUrl = (u) => { try { return /^https?:$/.test(new URL(u).protocol); } catch { return false; } };
+const configuredSiteUrl = (env.SITE_URL || env.BASE_URL || '').trim().replace(/\/+$/, '');
+/**
+ * Canonical origin by environment:
+ *  - Vercel production: SITE_URL, then BASE_URL, unless empty or *.vercel.app: then PRODUCTION_SITE_URL.
+ *  - Vercel preview/development: '' so each deployment uses its own host (it is noindex too) and
+ *    never publishes production URLs for pages that may not exist there.
+ *  - Anywhere else (local, tests, another host): SITE_URL, then BASE_URL, else the request's origin.
+ */
+function resolveSiteUrl() {
+  if (vercelNonProduction) return '';
+  if (vercelProduction && (!isHttpUrl(configuredSiteUrl) || isVercelAppUrl(configuredSiteUrl))) return PRODUCTION_SITE_URL;
+  return configuredSiteUrl;
+}
 const razorpayKeyId = env.RAZORPAY_KEY_ID || '';
 const razorpayKeySecret = env.RAZORPAY_KEY_SECRET || '';
 const hasRazorpay = Boolean(razorpayKeyId && razorpayKeySecret);
@@ -68,7 +98,9 @@ export const config = Object.freeze({
    */
   trustProxy: proxyHops(env.TRUST_PROXY !== undefined && env.TRUST_PROXY !== '' ? env.TRUST_PROXY : (onVercel ? '1' : '0')),
 
-  brandName: env.BRAND_NAME || 'mylifafa',
+  brandName: env.BRAND_NAME || 'MyLifafa',
+  /** Short brand line, used in the footer, Organization "slogan" and llms.txt. BRAND_TAGLINE=off hides it. */
+  brandTagline: env.BRAND_TAGLINE === 'off' ? '' : (env.BRAND_TAGLINE || 'Digital Surprises, Wrapped With Love.'),
   priceInr: int(env.PRICE_INR, 199),
   /** Optional "regular price" shown struck through. Leave empty to show no discount. */
   mrpInr: int(env.MRP_INR, 0),
@@ -96,14 +128,26 @@ export const config = Object.freeze({
    * Search and discovery (see docs/seo/TECHNICAL_SEO_IMPLEMENTATION.md).
    * SITE_URL is the canonical origin used in canonical tags, the sitemap, Open Graph and JSON-LD.
    * It falls back to BASE_URL. When both are empty the request's own origin is used, which is fine
-   * locally but must not happen in production (the server warns at start-up).
+   * locally but must not happen in production (the server warns at start-up). On Vercel see
+   * resolveSiteUrl(): production never uses a *.vercel.app host, previews always use their own.
    */
-  siteUrl: (env.SITE_URL || env.BASE_URL || '').replace(/\/+$/, ''),
+  siteUrl: resolveSiteUrl(),
+  /** True when siteUrl is the built-in production default, not a SITE_URL/BASE_URL someone set. */
+  siteUrlIsDefault: vercelProduction && resolveSiteUrl() !== configuredSiteUrl,
+  /**
+   * LEGACY_HOSTS: host names that used to serve the production site (comma-separated; default
+   * birthday-ecommerce.vercel.app; "off" for none). Their public pages, sitemap, robots.txt and
+   * llms.txt 301 to the canonical origin. API calls, gift links (/g/), media, the builder, the
+   * demo and static files are not redirected, so webhooks, the cron job and links already sent
+   * keep working there (server/site/index.js legacyHostRedirect).
+   */
+  legacyHosts: env.LEGACY_HOSTS === 'off' ? [] : (env.LEGACY_HOSTS || DEFAULT_LEGACY_HOSTS).split(',').map((h) => h.trim().toLowerCase()).filter(Boolean),
   /**
    * SEO_INDEXING=on|off. Off sends "noindex" on every page and a robots.txt that disallows
-   * everything: for staging and preview hosts. Defaults to on in production, off elsewhere.
+   * everything: for staging and preview hosts. Defaults to on in production, off elsewhere
+   * (including Vercel preview deployments, which also run with NODE_ENV=production).
    */
-  indexing: bool(env.SEO_INDEXING, isProd),
+  indexing: bool(env.SEO_INDEXING, isProd && !vercelNonProduction),
   /**
    * CANONICAL_REDIRECT=on 301-redirects GET requests for another host (www vs non-www, a temporary
    * host name) or plain http to SITE_URL. Off by default: turn it on once the proxy in front of the
@@ -172,3 +216,22 @@ export const config = Object.freeze({
 });
 
 export const paymentProvider = hasRazorpay ? 'razorpay' : config.demoPayments ? 'demo' : 'none';
+
+/**
+ * A wrong canonical origin is invisible on the page itself, so say it in the logs. This runs on
+ * every cold start, including Vercel functions (server/index.js start-up warnings do not run there).
+ */
+function siteUrlProblem(u) {
+  if (!u) return '';
+  let host = '';
+  try { host = new URL(u).host; } catch { return `SITE_URL "${u}" is not a valid URL`; }
+  if (!u.startsWith('https://')) return `SITE_URL "${u}" is not https`;
+  if (/\.vercel\.app$/i.test(host)) return `SITE_URL "${u}" is a *.vercel.app host, so canonical tags, the sitemap, robots.txt and Open Graph URLs point there instead of your own domain`;
+  return '';
+}
+if (vercelProduction && configuredSiteUrl !== config.siteUrl) {
+  console.warn(`[site] ${!configuredSiteUrl ? 'SITE_URL and BASE_URL are not set' : `SITE_URL/BASE_URL "${configuredSiteUrl}" ${isVercelAppUrl(configuredSiteUrl) ? 'is a *.vercel.app host' : 'is not a valid http(s) URL'}`}: using ${PRODUCTION_SITE_URL} for canonical tags, the sitemap, robots.txt, Open Graph and structured data. Set SITE_URL=${PRODUCTION_SITE_URL} in Vercel (Production) to make this explicit.`);
+}
+if (isProd && !vercelNonProduction && siteUrlProblem(config.siteUrl)) {
+  console.warn(`[site] ${siteUrlProblem(config.siteUrl)}. Set SITE_URL to the domain that serves the site with a 200 (see .env.example).`);
+}

@@ -95,6 +95,7 @@ export function organization(origin) {
     logo: { '@type': 'ImageObject', url: absUrl(origin, LOGO.path), width: LOGO.width, height: LOGO.height },
     description: brandDescription(),
   };
+  if (config.brandTagline) org.slogan = config.brandTagline;
   if (config.supportEmail) org.email = config.supportEmail;
   const phone = whatsappNumber();
   if (config.supportEmail || phone) {
@@ -290,10 +291,14 @@ export function robotsTxt(origin) {
 }
 
 /* ------------------------------------------------------------------ llms.txt */
-/** A plain-language map of the site for AI tools (https://llmstxt.org). Built from live facts. */
-export function llmsTxt(origin) {
+/**
+ * A plain-language map of the site for AI tools (https://llmstxt.org). Built from live facts.
+ * `fill` replaces {{tokens}} ({{brand}}, {{polPrice}} …) in page titles and descriptions; the
+ * router passes the layout's filler (seo.js can't import layout.js, which imports this file).
+ */
+export function llmsTxt(origin, fill = (text) => text) {
   const pages = allPages().filter(isIndexable);
-  const line = (p) => `- [${p.h1}](${absUrl(origin, p.path)}): ${p.description}`;
+  const line = (p) => `- [${fill(p.h1)}](${absUrl(origin, p.path)}): ${fill(p.description)}`;
   const landing = pages.filter((p) => p.type === 'page' && p.path !== '/' && !['/about', '/contact'].includes(p.path));
   const guides = articles().filter(isIndexable);
   const company = pages.filter((p) => ['/about', '/contact'].includes(p.path) || p.type === 'legal');
@@ -302,6 +307,9 @@ export function llmsTxt(origin) {
     `# ${config.brandName}`,
     '',
     `> ${brandDescription()}`,
+    '',
+    ...(config.brandTagline ? [`Tagline: ${config.brandTagline}`, ''] : []),
+    `Website: ${origin}/`,
     '',
     'Key facts:',
     `- Price: ₹${config.priceInr}${mrp} per surprise, paid once in Indian rupees through Razorpay (UPI, cards and the other methods Razorpay offers). No subscription.`,

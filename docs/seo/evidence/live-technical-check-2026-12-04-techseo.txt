@@ -1,0 +1,48 @@
+# Live technical check, 2026-12-04 15:34:24 UTC. Source: curl -A "Mozilla/5.0 (compatible; MyLifafaResearch/1.0)" (headers only unless noted). Label: VERIFIED (observed).
+
+== https://mylifafa.co/
+HTTP/2 308 
+cache-control: public, max-age=0, must-revalidate
+content-type: text/plain
+location: https://www.mylifafa.co/
+
+== https://www.mylifafa.co/
+HTTP/2 200 
+cache-control: public, max-age=300
+content-type: text/html; charset=utf-8
+
+== https://mylifafa.co/robots.txt
+HTTP/2 308 
+cache-control: public, max-age=0, must-revalidate
+content-type: text/plain
+location: https://www.mylifafa.co/robots.txt
+
+== https://mylifafa.co/sitemap.xml
+HTTP/2 308 
+cache-control: public, max-age=0, must-revalidate
+content-type: text/plain
+location: https://www.mylifafa.co/sitemap.xml
+
+== https://www.mylifafa.co/img/site/scene-cake-600.webp?v=3e7fe4490d
+HTTP/2 200 
+cache-control: public, max-age=0, must-revalidate
+content-type: image/webp
+
+== https://www.mylifafa.co/fonts/nunito-latin.woff2?v=76388dbfe3
+HTTP/2 200 
+cache-control: public, max-age=0, must-revalidate
+content-type: font/woff2
+
+== https://www.mylifafa.co/ (body extract)
+<title>Online Birthday Surprise Link: Cake, Photos and a Letter</title>
+<link rel="canonical" href="https://birthday-ecommerce.vercel.app/">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta property="og:url" content="https://birthday-ecommerce.vercel.app/">
+
+== https://www.mylifafa.co/sitemap.xml (first 3 <loc>)
+<loc>https://birthday-ecommerce.vercel.app/</loc>
+<loc>https://birthday-ecommerce.vercel.app/about</loc>
+<loc>https://birthday-ecommerce.vercel.app/birthday-surprise-for-best-friend</loc>
+
+== https://www.mylifafa.co/llms.txt (first line)
+# mylifafa

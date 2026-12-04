@@ -1,0 +1,264 @@
+# Live production check (raw). Captured 2026-12-04T15:27:13Z from this session's network with curl, UA: Mozilla/5.0 (compatible; MyLifafaResearch/1.0)
+
+=== curl -sI https://mylifafa.co/
+HTTP/2 308 
+cache-control: public, max-age=0, must-revalidate
+content-type: text/plain
+date: Fri, 04 Dec 2026 15:27:13 GMT
+location: https://www.mylifafa.co/
+refresh: 0;url=https://www.mylifafa.co/
+server: Vercel
+strict-transport-security: max-age=63072000
+x-vercel-id: bom1::pr2nn-1796398033540-d2202c736142
+
+=== redirect chain: curl -sIL https://mylifafa.co/ (status/location lines)
+HTTP/2 308 
+location: https://www.mylifafa.co/
+HTTP/2 200 
+=== final URL/status via -L -w
+200 https://www.mylifafa.co/ redirects=1
+
+=== curl -sI https://www.mylifafa.co/
+HTTP/2 200 
+age: 1
+cache-control: public, max-age=300
+content-security-policy: default-src 'self'; script-src 'self' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: data: https://ldgammhrlfcwknikpvuk.supabase.co; connect-src 'self' https://*.razorpay.com https://ldgammhrlfcwknikpvuk.supabase.co; frame-src https://*.razorpay.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+content-type: text/html; charset=utf-8
+cross-origin-opener-policy: same-origin-allow-popups
+date: Fri, 04 Dec 2026 15:27:14 GMT
+etag: "6AWlThTUKXu2bA-ILr6VgN"
+permissions-policy: camera=(), geolocation=(), microphone=(), payment=(self "https://checkout.razorpay.com" "https://api.razorpay.com")
+referrer-policy: strict-origin-when-cross-origin
+server: Vercel
+strict-transport-security: max-age=15552000
+vary: Accept-Encoding
+x-content-type-options: nosniff
+x-matched-path: /[[...rest]]
+x-vercel-cache: HIT
+x-vercel-id: bom1::iad1::wvn4c-1796398035305-b037a53ee032
+
+=== redirect chain: curl -sIL https://www.mylifafa.co/ (status/location lines)
+HTTP/2 200 
+=== final URL/status via -L -w
+200 https://www.mylifafa.co/ redirects=0
+
+=== curl -sI http://mylifafa.co/
+HTTP/1.0 308 Permanent Redirect
+Content-Type: text/plain
+Location: https://mylifafa.co/
+Refresh: 0;url=https://mylifafa.co/
+server: Vercel
+
+=== redirect chain: curl -sIL http://mylifafa.co/ (status/location lines)
+HTTP/1.0 308 Permanent Redirect
+Location: https://mylifafa.co/
+HTTP/2 308 
+location: https://www.mylifafa.co/
+HTTP/2 200 
+=== final URL/status via -L -w
+200 https://www.mylifafa.co/ redirects=2
+
+=== curl -sI http://www.mylifafa.co/
+HTTP/1.0 308 Permanent Redirect
+Content-Type: text/plain
+Location: https://www.mylifafa.co/
+Refresh: 0;url=https://www.mylifafa.co/
+server: Vercel
+
+=== redirect chain: curl -sIL http://www.mylifafa.co/ (status/location lines)
+HTTP/1.0 308 Permanent Redirect
+Location: https://www.mylifafa.co/
+HTTP/2 200 
+=== final URL/status via -L -w
+200 https://www.mylifafa.co/ redirects=1
+
+=== curl -sI https://mylifafa.co/robots.txt
+HTTP/2 308 
+cache-control: public, max-age=0, must-revalidate
+content-type: text/plain
+date: Fri, 04 Dec 2026 15:27:18 GMT
+location: https://www.mylifafa.co/robots.txt
+refresh: 0;url=https://www.mylifafa.co/robots.txt
+server: Vercel
+strict-transport-security: max-age=63072000
+x-vercel-id: bom1::hdfbl-1796398038564-9e26f8ee5fb2
+
+=== redirect chain: curl -sIL https://mylifafa.co/robots.txt (status/location lines)
+HTTP/2 308 
+location: https://www.mylifafa.co/robots.txt
+HTTP/2 200 
+=== final URL/status via -L -w
+200 https://www.mylifafa.co/robots.txt redirects=1
+
+=== curl -sI https://mylifafa.co/sitemap.xml
+HTTP/2 308 
+cache-control: public, max-age=0, must-revalidate
+content-type: text/plain
+date: Fri, 04 Dec 2026 15:27:19 GMT
+location: https://www.mylifafa.co/sitemap.xml
+refresh: 0;url=https://www.mylifafa.co/sitemap.xml
+server: Vercel
+strict-transport-security: max-age=63072000
+x-vercel-id: bom1::p9k24-1796398039857-ff68fb2e8252
+
+=== redirect chain: curl -sIL https://mylifafa.co/sitemap.xml (status/location lines)
+HTTP/2 308 
+location: https://www.mylifafa.co/sitemap.xml
+HTTP/2 200 
+x-robots-tag: noindex
+=== final URL/status via -L -w
+200 https://www.mylifafa.co/sitemap.xml redirects=1
+
+=== curl -sI https://mylifafa.co/llms.txt
+HTTP/2 308 
+cache-control: public, max-age=0, must-revalidate
+content-type: text/plain
+date: Fri, 04 Dec 2026 15:27:21 GMT
+location: https://www.mylifafa.co/llms.txt
+refresh: 0;url=https://www.mylifafa.co/llms.txt
+server: Vercel
+strict-transport-security: max-age=63072000
+x-vercel-id: bom1::rnjld-1796398041143-04227f2be20e
+
+=== redirect chain: curl -sIL https://mylifafa.co/llms.txt (status/location lines)
+HTTP/2 308 
+location: https://www.mylifafa.co/llms.txt
+HTTP/2 200 
+x-robots-tag: noindex
+=== final URL/status via -L -w
+200 https://www.mylifafa.co/llms.txt redirects=1
+
+=== https://mylifafa.co/ body extracts
+49666
+<title>Online Birthday Surprise Link: Cake, Photos and a Letter</title>
+<link rel="canonical" href="https://birthday-ecommerce.vercel.app/">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="description" content="Make a personalised online birthday surprise: a cake they light and cut, balloons with your reasons, photos and a letter. Free preview, then ₹199 once.">
+<h1>A birthday surprise they open like a little film</h1>
+ld+json blocks: 1
+      1 "@type":"ImageObject"
+      1 "@type":"Offer"
+      1 "@type":"Organization"
+      1 "@type":"WebApplication"
+      1 "@type":"WebPage"
+      1 "@type":"WebSite"
+
+=== robots.txt (full)
+# robots.txt for mylifafa
+# These are crawl rules, not access control. Gift pages are private because their links are
+# unguessable and PIN-locked, and they are served with "noindex"; nothing private relies on this file.
+
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /m/
+Disallow: /u/
+Disallow: /dev/
+
+# Search and answer engines (listed so their access is a deliberate choice; same rules as above).
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Applebot
+User-agent: DuckDuckBot
+Allow: /
+Disallow: /api/
+Disallow: /m/
+Disallow: /u/
+Disallow: /dev/
+
+# AI model-training crawlers: allowed on public pages (AI_TRAINING_CRAWLERS=allow).
+# Blocking these does not remove the site from search or AI answer engines listed above.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: CCBot
+Allow: /
+Disallow: /api/
+Disallow: /m/
+Disallow: /u/
+Disallow: /dev/
+
+Sitemap: https://birthday-ecommerce.vercel.app/sitemap.xml
+
+=== sitemap.xml: loc count = 20
+<loc>https://birthday-ecommerce.vercel.app/</loc>
+<loc>https://birthday-ecommerce.vercel.app/about</loc>
+<loc>https://birthday-ecommerce.vercel.app/birthday-surprise-for-best-friend</loc>
+<loc>https://birthday-ecommerce.vercel.app/birthday-surprise-for-boyfriend</loc>
+<loc>https://birthday-ecommerce.vercel.app/birthday-surprise-for-girlfriend</loc>
+<loc>https://birthday-ecommerce.vercel.app/birthday-surprise-for-husband</loc>
+<loc>https://birthday-ecommerce.vercel.app/birthday-surprise-for-wife</loc>
+<loc>https://birthday-ecommerce.vercel.app/birthday-website</loc>
+<loc>https://birthday-ecommerce.vercel.app/blog</loc>
+<loc>https://birthday-ecommerce.vercel.app/blog/how-to-write-reasons-why-i-love-you</loc>
+<loc>https://birthday-ecommerce.vercel.app/blog/long-distance-birthday-surprise-ideas</loc>
+<loc>https://birthday-ecommerce.vercel.app/blog/midnight-birthday-surprise-ideas</loc>
+<loc>https://birthday-ecommerce.vercel.app/blog/what-to-write-in-a-birthday-letter</loc>
+<loc>https://birthday-ecommerce.vercel.app/cancellation-and-refund-policy</loc>
+<loc>https://birthday-ecommerce.vercel.app/contact</loc>
+<loc>https://birthday-ecommerce.vercel.app/digital-birthday-gifts</loc>
+<loc>https://birthday-ecommerce.vercel.app/pricing</loc>
+<loc>https://birthday-ecommerce.vercel.app/privacy-policy</loc>
+<loc>https://birthday-ecommerce.vercel.app/shipping-and-delivery-policy</loc>
+<loc>https://birthday-ecommerce.vercel.app/terms-and-conditions</loc>
+non-https://mylifafa.co loc values: 20
+
+=== llms.txt (first 40 lines; bytes=6893)
+# mylifafa
+
+> mylifafa lets you make a personalised online birthday surprise: their name, a cake they light and cut, balloons carrying reasons they are loved, up to 5 photos and a letter, played as a short interactive film with music. It is locked with a PIN and shared as a private link. In English and Hindi.
+
+Key facts:
+- Price: ₹199 per surprise, paid once in Indian rupees through Razorpay (UPI, cards and the other methods Razorpay offers). No subscription.
+- Free to build and preview: the whole film can be watched before paying. Payment creates the private link.
+- The link stays open for 90 days with unlimited opens; after that the photos and messages are deleted.
+- Each surprise is locked with a 4- or 6-digit PIN chosen by the sender; its reasons, photos and letter are sent only after the right PIN. Gift pages are marked noindex, and their link previews carry no names or photos.
+- What goes in: recipient name and optional age, one of three cakes, up to 5 short reasons they are loved (on balloons), up to 5 photos with captions, and a letter of up to 500 characters.
+- The recipient opens the link on any phone or computer, types the PIN and plays the film: lighting and cutting the cake, popping balloons, photos on fairy lights, the letter, and a finale. No app or account is needed.
+- Languages: English and Hindi. Built for India first; prices are in INR.
+- The sender does not need an account. A paid surprise cannot be edited; a new one can be made at any time.
+
+## Product
+- [Create a birthday surprise](https://birthday-ecommerce.vercel.app/birthday): The builder. Five short steps, a free preview, then payment and a private link.
+- [See an example](https://birthday-ecommerce.vercel.app/demo): A sample surprise to watch without making one.
+- [Home](https://birthday-ecommerce.vercel.app/): What the product is, how it works, price and questions.
+- [Birthday surprise ideas for your best friend (inside jokes welcome)](https://birthday-ecommerce.vercel.app/birthday-surprise-for-best-friend): Birthday surprise ideas for your best friend built on inside jokes, old photos and college history, plus an online surprise for when you can't meet.
+- [Birthday surprise ideas for a boyfriend who says he wants nothing](https://birthday-ecommerce.vercel.app/birthday-surprise-for-boyfriend): Birthday surprise ideas for a boyfriend who says he wants nothing: low-fuss plans, a treasure hunt in his room, and an online surprise link he opens at 12.
+- [Birthday surprise ideas for your girlfriend, near or far](https://birthday-ecommerce.vercel.app/birthday-surprise-for-girlfriend): Birthday surprise ideas for your girlfriend built on the small things you notice, plus a personalised online surprise she opens at midnight, for ₹{{price}}.
+- [Birthday surprise ideas for your husband, starting at home](https://birthday-ecommerce.vercel.app/birthday-surprise-for-husband): Birthday surprise ideas for your husband at home, from a proper midnight cake to a personalised online surprise with your photos and a letter. Free preview.
+- [Birthday surprise ideas for your wife, starting with a day off](https://birthday-ecommerce.vercel.app/birthday-surprise-for-wife): Birthday surprise ideas for your wife at home that give her time and rest, plus a personalised online surprise with your reasons and a letter for ₹{{price}}.
+- [Make a birthday website for someone, without writing code](https://birthday-ecommerce.vercel.app/birthday-website): Make a birthday website with their name, photos, music and your letter in minutes, no coding. Compare DIY templates, site builders and a ready-made maker.
+- [Digital birthday gifts that don't feel like an afterthought](https://birthday-ecommerce.vercel.app/digital-birthday-gifts): 12 digital birthday gift ideas for last-minute, long-distance or hard-to-shop-for people, from e-gift cards to a personalised surprise link. Honest pros and cons.
+- [One price: {{polPrice}} per birthday surprise](https://birthday-ecommerce.vercel.app/pricing): A personalised digital birthday surprise costs {{polPrice}}, paid once in Indian rupees. What's included, how you pay, what you get after paying, and refunds.
+
+## Guides
+- [15 long-distance birthday surprise ideas that work from another city](https://birthday-ecommerce.vercel.app/blog/long-distance-birthday-surprise-ideas): Long-distance birthday surprise ideas for a partner, friend or family in another city or country, with advice on time zones, delivery cut-offs and backups.
+- [Midnight birthday surprise ideas, and how to pull them off](https://birthday-ecommerce.vercel.app/blog/midnight-birthday-surprise-ideas): Midnight birthday surprise ideas for a husband, boyfriend or friend, at home or in another city, with tips on cakes, wake-ups, hostels and neighbours.
+- [How to write reasons why I love you (without sounding like a greeting card)](https://birthday-ecommerce.vercel.app/blog/how-to-write-reasons-why-i-love-you): How to write reasons why I love you that sound like you, not a greeting card: specific moments, a funny and serious mix, 30 short examples and jar ideas.
+- [What to write in a birthday letter (and what to leave out)](https://birthday-ecommerce.vercel.app/blog/what-to-write-in-a-birthday-letter): What to write in a birthday letter: a simple structure, what to leave out, example lines for a partner, friend, sibling or parent, and a fill-in template.
+
+## Company
+- [About {{brand}}](https://birthday-ecommerce.vercel.app/about): Who runs {{brand}} and how it works: a personalised digital birthday surprise made from your words and photos, opened with a private link and PIN.
+- [Contact us](https://birthday-ecommerce.vercel.app/contact): Email, phone, hours and address for {{brand}}, our grievance officer, and how to raise a question, a refund request, a deletion or a complaint.
+- [Cancellation and Refund Policy](https://birthday-ecommerce.vercel.app/cancellation-and-refund-policy): When you can cancel a {{brand}} gift, when we refund your payment, how refunds are paid through Razorpay, how long they take and how to ask for one.
+- [Privacy Policy](https://birthday-ecommerce.vercel.app/privacy-policy): How {{brand}} handles personal data: what we collect when you make and share a gift, why, who receives it, how long we keep it and your rights.
+- [Shipping and Delivery Policy](https://birthday-ecommerce.vercel.app/shipping-and-delivery-policy): {{brand}} gifts are digital, so nothing is shipped. How your private link and PIN are delivered on screen after payment, and what to do if they don't appear.
+- [Terms and Conditions](https://birthday-ecommerce.vercel.app/terms-and-conditions): The terms for making, paying for and sharing a {{brand}} gift: who can use it, content rules, payment, delivery, refunds, complaints and your rights.
+
+=== 2026-12-04T15:28:51Z curl -sI https://birthday-ecommerce.vercel.app/ (the host named in production canonical/sitemap)
+HTTP/2 200 
+server: Vercel
+=== canonical on https://www.mylifafa.co/pricing
+<title>Pricing: {{polPrice}} per surprise, paid once | mylifafa</title>
+<link rel="canonical" href="https://birthday-ecommerce.vercel.app/pricing">
+=== unrendered {{...}} tokens in production llms.txt
+      7 {{brand}}
+      2 {{polPrice}}
+      2 {{price}}

@@ -1,0 +1,72 @@
+Backlink prospect URL checks, 2026-12-04 (UTC ~15:27-15:30). Method: curl -sI -L (HEAD, follow redirects) then curl -sL GET for titles; UA 'Mozilla/5.0 (compatible; MyLifafaResearch/1.0)'. 403/406 = bot protection or refusal to curl, not proof the page is missing.
+== HEAD checks batch 1
+https://alternativeto.net/ -> 403 https://alternativeto.net/
+https://betalist.com/submit -> 200 https://betalist.com/submissions/new
+https://inc42.com/ -> 200 https://inc42.com/
+https://lbb.in/ -> 200 https://lbb.in/
+https://microlaunch.net/ -> 200 https://microlaunch.net/
+https://news.ycombinator.com/showhn.html -> 405 https://news.ycombinator.com/showhn.html
+https://www.bonobology.com/ -> 200 https://www.bonobology.com/
+https://www.brides.com/ -> 403 https://www.brides.com/
+https://www.cosmopolitan.in/ -> 200 https://www.cosmopolitan.in/
+https://www.crunchbase.com/ -> 200 https://www.crunchbase.com/
+https://www.f6s.com/ -> 403 https://www.f6s.com/
+https://www.femina.in/ -> 200 https://www.femina.in/
+https://www.herzindagi.com/ -> 200 https://www.herzindagi.com/
+https://www.idiva.com/ -> 200 https://www.idiva.com/
+https://www.indiehackers.com/products -> 403 https://www.indiehackers.com/products
+https://www.launchingnext.com/submit/ -> 200 https://www.launchingnext.com/submit/
+https://www.peerlist.io/ -> 403 https://www.peerlist.io/
+https://www.producthunt.com/launch -> 200 https://help.producthunt.com/en/collections/19793093-launch-guide
+https://www.reddit.com/r/IMadeThis/ -> 200 https://www.reddit.com/r/IMadeThis/
+https://www.reddit.com/r/indianstartups/ -> 200 https://www.reddit.com/r/indianstartups/
+https://www.reddit.com/r/LongDistance/ -> 200 https://www.reddit.com/r/LongDistance/
+https://www.reddit.com/r/SideProject/ -> 200 https://www.reddit.com/r/SideProject/
+https://www.saashub.com/submit -> 200 https://www.saashub.com/submit
+https://www.startupbuffer.com/ -> 200 https://startupbuffer.com/
+https://www.startupindia.gov.in/ -> 200 https://www.startupindia.gov.in/
+https://www.thebetterindia.com/ -> 200 https://thebetterindia.com/
+https://www.uneed.best/submit-a-tool -> 200 https://www.uneed.best/submit-a-tool
+https://yourstory.com/ -> 403 https://yourstory.com/
+== HEAD checks batch 2
+https://betalist.com/submissions/new -> 200 https://betalist.com/submissions/new
+https://confettigifts.in/blogs/blogs/being-miles-apart-doesn-t-mean-missing-out -> 403 https://confettigifts.in/blogs/blogs/being-miles-apart-doesn-t-mean-missing-out
+https://inc42.com/startup-submission/ -> 200 https://inc42.com/startup-submission/
+https://lastingthedistance.com/long-distance-birthday-ideas/ -> 200 https://lastingthedistance.com/long-distance-birthday-ideas/
+https://lbb.in/delhi/gift-guide-online-delivery-delhi-india/ -> 200 https://lbb.in/delhi/gift-guide-online-delivery-delhi-india/
+https://so.city/delhi/question/birthday-gift-ideas-for-a-long-distance-relationship-1614284236707 -> 200 https://so.city/delhi/question/birthday-gift-ideas-for-a-long-distance-relationship-1614284236707
+https://www.boldsky.com/relationship/long-distance-gifts-for-couples-that-will-bring-you-closer-to-their-partners-143958.html -> 200 https://www.boldsky.com/relationship/long-distance-gifts-for-couples-that-will-bring-you-closer-to-their-partners-143958.html
+https://www.buzzfeed.com/mugdhakusray/gifts-for-your-long-distance-partner -> 406 https://www.buzzfeed.com/mugdhakusray/gifts-for-your-long-distance-partner
+https://www.gqindia.com/ -> 403 https://www.gqindia.com/
+https://www.gyftr.com/blog/tag/digital-gifting-ideas/ -> 404 https://www.gyftr.com/blog/tag/digital-gifting-ideas
+https://www.memento.com/blog/long-distance-birthday-gift-ideas -> 200 https://www.memento.com/blog/long-distance-birthday-gift-ideas
+https://www.mensxp.com/ -> 200 https://www.mensxp.com/
+https://www.momjunction.com/articles/long-distance-birthday-ideas_00653299/ -> 403 https://www.momjunction.com/articles/long-distance-birthday-ideas_00653299/
+https://www.producthunt.com/ -> 200 https://www.producthunt.com/
+https://www.startupindia.gov.in/content/sih/en/search.html -> 200 https://www.startupindia.gov.in/content/sih/en/search.html
+https://www.stylecraze.com/articles/long-distance-birthday-wishes-for-girlfriend/ -> 200 https://www.stylecraze.com/articles/long-distance-birthday-wishes-for-girlfriend/
+https://www.theknot.com/content/gifts-for-long-distance-couples -> 403 https://www.theknot.com/content/gifts-for-long-distance-couples
+https://www.today.com/shop/best-long-distance-relationship-gifts-t257917 -> 200 https://www.today.com/shop/best-long-distance-relationship-gifts-t257917
+== GET fetches (key status final-url)
+atlasheart 200 https://theatlasheart.com/gifts-for-long-distance-friends/
+autostraddle 200 https://www.autostraddle.com/holigay-gift-guide-for-your-long-distance-friends/
+betalist 200 https://betalist.com/submissions/new
+boldsky 200 https://www.boldsky.com/relationship/long-distance-gifts-for-couples-that-will-bring-you-closer-to-their-partners-143958.html
+bono 200 https://www.bonobology.com/?p=442886
+hgtv 403 https://www.hgtv.com/shopping/gift-guides/gifts-to-send-long-distance-friends-and-family
+inc42 200 https://inc42.com/startup-submission/
+launchingnext 200 https://www.launchingnext.com/submit/
+lbb 200 https://lbb.in/delhi/gift-guide-online-delivery-delhi-india/
+ltd 200 https://lastingthedistance.com/long-distance-birthday-ideas/
+ltdfriend 200 https://lastingthedistance.com/long-distance-friendship-gifts/
+microlaunch 200 https://microlaunch.net/
+saashub 200 https://www.saashub.com/submit
+socity 200 https://so.city/delhi/question/birthday-gift-ideas-for-a-long-distance-relationship-1614284236707
+startupbuffer 200 https://startupbuffer.com/
+stylecraze 200 https://www.stylecraze.com/articles/long-distance-birthday-wishes-for-girlfriend/
+today 200 https://www.today.com/shop/best-long-distance-relationship-gifts-t257917
+uneed 200 https://www.uneed.best/submit-a-tool
+== Hacker News showhn.html GET status: 200 (HEAD returned 405)
+== Reddit old.reddit.com/r/<sub>/about/rules.json for LongDistance, SideProject, indianstartups, IMadeThis returned HTML, not JSON: subreddit rules NOT VERIFIED
+== Amar Ujala Hindi guide: https://www.amarujala.com/photo-gallery/lifestyle/relationship/valentine-gift-ideas-for-girlfriend-in-hindi-budget-friendly-gifts-2026-02-06 -> 200
+== LBB homepage https://lbb.in/ GET 200; no contact/brand/advertise link found in homepage or article HTML by grep

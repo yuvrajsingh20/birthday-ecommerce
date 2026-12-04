@@ -19,4 +19,10 @@ tests/output/
 !/RAZORPAY_VERIFICATION_PACKAGE.md
 !/RAZORPAY_GO_LIVE_CHECKLIST.md
 !/OWNER_ACTION_REQUIRED.md
+
+# SEO sprint deliverables (root-level docs that must be committed)
+!/MYLIFAFA_SEO_AUDIT.md
+!/MYLIFAFA_SEO_CHECKLIST.md
+!/MYLIFAFA_NEXT_STEPS.md
+!/MYLIFAFA_DOMAIN_MIGRATION_AUDIT.md
 .vercel
