@@ -41,6 +41,9 @@ function createShim(request) {
   request.headers.forEach((value, key) => {
     headers[key.toLowerCase()] = value;
   });
+  // Next / the edge already compress responses. If we also gzip here the body
+  // is double-encoded and browsers show mojibake after one decompress.
+  delete headers['accept-encoding'];
 
   const req = new Readable({
     read() {},

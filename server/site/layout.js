@@ -408,9 +408,38 @@ function draftBanner(page) {
   return page.status === 'draft' ? '<div class="draft-banner" role="note">Draft: visible on this machine only. Not served in production, not in the sitemap.</div>' : '';
 }
 
-function heroImage(page) {
+function heroImage(page, { sizes = '(min-width: 900px) 300px, 64vw', frameClass = 'phone phone--hero' } = {}) {
   if (!page.hero || !page.hero.image) return '';
-  return `<div class="hero__media"><div class="phone phone--hero">${img(page.hero.image, { alt: page.hero.alt, eager: true, sizes: '(min-width: 900px) 300px, 64vw' })}</div></div>`;
+  return `<div class="hero__media"><div class="${frameClass}">${img(page.hero.image, { alt: page.hero.alt, eager: true, sizes })}</div></div>`;
+}
+
+/** Home first viewport: brand + headline, product film, short line + CTA. Media sits in-view on phones. */
+function homeHero(page) {
+  const intro = page.intro ? `<p class="hero__intro">${fillTokens(page.intro)}</p>` : '';
+  const cta = renderBody('<!--@cta {"where":"hero","secondary":false,"label":"Create your birthday surprise"}-->', page);
+  const media = page.hero && page.hero.image
+    ? `<div class="hero__media">
+      <div class="hero__stage" aria-hidden="true"></div>
+      <div class="phone phone--hero">${img(page.hero.image, { alt: page.hero.alt, eager: true, sizes: '(min-width: 900px) 320px, 58vw' })}</div>
+    </div>`
+    : '';
+  return `<section class="hero hero--home${page.hero && page.hero.image ? ' hero--media' : ''}">
+  <div class="hero__glow" aria-hidden="true"></div>
+  <div class="wrap hero__in">
+    <div class="hero__copy">
+      <div class="hero__lede">
+        <p class="hero__brand">${esc(config.brandName)}</p>
+        <h1>${esc(fillText(page.h1))}</h1>
+      </div>
+      <div class="hero__action">
+        ${intro}
+        ${cta}
+        <p class="hero__demo"><a class="link-arrow" href="/demo" data-track="demo_click" data-cta="hero">Watch a 3-minute example</a></p>
+      </div>
+    </div>
+    ${media}
+  </div>
+</section>`;
 }
 
 /** Landing pages, home, about, contact. */
@@ -420,10 +449,7 @@ function renderLanding(page, ctx) {
   const isHome = page.path === '/';
   const intro = page.intro ? `<p class="hero__intro">${fillTokens(page.intro)}</p>` : '';
   const heroCta = page.hero && page.hero.cta === false ? '' : renderBody(`<!--@cta {"where":"hero"${page.hero && page.hero.ctaLabel ? `,"label":${JSON.stringify(page.hero.ctaLabel)}` : ''}}-->`, page);
-  const body = `${draftBanner(page)}${header(page.path)}
-<main id="main">
-${isHome ? '' : breadcrumbs(trail)}
-<section class="hero${page.hero && page.hero.image ? ' hero--media' : ''}">
+  const hero = isHome ? homeHero(page) : `<section class="hero${page.hero && page.hero.image ? ' hero--media' : ''}">
   <div class="wrap hero__in">
     <div class="hero__text">
       ${page.eyebrow ? `<p class="eyebrow">${esc(fillText(page.eyebrow))}</p>` : ''}
@@ -433,7 +459,11 @@ ${isHome ? '' : breadcrumbs(trail)}
     </div>
     ${heroImage(page)}
   </div>
-</section>
+</section>`;
+  const body = `${draftBanner(page)}${header(page.path)}
+<main id="main">
+${isHome ? '' : breadcrumbs(trail)}
+${hero}
 <div class="content">
 ${renderBody(page.body, page)}
 </div>
