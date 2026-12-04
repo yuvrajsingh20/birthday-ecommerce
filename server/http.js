@@ -229,8 +229,13 @@ export function serveFile(req, res, root, relPath, { cache, headers: extra = {} 
 const MAX_COMPRESS_BYTES = 2 * 1024 * 1024;
 const compressCache = new Map(); // full path -> { key, raw, br, gz }
 
-/** The client's preferred encoding we can produce: 'br', 'gzip' or ''. */
+/**
+ * The client's preferred encoding we can produce: 'br', 'gzip' or ''.
+ * Skip on Vercel — the CDN already compresses. Doing it here double-gzips the
+ * body; browsers decompress once and render the remaining gzip as mojibake.
+ */
 export function acceptedEncoding(req) {
+  if (config.onVercel) return '';
   const ae = String(req.headers['accept-encoding'] || '');
   if (/\bbr\b/.test(ae)) return 'br';
   if (/\bgzip\b/.test(ae)) return 'gzip';
