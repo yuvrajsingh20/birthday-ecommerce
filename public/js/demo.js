@@ -18,12 +18,12 @@ if (q.get('lang') === 'hi' || q.get('lang') === 'en') setLang(q.get('lang'), { p
 const hi = getLang() === 'hi';
 
 const SAMPLE = hi ? {
-  recipient: 'सुहानी', sender: 'राहुल', age: 24, cake: 'chocolate',
+  recipient: 'सुहानी', sender: 'Yuvraj', age: 24, cake: 'chocolate',
   reasons: ['तुम्हारी हँसी मेरा बुरा दिन भी ठीक कर देती है', 'तुम्हें हर छोटी बात याद रहती है', 'तुम्हारे साथ सोमवार भी शुक्रवार लगता है', 'तुमने मुझे कभी हार नहीं मानने दी', 'तुमसे दुनिया थोड़ी और प्यारी है'],
   captions: ['पार्टी की तैयारी', 'केक कब कटेगा?', 'सबसे प्यारी मुस्कान', 'आज तो जश्न है'],
   letter: 'जन्मदिन मुबारक! यह एक नमूना है, तो यहाँ आपकी अपनी चिट्ठी होगी: कोई याद, कोई शुक्रिया, आने वाले साल के लिए कोई दुआ। जो बात आप अक्सर नहीं कह पाते, वही यहाँ सबसे अच्छी लगती है। ढेर सारा प्यार।',
 } : {
-  recipient: 'Suhani', sender: 'Rahul', age: 24, cake: 'chocolate',
+  recipient: 'Suhani', sender: 'Yuvraj', age: 24, cake: 'chocolate',
   reasons: ['Your laugh fixes my worst days', 'You remember every little thing', 'You make Mondays feel like Fridays', 'You never let me give up', 'The world is softer with you in it'],
   captions: ['Party prep', 'Is it cake time yet?', 'Best smile in the room', 'Officially celebrating'],
   letter: 'Happy birthday! This is an example, so imagine your own words here: a memory only the two of you share, a thank-you you never said out loud, a wish for the year ahead. The things you rarely say are the ones that land best. Here is to the most wonderful year yet.',
