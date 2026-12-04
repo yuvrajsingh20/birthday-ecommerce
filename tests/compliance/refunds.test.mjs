@@ -271,8 +271,8 @@ test('admin refund:sync brings a refund\'s status up to date from Razorpay (miss
 
 test('S7 refunding the duplicate payment (--payment) keeps the gift active and its own payment unrefunded, and removes it from needs-refund', T, async () => {
   const { gift, payment, duplicate } = await giftWithDuplicate();
-  let list = await app.admin('needs-refund');
-  assert.ok(list.json.some((e) => e.paymentId === duplicate.id), list.out);
+  let list = await app.needsRefund();
+  assert.ok(list.entries.some((e) => e.paymentId === duplicate.id), list.result.out);
 
   const a = await app.admin('refund', gift.id, '--payment', duplicate.id, '--reason', 'duplicate payment', '--yes');
   assert.equal(a.code, 0, a.out);
@@ -286,8 +286,8 @@ test('S7 refunding the duplicate payment (--payment) keeps the gift active and i
   const inv = await app.invoice(gift);
   assert.equal(inv.body.invoice.payment.status, 'paid', 'the invoice (first payment) is unaffected');
 
-  list = await app.admin('needs-refund');
-  assert.ok(!(Array.isArray(list.json) && list.json.some((e) => e.paymentId === duplicate.id)), list.out);
+  list = await app.needsRefund();
+  assert.ok(!list.entries.some((e) => e.paymentId === duplicate.id), list.result.out);
 });
 
 test('admin refund:payment refunds an orphan payment: a dry run without --yes, the full amount at Razorpay with --yes', T, async () => {
@@ -308,8 +308,8 @@ test('admin refund:payment refunds an orphan payment: a dry run without --yes, t
 
 test('after an orphan payment has been refunded, admin needs-refund no longer lists it', { ...T, todo: 'BUG-2: refunds of payments without a gift are logged as refund_requested/refund_unmatched, which needs-refund does not count' }, async () => {
   assert.ok(orphanRefunded, 'the previous test ran');
-  const list = await app.admin('needs-refund');
-  assert.ok(!(Array.isArray(list.json) && list.json.some((e) => e.paymentId === orphanRefunded)), `still listed: ${list.out}`);
+  const { result, entries } = await app.needsRefund();
+  assert.ok(!entries.some((e) => e.paymentId === orphanRefunded), `still listed: ${result.out}`);
 });
 
 test('a duplicate payment whose refund failed is listed by admin needs-refund again', { ...T, todo: 'BUG-3: needs-refund drops a payment at refund_pending and never brings it back after refund_failed' }, async () => {
@@ -321,8 +321,8 @@ test('a duplicate payment whose refund failed is listed by admin needs-refund ag
   const r = await app.webhook('refund.failed', events.refund(refundEntity({ id: refundId, paymentId: duplicate.id, status: 'failed' }), rzp.payment(duplicate.id)));
   assert.equal(r.status, 200, r.text);
   assert.equal(refundsOf(gift.id)[0].status, 'failed');
-  const list = await app.admin('needs-refund');
-  assert.ok(Array.isArray(list.json) && list.json.some((e) => e.paymentId === duplicate.id), `not listed although its refund failed: ${list.out}`);
+  const { result, entries } = await app.needsRefund();
+  assert.ok(entries.some((e) => e.paymentId === duplicate.id), `not listed although its refund failed: ${result.out}`);
 });
 
 test('hermetic: no request left the machine (fetch guard never fired)', () => {

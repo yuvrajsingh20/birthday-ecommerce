@@ -222,14 +222,12 @@ test('S7 a second captured payment for an already paid order is recorded as a du
   assert.equal(stored.payment.duplicates.length, 1);
   assert.equal(app.ledger({ type: 'duplicate_payment', giftId: gift.id }).length, 1);
 
-  const a = await app.admin('needs-refund');
-  assert.equal(a.code, 0, a.out);
-  assert.ok(Array.isArray(a.json), a.out);
-  const listed = a.json.find((e) => e.paymentId === second.id);
-  assert.ok(listed, `needs-refund lists ${second.id}: ${a.out}`);
+  const { result, entries } = await app.needsRefund();
+  const listed = entries.find((e) => e.paymentId === second.id);
+  assert.ok(listed, `needs-refund lists ${second.id}: ${result.out}`);
   assert.equal(listed.type, 'duplicate_payment');
   assert.equal(listed.giftId, gift.id);
-  assert.ok(!a.json.some((e) => e.paymentId === payment.id), 'the gift\'s own payment does not need a refund');
+  assert.ok(!entries.some((e) => e.paymentId === payment.id), 'the gift\'s own payment does not need a refund');
 });
 
 test('S8 a payment.captured webhook for the wrong amount does not activate the gift and is logged as amount_mismatch', T, async () => {
@@ -258,8 +256,8 @@ test('S9 a captured payment for an unknown order is acknowledged (200) and logge
   assert.equal(orphan.length, 1);
   assert.equal(orphan[0].orderId, 'order_UnknownOrder01');
   assert.equal(orphan[0].status, 'needs_refund');
-  const a = await app.admin('needs-refund');
-  assert.ok(a.json.some((e) => e.paymentId === payment.id && e.type === 'orphan_payment'), a.out);
+  const { result, entries } = await app.needsRefund();
+  assert.ok(entries.some((e) => e.paymentId === payment.id && e.type === 'orphan_payment'), result.out);
 });
 
 test('a payment captured for a gift the buyer already deleted is not reactivated and is flagged payment_for_closed_gift (needs_refund)', T, async () => {
