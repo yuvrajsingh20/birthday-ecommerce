@@ -14,7 +14,7 @@ import { cleanAttribution } from './analytics.js';
 import * as orders from './orders.js';
 import * as ledger from './ledger.js';
 import { publicBusinessConfig } from './business.js';
-import { sampleInvoice } from './invoices.js';
+import { sampleInvoice, invoiceView } from './invoices.js';
 
 const PUBLIC = path.join(ROOT, 'public');
 const limiter = new RateLimiter();
@@ -377,7 +377,7 @@ async function getInvoice(req, res, { id }) {
 /** A clearly marked sample invoice with the current business details (for the Razorpay review). */
 async function getSampleInvoice(req, res) {
   limit(req, 'invoice', 60, 600 * 1000);
-  sendJson(res, 200, { invoice: sampleInvoice() });
+  sendJson(res, 200, { invoice: invoiceView(sampleInvoice(), null) });
 }
 
 /** The buyer deletes their gift: link closed, messages and photos deleted now, invoice kept. */

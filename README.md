@@ -18,7 +18,7 @@ language it was made in.
 ```bash
 node --version          # 20.10 or newer (its Unicode data counts Hindi characters the way browsers do)
 cp .env.example .env    # optional; defaults work locally
-npm start               # http://localhost:3000
+npm start               # http://localhost:3000 (home page), builder at /birthday
 ```
 
 There are no npm dependencies: the server uses only Node's standard library and the browser code
@@ -116,6 +116,32 @@ you use. With `VIDEO_URL=off`, or no file, the fireworks scene plays instead.
   Content-Security-Policy.
 - Photos are resized to 1000px and re-encoded (WebP/JPEG) in the browser before upload; the server
   checks the file signature. Unused uploads are deleted after 7 days.
+
+## Public site and search
+
+`/` and the other marketing pages are rendered on the server from files in `content/` (HTML with
+JSON front matter), so search engines and AI tools get the full text without running JavaScript.
+The builder lives at **`/birthday`**, and `/demo` plays a sample surprise.
+
+| URL | What | Indexed |
+|---|---|---|
+| `/`, `/birthday-website`, `/digital-birthday-gifts`, `/birthday-surprise-for-*` | landing pages (`content/pages/`) | yes |
+| `/blog`, `/blog/<slug>` | articles (`content/blog/`) | yes |
+| `/birthday` | the builder | no (`noindex, follow`) |
+| `/demo` | example surprise | no |
+| `/g/:id`, `/m/…`, `/u/…`, `/api/…` | private gifts, photos, API | never |
+| `/sitemap.xml`, `/robots.txt`, `/llms.txt` | generated from the content files | — |
+
+Set `SITE_URL` in production (canonical URLs, sitemap, link previews). Optional: `SEO_INDEXING`,
+`CANONICAL_REDIRECT`, `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION`, `INDEXNOW_KEY`,
+`AI_TRAINING_CRAWLERS`, `SUPPORT_EMAIL`, `SOCIAL_PROFILES`, `GA4_MEASUREMENT_ID`, `GA4_API_SECRET`
+(see `.env.example`). Search, analytics and content guides are in `docs/seo/`.
+
+```bash
+npm run test:unit                                   # SEO + privacy unit tests (no server)
+SEO_INDEXING=on npm start & npm run test:seo        # crawls the sitemap: tags, links, schema, redirects
+npm run images -- --shots /tmp/walk --base http://localhost:3000   # rebuild marketing screenshots
+```
 
 ## Project layout
 
