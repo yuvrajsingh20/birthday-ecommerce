@@ -13,7 +13,7 @@ export default {
   en: {
     'doc.title': 'Send a birthday surprise 🎂',
     'doc.titleFor': '🎂 A surprise for {name}',
-    'brand.product': 'Birthday',
+    'brand.product': 'mylifafa',
     'nav.back': 'Back',
     'nav.continue': 'Continue',
     'nav.of': '/ {n}',
@@ -344,7 +344,7 @@ export default {
   hi: {
     'doc.title': 'जन्मदिन का सरप्राइज़ भेजें 🎂',
     'doc.titleFor': '🎂 {name} के लिए सरप्राइज़',
-    'brand.product': 'जन्मदिन',
+    'brand.product': 'mylifafa',
     'nav.back': 'वापस',
     'nav.continue': 'आगे बढ़ें',
     'nav.of': '/ {n}',

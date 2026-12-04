@@ -1,4 +1,4 @@
-# Birthday Surprise
+# mylifafa
 
 A bilingual (English / हिंदी) birthday surprise builder. The sender fills in five quick steps (the
 birthday star, a cake, five "reasons you're loved" balloons, up to five photos and a letter), locks
@@ -42,7 +42,7 @@ Useful pages while developing (not served in production):
 | `NODE_ENV` | development | `production` disables demo payments and `/dev/` |
 | `TRUST_PROXY` | 0 | Number of reverse proxies in front of the app: 1 behind the host's proxy or nginx, 2 if a CDN such as Cloudflare is also in front |
 | `DATA_DIR` | `data` | Gifts, photos and the order index (back this up) |
-| `BRAND_NAME` | Birthday Surprise | Shown in Razorpay Checkout |
+| `BRAND_NAME` | mylifafa | Shown in the header, footer, Razorpay Checkout and legal pages |
 | `PRICE_INR` | 199 | |
 | `MRP_INR` | empty | Optional real "regular price" shown struck through |
 | `LINK_EXPIRY_DAYS` | 90 | After this the link shows "This surprise has floated away" and photos are deleted |

@@ -29,7 +29,7 @@ const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.indexOf(`--${k}`); return i >= 0 && argv[i + 1] ? argv[i + 1] : d; };
 const SHOTS = arg('shots', '');
 const BASE = arg('base', 'http://localhost:3000');
-const BRAND = arg('brand', process.env.BRAND_NAME || 'Birthday Surprise');
+const BRAND = arg('brand', process.env.BRAND_NAME || 'mylifafa');
 if (!SHOTS || !fs.existsSync(SHOTS)) { console.error('Pass --shots <dir> with film-walk --mobile screenshots.'); process.exit(1); }
 fs.mkdirSync(OUT, { recursive: true });
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'site-img-'));

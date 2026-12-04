@@ -68,7 +68,7 @@ export const config = Object.freeze({
    */
   trustProxy: proxyHops(env.TRUST_PROXY !== undefined && env.TRUST_PROXY !== '' ? env.TRUST_PROXY : (onVercel ? '1' : '0')),
 
-  brandName: env.BRAND_NAME || 'Birthday Surprise',
+  brandName: env.BRAND_NAME || 'mylifafa',
   priceInr: int(env.PRICE_INR, 199),
   /** Optional "regular price" shown struck through. Leave empty to show no discount. */
   mrpInr: int(env.MRP_INR, 0),

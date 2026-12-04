@@ -28,7 +28,7 @@ register(builderStrings);
 register(filmStrings);
 
 const DEFAULT_CONFIG = {
-  brand: 'Birthday Surprise',
+  brand: 'mylifafa',
   price: { amount: 199, mrp: 0, currency: 'INR' },
   payments: { provider: 'demo', keyId: null },
   music: { url: null },
