@@ -5,7 +5,7 @@
  *   uploadPhoto(blob, { onProgress })   POST /api/uploads            raw image body
  *   createGift(payload)                 POST /api/gifts               -> { giftId, ownerKey, payment }
  *   confirmPayment(giftId, body)        POST /api/gifts/:id/confirm   -> { status, url, expiresAt }
- *   ownerStatus(giftId, ownerKey)       GET  /api/gifts/:id/owner?key=...
+ *   ownerStatus(giftId, ownerKey)       GET  /api/gifts/:id/owner        (X-Owner-Key header)
  *   giftMeta(giftId)                    GET  /api/gifts/:id           -> public lock-screen info
  *   unlockGift(giftId, pin)             POST /api/gifts/:id/unlock    -> { gift }
  *

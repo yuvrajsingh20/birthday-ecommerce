@@ -2,7 +2,11 @@
  * End-to-end: builder -> photos upload -> letter -> PIN -> crafting -> preview lock -> film start
  * -> (demo) checkout -> share sheet -> recipient page (lock -> gate -> film).
  *
- * node tests/e2e.mjs --base http://localhost:3000 --lang en|hi [--mobile] --out <dir> [--skipfilm]
+ * node tests/e2e.mjs --base http://localhost:3000 --lang en|hi [--mobile] --out <dir> [--skipfilm] [--gacheck]
+ *
+ * --gacheck: for a server started with GA4_MEASUREMENT_ID set. Google's tag is replaced by a stub,
+ * and every analytics call made during the run is checked for names, the letter, the PIN and the
+ * gift id. Nothing is sent to Google.
  */
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
@@ -23,6 +27,8 @@ const OUT = args.out || new URL('./output/e2e', import.meta.url).pathname;
 const SAMPLES = new URL('../public/dev/samples', import.meta.url).pathname;
 fs.mkdirSync(OUT, { recursive: true });
 const tag = `${MOBILE ? 'm' : 'd'}-${LANG}`;
+const GACHECK = args.gacheck === 'true';
+const gaCalls = [];
 
 const browser = await chromium.launch({
   ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
@@ -35,6 +41,18 @@ const ctxOpts = MOBILE
 const context = await browser.newContext(ctxOpts);
 const page = await context.newPage();
 const logs = [];
+/** Stub gtag.js and record every dataLayer push, so analytics can be inspected offline. */
+async function instrument(context) {
+  await context.route('https://www.googletagmanager.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
+  await context.route('https://*.google-analytics.com/**', (r) => r.fulfill({ status: 204, body: '' }));
+  await context.exposeBinding('__gaRecord', (_src, json) => gaCalls.push(json));
+  await context.addInitScript(() => {
+    const record = (args) => { try { window.__gaRecord(JSON.stringify(Array.from(args)) + ' @ ' + document.title); } catch { /* not ready */ } };
+    let dl = [];
+    Object.defineProperty(window, 'dataLayer', { configurable: true, get: () => dl, set: (v) => { dl = v; const push = dl.push.bind(dl); dl.push = (...a) => { for (const x of a) record(x); return push(...a); }; } });
+  });
+}
+if (GACHECK) await instrument(context);
 page.on('crash', () => console.log('!! page crash'));
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) logs.push(`[console.${m.type()}] ${m.text()}`); });
 page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
@@ -50,7 +68,7 @@ const step = async (label, fn) => {
 // page.click() treats as disabled, so press it with the mouse.
 const cta = async () => { await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur()); await sleep(250); const b = await (await page.waitForSelector('.es-cta')).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
 
-await page.goto(`${BASE}/?lang=${LANG}`, { waitUntil: 'load' });
+await page.goto(`${BASE}/birthday?lang=${LANG}`, { waitUntil: 'load' });
 const names = LANG === 'hi' ? ['अनन्या शर्मा', 'राहुल'] : ['Ananya Sharma', 'Rahul'];
 
 await step('step1', async () => {
@@ -154,6 +172,7 @@ await step('read link', async () => {
 });
 if (giftUrl) {
   const ctx2 = await browser.newContext(ctxOpts);
+  if (GACHECK) await instrument(ctx2);
   const p2 = await ctx2.newPage();
   p2.on('pageerror', (e) => logs.push(`[recipient pageerror] ${e.message}`));
   p2.on('console', (m) => { if (m.type() === 'error') logs.push(`[recipient console.error] ${m.text()}`); });
@@ -176,6 +195,19 @@ if (giftUrl) {
     await shot('recipient-film', p2);
   });
   await ctx2.close();
+}
+if (GACHECK) {
+  // The analytics calls must not contain anything the sender typed, nor the gift link.
+  const giftId = (giftUrl.match(/\/g\/([A-Za-z0-9]+)/) || [])[1] || '';
+  const forbidden = [...names, ...names.map((n) => n.split(' ')[0]), '1234', giftId].filter(Boolean);
+  // Digits (the PIN) must not appear as a whole number; text must not appear anywhere.
+  const hit = (c, f) => (/^\d+$/.test(f) ? new RegExp(`(?<!\\d)${f}(?!\\d)`).test(c) : c.includes(f));
+  const leaks = gaCalls.filter((c) => forbidden.some((f) => hit(c.split(' @ ')[0], f)));
+  const events = [...new Set(gaCalls.map((c) => { const a = JSON.parse(c.split(' @ ')[0]); return a[0] === 'event' ? a[1] : a[0]; }))];
+  console.log(`analytics calls: ${gaCalls.length}; events: ${events.join(', ')}`);
+  if (!gaCalls.length) console.log('FAIL analytics: no calls recorded (is GA4_MEASUREMENT_ID set on the server?)');
+  else if (leaks.length) { console.log('FAIL analytics leaked personal data:'); for (const l of leaks) console.log('  ' + l.slice(0, 300)); }
+  else console.log('ok   analytics: no names, PIN or gift id in any call');
 }
 console.log('--- logs ---');
 console.log(logs.join('\n') || '(none)');

@@ -26,6 +26,29 @@ export function asset(p) {
   return `${p}?v=${hashes.get(key)}`;
 }
 
+/**
+ * site.css, inlined into every marketing page: one fewer round trip before first paint (most
+ * search visitors see a single page, so this beats caching it separately). Font URLs inside get
+ * their ?v= hash so the fonts themselves can be cached for a year.
+ */
+let cssCache = { key: '', css: '' };
+function inlineCss() {
+  const file = path.join(PUBLIC, 'css/site.css');
+  let st;
+  try { st = fs.statSync(file); } catch { return ''; }
+  const key = `${st.mtimeMs}:${st.size}`;
+  if (cssCache.key !== key) {
+    const raw = fs.readFileSync(file, 'utf8');
+    const css = raw
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/url\('(\/fonts\/[^']+)'\)/g, (m, u) => `url('${asset(u)}')`)
+      .replace(/\s*\n\s*/g, '\n')
+      .replace(/<\/style/gi, '<\\/style');
+    cssCache = { key, css };
+  }
+  return cssCache.css;
+}
+
 let manifest = null;
 let manifestMtime = 0;
 function images() {
@@ -50,10 +73,10 @@ export function imageInfo(name) {
 export function img(name, { alt, sizes = '100vw', eager = false, cls = '' } = {}) {
   const m = images()[name];
   if (!m) return '';
-  const srcset = m.variants.map((v) => `${v.src} ${v.w}w`).join(', ');
+  const srcset = m.variants.map((v) => `${asset(v.src)} ${v.w}w`).join(', ');
   return `<img${attrs({
     class: cls || false,
-    src: m.src,
+    src: asset(m.src),
     srcset,
     sizes,
     width: m.w,
@@ -202,8 +225,8 @@ function documentHtml({ head, body, bodyClass = '' }) {
   <meta name="theme-color" content="#fdece2">
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/img/site/apple-touch-icon.png">
-  <link rel="preload" href="/fonts/baloo2-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="${asset('/css/site.css')}">
+  <link rel="preload" href="${asset('/fonts/baloo2-latin.woff2')}" as="font" type="font/woff2" crossorigin>
+  <style>${inlineCss()}</style>
   ${config.ga4.measurementId ? `<meta name="ga4-id" content="${esc(config.ga4.measurementId)}">` : ''}
   <script type="module" src="${asset('/js/site.js')}"></script>
 </head>
@@ -239,13 +262,13 @@ const COMPONENTS = {
 
   /** Screenshots of the real film, in order. */
   demo(args = {}) {
-    const items = SCENES.map((s) => `<figure class="shot">
-    <div class="phone">${img(s.img, { alt: `${s.title}: ${s.text}`, sizes: '(min-width: 900px) 220px, 58vw' })}</div>
+    const items = SCENES.map((s) => `<li><figure class="shot">
+    <div class="phone">${img(s.img, { alt: `${s.title}: ${s.text}`, sizes: '(min-width: 1180px) 160px, (min-width: 900px) 220px, 58vw' })}</div>
     <figcaption><strong>${esc(s.title)}</strong> ${esc(s.text)}</figcaption>
-  </figure>`).join('\n  ');
-    return `<div class="shots" role="list"${args.label ? ` aria-label="${esc(args.label)}"` : ''}>
-  ${items.replace(/<figure class="shot">/g, '<figure class="shot" role="listitem">')}
-</div>`;
+  </figure></li>`).join('\n  ');
+    return `<ul class="shots"${args.label ? ` aria-label="${esc(args.label)}"` : ''}>
+  ${items}
+</ul>`;
   },
 
   /** How it works, four steps. */
@@ -356,9 +379,15 @@ function structuredData(page, origin) {
 }
 
 /* ------------------------------------------------------------------ templates */
+/**
+ * "<title> | <brand>" when that fits in about 65 characters, else the page title alone: results
+ * truncate long titles, and Google shows the site name on its own line anyway.
+ */
 function titleFor(page) {
-  if (page.titleAbsolute) return fillText(page.title);
-  return `${fillText(page.title)} | ${config.brandName}`;
+  const t = fillText(page.title);
+  if (page.titleAbsolute) return t;
+  const branded = `${t} | ${config.brandName}`;
+  return branded.length <= 65 ? branded : t;
 }
 
 function headFor(page, origin, { indexable }) {

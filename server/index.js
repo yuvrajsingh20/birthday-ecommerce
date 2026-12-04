@@ -5,8 +5,11 @@ import http from 'node:http';
 import { config } from './config.js';
 import { securityHeaders } from './http.js';
 import { handle } from './routes.js';
-import { cleanup } from './store.js';
+import { runMaintenance } from './orders.js';
 import { provider } from './payments.js';
+import { complianceWarnings } from './business.js';
+// Business/policy {{tokens}} for the content pages (registered before the first request).
+import './policy-tokens.js';
 import { supabaseEnabled, ensureBucket } from './supabase.js';
 import { contentErrors, allPages } from './site/content.js';
 
@@ -30,6 +33,8 @@ server.listen(config.port, config.host, () => {
   console.log(`[site] ${pages} content page(s)${problems ? `, ${problems} with errors (see [content] lines above)` : ''}; search indexing ${config.indexing ? 'on' : 'off (SEO_INDEXING)'}`);
   if (config.isProd && !config.siteUrl) console.warn('[site] SITE_URL (or BASE_URL) is not set: canonical tags and the sitemap use whatever host the request came in on. Set it to the live origin.');
   if (config.isProd && !config.indexing) console.warn('[site] SEO_INDEXING is off in production: every page says noindex.');
+  // Razorpay go-live blockers (also: npm run admin -- check).
+  if (config.isProd) for (const w of complianceWarnings()) console.warn(`[compliance] ${w}`);
   if (supabaseEnabled) {
     console.log(`[server] Supabase Storage on → bucket "${config.supabase.bucket}"`);
     ensureBucket().catch((err) => console.error('[supabase] bucket setup failed:', err.message || err));
@@ -38,7 +43,10 @@ server.listen(config.port, config.host, () => {
   }
 });
 
-const runCleanup = () => cleanup().then((n) => n && console.log(`[cleanup] removed ${n} stale item(s)`)).catch((err) => console.error('[cleanup]', err));
+// Housekeeping: stale uploads, abandoned unpaid gifts, paid-but-unconfirmed orders, expired gifts.
+const runCleanup = () => runMaintenance()
+  .then((c) => { const n = Object.values(c).reduce((a, b) => a + b, 0); if (n) console.log('[maintenance]', JSON.stringify(c)); })
+  .catch((err) => console.error('[maintenance]', err));
 setTimeout(runCleanup, 10_000).unref();
 setInterval(runCleanup, 6 * 3600 * 1000).unref();
 

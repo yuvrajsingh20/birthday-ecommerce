@@ -131,7 +131,9 @@ export const config = Object.freeze({
    * Demo payments let you test the whole flow without a gateway. They are on automatically when
    * no Razorpay keys are set outside production; in production they must be enabled explicitly.
    */
-  demoPayments: hasRazorpay ? false : bool(env.ALLOW_DEMO_PAYMENTS, !isProd),
+  // Only with NODE_ENV=development/test (or ALLOW_DEMO_PAYMENTS=yes): a live host that forgot
+  // NODE_ENV must refuse orders, not hand out free gifts.
+  demoPayments: hasRazorpay ? false : bool(env.ALLOW_DEMO_PAYMENTS, env.NODE_ENV === 'development' || env.NODE_ENV === 'test'),
 
   limits: Object.freeze({
     nameMax: 30,

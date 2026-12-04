@@ -34,7 +34,7 @@
   --brand-soft: #fde7de;
   --ink-900: #34201c;
   --ink-700: #4e3a35;
-  --ink-500: #7e6862;
+  --ink-500: #6f5a54; /* a shade darker than the builder's #7e6862: 4.5:1 on every peach background */
   --white: #fff;
   --night: #1d1020;
   --font-head: 'Baloo 2', 'Nunito', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -163,8 +163,9 @@ li + li { margin-top: 0.35em; }
 .content > .band:first-child { padding-top: 48px; }
 
 /* product screenshots strip */
-.shots { display: grid; grid-auto-flow: column; grid-auto-columns: min(58vw, 220px); gap: 20px; overflow-x: auto; padding: 18px 4px 24px; margin: 8px -20px 0; padding-left: 20px; padding-right: 20px; scroll-snap-type: x mandatory; scrollbar-width: thin; }
-.shots .shot { scroll-snap-align: center; margin: 0; }
+.shots { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: min(58vw, 220px); gap: 20px; overflow-x: auto; padding: 18px 4px 24px; margin: 8px -20px 0; padding-left: 20px; padding-right: 20px; scroll-snap-type: x mandatory; scrollbar-width: thin; }
+.shots > li { margin: 0; scroll-snap-align: center; }
+.shots .shot { margin: 0; }
 .shot figcaption { margin-top: 14px; font-size: 0.95rem; line-height: 1.45; color: var(--ink-500); }
 .shot figcaption strong { display: block; color: var(--ink-900); font-size: 1rem; }
 @media (min-width: 1180px) { .shots { grid-auto-flow: initial; grid-template-columns: repeat(6, 1fr); overflow: visible; margin: 8px 0 0; padding: 18px 0 24px; } }

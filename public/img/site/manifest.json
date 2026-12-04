@@ -9,6 +9,10 @@
     "src": "/img/site/scene-archery-300.webp"
    },
    {
+    "w": 450,
+    "src": "/img/site/scene-archery-450.webp"
+   },
+   {
     "w": 600,
     "src": "/img/site/scene-archery-600.webp"
    }
@@ -23,6 +27,10 @@
    {
     "w": 300,
     "src": "/img/site/scene-tree-300.webp"
+   },
+   {
+    "w": 450,
+    "src": "/img/site/scene-tree-450.webp"
    },
    {
     "w": 600,
@@ -41,6 +49,10 @@
     "src": "/img/site/scene-cake-300.webp"
    },
    {
+    "w": 450,
+    "src": "/img/site/scene-cake-450.webp"
+   },
+   {
     "w": 600,
     "src": "/img/site/scene-cake-600.webp"
    }
@@ -55,6 +67,10 @@
    {
     "w": 300,
     "src": "/img/site/scene-balloons-300.webp"
+   },
+   {
+    "w": 450,
+    "src": "/img/site/scene-balloons-450.webp"
    },
    {
     "w": 600,
@@ -73,6 +89,10 @@
     "src": "/img/site/scene-letter-300.webp"
    },
    {
+    "w": 450,
+    "src": "/img/site/scene-letter-450.webp"
+   },
+   {
     "w": 600,
     "src": "/img/site/scene-letter-600.webp"
    }
@@ -89,6 +109,10 @@
     "src": "/img/site/scene-finale-300.webp"
    },
    {
+    "w": 450,
+    "src": "/img/site/scene-finale-450.webp"
+   },
+   {
     "w": 600,
     "src": "/img/site/scene-finale-600.webp"
    }
@@ -103,6 +127,10 @@
    {
     "w": 300,
     "src": "/img/site/scene-memories-300.webp"
+   },
+   {
+    "w": 450,
+    "src": "/img/site/scene-memories-450.webp"
    },
    {
     "w": 600,

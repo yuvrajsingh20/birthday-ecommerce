@@ -10,11 +10,14 @@ import * as store from './store.js';
 import * as payments from './payments.js';
 import { validateGiftPayload, ValidationError } from './validate.js';
 import { handleSite, notFoundPage, canonicalRedirect } from './site/index.js';
-import { sendPurchase, cleanAttribution } from './analytics.js';
+import { cleanAttribution } from './analytics.js';
+import * as orders from './orders.js';
+import * as ledger from './ledger.js';
+import { publicBusinessConfig } from './business.js';
+import { sampleInvoice } from './invoices.js';
 
 const PUBLIC = path.join(ROOT, 'public');
 const limiter = new RateLimiter();
-const DAY = 24 * 3600 * 1000;
 
 /* ------------------------------------------------------------------ helpers */
 function baseUrl(req) {
@@ -28,25 +31,9 @@ function limit(req, bucket, max, windowMs) {
   if (!r.ok) throw new HttpError(429, 'rate_limited', { retryAfter: r.retryAfter });
 }
 
-function giftStatus(gift) {
-  if (!gift) return 'missing';
-  if (gift.status === 'active' && gift.expiresAt && Date.now() > gift.expiresAt) return 'expired';
-  return gift.status;
-}
-
-async function activate(gift, { paymentId = '', via = 'checkout' } = {}) {
-  if (gift.status === 'active') return gift;
-  const now = Date.now();
-  gift.status = 'active';
-  gift.activatedAt = now;
-  gift.expiresAt = now + config.linkExpiryDays * DAY;
-  gift.payment = { ...gift.payment, paymentId, paidAt: now, via };
-  await store.saveGift(gift);
-  console.log(`[gift] ${gift.id} activated via ${via}`);
-  // Verified revenue only, sent once per gift, in the background (see server/analytics.js).
-  sendPurchase(gift, store.saveGift);
-  return gift;
-}
+/** 'missing' | 'pending' | 'active' | 'expired' | 'deleted' | 'revoked' (see orders.js). */
+const giftStatus = orders.giftStatus;
+const isClosed = (status) => status === 'deleted' || status === 'revoked';
 
 function shareUrl(req, gift) {
   return `${baseUrl(req)}/g/${gift.id}`;
@@ -69,6 +56,8 @@ async function getConfig(req, res) {
     limits: config.limits,
     linkExpiryDays: config.linkExpiryDays,
     supportWhatsApp: config.supportWhatsApp || null,
+    // Who sells it, how to reach them, tax and policy links: shown at checkout and in the share sheet.
+    business: publicBusinessConfig(),
   });
 }
 
@@ -108,7 +97,8 @@ async function postGift(req, res) {
   const ownerKey = secretToken();
   const photos = await store.attachPhotos(id, data.photos);
   if (photos.length < data.photos.length) {
-    await store.removeGiftMedia(id); // no gift file will point at them, so cleanup would never find them
+    // No gift file will point at them, so cleanup would never find them.
+    await store.removeGiftMedia(id).catch((err) => console.error('[gift] media cleanup failed', orders.logId(id), err.message || err));
     throw new HttpError(409, 'photo_missing', { missing: data.photos.length - photos.length });
   }
 
@@ -131,14 +121,18 @@ async function postGift(req, res) {
 
   let order;
   try {
-    order = await payments.createOrder({ giftId: id, amountInr: config.priceInr, notes: { recipient: data.content.recipient.slice(0, 30) } });
+    // The amount is the server's price (never anything the browser sent). The order carries only the
+    // gift id: no names or messages go to Razorpay.
+    order = await payments.createOrder({ giftId: id, amountPaise: gift.payment.amount });
   } catch (err) {
     console.error('[pay] order failed', err.detail || err.message);
+    await ledger.record('order_failed', { giftId: id, amount: gift.payment.amount, currency: 'INR', note: err.detail || err.message });
     throw new HttpError(err.status || 502, 'order_failed');
   }
   gift.payment.orderId = order.orderId;
   await store.saveGift(gift);
   await store.saveOrderIndex(order.orderId, id);
+  await ledger.record('order_created', { giftId: id, orderId: order.orderId, amount: order.amount, currency: order.currency, via: order.provider });
 
   sendJson(res, 201, {
     giftId: id,
@@ -162,40 +156,55 @@ async function postConfirm(req, res, { id }) {
   const body = await readJson(req);
   if (!ownerOk(gift, body.ownerKey)) throw new HttpError(403, 'forbidden');
 
+  let current = gift;
+  if (isClosed(gift.status)) throw new HttpError(410, 'removed');
   if (gift.status !== 'active') {
     if (gift.payment.provider === 'demo') {
       if (payments.provider() !== 'demo') throw new HttpError(402, 'payment_required');
-      await activate(gift, { paymentId: 'demo', via: 'demo' });
+      current = (await orders.activate(id, { paymentId: 'demo', method: 'demo', via: 'demo' })).gift;
     } else {
       const orderId = String(body.razorpay_order_id || '');
-      const ok = orderId === gift.payment.orderId && payments.verifyCheckoutSignature({
-        orderId,
-        paymentId: String(body.razorpay_payment_id || ''),
-        signature: String(body.razorpay_signature || ''),
-      });
-      if (!ok) throw new HttpError(400, 'bad_signature');
-      await activate(gift, { paymentId: String(body.razorpay_payment_id), via: 'checkout' });
+      const paymentId = String(body.razorpay_payment_id || '');
+      const log = { giftId: id, orderId, paymentId, via: 'checkout' };
+      if (orderId !== gift.payment.orderId) {
+        await ledger.record('confirm_rejected', { ...log, code: 'order_mismatch' });
+        throw new HttpError(400, 'order_mismatch');
+      }
+      if (!payments.verifyCheckoutSignature({ orderId, paymentId, signature: String(body.razorpay_signature || '') })) {
+        await ledger.record('confirm_rejected', { ...log, code: 'bad_signature' });
+        throw new HttpError(400, 'bad_signature');
+      }
+      // The signature proves Razorpay authorised this payment for this order. Before handing over the
+      // gift, also confirm with Razorpay that it is captured, for this gift's amount and currency.
+      const check = await orders.verifyGatewayPayment(gift, paymentId);
+      if (!check.ok) {
+        await ledger.record('confirm_unverified', { ...log, code: check.code, status: check.status, note: check.detail });
+        if (check.code === 'gateway_unavailable' || check.code === 'gateway_error') throw new HttpError(503, 'gateway_unavailable', { retry: true });
+        if (check.code === 'payment_not_captured' || check.code === 'capture_failed') throw new HttpError(402, 'payment_not_captured');
+        throw new HttpError(400, check.code === 'payment_mismatch' ? 'payment_mismatch' : 'payment_not_found');
+      }
+      current = (await orders.activate(id, { paymentId, method: check.payment.method, via: 'checkout' })).gift;
     }
   }
-  sendJson(res, 200, { status: 'active', url: shareUrl(req, gift), expiresAt: gift.expiresAt });
+  if (!current || current.status !== 'active') throw new HttpError(409, 'not_active');
+  sendJson(res, 200, { status: 'active', url: shareUrl(req, current), expiresAt: current.expiresAt, invoiceNo: current.invoiceNo || null });
 }
 
-async function getOwner(req, res, { id }, url) {
+async function getOwner(req, res, { id }) {
   limit(req, 'owner', 120, 600 * 1000);
   const gift = await store.getGift(id);
   if (!gift) throw new HttpError(404, 'not_found');
-  // The header keeps the key out of proxy access logs; ?key= still works for older clients.
-  if (!ownerOk(gift, req.headers['x-owner-key'] || url.searchParams.get('key'))) throw new HttpError(403, 'forbidden');
-  if (gift.status === 'pending' && gift.payment.provider === 'razorpay') {
-    const paid = await payments.fetchOrderPaid(gift.payment.orderId);
-    if (paid) await activate(gift, { paymentId: paid.paymentId, via: 'reconcile' });
-  }
-  const status = giftStatus(gift);
+  // Header only: a key in the URL would end up in proxy and access logs.
+  if (!ownerOk(gift, req.headers['x-owner-key'])) throw new HttpError(403, 'forbidden');
+  // Paid, but the tab closed before the confirmation: ask Razorpay and finish it now.
+  const latest = await orders.reconcileGift(gift, 'reconcile');
+  const status = giftStatus(latest);
   sendJson(res, 200, {
     status,
-    url: status === 'active' ? shareUrl(req, gift) : null,
-    expiresAt: gift.expiresAt || null,
-    recipient: gift.content ? gift.content.recipient : '',
+    url: status === 'active' ? shareUrl(req, latest) : null,
+    expiresAt: latest.expiresAt || null,
+    recipient: latest.content ? latest.content.recipient : '',
+    invoiceNo: latest.invoiceNo || null,
   });
 }
 
@@ -205,7 +214,8 @@ async function getGiftMeta(req, res, { id }) {
   const status = giftStatus(gift);
   if (status === 'missing') throw new HttpError(404, 'not_found');
   if (status !== 'active') {
-    sendJson(res, 200, { id, status, lang: gift.lang });
+    // Deleted on request or cancelled with a refund: the recipient just sees that it is gone.
+    sendJson(res, 200, { id, status: isClosed(status) ? 'removed' : status, lang: gift.lang });
     return;
   }
   sendJson(res, 200, {
@@ -232,6 +242,7 @@ async function postUnlock(req, res, { id }) {
   const status = giftStatus(gift);
   if (status === 'missing') throw new HttpError(404, 'not_found');
   if (status === 'expired') throw new HttpError(410, 'expired');
+  if (isClosed(status)) throw new HttpError(410, 'removed');
   if (status !== 'active') throw new HttpError(409, 'not_ready');
 
   const body = await readJson(req, 4096);
@@ -266,6 +277,9 @@ async function postUnlock(req, res, { id }) {
   limiter.reset(ipKey);
   limiter.refund(giftKey);
   limiter.refund(dayKey);
+  // When the gift was first opened (support uses it for cancellation requests). In the background:
+  // it must never slow down or fail the unlock.
+  if (!gift.firstOpenedAt) orders.markOpened(id);
   const c = gift.content;
   sendJson(res, 200, {
     gift: {
@@ -289,14 +303,92 @@ async function postWebhook(req, res) {
   let evt;
   try { evt = JSON.parse(raw.toString('utf8')); } catch { throw new HttpError(400, 'invalid_json'); }
   if (!evt || typeof evt !== 'object') throw new HttpError(400, 'invalid_json');
-  if (evt.event === 'payment.captured' || evt.event === 'order.paid') {
-    const pay = evt.payload && evt.payload.payment && evt.payload.payment.entity;
-    const orderId = (pay && pay.order_id) || (evt.payload && evt.payload.order && evt.payload.order.entity && evt.payload.order.entity.id);
-    const giftId = await store.giftIdForOrder(orderId);
-    const gift = giftId ? await store.getGift(giftId) : null;
-    if (gift && gift.payment.orderId === orderId) await activate(gift, { paymentId: pay ? pay.id : '', via: 'webhook' });
+
+  // Razorpay may deliver an event more than once: handle each event id once.
+  const eventId = ledger.eventIdFor(req.headers['x-razorpay-event-id'], raw);
+  const claim = await ledger.claimEvent(eventId);
+  if (claim === 'done') { sendJson(res, 200, { ok: true, duplicate: true }); return; }
+  if (claim === 'processing') throw new HttpError(409, 'in_progress'); // not 2xx: Razorpay retries later
+
+  try {
+    await handleWebhookEvent(evt, eventId);
+    await ledger.completeEvent(eventId);
+  } catch (err) {
+    await ledger.releaseEvent(eventId).catch(() => {});
+    throw err; // 500: Razorpay retries the event
   }
   sendJson(res, 200, { ok: true });
+}
+
+async function handleWebhookEvent(evt, eventId) {
+  const entity = (key) => evt.payload && evt.payload[key] && evt.payload[key].entity;
+  const pay = entity('payment');
+  switch (evt.event) {
+    case 'payment.captured':
+    case 'order.paid': {
+      const order = entity('order');
+      const orderId = (pay && pay.order_id) || (order && order.id);
+      if (!pay || !orderId || pay.status !== 'captured') {
+        await ledger.record('webhook_ignored', { event: evt.event, eventId, orderId, note: pay ? `payment ${pay.status}` : 'no payment entity' });
+        return;
+      }
+      await orders.handleCaptured({ orderId, payment: payments.paymentSummary(pay), via: 'webhook', eventId });
+      return;
+    }
+    case 'payment.authorized':
+      // Captured by Razorpay's automatic capture, or by us on confirmation / reconcile.
+      if (pay) await ledger.record('payment_authorized', { orderId: pay.order_id, paymentId: pay.id, amount: pay.amount, currency: pay.currency, method: pay.method, via: 'webhook', eventId });
+      return;
+    case 'payment.failed':
+      if (pay) {
+        await orders.recordFailure({
+          orderId: pay.order_id,
+          payment: { ...payments.paymentSummary(pay), errorCode: String(pay.error_code || '').slice(0, 60), errorReason: String(pay.error_reason || '').slice(0, 60) },
+          eventId,
+        });
+      }
+      return;
+    case 'refund.created':
+    case 'refund.processed':
+    case 'refund.failed': {
+      const refund = payments.refundSummary(entity('refund'));
+      if (!refund || !refund.id) { await ledger.record('webhook_ignored', { event: evt.event, eventId, note: 'no refund entity' }); return; }
+      if (evt.event === 'refund.processed') refund.status = 'processed';
+      if (evt.event === 'refund.failed') refund.status = 'failed';
+      await orders.recordRefund({ refund, via: 'webhook', eventId });
+      return;
+    }
+    default:
+      await ledger.record('webhook_ignored', { event: String(evt.event || '').slice(0, 40), eventId });
+  }
+}
+
+/** The buyer's invoice (owner key in the X-Owner-Key header, never in the URL). */
+async function getInvoice(req, res, { id }) {
+  limit(req, 'invoice', 60, 600 * 1000);
+  const gift = await store.getGift(id);
+  if (!gift) throw new HttpError(404, 'not_found');
+  if (!ownerOk(gift, req.headers['x-owner-key'])) throw new HttpError(403, 'forbidden');
+  const invoice = await orders.invoiceFor(gift);
+  if (!invoice) throw new HttpError(404, 'no_invoice');
+  sendJson(res, 200, { invoice });
+}
+
+/** A clearly marked sample invoice with the current business details (for the Razorpay review). */
+async function getSampleInvoice(req, res) {
+  limit(req, 'invoice', 60, 600 * 1000);
+  sendJson(res, 200, { invoice: sampleInvoice() });
+}
+
+/** The buyer deletes their gift: link closed, messages and photos deleted now, invoice kept. */
+async function postDeleteGift(req, res, { id }) {
+  limit(req, 'delete', 20, 600 * 1000);
+  const gift = await store.getGift(id);
+  if (!gift) throw new HttpError(404, 'not_found');
+  const body = await readJson(req, 4096);
+  if (!ownerOk(gift, body.ownerKey)) throw new HttpError(403, 'forbidden');
+  const after = await orders.purgeGift(id, { by: 'owner', status: 'deleted' });
+  sendJson(res, 200, { status: after ? after.status : 'deleted', invoiceNo: (after && after.invoiceNo) || null });
 }
 
 /* ------------------------------------------------------------------ pages + media */
@@ -391,6 +483,9 @@ const ROUTES = [
   ['GET', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/owner$/, getOwner],
   ['GET', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})$/, getGiftMeta],
   ['POST', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/unlock$/, postUnlock],
+  ['GET', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/invoice$/, getInvoice],
+  ['POST', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/delete$/, postDeleteGift],
+  ['GET', /^\/api\/invoices\/sample$/, getSampleInvoice],
   ['POST', /^\/api\/payments\/razorpay\/webhook$/, postWebhook],
   ['GET', /^\/g\/(?<id>[A-Za-z0-9]{8,32})\/?$/, giftPage],
   ['GET', /^\/m\/(?<id>[A-Za-z0-9]{8,32})\/(?<file>[^/]+)$/, serveMedia],
@@ -407,6 +502,8 @@ export async function handle(req, res) {
     return;
   }
   const method = req.method === 'HEAD' ? 'GET' : req.method;
+  // API answers and invoices are private: keep them out of search engines.
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/invoice')) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   try {
     if (canonicalRedirect(req, res, url)) return;
     for (const [m, re, fn] of ROUTES) {

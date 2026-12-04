@@ -1,7 +1,7 @@
 /**
  * Builds the images used by the public marketing pages, from the real product:
  *
- *   public/img/site/scene-*.webp       phone screenshots of the film (300w + 600w)
+ *   public/img/site/scene-*.webp       phone screenshots of the film (300w, 450w, 600w)
  *   public/img/site/og-default.jpg     1200x630 link preview for every marketing page
  *   public/img/site/logo-512.png       raster logo for Organization structured data
  *   public/img/site/apple-touch-icon.png
@@ -70,7 +70,7 @@ for (const [name, [src, alt]] of Object.entries(SCENES)) {
   const input = path.isAbsolute(src) ? src : path.join(SHOTS, src);
   if (!fs.existsSync(input)) { console.warn(`skip ${name}: ${input} not found`); continue; }
   const variants = [];
-  for (const w of [300, 600]) {
+  for (const w of [300, 450, 600]) {
     const out = path.join(OUT, `${name}-${w}.webp`);
     sh(['-i', input, '-vf', `scale=${w}:-2:flags=lanczos`, '-c:v', 'libwebp', '-quality', w > 300 ? '78' : '80', '-compression_level', '6', out]);
     variants.push({ w, src: `/img/site/${path.basename(out)}` });
