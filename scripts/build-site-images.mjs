@@ -123,17 +123,24 @@ for (const [name, [src, alt]] of Object.entries(SCENES)) {
   await ctx.close();
 }
 
-/* ---- 4. raster logo + touch icon from the favicon */
+/* ---- 4. raster logo + touch icon (prefer brand/wishora-mark.png, else favicon.svg) */
 {
-  const svg = fs.readFileSync(path.join(ROOT, 'public/img/favicon.svg'), 'utf8');
-  const ctx = await browser.newContext({ viewport: { width: 512, height: 512 } });
-  const page = await ctx.newPage();
-  await page.setContent(`<html><body style="margin:0;background:transparent">${svg.replace('<svg ', '<svg width="512" height="512" ')}</body></html>`);
+  const mark = path.join(ROOT, 'public/img/brand/wishora-mark.png');
   const logo = path.join(OUT, 'logo-512.png');
-  await page.screenshot({ path: logo, omitBackground: true, clip: { x: 0, y: 0, width: 512, height: 512 } });
-  sh(['-i', logo, '-vf', 'scale=180:180:flags=lanczos', path.join(OUT, 'apple-touch-icon.png')]);
+  const touch = path.join(OUT, 'apple-touch-icon.png');
+  if (fs.existsSync(mark)) {
+    sh(['-i', mark, '-vf', 'scale=512:512:flags=lanczos', logo]);
+    sh(['-i', mark, '-vf', 'scale=180:180:flags=lanczos', touch]);
+  } else {
+    const svg = fs.readFileSync(path.join(ROOT, 'public/img/favicon.svg'), 'utf8');
+    const ctx = await browser.newContext({ viewport: { width: 512, height: 512 } });
+    const page = await ctx.newPage();
+    await page.setContent(`<html><body style="margin:0;background:transparent">${svg.replace('<svg ', '<svg width="512" height="512" ')}</body></html>`);
+    await page.screenshot({ path: logo, omitBackground: true, clip: { x: 0, y: 0, width: 512, height: 512 } });
+    sh(['-i', logo, '-vf', 'scale=180:180:flags=lanczos', touch]);
+    await ctx.close();
+  }
   console.log('image logo-512, apple-touch-icon');
-  await ctx.close();
 }
 
 await browser.close();

@@ -66,7 +66,12 @@ const LEGAL = ['about', 'pricing', 'contact', 'terms', 'privacy', 'refunds', 'de
 export function createShell(root, { onBack, onCta }) {
   const art = h('div', { class: 'es-art', attrs: { 'aria-hidden': 'true' } });
   const panelBack = h('button', { class: 'es-pb', type: 'button' }, icon('arrowLeft'));
-  const brand = h('a', { class: 'es-brand', attrs: { href: '/' } });
+  const brandMark = h('img', {
+    class: 'es-brand__mark',
+    attrs: { src: '/img/brand/wishora-mark-128.png', alt: '', width: '22', height: '22', decoding: 'async' },
+  });
+  const brandName = h('span', { class: 'es-brand__name' });
+  const brand = h('a', { class: 'es-brand', attrs: { href: '/' } }, brandMark, brandName);
   const big = h('span', { class: 'es-big' });
   const of = h('span', { class: 'es-of' });
   const title = h('h1', { class: 'es-title' });
@@ -76,7 +81,7 @@ export function createShell(root, { onBack, onCta }) {
   const legalMain = legalNav('main');
   const panel = h('aside', { class: 'es-panel' },
     art,
-    h('div', { class: 'es-row' }, panelBack, h('span', { class: 'es-badge' }, icon('cake')), brand),
+    h('div', { class: 'es-row' }, panelBack, brand),
     h('div', { class: 'es-num' }, big, of),
     title,
     sub,
@@ -121,7 +126,7 @@ export function createShell(root, { onBack, onCta }) {
       }
     }
     es.classList.toggle('is-first', !showBack);
-    brand.textContent = t('brand.product');
+    brandName.textContent = t('brand.product');
     big.textContent = String(step).padStart(2, '0');
     of.textContent = t('nav.of', { n: String(total).padStart(2, '0') });
     big.parentElement.setAttribute('aria-label', t('nav.stepAria', { n: step, total }));

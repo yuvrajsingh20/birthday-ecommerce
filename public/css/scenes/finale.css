@@ -322,6 +322,7 @@ html[lang='hi'] .scene--finale .fn-by { font-size: clamp(1rem, 0.95rem + 0.25vw,
 .scene--finale .fn-cta {
   position: relative;
   width: min(100%, 340px);
+  max-width: calc(100vw - 36px);
   margin-top: 16px;
   padding: 0;
   border-radius: var(--r-pill);

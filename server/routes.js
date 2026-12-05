@@ -104,7 +104,11 @@ async function postGift(req, res) {
   let id = randomId(10);
   while (await store.giftExists(id)) id = randomId(10);
   const ownerKey = secretToken();
-  const photos = await store.attachPhotos(id, data.photos);
+  // PIN scrypt and photo attach are independent — run together so Pay feels snappier.
+  const [photos, pinHash] = await Promise.all([
+    store.attachPhotos(id, data.photos),
+    hashPin(data.pin),
+  ]);
   if (photos.length < data.photos.length) {
     // No gift file will point at them, so cleanup would never find them.
     await store.removeGiftMedia(id).catch((err) => console.error('[gift] media cleanup failed', orders.logId(id), err.message || err));
@@ -117,7 +121,7 @@ async function postGift(req, res) {
     status: 'pending',
     createdAt: Date.now(),
     ownerKeyHash: sha256(ownerKey),
-    pin: { len: data.pinLength, ...(await hashPin(data.pin)) },
+    pin: { len: data.pinLength, ...pinHash },
     hint: data.hint,
     lang: data.lang,
     content: { ...data.content, photos },

@@ -136,12 +136,20 @@ html[lang='hi'] .eyebrow { letter-spacing: 0.02em; }
   border-top-color: #fff;
   animation: spin 0.8s linear infinite;
 }
+/* Keep the brand look while busy — :disabled alone paints the muted tan and hides the spinner. */
+.btn-primary.is-loading:disabled,
+.btn-primary.is-loading[aria-disabled='true'] {
+  background: var(--c-brand-grad);
+  color: transparent;
+  box-shadow: var(--hl-inset), var(--sh-btn);
+  opacity: 0.92;
+}
 .btn-secondary.is-loading::after { border-color: var(--c-line); border-top-color: var(--c-brand-500); }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------------------------------------------------------------- fields: tab label + input */
-.field { position: relative; display: block; }
+.field { position: relative; display: block; max-width: 100%; min-width: 0; }
 .field + .field { margin-top: 18px; }
 .field-label {
   display: inline-flex;

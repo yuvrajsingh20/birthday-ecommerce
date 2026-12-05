@@ -177,7 +177,7 @@ function header(currentPath) {
   const links = navLinks().map((l) => `<a href="${esc(l.href)}"${currentPath === l.href ? ' aria-current="page"' : ''}>${esc(l.label)}</a>`).join('');
   return `<header class="site-header">
   <div class="wrap site-header__in">
-    <a class="brand" href="/"${currentPath === '/' ? ' aria-current="page"' : ''}><span class="brand__badge">${ICON.cake}</span><span class="brand__name">${esc(config.brandName)}</span></a>
+    <a class="brand" href="/"${currentPath === '/' ? ' aria-current="page"' : ''}><img class="brand__badge" src="/img/brand/wishora-mark-128.png" width="34" height="34" alt="" decoding="async"><span class="brand__name">${esc(config.brandName)}</span></a>
     <nav class="site-nav" aria-label="Main">${links}</nav>
     <a class="btn btn--primary btn--sm" href="${CREATE_PATH}"${ctaAttrs('header')}>Create a surprise</a>
   </div>
@@ -224,6 +224,7 @@ function documentHtml({ head, body, bodyClass = '' }) {
   ${head}
   <meta name="theme-color" content="#fdece2">
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/img/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="/img/site/apple-touch-icon.png">
   <link rel="preload" href="${asset('/fonts/baloo2-latin.woff2')}" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="${asset('/fonts/nunito-latin.woff2')}" as="font" type="font/woff2" crossorigin>

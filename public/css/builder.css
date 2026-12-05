@@ -13,9 +13,10 @@
 }
 .es-art { position: absolute; inset: 0; pointer-events: none; }
 .es-art svg { position: absolute; width: 36px; height: 36px; opacity: 0.62; }
-.es-row { position: relative; display: flex; align-items: center; gap: 10px; }
+.es-row { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; }
 .es-pb {
   display: none;
+  flex: none;
   width: 36px; height: 36px;
   margin-left: -8px;
   border-radius: 10px;
@@ -33,9 +34,11 @@
   color: var(--c-brand-600);
 }
 .es-badge svg { width: 18px; height: 18px; }
-.es-brand { font-weight: 600; font-size: var(--fs-15); color: var(--c-ink-900); }
+.es-brand { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; font-size: var(--fs-15); color: var(--c-ink-900); }
+.es-brand__mark { width: 22px; height: 22px; border-radius: 6px; object-fit: contain; flex: none; }
+.es-brand__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 a.es-brand { position: relative; text-decoration: none; border-radius: 4px; }
-a.es-brand:hover { text-decoration: underline; text-underline-offset: 3px; }
+a.es-brand:hover .es-brand__name { text-decoration: underline; text-underline-offset: 3px; }
 .es-num { position: relative; display: flex; align-items: baseline; gap: 10px; }
 .es-big {
   font-family: var(--font-display);
@@ -85,6 +88,7 @@ html[lang='hi'] .es-title { line-height: 1.3; }
   width: 100%;
   max-width: var(--form-max);
   margin: 0 auto;
+  min-width: 0;
 }
 .es-step { animation: es-step-in 0.45s var(--ease-out) both; }
 @keyframes es-step-in { from { opacity: 0; transform: translateY(16px); } }
@@ -146,15 +150,16 @@ html[lang='hi'] .es-title { line-height: 1.3; }
 /* mobile: panel becomes a top band, footer a bottom bar */
 @media (max-width: 767.98px) {
   :root { --footer-h: 78px; }
-  .es-panel { padding: calc(12px + var(--safe-top)) 18px 16px; border-bottom: 1px solid var(--c-panel-line); }
+  .es-panel { padding: calc(12px + var(--safe-top)) 16px 16px; border-bottom: 1px solid var(--c-panel-line); }
   .es-pb { display: grid; }
   .es.is-first .es-pb { visibility: hidden; }
+  .es-row { gap: 6px; padding-right: 100px; } /* clear fixed lang/mute tools */
   .es-num { margin-top: 12px; gap: 8px; }
   .es-big { font-size: 46px; }
   .es-title { margin-top: 8px; font-size: 24px; padding-right: 8px; }
   .es-sub { margin-top: 4px; font-size: 14.5px; }
   .es-list { display: none; }
-  .es-main { padding: 22px 18px calc(var(--footer-h) + 28px + var(--safe-bottom)); }
+  .es-main { padding: 20px 16px calc(var(--footer-h) + 28px + var(--safe-bottom)); overflow-x: hidden; }
   .es-foot { left: 0; padding: 12px 16px calc(12px + var(--safe-bottom)); }
   .es-foot .btn-secondary { display: none; }
   .es-cta { width: 100%; min-width: 0; border-radius: var(--r-10); }
@@ -321,15 +326,20 @@ html[lang='hi'] .es-title { line-height: 1.3; }
 
 /* ---------------------------------------------------------------- step 6: lock */
 .pin-box {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   padding: 14px;
   border: 1px solid var(--c-line-strong);
   border-radius: 0 var(--r-12) var(--r-12) var(--r-12);
   background: var(--c-white);
+  box-sizing: border-box;
   transition: border-color var(--t-base);
 }
 .field:focus-within .pin-box { border-color: var(--c-brand-500); }
 .seg {
   display: inline-flex;
+  max-width: 100%;
   border: 1px solid var(--c-line-strong);
   border-radius: var(--r-10);
   overflow: hidden;
@@ -344,23 +354,38 @@ html[lang='hi'] .es-title { line-height: 1.3; }
 }
 .seg button + button { border-left: 1px solid var(--c-line-strong); }
 .seg button[aria-pressed='true'] { background: var(--c-brand-600); color: #fff; }
-.pin-cells { position: relative; margin: 16px 0; }
-.pin-cells-row { display: flex; justify-content: center; gap: 10px; }
-.pin-cells[data-len='6'] .pin-cells-row { gap: 7px; }
+.pin-cells { position: relative; margin: 16px 0; max-width: 100%; }
+.pin-cells-row {
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  gap: clamp(4px, 2.2vw, 10px);
+  width: 100%;
+  max-width: 100%;
+}
+.pin-cells[data-len='6'] .pin-cells-row { gap: clamp(3px, 1.6vw, 7px); }
 .pin-cell {
-  width: 56px; height: 64px;
+  flex: 1 1 0;
+  width: auto;
+  max-width: 56px;
+  min-width: 0;
+  height: 64px;
   display: grid;
   place-items: center;
   border-radius: var(--r-12);
   border: 1.5px solid var(--c-line-strong);
   font-family: var(--font-display);
-  font-size: 26px;
+  font-size: clamp(18px, 5.5vw, 26px);
   font-weight: 700;
   color: var(--c-ink-900);
   background: #fff;
   transition: border-color var(--t-base), box-shadow var(--t-base);
 }
-.pin-cells[data-len='6'] .pin-cell { width: 44px; height: 56px; font-size: 22px; }
+.pin-cells[data-len='6'] .pin-cell {
+  max-width: 44px;
+  height: 56px;
+  font-size: clamp(16px, 4.6vw, 22px);
+}
 .pin-cell.is-current { border-color: var(--c-brand-600); box-shadow: 0 0 0 3px rgba(207, 74, 34, 0.14); }
 .pin-cell .pin-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c-ink-900); }
 .pin-cells.is-error .pin-cell { border-color: #b42318; }
@@ -388,11 +413,11 @@ html[lang='hi'] .es-title { line-height: 1.3; }
   color: var(--c-ink-900);
 }
 .pin-eye svg { width: 18px; height: 18px; }
-.pin-help { flex: 1; min-width: 160px; font-size: var(--fs-13); color: var(--c-ink-500); }
+.pin-help { flex: 1; min-width: 140px; font-size: var(--fs-13); color: var(--c-ink-500); }
 .pin-note {
   display: flex;
   gap: 10px;
-  margin-top: 18px;
+  margin-top: 16px;
   padding: 12px 14px;
   border-radius: var(--r-12);
   background: #fdeee9;
@@ -406,9 +431,15 @@ html[lang='hi'] .es-title { line-height: 1.3; }
 .lang-seg .field-hint { margin-top: 8px; }
 
 @media (max-width: 380px) {
-  .pin-cell { width: 50px; height: 58px; }
-  .pin-cells[data-len='6'] .pin-cell { width: 40px; height: 52px; }
+  .pin-box { padding: 12px; }
+  .pin-cell { height: 56px; }
+  .pin-cells[data-len='6'] .pin-cell { height: 50px; }
+  .seg button { padding: 9px 12px; font-size: 13px; }
+  .pin-help { min-width: 0; }
   .chip-grid, .starter-grid { grid-template-columns: 1fr; }
+  .es-row { padding-right: 88px; }
+  .es-main { padding-left: 12px; padding-right: 12px; }
+  .es-panel { padding-left: 12px; padding-right: 12px; }
 }
 
 /* ---------------------------------------------------------------- crafting */

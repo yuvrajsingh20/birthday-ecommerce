@@ -109,8 +109,7 @@ li + li { margin-top: 0.35em; }
 .site-header { position: sticky; top: 0; z-index: 20; background: rgba(255, 250, 246, 0.92); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--line); }
 .site-header__in { display: flex; align-items: center; gap: 18px; min-height: 64px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink-900); font: 800 1.2rem/1 var(--font-head); margin-right: auto; }
-.brand__badge { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: var(--white); background: var(--brand-grad); }
-.brand__badge svg { width: 21px; height: 21px; }
+.brand__badge { display: block; width: 34px; height: 34px; border-radius: 10px; object-fit: contain; flex: none; }
 .site-nav { display: none; gap: 22px; }
 .site-nav a { color: var(--ink-700); font-weight: 700; text-decoration: none; font-size: 0.97rem; }
 .site-nav a:hover, .site-nav a[aria-current='page'] { color: var(--brand-600); }
@@ -540,6 +539,6 @@ html.has-modal { overflow: hidden; }
 @media (max-width: 420px) {
   .site-header__in { gap: 10px; }
   .brand { font-size: 1.02rem; gap: 8px; }
-  .brand__badge { width: 30px; height: 30px; border-radius: 9px; }
+  .brand__badge { width: 30px; height: 30px; border-radius: 9px; object-fit: contain; }
   .site-header .btn--sm { padding: 0 12px; font-size: 0.84rem; min-height: 38px; }
 }

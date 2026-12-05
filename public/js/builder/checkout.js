@@ -208,6 +208,12 @@ function paywall({ draft, photos, config }) {
     const ctaText = () => (demo ? t('pay.ctaDemo') : t('pay.cta', { price }));
     const link = (key, text) => pageLink(policyPath(business, key), text);
 
+    // Warm Razorpay + logo while the shopper fills contact — don't start that on Pay press.
+    if (!demo && !paused && provider === 'razorpay') {
+      loadRazorpay();
+      logoUrl();
+    }
+
     /* ---------- left column: what you get */
     const feats = [
       name ? t('pay.f1', { name }) : t('pay.f1Anon'),
@@ -415,6 +421,7 @@ function paywall({ draft, photos, config }) {
       const contact = validateContact();
       if (!contact) { (phoneErr.hidden ? email : phone).focus(); return; }
       paying = true;
+      payBtn.textContent = t('pay.wait');
       setBusy(payBtn, true);
       const payload = { ...buildPayload(draft, photos), contact };
       const snap = snapshot(payload);
@@ -427,6 +434,10 @@ function paywall({ draft, photos, config }) {
           if (st && st.status === 'active' && st.url) { finishPaid({ ...base, status: 'active', url: st.url, expiresAt: st.expiresAt, invoiceNo: st.invoiceNo || null }); return; }
           throw new ApiError(202, 'pending');
         }
+        // Start checkout.js load in parallel with gift creation when it wasn't warmed yet.
+        const razorpayReady = (!demo && provider === 'razorpay')
+          ? Promise.all([loadRazorpay(), logoUrl()])
+          : Promise.resolve([true, null]);
         let payment = base && base.snap === snap && base.status === 'pending' ? base.payment : null;
         if (!payment) {
           const res = await createGift(payload);
@@ -450,11 +461,10 @@ function paywall({ draft, photos, config }) {
           await confirmAndFinish(base, { provider: 'demo' });
           return;
         }
-        const [ok, logo] = await Promise.all([loadRazorpay(), logoUrl()]);
+        const [ok, logo] = await razorpayReady;
         if (!ok) throw new Error('load');
-        setBusy(payBtn, false);
         payBtn.textContent = t('pay.wait');
-        payBtn.disabled = true;
+        setBusy(payBtn, true);
         const rzp = new window.Razorpay({
           key: payment.keyId,
           amount: payment.amount,

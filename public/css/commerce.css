@@ -1,10 +1,10 @@
 /* Checkout (paywall), exit nudge and share sheet. */
 
 /* ---------------------------------------------------------------- paywall */
-.pay-modal.modal { width: min(100%, 880px); padding: 0; overflow: hidden; display: grid; }
+.pay-modal.modal { width: min(100%, 880px); max-width: 100%; padding: 0; overflow: hidden; display: grid; }
 @media (min-width: 760px) { .pay-modal.modal { grid-template-columns: 1fr 1fr; max-height: min(720px, calc(100dvh - 40px)); } }
-.pay-left { padding: 26px 24px; background: #fff3ea; overflow-y: auto; }
-.pay-right { padding: 26px 24px 20px; overflow-y: auto; display: flex; flex-direction: column; }
+.pay-left { padding: 26px 24px; background: #fff3ea; overflow-y: auto; min-width: 0; }
+.pay-right { padding: 26px 24px 20px; overflow-y: auto; display: flex; flex-direction: column; min-width: 0; }
 .pay-head { display: flex; align-items: center; gap: 12px; }
 .pay-icon { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: #fff; color: var(--c-brand-600); box-shadow: var(--sh-xs); }
 .pay-icon svg { width: 24px; height: 24px; }
@@ -28,24 +28,40 @@ html[lang='hi'] .pay-title { font-family: var(--font-display); }
 .pay-total-label { font-weight: 700; color: var(--c-ink-900); }
 .pay-total { font-family: var(--font-cine); font-weight: 800; font-size: 26px; color: var(--c-ink-900); }
 .pay-tax { margin-top: 6px; font-size: 12.5px; line-height: 1.45; color: var(--c-ink-700); }
-.pay-fields { margin-top: 18px; display: grid; gap: 14px; }
+.pay-fields { margin-top: 18px; display: grid; gap: 14px; min-width: 0; max-width: 100%; }
+.pay-fields > div { min-width: 0; max-width: 100%; }
 .pay-label { display: block; margin-bottom: 6px; font-weight: 700; font-size: var(--fs-14); color: var(--c-ink-900); }
 .pay-label small { font-weight: 600; color: var(--c-ink-500); }
 .pay-input {
   display: flex;
   align-items: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 50px;
   border: 1px solid var(--c-line-strong);
   border-radius: var(--r-12);
   background: #fff;
+  overflow: hidden; /* clip Chrome autofill paint that bleeds past the border */
   transition: border-color var(--t-base), box-shadow var(--t-base);
 }
 .pay-input:focus-within { border-color: var(--c-brand-500); box-shadow: var(--sh-focus); }
 .pay-input.is-bad { border-color: #c62828; }
 .pay-input.is-ok { border-color: #2f9e6a; }
-.pay-prefix { padding: 0 10px 0 14px; font-weight: 700; color: var(--c-ink-900); border-right: 1px solid var(--c-line); }
-.pay-input svg { margin-left: 14px; width: 18px; height: 18px; color: var(--c-ink-400); }
-.pay-input input { flex: 1; min-width: 0; height: 48px; padding: 0 14px; border: 0; background: transparent; font-size: 16px; color: var(--c-ink-900); }
+.pay-prefix { flex: none; padding: 0 10px 0 14px; font-weight: 700; color: var(--c-ink-900); border-right: 1px solid var(--c-line); }
+.pay-input svg { flex: none; margin-left: 14px; width: 18px; height: 18px; color: var(--c-ink-400); }
+.pay-input input {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  font-size: 16px;
+  color: var(--c-ink-900);
+}
 .pay-input input:focus { outline: none; }
 .pay-err { margin-top: 6px; font-size: var(--fs-13); color: #b3261e; font-weight: 600; }
 .pay-info { margin-top: 10px; display: flex; gap: 8px; font-size: var(--fs-13); color: var(--c-ink-500); }
@@ -55,7 +71,16 @@ html[lang='hi'] .pay-title { font-family: var(--font-display); }
 .pay-foot { margin-top: auto; padding-top: 18px; }
 .pay-foot .pay-demo { margin: 0 0 10px; padding: 8px 12px; text-align: center; }
 .pay-demo a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-.pay-btn { width: 100%; min-height: 56px; font-size: var(--fs-16); }
+.pay-btn { width: 100%; min-width: 0; min-height: 56px; font-size: var(--fs-16); }
+/* Keep a readable status while the order is created (spinner alone feels hung on mobile). */
+.pay-btn.is-loading {
+  color: #fff !important;
+  gap: 12px;
+}
+.pay-btn.is-loading::after {
+  position: static;
+  flex: none;
+}
 /* seller, terms consent, refund summary and support: quiet, but right under the button */
 .pay-legal { margin-top: 10px; display: grid; gap: 4px; font-size: 12.5px; line-height: 1.45; color: var(--c-ink-700); text-align: center; }
 .pay-legal a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
@@ -64,13 +89,23 @@ html[lang='hi'] .pay-title { font-family: var(--font-display); }
 .pay-trust span { display: inline-flex; align-items: center; gap: 5px; }
 .pay-trust svg { width: 14px; height: 14px; }
 @media (max-width: 759.98px) {
-  .pay-modal.modal { max-height: calc(100dvh - 24px); overflow-y: auto; }
-  .pay-left, .pay-right { overflow: visible; }
-  .pay-left { padding: 22px 18px 12px; }
-  .pay-right { padding: 6px 18px 18px; background: #fff3ea; }
-  .pay-right > * { background: transparent; }
+  .pay-modal.modal { max-height: calc(100dvh - 24px); overflow-x: hidden; overflow-y: auto; }
+  .pay-left, .pay-right { overflow: visible; min-width: 0; }
+  .pay-left { padding: 22px 16px 12px; }
+  .pay-right { padding: 6px 16px 18px; background: #fff3ea; }
+  .pay-right > * { background: transparent; min-width: 0; max-width: 100%; }
   .pay-title { display: none; }
-  .pay-foot { position: sticky; bottom: 0; margin: 12px -18px -18px; padding: 12px 18px calc(14px + var(--safe-bottom)); background: #fff; border-top: 1px solid var(--c-line); }
+  .pay-foot {
+    position: sticky;
+    bottom: 0;
+    margin: 12px -16px -18px;
+    padding: 12px 16px calc(14px + var(--safe-bottom));
+    background: #fff;
+    border-top: 1px solid var(--c-line);
+    max-width: none;
+  }
+  .pay-trust { gap: 6px 10px; }
+  .pay-legal { font-size: 12px; }
 }
 
 /* ---------------------------------------------------------------- nudge */
