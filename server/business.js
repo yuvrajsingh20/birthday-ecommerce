@@ -163,7 +163,6 @@ export const POLICY_PATHS = Object.freeze({
   pricing: '/pricing',
   terms: '/terms-and-conditions',
   privacy: '/privacy-policy',
-  refunds: '/cancellation-and-refund-policy',
   delivery: '/shipping-and-delivery-policy',
 });
 

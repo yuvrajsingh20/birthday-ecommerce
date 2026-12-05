@@ -129,8 +129,8 @@ async function postGift(req, res) {
     payment: { provider: payments.provider(), amount: config.priceInr * 100, currency: 'INR' },
     // Where the buyer came from (landing page, traffic type, GA client id). No personal data.
     analytics: cleanAttribution(body.analytics),
-    // The checkout states that paying accepts the Terms and the Refund policy: keep which version was
-    // in force (evidence for disputes, which can be raised up to 120 days later).
+    // The checkout states that paying accepts the Terms: keep which version was in force
+    // (evidence for disputes, which can be raised up to 120 days later).
     consent: { policiesVersion: policy.lastUpdated, at: Date.now() },
   };
   await store.saveGift(gift);

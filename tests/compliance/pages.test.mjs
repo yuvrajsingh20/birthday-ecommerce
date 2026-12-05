@@ -18,7 +18,6 @@ const PAGES = Object.freeze([
   '/pricing',
   '/terms-and-conditions',
   '/privacy-policy',
-  '/cancellation-and-refund-policy',
   '/shipping-and-delivery-policy',
 ]);
 
@@ -55,7 +54,7 @@ after(async () => {
 
 const footerLinks = (html) => PAGES.filter((p) => html.includes(`href="${p}"`));
 
-test('all seven business and policy pages are public: 200 HTML without any login, an h1, no unfilled {{tokens}}, no stub text', T, async () => {
+test('all six business and policy pages are public: 200 HTML without any login, an h1, no unfilled {{tokens}}, no stub text', T, async () => {
   for (const app of [bare, live]) {
     for (const p of PAGES) {
       const r = await app.get(p);
@@ -68,7 +67,7 @@ test('all seven business and policy pages are public: 200 HTML without any login
   }
 });
 
-test('every public page (home and all seven) links to all seven business and policy pages', T, async () => {
+test('every public page (home and all six) links to all six business and policy pages', T, async () => {
   for (const p of ['/', ...PAGES]) {
     const r = await live.get(p);
     assert.equal(r.status, 200, `${p} -> ${r.status}`);
@@ -123,10 +122,10 @@ test('pricing is consistent: the pricing page, /api/config and the Razorpay orde
 });
 
 test('the policies follow configuration: cancellation window and link validity are not hard-coded', T, async () => {
-  const refunds = await priced.get('/cancellation-and-refund-policy');
-  assert.equal(refunds.status, 200);
-  assert.ok(/48(\s|&nbsp;)hours?/.test(refunds.text), 'refund policy uses CANCELLATION_WINDOW_HOURS');
-  assert.ok(!/24(\s|&nbsp;)hours? of payment/.test(refunds.text), 'no stale 24-hour window');
+  const terms = await priced.get('/terms-and-conditions');
+  assert.equal(terms.status, 200);
+  assert.ok(/48(\s|&nbsp;)hours?/.test(terms.text), 'terms refunds section uses CANCELLATION_WINDOW_HOURS');
+  assert.ok(!/24(\s|&nbsp;)hours? of payment/.test(terms.text), 'no stale 24-hour window');
   for (const p of ['/pricing', '/terms-and-conditions', '/shipping-and-delivery-policy']) {
     const r = await priced.get(p);
     assert.equal(r.status, 200, p);

@@ -61,7 +61,7 @@ function legalNav(where) {
   };
   return nav;
 }
-const LEGAL = ['about', 'pricing', 'contact', 'terms', 'privacy', 'refunds', 'delivery'];
+const LEGAL = ['about', 'pricing', 'contact', 'terms', 'privacy', 'delivery'];
 
 export function createShell(root, { onBack, onCta }) {
   const art = h('div', { class: 'es-art', attrs: { 'aria-hidden': 'true' } });

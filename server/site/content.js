@@ -3,7 +3,7 @@
  *
  *   content/pages/<name>.html     landing pages, about, contact          type "page"
  *   content/blog/<slug>.html      articles, served at /blog/<slug>        type "article"
- *   content/legal/<name>.html     privacy, terms, refunds                 type "legal"
+ *   content/legal/<name>.html     privacy, terms, delivery                type "legal"
  *
  * Each file starts with a JSON front-matter block inside an HTML comment, then the body HTML:
  *

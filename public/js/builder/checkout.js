@@ -26,7 +26,6 @@ export const POLICY_PATHS = Object.freeze({
   pricing: '/pricing',
   terms: '/terms-and-conditions',
   privacy: '/privacy-policy',
-  refunds: '/cancellation-and-refund-policy',
   delivery: '/shipping-and-delivery-policy',
 });
 
@@ -268,10 +267,9 @@ function paywall({ draft, photos, config }) {
       h('p', {}, richText('pay.legal', {
         seller: business.legalName || business.brandName || config.brand || '',
         terms: link('terms', t('pay.termsLink')),
-        refunds: link('refunds', t('pay.refundsLink')),
         privacy: link('privacy', t('pay.privacyLink')),
       })),
-      hours > 0 ? h('p', {}, richText('pay.refundLine', { hours, link: link('refunds', t('pay.refundLink')) })) : null,
+      hours > 0 ? h('p', {}, richText('pay.refundLine', { hours })) : null,
       h('p', {}, richText('pay.help', { contact: link('contact', t('pay.contactUs')) }), contactLinks(business).flatMap((x) => [' · ', x])));
     const right = h('div', { class: 'pay-right' },
       h('h3', { class: 'pay-title', text: t('pay.title') }),

@@ -27,7 +27,7 @@ function blankEnv() {
   return env;
 }
 
-const PATHS = ['/pricing', '/privacy-policy', '/terms-and-conditions', '/cancellation-and-refund-policy', '/shipping-and-delivery-policy', '/contact', '/about', '/llms.txt'];
+const PATHS = ['/pricing', '/privacy-policy', '/terms-and-conditions', '/shipping-and-delivery-policy', '/contact', '/about', '/llms.txt'];
 
 /** GET each path through the Vercel entry (handleWeb); returns { path: [unfilled tokens] }. */
 function unfilledViaVercelEntry() {
