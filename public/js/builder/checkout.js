@@ -524,8 +524,11 @@ function paywall({ draft, photos, config }) {
         try {
           pendingWaWin = window.open('about:blank', 'wishora-wa');
           if (pendingWaWin && pendingWaWin.document) {
-            pendingWaWin.document.write('<!doctype html><title>Wishora</title><p style="font:600 16px/1.4 system-ui,sans-serif;padding:28px;color:#333">Opening WhatsApp…</p>');
+            // Honest copy: WhatsApp opens only after payment confirms (not immediately).
+            pendingWaWin.document.write('<!doctype html><title>Wishora</title><p style="font:600 16px/1.4 system-ui,sans-serif;padding:28px;color:#333">Finish payment — WhatsApp opens next.</p>');
             pendingWaWin.document.close();
+          } else if (!pendingWaWin) {
+            pendingWaWin = null;
           }
         } catch { pendingWaWin = null; }
       }
@@ -647,11 +650,45 @@ function openBuyerWhatsApp(order, preopened) {
     : tIn(lang, 'pay.waSelfMsgAnon', { url: order.url });
   const href = `https://wa.me/91${phone}?text=${encodeURIComponent(msg)}`;
   track('birthday_link_shared', { method: 'whatsapp_self' });
+
+  let usedPreopened = false;
   if (preopened && !preopened.closed) {
     try {
-      preopened.location = href;
-      return;
-    } catch { /* fall through */ }
+      // replace() is more reliable than assigning .location after a long async payment.
+      preopened.location.replace(href);
+      usedPreopened = true;
+    } catch {
+      try { preopened.close(); } catch { /* ignore */ }
+      preopened = null;
+    }
   }
-  window.open(href, '_blank', 'noopener');
+
+  if (usedPreopened && preopened && !preopened.closed) {
+    // Some browsers (notably Brave) accept replace() but stay on about:blank.
+    // Wait long enough that a real wa.me navigation can leave about:blank first.
+    window.setTimeout(() => {
+      if (!preopened || preopened.closed) return;
+      let stuck = false;
+      try {
+        const cur = String(preopened.location.href || '');
+        stuck = !cur || cur === 'about:blank' || cur.startsWith('about:');
+      } catch {
+        // Cross-origin after a real navigation — WhatsApp loaded.
+        return;
+      }
+      if (!stuck) return;
+      try { preopened.close(); } catch { /* ignore */ }
+      openWaHref(href);
+    }, 1200);
+    return;
+  }
+
+  openWaHref(href);
+}
+
+/** Open wa.me; toast if the browser blocks the tab. */
+function openWaHref(href) {
+  let win = null;
+  try { win = window.open(href, '_blank', 'noopener'); } catch { win = null; }
+  if (!win) toast(t('pay.waBlocked'), { ms: 6000 });
 }
