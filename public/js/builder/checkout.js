@@ -11,12 +11,25 @@
  */
 import { h, fromHTML, vibrate, toAsciiDigits } from '../core/dom.js';
 import { firstName } from './steps.js';
-import { t } from '../core/i18n.js';
+import { t, tIn, getLang } from '../core/i18n.js';
 import * as audio from '../core/audio.js';
 import { icon, toast, openModal, setBusy } from '../core/ui.js';
 import { getConfig, createGift, confirmPayment, ownerStatus, ApiError } from '../core/api.js';
 import { getOrder, setOrder } from '../core/store.js';
+import { track } from '../core/analytics.js';
 import { cakeThumb } from '../art/cakes.js';
+
+/** Customer DM screenshots shown in the checkout trust carousel. */
+const TRUST_SHOTS = Object.freeze([
+  '/img/trust/t1.png',
+  '/img/trust/t2.png',
+  '/img/trust/t3.png',
+  '/img/trust/t4.jpg',
+  '/img/trust/t5.jpg',
+  '/img/trust/t6.jpg',
+  '/img/trust/t7.jpg',
+  '/img/trust/t8.jpg',
+]);
 
 /* ------------------------------------------------------------------ policy + support links */
 /** The public business and policy pages (server/business.js POLICY_PATHS; they are stable). */
@@ -204,7 +217,10 @@ function paywall({ draft, photos, config }) {
     const paused = provider === 'none'; // no payment keys on the server
     const business = config.business || {};
     const tax = business.tax || null;
-    const ctaText = () => (demo ? t('pay.ctaDemo') : t('pay.cta', { price }));
+    const ctaText = () => {
+      if (demo) return t('pay.ctaDemo');
+      return name ? t('pay.cta', { price, name }) : t('pay.ctaAnon', { price });
+    };
     const link = (key, text) => pageLink(policyPath(business, key), text);
 
     // Warm Razorpay + logo while the shopper fills contact — don't start that on Pay press.
@@ -247,17 +263,62 @@ function paywall({ draft, photos, config }) {
     const uid = `pay${Math.random().toString(36).slice(2, 8)}`;
     const phoneErr = h('p', { class: 'pay-err', attrs: { role: 'alert', id: `${uid}-phone-err` } });
     const phone = h('input', { type: 'tel', attrs: { id: `${uid}-phone`, inputmode: 'numeric', autocomplete: 'tel-national', placeholder: t('pay.phonePh'), maxlength: '16', 'aria-describedby': phoneErr.id, 'aria-invalid': 'false' } });
-    const phoneBox = h('div', { class: 'pay-input' }, h('span', { class: 'pay-prefix', text: '+91' }), phone);
+    const phoneOk = h('span', { class: 'pay-ok', attrs: { 'aria-hidden': 'true' } }, icon('check'));
+    phoneOk.hidden = true;
+    const phoneBox = h('div', { class: 'pay-input' }, h('span', { class: 'pay-prefix', text: '+91' }), phone, phoneOk);
     const emailErr = h('p', { class: 'pay-err', attrs: { role: 'alert', id: `${uid}-email-err` } });
     const email = h('input', { type: 'email', attrs: { id: `${uid}-email`, autocomplete: 'email', placeholder: t('pay.emailPh'), maxlength: '120', 'aria-describedby': emailErr.id, 'aria-invalid': 'false' } });
     const emailBox = h('div', { class: 'pay-input' }, icon('mail'), email);
     phoneErr.hidden = true;
     emailErr.hidden = true;
 
+    const phoneOptional = h('small', { text: t('pay.phoneOptional') });
+    phoneOptional.hidden = true; // WhatsApp send is on by default, so the number is required
+
+    const sendWa = h('input', {
+      type: 'checkbox',
+      attrs: { id: `${uid}-send-wa`, checked: 'checked' },
+    });
+    sendWa.checked = true;
+    const sendWaBox = h('label', { class: 'pay-sendwa' },
+      sendWa,
+      h('span', { class: 'pay-sendwa-body' },
+        h('span', { class: 'pay-sendwa-rec', text: t('pay.sendWaRec') }),
+        h('span', { class: 'pay-sendwa-text', text: t('pay.sendWa') })),
+      h('span', { class: 'pay-sendwa-icon', attrs: { 'aria-hidden': 'true' } }, icon('whatsapp')));
+
+    const trustTrack = h('div', {
+      class: 'pay-trust-track',
+      attrs: { role: 'list', tabindex: '0', 'aria-label': t('pay.customers') },
+    }, ...TRUST_SHOTS.map((src, i) => h('figure', {
+      class: 'pay-trust-shot',
+      attrs: { role: 'listitem' },
+    }, h('img', {
+      attrs: {
+        src,
+        alt: '',
+        loading: i < 2 ? 'eager' : 'lazy',
+        decoding: 'async',
+        draggable: 'false',
+      },
+    }))));
+    const customers = h('section', { class: 'pay-customers' },
+      h('h4', { class: 'pay-customers-title' }, icon('chat'), h('span', { text: t('pay.customers') })),
+      trustTrack);
+
     const order = getOrder();
     if (order && order.contact) {
       phone.value = order.contact.phone || '';
       email.value = order.contact.email || '';
+      if (order.contact.sendWa === false) {
+        sendWa.checked = false;
+        phoneOptional.hidden = false;
+      }
+      const restored = checkPhone(phone.value);
+      if (!restored.error && restored.value.length === 10) {
+        phoneBox.classList.add('is-ok');
+        phoneOk.hidden = false;
+      }
     }
 
     const payBtn = h('button', { class: 'btn btn-primary pay-btn', type: 'button', text: paused ? t('pay.pausedCta') : ctaText() });
@@ -274,11 +335,12 @@ function paywall({ draft, photos, config }) {
     const right = h('div', { class: 'pay-right' },
       h('h3', { class: 'pay-title', text: t('pay.title') }),
       bill,
-      h('p', { class: 'pay-info pay-next' }, icon('link'), h('span', { text: t('pay.next') })),
       h('div', { class: 'pay-fields' },
-        h('div', {}, h('label', { class: 'pay-label', attrs: { for: phone.id } }, t('pay.phone'), ' ', h('small', { text: t('pay.phoneOptional') })), phoneBox, phoneErr),
+        h('div', {}, h('label', { class: 'pay-label', attrs: { for: phone.id } }, t('pay.phone'), ' ', phoneOptional), phoneBox, phoneErr),
         h('div', {}, h('label', { class: 'pay-label', attrs: { for: email.id } }, t('pay.email'), ' ', h('small', { text: t('pay.emailOptional') })), emailBox, emailErr)),
-      h('p', { class: 'pay-info' }, icon('lock'), h('span', { text: t('pay.info') })),
+      h('p', { class: 'pay-info pay-wahint' }, icon('info'), h('span', { text: t('pay.waHint') })),
+      customers,
+      sendWaBox,
       provider === 'razorpay' ? h('p', { class: 'pay-info' }, icon('lock'), h('span', { text: t('pay.rzp') })) : null,
       !demo && !paused && isInAppBrowser() ? h('p', { class: 'pay-iab', text: t('pay.iab') }) : null,
       h('div', { class: 'pay-foot' },
@@ -288,7 +350,7 @@ function paywall({ draft, photos, config }) {
         legal,
         h('div', { class: 'pay-trust' },
           h('span', {}, icon('lock'), t('pay.trust1')),
-          h('span', {}, icon('clock'), t('pay.trust2')),
+          h('span', {}, icon('bolt'), t('pay.trust2')),
           h('span', {}, icon('calendar'), t('pay.trust3', { days })))));
 
     const content = h('div', { class: 'pay-grid' }, left, right);
@@ -296,12 +358,21 @@ function paywall({ draft, photos, config }) {
     let paying = false;
     let done = false;
     let closedWhilePaying = false;
+    // Pre-opened on Pay press (user gesture) so post-confirm WhatsApp isn’t blocked.
+    let pendingWaWin = null;
+    const closePendingWa = () => {
+      if (pendingWaWin && !pendingWaWin.closed) {
+        try { pendingWaWin.close(); } catch { /* ignore */ }
+      }
+      pendingWaWin = null;
+    };
     // A payment attempt ended without success: give the button back, or settle if the sheet is gone.
     const stopPaying = () => {
       paying = false;
       if (closedWhilePaying && !done) resolve({ status: 'closed' });
     };
     const resetButton = () => {
+      closePendingWa();
       setBusy(payBtn, false);
       payBtn.disabled = false;
       payBtn.textContent = ctaText();
@@ -352,19 +423,37 @@ function paywall({ draft, photos, config }) {
       input.setAttribute('aria-invalid', error ? 'true' : 'false');
     }
 
-    function validateContact() {
-      const p = checkPhone(phone.value);
-      const e = checkEmail(email.value);
-      showFieldError(phone, phoneBox, phoneErr, p.error);
-      phoneBox.classList.toggle('is-ok', !p.error && !!p.value);
-      showFieldError(email, emailBox, emailErr, e.error);
-      return !p.error && !e.error ? { phone: p.value, email: e.value } : null;
+    function syncPhoneOk(ok) {
+      phoneBox.classList.toggle('is-ok', ok);
+      phoneOk.hidden = !ok;
     }
-    phone.addEventListener('blur', () => { if (phone.value) validateContact(); });
+
+    function validateContact() {
+      const wantWa = !!sendWa.checked;
+      const p = checkPhone(phone.value);
+      let phoneError = p.error;
+      if (wantWa && !p.value && !phoneError) phoneError = 'pay.errPhoneRequired';
+      const e = checkEmail(email.value);
+      showFieldError(phone, phoneBox, phoneErr, phoneError);
+      syncPhoneOk(!phoneError && !!p.value);
+      showFieldError(email, emailBox, emailErr, e.error);
+      return !phoneError && !e.error
+        ? { phone: p.value, email: e.value, sendWa: wantWa }
+        : null;
+    }
+    sendWa.addEventListener('change', () => {
+      phoneOptional.hidden = !!sendWa.checked;
+      if (phone.value || sendWa.checked) validateContact();
+      else {
+        showFieldError(phone, phoneBox, phoneErr, '');
+        syncPhoneOk(false);
+      }
+    });
+    phone.addEventListener('blur', () => { if (phone.value || sendWa.checked) validateContact(); });
     phone.addEventListener('input', () => {
       showFieldError(phone, phoneBox, phoneErr, '');
       const p = checkPhone(phone.value);
-      phoneBox.classList.toggle('is-ok', !p.error && p.value.length === 10);
+      syncPhoneOk(!p.error && p.value.length === 10);
     });
     email.addEventListener('blur', () => { if (email.value) validateContact(); });
 
@@ -373,6 +462,14 @@ function paywall({ draft, photos, config }) {
       setOrder(orderRec);
       audio.sfx('success');
       vibrate([12, 40, 12]);
+      // Open WhatsApp to the buyer's number with the gift link pre-filled (they tap Send).
+      // No WhatsApp Business API — plain wa.me click-to-chat.
+      if (orderRec.contact && orderRec.contact.sendWa && orderRec.contact.phone && orderRec.url) {
+        openBuyerWhatsApp(orderRec, pendingWaWin);
+        pendingWaWin = null;
+      } else {
+        closePendingWa();
+      }
       modal.close();
       resolve({ status: 'paid', order: orderRec });
     }
@@ -421,6 +518,17 @@ function paywall({ draft, photos, config }) {
       paying = true;
       payBtn.textContent = t('pay.wait');
       setBusy(payBtn, true);
+      // Open under the Pay click so the later wa.me navigation isn’t treated as a popup.
+      closePendingWa();
+      if (contact.sendWa && contact.phone) {
+        try {
+          pendingWaWin = window.open('about:blank', 'wishora-wa');
+          if (pendingWaWin && pendingWaWin.document) {
+            pendingWaWin.document.write('<!doctype html><title>Wishora</title><p style="font:600 16px/1.4 system-ui,sans-serif;padding:28px;color:#333">Opening WhatsApp…</p>');
+            pendingWaWin.document.close();
+          }
+        } catch { pendingWaWin = null; }
+      }
       const payload = { ...buildPayload(draft, photos), contact };
       const snap = snapshot(payload);
       try {
@@ -517,4 +625,33 @@ function paywall({ draft, photos, config }) {
       }
     });
   });
+}
+
+/**
+ * After pay: open WhatsApp chat to the buyer's number with the gift link ready to send.
+ * Prefer navigating a tab opened under the Pay click (avoids popup blockers). Falls back to
+ * window.open. Not an <a href>, so outbound-click analytics never capture the gift URL.
+ */
+function openBuyerWhatsApp(order, preopened) {
+  const phone = String(order.contact && order.contact.phone || '').replace(/\D/g, '');
+  if (!/^[6-9]\d{9}$/.test(phone) || !order.url) {
+    if (preopened && !preopened.closed) {
+      try { preopened.close(); } catch { /* ignore */ }
+    }
+    return;
+  }
+  const lang = order.lang === 'hi' ? 'hi' : (getLang() === 'hi' ? 'hi' : 'en');
+  const name = firstName(order.recipient);
+  const msg = name
+    ? tIn(lang, 'pay.waSelfMsg', { name, url: order.url })
+    : tIn(lang, 'pay.waSelfMsgAnon', { url: order.url });
+  const href = `https://wa.me/91${phone}?text=${encodeURIComponent(msg)}`;
+  track('birthday_link_shared', { method: 'whatsapp_self' });
+  if (preopened && !preopened.closed) {
+    try {
+      preopened.location = href;
+      return;
+    } catch { /* fall through */ }
+  }
+  window.open(href, '_blank', 'noopener');
 }
