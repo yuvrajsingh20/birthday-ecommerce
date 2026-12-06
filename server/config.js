@@ -132,6 +132,18 @@ export const config = Object.freeze({
     sessionSecret: env.ADMIN_SESSION_SECRET || env.CRON_SECRET || '',
   }),
   /**
+   * Gmail (or any SMTP) for purchase confirmation emails.
+   * Set SMTP_USER + SMTP_PASS (Gmail app password). Optional SMTP_HOST/PORT/FROM.
+   */
+  mail: Object.freeze({
+    host: env.SMTP_HOST || (env.SMTP_USER || env.SMTP_PASS ? 'smtp.gmail.com' : ''),
+    port: int(env.SMTP_PORT, 465),
+    secure: (env.SMTP_SECURE || 'on') !== 'off',
+    user: env.SMTP_USER || '',
+    pass: env.SMTP_PASS || '',
+    fromEmail: env.SMTP_FROM || env.SMTP_USER || env.BUSINESS_EMAIL || env.SUPPORT_EMAIL || '',
+  }),
+  /**
    * Optional birthday video (9:16 MP4, H.264/AAC, a few seconds long) played between the letter and
    * the finale. Defaults to public/video/birthday-wish.mp4 when that file exists; set VIDEO_URL=off
    * to turn the scene off.

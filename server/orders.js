@@ -16,6 +16,7 @@ import * as ledger from './ledger.js';
 import { retention } from './business.js';
 import { issueInvoice, readInvoice, invoiceView } from './invoices.js';
 import { sendPurchase } from './analytics.js';
+import { sendPurchaseEmail } from './mail.js';
 
 const DAY = 24 * 3600 * 1000;
 const RECONCILE_AFTER_MS = 15 * 60 * 1000;
@@ -87,6 +88,10 @@ export async function activate(giftId, { paymentId = '', method = '', via = 'che
     // just the analytics stamp into a fresh read, so it can never undo a later change.
     sendPurchase(gift, (g) => store.updateGift(g.id, (fresh) => {
       fresh.analytics = { ...(fresh.analytics || {}), purchaseSentAt: g.analytics && g.analytics.purchaseSentAt };
+    })).catch(() => {});
+    // Buyer receipt with the gift link (only if they left an email + SMTP is configured).
+    sendPurchaseEmail(gift, (g) => store.updateGift(g.id, (fresh) => {
+      fresh.mail = { ...(fresh.mail || {}), ...(g.mail || {}) };
     })).catch(() => {});
   } else if (duplicate) {
     await store.savePaymentIndex(paymentId, giftId, gift.payment.orderId).catch(() => {});
