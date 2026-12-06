@@ -11,12 +11,11 @@
  */
 import { h, fromHTML, vibrate, toAsciiDigits } from '../core/dom.js';
 import { firstName } from './steps.js';
-import { t, tIn, getLang } from '../core/i18n.js';
+import { t } from '../core/i18n.js';
 import * as audio from '../core/audio.js';
 import { icon, toast, openModal, setBusy } from '../core/ui.js';
 import { getConfig, createGift, confirmPayment, ownerStatus, ApiError } from '../core/api.js';
 import { getOrder, setOrder } from '../core/store.js';
-import { track } from '../core/analytics.js';
 import { cakeThumb } from '../art/cakes.js';
 
 /** Customer DM screenshots shown in the checkout trust carousel. */
@@ -273,19 +272,6 @@ function paywall({ draft, photos, config }) {
     emailErr.hidden = true;
 
     const phoneOptional = h('small', { text: t('pay.phoneOptional') });
-    phoneOptional.hidden = true; // WhatsApp send is on by default, so the number is required
-
-    const sendWa = h('input', {
-      type: 'checkbox',
-      attrs: { id: `${uid}-send-wa`, checked: 'checked' },
-    });
-    sendWa.checked = true;
-    const sendWaBox = h('label', { class: 'pay-sendwa' },
-      sendWa,
-      h('span', { class: 'pay-sendwa-body' },
-        h('span', { class: 'pay-sendwa-rec', text: t('pay.sendWaRec') }),
-        h('span', { class: 'pay-sendwa-text', text: t('pay.sendWa') })),
-      h('span', { class: 'pay-sendwa-icon', attrs: { 'aria-hidden': 'true' } }, icon('whatsapp')));
 
     const trustTrack = h('div', {
       class: 'pay-trust-track',
@@ -310,10 +296,6 @@ function paywall({ draft, photos, config }) {
     if (order && order.contact) {
       phone.value = order.contact.phone || '';
       email.value = order.contact.email || '';
-      if (order.contact.sendWa === false) {
-        sendWa.checked = false;
-        phoneOptional.hidden = false;
-      }
       const restored = checkPhone(phone.value);
       if (!restored.error && restored.value.length === 10) {
         phoneBox.classList.add('is-ok');
@@ -338,9 +320,7 @@ function paywall({ draft, photos, config }) {
       h('div', { class: 'pay-fields' },
         h('div', {}, h('label', { class: 'pay-label', attrs: { for: phone.id } }, t('pay.phone'), ' ', phoneOptional), phoneBox, phoneErr),
         h('div', {}, h('label', { class: 'pay-label', attrs: { for: email.id } }, t('pay.email'), ' ', h('small', { text: t('pay.emailOptional') })), emailBox, emailErr)),
-      h('p', { class: 'pay-info pay-wahint' }, icon('info'), h('span', { text: t('pay.waHint') })),
       customers,
-      sendWaBox,
       provider === 'razorpay' ? h('p', { class: 'pay-info' }, icon('lock'), h('span', { text: t('pay.rzp') })) : null,
       !demo && !paused && isInAppBrowser() ? h('p', { class: 'pay-iab', text: t('pay.iab') }) : null,
       h('div', { class: 'pay-foot' },
@@ -358,21 +338,12 @@ function paywall({ draft, photos, config }) {
     let paying = false;
     let done = false;
     let closedWhilePaying = false;
-    // Pre-opened on Pay press (user gesture) so post-confirm WhatsApp isn’t blocked.
-    let pendingWaWin = null;
-    const closePendingWa = () => {
-      if (pendingWaWin && !pendingWaWin.closed) {
-        try { pendingWaWin.close(); } catch { /* ignore */ }
-      }
-      pendingWaWin = null;
-    };
     // A payment attempt ended without success: give the button back, or settle if the sheet is gone.
     const stopPaying = () => {
       paying = false;
       if (closedWhilePaying && !done) resolve({ status: 'closed' });
     };
     const resetButton = () => {
-      closePendingWa();
       setBusy(payBtn, false);
       payBtn.disabled = false;
       payBtn.textContent = ctaText();
@@ -429,27 +400,16 @@ function paywall({ draft, photos, config }) {
     }
 
     function validateContact() {
-      const wantWa = !!sendWa.checked;
       const p = checkPhone(phone.value);
-      let phoneError = p.error;
-      if (wantWa && !p.value && !phoneError) phoneError = 'pay.errPhoneRequired';
       const e = checkEmail(email.value);
-      showFieldError(phone, phoneBox, phoneErr, phoneError);
-      syncPhoneOk(!phoneError && !!p.value);
+      showFieldError(phone, phoneBox, phoneErr, p.error);
+      syncPhoneOk(!p.error && !!p.value);
       showFieldError(email, emailBox, emailErr, e.error);
-      return !phoneError && !e.error
-        ? { phone: p.value, email: e.value, sendWa: wantWa }
+      return !p.error && !e.error
+        ? { phone: p.value, email: e.value }
         : null;
     }
-    sendWa.addEventListener('change', () => {
-      phoneOptional.hidden = !!sendWa.checked;
-      if (phone.value || sendWa.checked) validateContact();
-      else {
-        showFieldError(phone, phoneBox, phoneErr, '');
-        syncPhoneOk(false);
-      }
-    });
-    phone.addEventListener('blur', () => { if (phone.value || sendWa.checked) validateContact(); });
+    phone.addEventListener('blur', () => { if (phone.value) validateContact(); });
     phone.addEventListener('input', () => {
       showFieldError(phone, phoneBox, phoneErr, '');
       const p = checkPhone(phone.value);
@@ -462,14 +422,7 @@ function paywall({ draft, photos, config }) {
       setOrder(orderRec);
       audio.sfx('success');
       vibrate([12, 40, 12]);
-      // Open WhatsApp to the buyer's number with the gift link pre-filled (they tap Send).
-      // No WhatsApp Business API — plain wa.me click-to-chat.
-      if (orderRec.contact && orderRec.contact.sendWa && orderRec.contact.phone && orderRec.url) {
-        openBuyerWhatsApp(orderRec, pendingWaWin);
-        pendingWaWin = null;
-      } else {
-        closePendingWa();
-      }
+      // Stay on-site after pay. WhatsApp opens only when the buyer taps Share on the next screen.
       modal.close();
       resolve({ status: 'paid', order: orderRec });
     }
@@ -518,20 +471,6 @@ function paywall({ draft, photos, config }) {
       paying = true;
       payBtn.textContent = t('pay.wait');
       setBusy(payBtn, true);
-      // Open under the Pay click so the later wa.me navigation isn’t treated as a popup.
-      closePendingWa();
-      if (contact.sendWa && contact.phone) {
-        try {
-          pendingWaWin = window.open('about:blank', 'wishora-wa');
-          if (pendingWaWin && pendingWaWin.document) {
-            // Honest copy: WhatsApp opens only after payment confirms (not immediately).
-            pendingWaWin.document.write('<!doctype html><title>Wishora</title><p style="font:600 16px/1.4 system-ui,sans-serif;padding:28px;color:#333">Finish payment — WhatsApp opens next.</p>');
-            pendingWaWin.document.close();
-          } else if (!pendingWaWin) {
-            pendingWaWin = null;
-          }
-        } catch { pendingWaWin = null; }
-      }
       const payload = { ...buildPayload(draft, photos), contact };
       const snap = snapshot(payload);
       try {
@@ -628,67 +567,4 @@ function paywall({ draft, photos, config }) {
       }
     });
   });
-}
-
-/**
- * After pay: open WhatsApp chat to the buyer's number with the gift link ready to send.
- * Prefer navigating a tab opened under the Pay click (avoids popup blockers). Falls back to
- * window.open. Not an <a href>, so outbound-click analytics never capture the gift URL.
- */
-function openBuyerWhatsApp(order, preopened) {
-  const phone = String(order.contact && order.contact.phone || '').replace(/\D/g, '');
-  if (!/^[6-9]\d{9}$/.test(phone) || !order.url) {
-    if (preopened && !preopened.closed) {
-      try { preopened.close(); } catch { /* ignore */ }
-    }
-    return;
-  }
-  const lang = order.lang === 'hi' ? 'hi' : (getLang() === 'hi' ? 'hi' : 'en');
-  const name = firstName(order.recipient);
-  const msg = name
-    ? tIn(lang, 'pay.waSelfMsg', { name, url: order.url })
-    : tIn(lang, 'pay.waSelfMsgAnon', { url: order.url });
-  const href = `https://wa.me/91${phone}?text=${encodeURIComponent(msg)}`;
-  track('birthday_link_shared', { method: 'whatsapp_self' });
-
-  let usedPreopened = false;
-  if (preopened && !preopened.closed) {
-    try {
-      // replace() is more reliable than assigning .location after a long async payment.
-      preopened.location.replace(href);
-      usedPreopened = true;
-    } catch {
-      try { preopened.close(); } catch { /* ignore */ }
-      preopened = null;
-    }
-  }
-
-  if (usedPreopened && preopened && !preopened.closed) {
-    // Some browsers (notably Brave) accept replace() but stay on about:blank.
-    // Wait long enough that a real wa.me navigation can leave about:blank first.
-    window.setTimeout(() => {
-      if (!preopened || preopened.closed) return;
-      let stuck = false;
-      try {
-        const cur = String(preopened.location.href || '');
-        stuck = !cur || cur === 'about:blank' || cur.startsWith('about:');
-      } catch {
-        // Cross-origin after a real navigation — WhatsApp loaded.
-        return;
-      }
-      if (!stuck) return;
-      try { preopened.close(); } catch { /* ignore */ }
-      openWaHref(href);
-    }, 1200);
-    return;
-  }
-
-  openWaHref(href);
-}
-
-/** Open wa.me; toast if the browser blocks the tab. */
-function openWaHref(href) {
-  let win = null;
-  try { win = window.open(href, '_blank', 'noopener'); } catch { win = null; }
-  if (!win) toast(t('pay.waBlocked'), { ms: 6000 });
 }
