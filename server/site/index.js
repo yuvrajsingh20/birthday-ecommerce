@@ -67,7 +67,7 @@ export function legacyHostRedirect(req, res, url) {
   try { want = new URL(config.siteUrl); } catch { return false; } // a malformed SITE_URL must not break pages
   if (want.host.toLowerCase() === host) return false; // SITE_URL is the old host: nothing to move to
   const p = url.pathname;
-  if (/^\/(?:api|g|m|u|dev|demo)(?:\/|$)/.test(p) || p === CREATE_PATH || p.startsWith(`${CREATE_PATH}/`)) return false;
+  if (/^\/(?:api|g|m|u|dev|demo|secret|secrete)(?:\/|$)/.test(p) || p === CREATE_PATH || p.startsWith(`${CREATE_PATH}/`)) return false;
   if (/\.[a-z0-9]{1,8}$/i.test(p) && !/^\/(?:robots\.txt|llms\.txt|sitemap(?:-\d+)?\.xml)$/.test(p)) return false;
   redirect(res, 301, `${want.origin}${p}${url.search}`);
   return true;
@@ -145,6 +145,22 @@ function serveDemo(req, res, origin) {
   sendText(req, res, 200, html, { cache: 'no-cache', headers: noindexHeaders(), memo: memo('demo') });
 }
 
+/** Owner admin shell — login + payment/buyer contact records. Never indexed. */
+function serveSecret(req, res, origin) {
+  const html = shellHead(
+    readShell('secret.html')
+      .replace(/\/css\/site\.css/, asset('/css/site.css'))
+      .replace(/\/js\/admin-page\.js/, asset('/js/admin-page.js')),
+    {
+      origin,
+      pathName: '/secret',
+      title: `Owner admin | ${config.brandName}`,
+      description: 'Private owner admin.',
+    },
+  );
+  sendText(req, res, 200, html, { cache: 'no-store', headers: noindexHeaders(true), memo: memo('secret') });
+}
+
 /* ------------------------------------------------------------------ handler */
 /** Returns true when the request was answered. */
 export function handleSite(req, res, url) {
@@ -170,6 +186,9 @@ export function handleSite(req, res, url) {
 
   if (p === CREATE_PATH) { serveBuilder(req, res, origin); return true; }
   if (p === '/demo') { serveDemo(req, res, origin); return true; }
+  if (p === '/secrete' || p === '/secrete/' || p === '/secret/') { redirect(res, 301, `/secret${url.search}`); return true; }
+  if (p === '/secret.html') { redirect(res, 301, `/secret${url.search}`); return true; }
+  if (p === '/secret') { serveSecret(req, res, origin); return true; }
 
   if (p === '/robots.txt') {
     sendText(req, res, 200, robotsTxt(origin), { type: 'text/plain; charset=utf-8', cache: 'public, max-age=3600', memo: memo('robots') });

@@ -47,6 +47,9 @@ const nextConfig = {
       { source: '/birthday.html', destination: '/birthday', permanent: true },
       { source: '/demo.html', destination: '/demo', permanent: true },
       { source: '/gift.html', destination: '/', permanent: true },
+      { source: '/secret.html', destination: '/secret', permanent: true },
+      { source: '/secrete', destination: '/secret', permanent: true },
+      { source: '/secrete/', destination: '/secret', permanent: true },
     ];
   },
   // Pages that must stay reachable but never be indexed. /invoice.html is linked from the builder;
@@ -74,6 +77,8 @@ const nextConfig = {
       },
       { source: '/dev/:path*', headers: noindex },
       { source: '/invoice.html', headers: noindex },
+      { source: '/secret', headers: noindex },
+      { source: '/secret.html', headers: noindex },
     ];
   },
 };

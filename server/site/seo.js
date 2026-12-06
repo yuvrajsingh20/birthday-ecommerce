@@ -253,7 +253,7 @@ export function sitemapFiles(origin, entries) {
 
 /* ------------------------------------------------------------------ robots.txt */
 /** Paths no crawler needs: the API, gift photos, builder uploads and the dev harness. */
-const PRIVATE_PATHS = ['/api/', '/m/', '/u/', '/dev/'];
+const PRIVATE_PATHS = ['/api/', '/m/', '/u/', '/dev/', '/secret', '/secrete'];
 
 /** Search and answer engines that fetch pages to show and cite them. */
 export const SEARCH_AGENTS = ['Googlebot', 'Bingbot', 'OAI-SearchBot', 'ChatGPT-User', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User', 'Applebot', 'DuckDuckBot'];

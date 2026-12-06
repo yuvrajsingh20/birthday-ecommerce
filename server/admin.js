@@ -55,9 +55,11 @@ function iso(ms) {
   return ms ? new Date(ms).toISOString() : null;
 }
 
-/** Payment/support view of a gift. Leaves out names, messages, photos, PIN and contact. */
+/** Payment/support view of a gift. Leaves out names, messages, photos and PIN. */
 function paymentRecord(g) {
   const p = g.payment || {};
+  const contact = g.contact || {};
+  const phoneDigits = String(contact.phone || '').replace(/\D/g, '');
   return {
     giftId: g.id,
     status: giftStatus(g),
@@ -74,6 +76,9 @@ function paymentRecord(g) {
     via: p.via || null,
     duplicates: Array.isArray(p.duplicates) ? p.duplicates.length : 0,
     refunds: Array.isArray(p.refunds) ? p.refunds.length : 0,
+    // Buyer checkout contact (what they typed before paying).
+    email: contact.email || null,
+    phone: phoneDigits || null,
   };
 }
 
