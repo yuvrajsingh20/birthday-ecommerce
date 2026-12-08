@@ -64,10 +64,68 @@ function field(label, name, { type = 'text', autocomplete = 'off', autofocus = f
     input);
 }
 
+function eyeIcon({ slashed = false } = {}) {
+  return h('svg', {
+    class: 'admin-pass-toggle__icon',
+    svg: true,
+    viewBox: '0 0 24 24',
+    attrs: { 'aria-hidden': 'true' },
+  },
+  h('path', {
+    svg: true,
+    d: 'M1.5 12s3.8-6.5 10.5-6.5S22.5 12 22.5 12s-3.8 6.5-10.5 6.5S1.5 12 1.5 12Z',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '1.8',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+  }),
+  h('circle', {
+    svg: true,
+    cx: '12',
+    cy: '12',
+    r: '3.2',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '1.8',
+  }),
+  slashed ? h('line', {
+    svg: true,
+    x1: '4',
+    y1: '4',
+    x2: '20',
+    y2: '20',
+    stroke: 'currentColor',
+    'stroke-width': '1.8',
+    'stroke-linecap': 'round',
+  }) : null);
+}
+
 export function loginForm(onSubmit) {
   const err = h('p', { class: 'admin-error', attrs: { hidden: '' } });
   const idField = field('Admin ID', 'id', { autocomplete: 'username', autofocus: true });
   const passField = field('Password', 'password', { type: 'password', autocomplete: 'current-password' });
+  const passInput = passField.querySelector('input');
+  const passToggle = h('button', {
+    class: 'admin-pass-toggle',
+    type: 'button',
+    attrs: {
+      'aria-label': 'Show password',
+      'aria-pressed': 'false',
+      title: 'Show password',
+    },
+    on: {
+      click: () => {
+        const isVisible = passInput.type === 'text';
+        passInput.type = isVisible ? 'password' : 'text';
+        passToggle.setAttribute('aria-label', isVisible ? 'Show password' : 'Hide password');
+        passToggle.setAttribute('title', isVisible ? 'Show password' : 'Hide password');
+        passToggle.setAttribute('aria-pressed', String(!isVisible));
+        passToggle.replaceChildren(eyeIcon({ slashed: !isVisible }));
+      },
+    },
+  }, eyeIcon());
+  passInput.replaceWith(h('div', { class: 'admin-input-wrap' }, passInput, passToggle));
   const submit = h('button', { class: 'btn btn--primary btn--block', type: 'submit', text: 'Log in' });
   return h('form', { class: 'admin-form', on: { submit: async (e) => {
     e.preventDefault();

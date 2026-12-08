@@ -185,6 +185,29 @@ html.has-modal { overflow: hidden; }
   border: 1.5px solid var(--line-strong); background: var(--peach-50);
   font: inherit; color: var(--ink-900);
 }
+.admin-input-wrap { position: relative; }
+.admin-input-wrap .admin-input { padding-right: 46px; }
+.admin-pass-toggle {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--ink-500);
+  background: transparent;
+  cursor: pointer;
+}
+.admin-pass-toggle:hover { background: var(--peach-100); color: var(--ink-700); }
+.admin-pass-toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(207, 74, 34, 0.22);
+}
+.admin-pass-toggle__icon { width: 18px; height: 18px; pointer-events: none; }
 .admin-input:focus { outline: none; border-color: var(--brand-500); box-shadow: 0 0 0 3px rgba(207, 74, 34, 0.18); }
 .admin-error { margin: 0; color: #a12616; font-size: 0.92rem; font-weight: 700; }
 .admin-panel__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
