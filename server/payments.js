@@ -76,8 +76,9 @@ async function call(method, path, { body, allow404 = false } = {}) {
 /* ------------------------------------------------------------------ orders */
 
 /**
- * Create the order for a gift. The amount always comes from the server's price (config.priceInr):
- * nothing the browser sends can change it. `amountInr` is kept for older callers.
+ * Create the order for a gift. The amount always comes from the server (full PRICE_INR, or
+ * PRICE_INR minus EXIT_DISCOUNT_INR when routes accepted offer "exit"): nothing the browser
+ * sends as a raw figure is trusted. `amountInr` is kept for older callers.
  */
 export async function createOrder({ giftId, amountPaise, amountInr, notes = {} }) {
   const amount = Number.isInteger(amountPaise) ? amountPaise : Math.round(Number(amountInr) * 100);

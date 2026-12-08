@@ -5,6 +5,21 @@
 @media (min-width: 760px) { .pay-modal.modal { grid-template-columns: 1fr 1fr; max-height: min(720px, calc(100dvh - 40px)); } }
 .pay-left { padding: 26px 24px; background: #fff3ea; overflow-y: auto; min-width: 0; }
 .pay-right { padding: 26px 24px 20px; overflow-y: auto; display: flex; flex-direction: column; min-width: 0; }
+/* Phones + narrow tablets: bottom sheet that owns the viewport, single column. */
+@media (max-width: 759.98px) {
+  .modal-root.is-sheet:has(.pay-modal) {
+    place-items: end center;
+    padding: 0;
+    align-items: end;
+  }
+  .modal-root.is-sheet .pay-modal.modal {
+    width: 100%;
+    max-width: 100%;
+    border-radius: var(--r-24) var(--r-24) 0 0;
+    max-height: min(94dvh, calc(100dvh - env(safe-area-inset-top, 0px)));
+    animation-name: sheet-in;
+  }
+}
 .pay-head { display: flex; align-items: center; gap: 12px; }
 .pay-icon { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: #fff; color: var(--c-brand-600); box-shadow: var(--sh-xs); }
 .pay-icon svg { width: 24px; height: 24px; }
@@ -23,6 +38,7 @@ html[lang='hi'] .pay-title { font-family: var(--font-display); }
 .pay-bill { margin-top: 12px; padding: 14px 16px; border-radius: var(--r-14); background: #fff6ef; border: 1px solid #f6e2d4; }
 .pay-bill-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .pay-bill-row + .pay-bill-row { margin-top: 8px; }
+.pay-mrp s { font-weight: 500; color: var(--c-ink-400); margin-right: 6px; }
 .pay-regular { color: var(--c-ink-500); font-size: var(--fs-14); }
 .pay-mrp { color: var(--c-ink-500); text-decoration: line-through; font-size: var(--fs-14); }
 .pay-total-label { font-weight: 700; color: var(--c-ink-900); }
@@ -142,23 +158,55 @@ html[lang='hi'] .pay-title { font-family: var(--font-display); }
 .pay-trust span { display: inline-flex; align-items: center; gap: 5px; }
 .pay-trust svg { width: 14px; height: 14px; }
 @media (max-width: 759.98px) {
-  .pay-modal.modal { max-height: calc(100dvh - 24px); overflow-x: hidden; overflow-y: auto; }
+  .pay-modal.modal {
+    max-height: min(94dvh, calc(100dvh - env(safe-area-inset-top, 0px)));
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
   .pay-left, .pay-right { overflow: visible; min-width: 0; }
-  .pay-left { padding: 22px 16px 12px; }
-  .pay-right { padding: 6px 16px 18px; background: #fff3ea; }
+  .pay-left { padding: 20px 16px 10px; padding-right: 48px; /* clear the close X */ }
+  .pay-right { padding: 4px 16px 18px; background: #fff3ea; }
   .pay-right > * { background: transparent; min-width: 0; max-width: 100%; }
   .pay-title { display: none; }
+  .pay-heading { font-size: var(--fs-18); padding-right: 8px; }
+  .pay-feats { margin-top: 14px; padding: 12px; gap: 8px; }
+  .pay-feats li { font-size: var(--fs-14); gap: 8px; }
+  .pay-preview { margin-top: 12px; padding: 10px; }
+  .pay-bill { margin-top: 10px; padding: 12px 14px; }
+  .pay-fields { margin-top: 14px; gap: 12px; }
+  .pay-customers { margin-top: 12px; }
+  .pay-trust-track {
+    margin: 0 -16px;
+    padding: 2px 16px 12px;
+    gap: 10px;
+    /* peek the next shot so swipe is obvious */
+    scroll-padding-left: 16px;
+  }
+  .pay-trust-shot { width: 132px; border-radius: 12px; }
+  .pay-trust-shot img { width: 132px; height: 230px; }
   .pay-foot {
     position: sticky;
     bottom: 0;
+    z-index: 2;
     margin: 12px -16px -18px;
     padding: 12px 16px calc(14px + var(--safe-bottom));
-    background: #fff;
+    background: #fff3ea;
     border-top: 1px solid var(--c-line);
     max-width: none;
+    box-shadow: 0 -8px 24px rgba(52, 32, 28, 0.08);
   }
+  .pay-btn { min-height: 52px; }
   .pay-trust { gap: 6px 10px; }
   .pay-legal { font-size: 12px; }
+}
+@media (max-width: 420px) {
+  .pay-left { padding-left: 14px; padding-right: 44px; }
+  .pay-right { padding-left: 14px; padding-right: 14px; }
+  .pay-icon { width: 40px; height: 40px; }
+  .pay-icon svg { width: 20px; height: 20px; }
+  .pay-trust-track { margin: 0 -14px; padding-left: 14px; padding-right: 14px; }
+  .pay-foot { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; }
 }
 
 /* ---------------------------------------------------------------- nudge */

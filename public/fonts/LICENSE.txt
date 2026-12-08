@@ -1,7 +1,17 @@
-Fonts in this folder (Latin subset, variable weight), downloaded from Google Fonts on 2026-12-04:
+Fonts in this folder (subsets), downloaded from Google Fonts / their upstream repos:
 
-  baloo2-latin.woff2   Baloo 2   Copyright 2019 The Baloo Project Authors   https://github.com/EkType/Baloo2
-  nunito-latin.woff2   Nunito    Copyright 2014 The Nunito Project Authors  https://github.com/googlefonts/nunito
+  baloo2-latin.woff2 / baloo2-devanagari.woff2
+    Baloo 2 — Copyright 2019 The Baloo Project Authors — https://github.com/EkType/Baloo2
+  nunito-latin.woff2
+    Nunito — Copyright 2014 The Nunito Project Authors — https://github.com/googlefonts/nunito
+  mukta-*.woff2
+    Mukta — Copyright 2016 Ek Type — https://github.com/EkType/Mukta
+  shantell-sans-*.woff2
+    Shantell Sans — Copyright 2022 The Shantell Sans Project Authors
+  kalam-*.woff2
+    Kalam — Copyright 2015 Indian Type Foundry
+  bricolage-latin.woff2
+    Bricolage Grotesque — Copyright 2022 The Bricolage Grotesque Project Authors
 
-Both are licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org
+All are licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org
 They may be used, embedded and redistributed with this site; they may not be sold on their own.

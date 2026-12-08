@@ -70,6 +70,9 @@ const nextConfig = {
     }));
     return [
       ...versioned,
+      // Self-hosted font files keep stable names; safe to cache hard without ?v=.
+      { source: '/fonts/:path*', headers: immutable },
+      { source: '/css/fonts.css', headers: immutable },
       // Browsers hit /favicon.ico on every page; keep it on the CDN, not a serverless function.
       {
         source: '/favicon.ico',

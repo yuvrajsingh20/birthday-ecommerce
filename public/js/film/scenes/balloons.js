@@ -257,9 +257,16 @@ export default {
     const padB = () => parseFloat(scrollStyle.paddingBottom) || 0;
 
     function computeU() {
+      // Grow with the stage: tall phones should get a big, tappable bouquet instead of a
+      // small cluster floating in empty sky. Heading budget leaves room for title + sub.
+      // Bouquet span ≈ 3.9·u at rest; tilt/sway need gutter. /4.0 grows vs the old /4.7
+      // without clipping outer balloons into the phone's edges.
       const w = Math.min(col.clientWidth || scroller.clientWidth, 440);
-      const avail = scroller.clientHeight - padT() - 24;
-      return clamp(Math.min(w / 4.7, (avail * 0.42) / 3.75), 46, 90);
+      const avail = scroller.clientHeight - padT() - padB();
+      const headBudget = Math.max(72, head.offsetHeight || 88);
+      const byH = (avail - headBudget) / 3.75; // field height ≈ 3.75·u (+ margin)
+      const byW = w / 4;
+      return clamp(Math.min(byW, byH), 56, 112);
     }
 
     function place(b, kx, ky) {
@@ -326,7 +333,9 @@ export default {
       const top = padT();
       const avail = scroller.clientHeight - top - padB();
       const colH = col.offsetHeight;
-      const off = Math.max(0, (avail - colH) * 0.46);
+      // True center when the bouquet is the only content; bias slightly up once cards stack.
+      const bias = stack.children.length ? 0.42 : 0.5;
+      const off = Math.max(0, (avail - colH) * bias);
       col.style.transform = `translate3d(0, ${off.toFixed(1)}px, 0)`;
       scroller.classList.toggle('is-scrollable', colH > avail + 0.5);
       if (ctaSlot) {
@@ -349,15 +358,20 @@ export default {
     }
 
     setU(computeU());
-    const ro = new ResizeObserver(recentre);
+    const syncSize = () => {
+      const next = computeU();
+      if (Math.abs(next - u) > 0.5) setU(next);
+      else layout(); // room for the bouquet may have changed even if its size did not
+      recentre();
+    };
+    // Observe the scroller too: mobile browser chrome show/hide changes its height without
+    // always firing window.resize, and the bouquet should grow into the freed space.
+    const ro = new ResizeObserver(syncSize);
     ro.observe(col);
     ro.observe(scroller);
     ctx.cleanup(() => ro.disconnect());
-    ctx.listen(window, 'resize', () => {
-      const next = computeU();
-      if (Math.abs(next - u) > 0.5) setU(next);
-      else layout(); // the room for the bouquet may have changed even if its size did not
-    });
+    ctx.listen(window, 'resize', syncSize);
+    if (window.visualViewport) ctx.listen(window.visualViewport, 'resize', syncSize);
     ctx.onLang(() => layout()); // headings and chips change height with the language
 
     /* ---- entrance: balloons float up from the bow, centre first ---- */

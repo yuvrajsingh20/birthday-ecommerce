@@ -52,10 +52,27 @@ function ownerOk(gift, key) {
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* ------------------------------------------------------------------ API handlers */
+/** Rupees charged for a gift. `offer: 'exit'` applies the comeback discount when configured. */
+function priceInrForOffer(offer) {
+  const off = config.exitDiscountInr;
+  if (offer === 'exit' && off > 0 && off < config.priceInr) return config.priceInr - off;
+  return config.priceInr;
+}
+
+function exitDiscountInr() {
+  const off = config.exitDiscountInr;
+  return off > 0 && off < config.priceInr ? off : 0;
+}
+
 async function getConfig(req, res) {
   sendJson(res, 200, {
     brand: config.brandName,
-    price: { amount: config.priceInr, mrp: config.mrpInr > config.priceInr ? config.mrpInr : 0, currency: 'INR' },
+    price: {
+      amount: config.priceInr,
+      mrp: config.mrpInr > config.priceInr ? config.mrpInr : 0,
+      currency: 'INR',
+      exitDiscount: exitDiscountInr(),
+    },
     payments: { provider: payments.provider(), keyId: payments.provider() === 'razorpay' ? config.razorpay.keyId : null },
     music: { url: config.musicUrl || null, theme: config.musicTheme },
     video: { url: config.videoUrl || null },
@@ -116,6 +133,10 @@ async function postGift(req, res) {
     throw new HttpError(409, 'photo_missing', { missing: data.photos.length - photos.length });
   }
 
+  // Amount is always computed on the server. The browser may request the exit comeback offer;
+  // anything else (or a disabled discount) charges the full PRICE_INR.
+  const offer = body.offer === 'exit' && exitDiscountInr() ? 'exit' : null;
+  const amountInr = priceInrForOffer(offer);
   const gift = {
     id,
     v: 1,
@@ -127,7 +148,12 @@ async function postGift(req, res) {
     lang: data.lang,
     content: { ...data.content, photos },
     contact: data.contact,
-    payment: { provider: payments.provider(), amount: config.priceInr * 100, currency: 'INR' },
+    payment: {
+      provider: payments.provider(),
+      amount: amountInr * 100,
+      currency: 'INR',
+      ...(offer ? { offer } : {}),
+    },
     // Where the buyer came from (landing page, traffic type, GA client id). No personal data.
     analytics: cleanAttribution(body.analytics),
     // The checkout states that paying accepts the Terms: keep which version was in force
@@ -138,9 +164,9 @@ async function postGift(req, res) {
 
   let order;
   try {
-    // The amount is the server's price (never anything the browser sent). The order carries only the
+    // The amount is the server's price (never a raw figure from the browser). The order carries only the
     // gift id: no names or messages go to Razorpay.
-    order = await payments.createOrder({ giftId: id, amountPaise: gift.payment.amount });
+    order = await payments.createOrder({ giftId: id, amountPaise: gift.payment.amount, notes: offer ? { offer } : {} });
   } catch (err) {
     console.error('[pay] order failed', err.detail || err.message);
     await ledger.record('order_failed', { giftId: id, amount: gift.payment.amount, currency: 'INR', note: err.detail || err.message });
@@ -149,7 +175,14 @@ async function postGift(req, res) {
   gift.payment.orderId = order.orderId;
   await store.saveGift(gift);
   await store.saveOrderIndex(order.orderId, id);
-  await ledger.record('order_created', { giftId: id, orderId: order.orderId, amount: order.amount, currency: order.currency, via: order.provider, note: `policies ${policy.lastUpdated}` });
+  await ledger.record('order_created', {
+    giftId: id,
+    orderId: order.orderId,
+    amount: order.amount,
+    currency: order.currency,
+    via: order.provider,
+    note: offer ? `policies ${policy.lastUpdated}; offer ${offer}` : `policies ${policy.lastUpdated}`,
+  });
 
   sendJson(res, 201, {
     giftId: id,

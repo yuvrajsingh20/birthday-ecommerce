@@ -15,7 +15,7 @@ import { t } from '../core/i18n.js';
 import * as audio from '../core/audio.js';
 import { icon, toast, openModal, setBusy } from '../core/ui.js';
 import { getConfig, createGift, confirmPayment, ownerStatus, ApiError } from '../core/api.js';
-import { getOrder, setOrder } from '../core/store.js';
+import { getOrder, setOrder, hasExitOffer, getExitOfferContact, unlockExitOffer, clearExitOffer } from '../core/store.js';
 import { cakeThumb } from '../art/cakes.js';
 
 /** Customer DM screenshots shown in the checkout trust carousel. */
@@ -208,16 +208,20 @@ export function openCheckout({ draft, photos, config }) {
 function paywall({ draft, photos, config }) {
   return new Promise((resolve) => {
     const name = firstName(draft.recipient);
-    const price = config.price.amount;
+    const fullPrice = config.price.amount;
     const mrp = config.price.mrp;
+    const exitOff = Number(config.price && config.price.exitDiscount) || 0;
     const days = config.linkExpiryDays || 90;
     const provider = config.payments && config.payments.provider;
     const demo = provider === 'demo';
     const paused = provider === 'none'; // no payment keys on the server
     const business = config.business || {};
     const tax = business.tax || null;
+    let offerActive = !paused && exitOff > 0 && exitOff < fullPrice && hasExitOffer();
+    const priceNow = () => (offerActive ? fullPrice - exitOff : fullPrice);
     const ctaText = () => {
       if (demo) return t('pay.ctaDemo');
+      const price = priceNow();
       return name ? t('pay.cta', { price, name }) : t('pay.ctaAnon', { price });
     };
     const link = (key, text) => pageLink(policyPath(business, key), text);
@@ -249,15 +253,39 @@ function paywall({ draft, photos, config }) {
         h('p', {}, h('strong', { text: t(`cake.${draft.cake}`) }), h('span', { text: [draft.letter.trim().slice(0, 70), draft.letter.trim().length > 70 ? '…' : ''].join('') }))));
 
     /* ---------- right column: bill + contact + pay */
+    const billWas = h('div', { class: 'pay-bill-row pay-bill-was' });
+    const billTotal = h('div', { class: 'pay-bill-row' },
+      h('span', { class: 'pay-total-label', text: t('pay.total') }),
+      h('span', { class: 'pay-total' }));
     const bill = h('div', { class: 'pay-bill' },
-      // A struck-through regular price only when the owner configured a real one (MRP_INR).
-      mrp ? h('div', { class: 'pay-bill-row' },
-        h('span', { class: 'pay-regular', text: t('pay.regular') }),
-        h('span', { class: 'pay-mrp', text: `₹${mrp}` })) : null,
-      h('div', { class: 'pay-bill-row' },
-        h('span', { class: 'pay-total-label', text: t('pay.total') }),
-        h('span', { class: 'pay-total', text: `₹${price}` })),
+      billWas,
+      billTotal,
       tax ? h('p', { class: 'pay-tax', text: tax.gstRegistered ? t('pay.taxIncl', { rate: tax.ratePercent }) : t('pay.taxNone') }) : null);
+    const paintBill = () => {
+      const price = priceNow();
+      billWas.replaceChildren();
+      if (offerActive) {
+        billWas.append(
+          h('span', { class: 'pay-regular', text: t('pay.offer') }),
+          h('span', { class: 'pay-mrp' }, h('s', { text: `₹${fullPrice}` }), ` −₹${exitOff}`),
+        );
+        billWas.hidden = false;
+      } else if (mrp) {
+        // A struck-through regular price only when the owner configured a real one (MRP_INR).
+        billWas.append(
+          h('span', { class: 'pay-regular', text: t('pay.regular') }),
+          h('span', { class: 'pay-mrp', text: `₹${mrp}` }),
+        );
+        billWas.hidden = false;
+      } else {
+        billWas.hidden = true;
+      }
+      billTotal.replaceChildren(
+        h('span', { class: 'pay-total-label', text: t('pay.total') }),
+        h('span', { class: 'pay-total', text: `₹${price}` }),
+      );
+    };
+    paintBill();
 
     const uid = `pay${Math.random().toString(36).slice(2, 8)}`;
     const phoneErr = h('p', { class: 'pay-err', attrs: { role: 'alert', id: `${uid}-phone-err` } });
@@ -293,9 +321,10 @@ function paywall({ draft, photos, config }) {
       trustTrack);
 
     const order = getOrder();
-    if (order && order.contact) {
-      phone.value = order.contact.phone || '';
-      email.value = order.contact.email || '';
+    const savedContact = (order && order.contact) || getExitOfferContact();
+    if (savedContact) {
+      phone.value = savedContact.phone || '';
+      email.value = savedContact.email || '';
       const restored = checkPhone(phone.value);
       if (!restored.error && restored.value.length === 10) {
         phoneBox.classList.add('is-ok');
@@ -349,6 +378,29 @@ function paywall({ draft, photos, config }) {
       payBtn.textContent = ctaText();
     };
 
+    /** Soft contact check for the exit offer: at least one valid phone or email. */
+    function filledContact() {
+      const p = checkPhone(phone.value);
+      const e = checkEmail(email.value);
+      if (p.error || e.error) return null;
+      if (!p.value && !e.value) return null;
+      return { phone: p.value, email: e.value };
+    }
+
+    /** Unlock ₹off after leaving checkout with details filled; refresh the open bill when possible. */
+    function maybeGrantExitOffer({ toastOffer = false } = {}) {
+      if (paused || exitOff <= 0 || exitOff >= fullPrice) return false;
+      const contact = filledContact();
+      if (!contact) return false;
+      const wasActive = offerActive;
+      unlockExitOffer(contact);
+      offerActive = true;
+      paintBill();
+      if (!paying) resetButton();
+      if (toastOffer && !wasActive) toast(t('pay.offerToast', { off: exitOff, price: priceNow() }), { ms: 4500 });
+      return true;
+    }
+
     const modal = openModal({
       content,
       label: name ? t('pay.heading', { name }) : t('pay.headingAnon'),
@@ -360,6 +412,7 @@ function paywall({ draft, photos, config }) {
         if (done) return;
         // Closed mid-payment: the attempt in flight settles the promise (paid, or closed on failure).
         if (paying) { closedWhilePaying = true; return; }
+        maybeGrantExitOffer();
         if (!paused && !nudgeSeen()) {
           markNudge();
           showNudge();
@@ -368,7 +421,13 @@ function paywall({ draft, photos, config }) {
     });
 
     function showNudge() {
-      const finish = h('button', { class: 'btn btn-primary btn-block', type: 'button', text: t('nudge.finish') });
+      const offer = offerActive && exitOff > 0;
+      const price = priceNow();
+      const finish = h('button', {
+        class: 'btn btn-primary btn-block',
+        type: 'button',
+        text: offer ? t('nudge.finishOffer', { price }) : t('nudge.finish'),
+      });
       const later = h('button', { class: 'btn btn-ghost btn-block', type: 'button', text: t('nudge.later') });
       const content2 = h('div', {},
         h('p', { class: 'nudge-eyebrow', text: t('nudge.eyebrow') }),
@@ -376,8 +435,10 @@ function paywall({ draft, photos, config }) {
         h('div', { class: 'nudge-row' },
           h('span', { class: 'cake-thumb' }, fromHTML(cakeThumb(draft.cake))),
           h('div', {}, h('strong', { text: name ? t('pay.heading', { name }) : t('pay.headingAnon') }), h('span', { text: t(`cake.${draft.cake}`) })),
-          h('div', { class: 'nudge-price' }, mrp ? h('s', { text: `₹${mrp}` }) : null, `₹${price}`)),
-        h('p', { class: 'nudge-sub', text: t('nudge.sub') }),
+          h('div', { class: 'nudge-price' },
+            offer || mrp ? h('s', { text: `₹${offer ? fullPrice : mrp}` }) : null,
+            `₹${price}`)),
+        h('p', { class: 'nudge-sub', text: offer ? t('nudge.subOffer', { off: exitOff, price }) : t('nudge.sub') }),
         h('div', { class: 'nudge-actions' }, finish, later));
       const n = openModal({ content: content2, className: 'nudge', sheet: false, label: t('nudge.eyebrow'), closeLabel: t('pay.close'), onClose: (r) => { if (r !== 'finish') resolve({ status: 'closed' }); } });
       finish.addEventListener('click', () => {
@@ -419,6 +480,7 @@ function paywall({ draft, photos, config }) {
 
     function finishPaid(orderRec) {
       done = true;
+      clearExitOffer();
       setOrder(orderRec);
       audio.sfx('success');
       vibrate([12, 40, 12]);
@@ -471,7 +533,12 @@ function paywall({ draft, photos, config }) {
       paying = true;
       payBtn.textContent = t('pay.wait');
       setBusy(payBtn, true);
-      const payload = { ...buildPayload(draft, photos), contact };
+      // offer is part of the fingerprint: a full-price pending order is not reused after the discount unlocks.
+      const payload = {
+        ...buildPayload(draft, photos),
+        contact,
+        ...(offerActive ? { offer: 'exit' } : {}),
+      };
       const snap = snapshot(payload);
       try {
         let base = getOrder();
@@ -530,6 +597,7 @@ function paywall({ draft, photos, config }) {
             ondismiss: () => {
               if (done) return;
               markNudge();
+              maybeGrantExitOffer({ toastOffer: true });
               stopPaying();
               resetButton();
             },
@@ -549,6 +617,7 @@ function paywall({ draft, photos, config }) {
         });
         rzp.on('payment.failed', (resp) => {
           markNudge();
+          maybeGrantExitOffer();
           const code = resp && resp.error && resp.error.code;
           const reason = resp && resp.error && resp.error.reason;
           toast(code === 'GATEWAY_ERROR' || reason === 'payment_timeout' ? t('pay.errBank') : t('pay.errFailed'), { ms: 4500 });

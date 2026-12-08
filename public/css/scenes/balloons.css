@@ -64,8 +64,11 @@ html[lang='hi'] .scene--balloons .bl-sub { font-size: var(--fs-15); line-height:
 .scene--balloons .bl-field {
   --u: 80px;
   position: relative;
-  margin-top: clamp(6px, 1.6vh, 16px);
+  margin-top: clamp(10px, 2.2vh, 22px);
   transition: height 0.8s var(--ease-in-out), margin-top 0.8s var(--ease-in-out);
+}
+@supports (height: 1svh) {
+  .scene--balloons .bl-field { margin-top: clamp(10px, 2.2svh, 22px); }
 }
 .scene--balloons .bl-field.is-empty { margin-top: 0; }
 
@@ -360,10 +363,17 @@ html[lang='hi'] .scene--balloons .bl-chip { font-size: 12.5px; line-height: 1.4;
 @media (max-width: 420px) {
   .scene--balloons .bl-scroll { padding-left: 14px; padding-right: 14px; }
   .scene--balloons .bl-card { padding-left: 17px; padding-right: 14px; border-radius: var(--r-16); }
+  .scene--balloons .bl-title { font-size: clamp(1.4rem, 5.6vw, 1.65rem); }
+}
+/* Tall phones: let the title breathe a little once the bouquet fills the stage. */
+@media (min-height: 740px) and (max-width: 480px) {
+  .scene--balloons .bl-scroll { padding-top: calc(72px + var(--safe-top)); }
+  .scene--balloons .bl-sub { margin-top: 8px; font-size: var(--fs-15); }
 }
 /* Short screens: smaller type on top of the tighter rhythm above. */
 @media (max-height: 700px) {
   .scene--balloons .bl-scroll { padding-top: calc(76px + var(--safe-top)); }
+  .scene--balloons .bl-field { margin-top: clamp(6px, 1.4vh, 12px); }
   .scene--balloons .bl-sub { font-size: var(--fs-13); margin-top: 4px; }
   html[lang='hi'] .scene--balloons .bl-sub { font-size: var(--fs-14); line-height: 1.5; }
   .scene--balloons .bl-card { padding-left: 16px; padding-right: 13px; column-gap: 10px; border-radius: var(--r-14); }

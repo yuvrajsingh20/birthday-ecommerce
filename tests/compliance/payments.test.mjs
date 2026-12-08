@@ -88,6 +88,26 @@ test('S1 successful payment: the server prices the order (browser amount ignored
   assert.equal(invoices[0].record.demo, false);
 });
 
+test('S1 exit comeback offer: offer=exit charges PRICE_INR minus EXIT_DISCOUNT_INR; unknown offers stay full price', T, async () => {
+  const cfg = await app.get('/api/config');
+  assert.equal(cfg.body.price.amount, 199);
+  assert.equal(cfg.body.price.exitDiscount, 30);
+
+  const discounted = await app.createGift({ offer: 'exit' });
+  assert.equal(discounted.amount, 16900);
+  const discOrder = rzp.order(discounted.orderId);
+  assert.equal(discOrder.amount, 16900);
+  assert.equal(discOrder.notes.offer, 'exit');
+  const stored = app.readGift(discounted.id);
+  assert.equal(stored.payment.amount, 16900);
+  assert.equal(stored.payment.offer, 'exit');
+
+  const ignored = await app.createGift({ offer: 'hackerman', amount: 1 });
+  assert.equal(ignored.amount, PRICE_PAISE);
+  assert.equal(rzp.order(ignored.orderId).amount, PRICE_PAISE);
+  assert.equal(app.readGift(ignored.id).payment.offer, undefined);
+});
+
 test('S1 the stored payment record, the ledger and the invoice keep no UPI id, email or phone from the gateway', T, async () => {
   const { gift } = await app.paidGift();
   const stored = app.readGift(gift.id);

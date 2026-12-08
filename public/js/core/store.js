@@ -147,3 +147,57 @@ export function setOrder(order) {
     else localStorage.removeItem(ORDER_KEY);
   } catch { /* ignore */ }
 }
+
+/* ------------------------------------------------------------------ exit comeback offer */
+const EXIT_OFFER_KEY = 'bd.exitOffer.v1';
+
+/** True when this browser unlocked the ₹-off comeback offer by leaving checkout. */
+export function hasExitOffer() {
+  try {
+    const raw = localStorage.getItem(EXIT_OFFER_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    return Boolean(data && data.unlocked);
+  } catch {
+    return false;
+  }
+}
+
+/** Contact saved when the offer was unlocked (so the pay sheet can restore it). */
+export function getExitOfferContact() {
+  try {
+    const raw = localStorage.getItem(EXIT_OFFER_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    return data && data.contact && typeof data.contact === 'object' ? data.contact : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Unlock the exit comeback offer and remember optional contact fields.
+ * Pending unpaid orders are cleared so the next Pay creates a discounted Razorpay order.
+ */
+export function unlockExitOffer(contact) {
+  const saved = {
+    unlocked: true,
+    at: Date.now(),
+    contact: contact && typeof contact === 'object'
+      ? { phone: String(contact.phone || ''), email: String(contact.email || '') }
+      : null,
+  };
+  try { localStorage.setItem(EXIT_OFFER_KEY, JSON.stringify(saved)); } catch { /* ignore */ }
+  const order = getOrder();
+  // Drop an unpaid full-price attempt so the discounted amount is charged next time.
+  // Never touch paid-unconfirmed: money may already have left the account.
+  if (order && order.status === 'pending') {
+    setOrder(null);
+  }
+  return saved;
+}
+
+/** Clear the offer after a successful payment (or when no longer relevant). */
+export function clearExitOffer() {
+  try { localStorage.removeItem(EXIT_OFFER_KEY); } catch { /* ignore */ }
+}

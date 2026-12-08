@@ -20,9 +20,13 @@ import { renderPage, renderBlogIndex, renderNotFound, asset, CREATE_PATH, fillTo
 import { siteOrigin, absUrl, robotsFor, isIndexable, sitemapEntries, sitemapFiles, sitemapXml, robotsTxt, llmsTxt, OG_IMAGE, analyticsMetaTags } from './seo.js';
 
 const PUBLIC = path.join(ROOT, 'public');
-// Longer CDN TTL: marketing HTML is static content; shorter TTLs force
-// cache-miss function invocations across every edge region (expensive).
-const PAGE_CACHE = 'public, max-age=3600, stale-while-revalidate=86400';
+// Marketing HTML is the same for every visitor. Short browser TTL, long CDN TTL
+// so Mumbai edge serves HITs without calling the function. Deploy invalidates CDN.
+const PAGE_CACHE = 'public, max-age=60, s-maxage=86400, stale-while-revalidate=604800';
+const PAGE_CDN_CACHE = 'public, s-maxage=86400, stale-while-revalidate=604800';
+const SHELL_CACHE = 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400';
+const SHELL_CDN_CACHE = 'public, s-maxage=3600, stale-while-revalidate=86400';
+const cacheHeaders = (cdn) => (cdn ? { 'Vercel-CDN-Cache-Control': cdn } : {});
 const memos = new Map(); // response cache entries for sendText (compressed copies + ETag)
 const memo = (key) => { if (!memos.has(key)) memos.set(key, {}); return memos.get(key); };
 
@@ -100,6 +104,11 @@ function readShell(file) {
  * The builder and the demo are apps, not articles: they are crawlable (so links through them
  * count) but kept out of the index, and the content pages are the ones meant to rank.
  */
+/** Stamp ?v=<hash> on local /css|/js|/fonts|/img URLs so the CDN can cache them for a year. */
+function versionLocalAssets(html) {
+  return String(html).replace(/\b(href|src)="(\/(?:css|js|fonts|img)\/[^"?#]+)"/g, (m, attr, path) => `${attr}="${asset(path)}"`);
+}
+
 function shellHead(html, { origin, pathName, title, description, image = OG_IMAGE }) {
   const url = absUrl(origin, pathName);
   const tags = [
@@ -112,7 +121,7 @@ function shellHead(html, { origin, pathName, title, description, image = OG_IMAG
     `<meta property="og:image:height" content="${image.height}">`,
     analyticsMetaTags(),
   ].filter(Boolean).join('\n  ');
-  let out = html
+  let out = versionLocalAssets(html)
     .replace(/<meta property="og:image" content="[^"]*">/, `<meta property="og:image" content="${esc(absUrl(origin, image.path))}">`)
     .replace('</head>', `  ${tags}\n</head>`);
   if (title) {
@@ -132,32 +141,27 @@ function serveBuilder(req, res, origin) {
     pathName: CREATE_PATH,
     title: `Create a birthday surprise | ${config.brandName}`,
   });
-  sendText(req, res, 200, html, { cache: 'no-cache', headers: noindexHeaders(), memo: memo('builder') });
+  sendText(req, res, 200, html, { cache: SHELL_CACHE, headers: { ...noindexHeaders(), ...cacheHeaders(SHELL_CDN_CACHE) }, memo: memo('builder') });
 }
 
 function serveDemo(req, res, origin) {
-  const html = shellHead(readShell('demo.html').replace(/\/js\/demo\.js/, asset('/js/demo.js')), {
+  const html = shellHead(readShell('demo.html'), {
     origin,
     pathName: '/demo',
     title: `See an example birthday surprise | ${config.brandName}`,
     description: `Watch a sample ${config.brandName}: a cake to light and cut, balloons with reasons, photos, a letter and a finale. Then make one for someone you love.`,
   });
-  sendText(req, res, 200, html, { cache: 'no-cache', headers: noindexHeaders(), memo: memo('demo') });
+  sendText(req, res, 200, html, { cache: SHELL_CACHE, headers: { ...noindexHeaders(), ...cacheHeaders(SHELL_CDN_CACHE) }, memo: memo('demo') });
 }
 
 /** Owner admin shell — login + payment/buyer contact records. Never indexed. */
 function serveSecret(req, res, origin) {
-  const html = shellHead(
-    readShell('secret.html')
-      .replace(/\/css\/site\.css/, asset('/css/site.css'))
-      .replace(/\/js\/admin-page\.js/, asset('/js/admin-page.js')),
-    {
-      origin,
-      pathName: '/secret',
-      title: `Owner admin | ${config.brandName}`,
-      description: 'Private owner admin.',
-    },
-  );
+  const html = shellHead(readShell('secret.html'), {
+    origin,
+    pathName: '/secret',
+    title: `Owner admin | ${config.brandName}`,
+    description: 'Private owner admin.',
+  });
   sendText(req, res, 200, html, { cache: 'no-store', headers: noindexHeaders(true), memo: memo('secret') });
 }
 
@@ -191,11 +195,11 @@ export function handleSite(req, res, url) {
   if (p === '/secret') { serveSecret(req, res, origin); return true; }
 
   if (p === '/robots.txt') {
-    sendText(req, res, 200, robotsTxt(origin), { type: 'text/plain; charset=utf-8', cache: 'public, max-age=3600', memo: memo('robots') });
+    sendText(req, res, 200, robotsTxt(origin), { type: 'text/plain; charset=utf-8', cache: PAGE_CACHE, headers: cacheHeaders(PAGE_CDN_CACHE), memo: memo('robots') });
     return true;
   }
   if (p === '/llms.txt') {
-    sendText(req, res, 200, llmsTxt(origin, (text) => fillTokens(text, { html: false })), { type: 'text/plain; charset=utf-8', cache: 'public, max-age=3600', headers: noindexHeaders(), memo: memo('llms') });
+    sendText(req, res, 200, llmsTxt(origin, (text) => fillTokens(text, { html: false })), { type: 'text/plain; charset=utf-8', cache: PAGE_CACHE, headers: { ...noindexHeaders(), ...cacheHeaders(PAGE_CDN_CACHE) }, memo: memo('llms') });
     return true;
   }
   if (config.indexNowKey && p === `/${config.indexNowKey}.txt`) {
@@ -211,13 +215,14 @@ export function handleSite(req, res, url) {
     if (!sm[1]) xml = index || sitemapXml(origin, parts[0]);
     else if (index && parts[Number(sm[1]) - 1]) xml = sitemapXml(origin, parts[Number(sm[1]) - 1]);
     if (!xml) return false;
-    sendText(req, res, 200, xml, { type: 'application/xml; charset=utf-8', cache: 'public, max-age=3600', headers: noindexHeaders(), memo: memo(p) });
+    sendText(req, res, 200, xml, { type: 'application/xml; charset=utf-8', cache: PAGE_CACHE, headers: { ...noindexHeaders(), ...cacheHeaders(PAGE_CDN_CACHE) }, memo: memo(p) });
     return true;
   }
 
   if (p === '/blog') {
     const { html, indexable } = renderBlogIndex({ origin });
-    sendText(req, res, 200, html, { cache: PAGE_CACHE, headers: indexable && config.indexing ? {} : noindexHeaders(), memo: memo('/blog') });
+    const headers = { ...(indexable && config.indexing ? {} : noindexHeaders()), ...cacheHeaders(PAGE_CDN_CACHE) };
+    sendText(req, res, 200, html, { cache: PAGE_CACHE, headers, memo: memo('/blog') });
     return true;
   }
 
@@ -225,7 +230,8 @@ export function handleSite(req, res, url) {
   if (!page) return false;
   const html = renderPage(page, { origin });
   const indexable = isIndexable(page) && config.indexing;
-  sendText(req, res, 200, html, { cache: page.status === 'draft' ? 'no-store' : PAGE_CACHE, headers: indexable ? {} : noindexHeaders(), memo: memo(p) });
+  const headers = { ...(indexable ? {} : noindexHeaders()), ...(page.status === 'draft' ? {} : cacheHeaders(PAGE_CDN_CACHE)) };
+  sendText(req, res, 200, html, { cache: page.status === 'draft' ? 'no-store' : PAGE_CACHE, headers, memo: memo(p) });
   return true;
 }
 

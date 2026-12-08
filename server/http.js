@@ -94,8 +94,8 @@ export function securityHeaders(res) {
   const csp = [
     "default-src 'self'",
     `script-src 'self' https://checkout.razorpay.com${GA_SCRIPT}${META_SCRIPT}`,
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com data:",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data:",
     "img-src 'self' data: blob: https:",
     `media-src 'self' blob: data:${music ? ' ' + music : ''}`,
     `connect-src 'self' https://*.razorpay.com${music ? ' ' + music : ''}${GA_CONNECT}${META_CONNECT}`,
