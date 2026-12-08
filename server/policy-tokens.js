@@ -28,13 +28,24 @@ function taxNote() {
 }
 
 function analyticsNote() {
+  const parts = [];
   if (config.ga4 && config.ga4.measurementId) {
-    return 'We use Google Analytics 4, a service provided by Google, to understand how visitors use the website: for example which pages are visited, whether people start or finish making a surprise, and where visitors came from. '
+    parts.push(
+      'We use Google Analytics 4, a service provided by Google, to understand how visitors use the website: for example which pages are visited, whether people start or finish making a surprise, and where visitors came from. '
       + 'It sets Google\'s first-party cookies (_ga and _ga_<id>, which last up to 2 years unless you delete them) and Google receives your browser\'s technical details (such as browser type, screen size and language) and your IP address, which Google says it uses for approximate location and does not store. '
       + 'We never send names, messages, photos, PINs, phone numbers, email addresses or gift links to Google Analytics, and Google signals and ad personalisation are switched off. '
-      + 'When a payment is confirmed, our server reports the sale (amount and a one-way code, not the gift\'s id) to Google Analytics. You can block these cookies in your browser settings or with a browser add-on; the website still works without them.';
+      + 'When a payment is confirmed, our server reports the sale (amount and a one-way code, not the gift\'s id) to Google Analytics.',
+    );
   }
-  return 'We do not use analytics, advertising or tracking cookies.';
+  if (config.metaPixel && config.metaPixel.id) {
+    parts.push(
+      'We use the Meta Pixel (provided by Meta Platforms, Inc.) to measure visits from Meta ads (Facebook and Instagram) and to understand which pages people open after clicking those ads. '
+      + 'It may set Meta cookies such as _fbp (and _fbc when someone arrives from a Meta ad) and Meta may receive your browser\'s technical details and IP address. '
+      + 'We do not send names, messages, photos, PINs, phone numbers, email addresses or gift links to Meta through this pixel.',
+    );
+  }
+  if (!parts.length) return 'We do not use analytics, advertising or tracking cookies.';
+  return `${parts.join(' ')} You can block these cookies in your browser settings or with a browser add-on; the website still works without them.`;
 }
 
 function photoStorageNote() {

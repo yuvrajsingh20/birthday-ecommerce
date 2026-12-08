@@ -10,6 +10,7 @@ import * as store from './store.js';
 import * as payments from './payments.js';
 import { validateGiftPayload, ValidationError } from './validate.js';
 import { handleSite, notFoundPage, canonicalRedirect } from './site/index.js';
+import { analyticsMetaTags } from './site/seo.js';
 import { cleanAttribution } from './analytics.js';
 import * as orders from './orders.js';
 import * as ledger from './ledger.js';
@@ -457,7 +458,7 @@ async function giftPage(req, res, { id }) {
       '<meta name="twitter:card" content="summary_large_image">',
       '<meta name="robots" content="noindex, nofollow, noarchive">',
       '<meta name="referrer" content="strict-origin">',
-      config.ga4.measurementId ? `<meta name="ga4-id" content="${escapeHtml(config.ga4.measurementId)}">` : '',
+      analyticsMetaTags(),
     ].filter(Boolean).join('\n  ');
     // A function replacer: with a string, "$`" or "$&" in a name would splice template markup in.
     const html = giftTemplate.replace('<!--OG-->', () => og);

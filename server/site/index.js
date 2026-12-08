@@ -17,7 +17,7 @@ import { sendText } from '../http.js';
 import { esc } from './html.js';
 import { getPage } from './content.js';
 import { renderPage, renderBlogIndex, renderNotFound, asset, CREATE_PATH, fillTokens } from './layout.js';
-import { siteOrigin, absUrl, robotsFor, isIndexable, sitemapEntries, sitemapFiles, sitemapXml, robotsTxt, llmsTxt, OG_IMAGE } from './seo.js';
+import { siteOrigin, absUrl, robotsFor, isIndexable, sitemapEntries, sitemapFiles, sitemapXml, robotsTxt, llmsTxt, OG_IMAGE, analyticsMetaTags } from './seo.js';
 
 const PUBLIC = path.join(ROOT, 'public');
 // Longer CDN TTL: marketing HTML is static content; shorter TTLs force
@@ -110,7 +110,7 @@ function shellHead(html, { origin, pathName, title, description, image = OG_IMAG
     '<meta name="twitter:card" content="summary_large_image">',
     `<meta property="og:image:width" content="${image.width}">`,
     `<meta property="og:image:height" content="${image.height}">`,
-    config.ga4.measurementId ? `<meta name="ga4-id" content="${esc(config.ga4.measurementId)}">` : '',
+    analyticsMetaTags(),
   ].filter(Boolean).join('\n  ');
   let out = html
     .replace(/<meta property="og:image" content="[^"]*">/, `<meta property="og:image" content="${esc(absUrl(origin, image.path))}">`)

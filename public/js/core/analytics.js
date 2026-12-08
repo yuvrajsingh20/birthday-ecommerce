@@ -1,8 +1,9 @@
 /**
  * Analytics for every page (marketing pages, builder, gift, demo). See docs/seo/ORGANIC_ANALYTICS_SPEC.md.
  *
- *   initAnalytics({ pageType, title })   once per page; loads GA4 only if <meta name="ga4-id"> exists
- *   track(name, params)                  send an event (dropped silently when analytics is off)
+ *   initAnalytics({ pageType, title })   once per page; loads GA4 if <meta name="ga4-id"> exists,
+ *                                        and Meta Pixel if <meta name="meta-pixel-id"> exists
+ *   track(name, params)                  send an event (dropped silently when GA4 is off)
  *   attributionForServer()               first-touch info sent with a new gift, for the server-side purchase
  *
  * Privacy rules enforced here, whatever the caller passes:
@@ -16,12 +17,15 @@
 
 const META = typeof document !== 'undefined' ? document.querySelector('meta[name="ga4-id"]') : null;
 const GA_ID = META && /^G-[A-Z0-9]{4,20}$/.test(META.content) ? META.content : '';
+const PIXEL_META = typeof document !== 'undefined' ? document.querySelector('meta[name="meta-pixel-id"]') : null;
+const PIXEL_ID = PIXEL_META && /^\d{10,20}$/.test(PIXEL_META.content) ? PIXEL_META.content : '';
 const ATTR_KEY = 'bd.attr.v1';
 
 const PARAMS = new Set(['page_type', 'cta_location', 'step', 'method', 'traffic_type', 'source_type', 'lang', 'value', 'currency', 'photo_count', 'reason_count', 'has_age', 'cake', 'link_path']);
 const TOKEN = /^[A-Za-z0-9_\-./[\]]{1,60}$/;
 
 let ready = false;
+let pixelReady = false;
 let pageTypeLabel = 'page';
 
 /** Path only, with gift ids masked and only harmless query parameters kept. */
@@ -115,6 +119,32 @@ function loadGtag(config) {
   document.head.appendChild(s);
 }
 
+/** Meta Pixel base code (same as Events Manager), loaded only when META_PIXEL_ID is configured. */
+function loadMetaPixel() {
+  if (!PIXEL_ID || pixelReady) return;
+  pixelReady = true;
+  /* eslint-disable prefer-rest-params, no-unused-expressions */
+  !(function (f, b, e, v, n, t, s) {
+    if (f.fbq) return;
+    n = f.fbq = function () {
+      n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
+    };
+    if (!f._fbq) f._fbq = n;
+    n.push = n;
+    n.loaded = !0;
+    n.version = '2.0';
+    n.queue = [];
+    t = b.createElement(e);
+    t.async = !0;
+    t.src = v;
+    s = b.getElementsByTagName(e)[0];
+    s.parentNode.insertBefore(t, s);
+  })(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+  /* eslint-enable prefer-rest-params, no-unused-expressions */
+  window.fbq('init', PIXEL_ID);
+  window.fbq('track', 'PageView');
+}
+
 /**
  * pageType: home | landing | article | blog | builder | gift | demo | other.
  * title: a fixed label for pages whose document.title can hold personal data.
@@ -122,6 +152,7 @@ function loadGtag(config) {
 export function initAnalytics({ pageType = 'other', title = '' } = {}) {
   pageTypeLabel = pageType;
   const { landing, isLanding } = rememberLanding();
+  loadMetaPixel();
   if (!GA_ID || ready) return { landing, isLanding };
   ready = true;
   const ref = document.referrer ? sanitizeUrl(document.referrer) : '';

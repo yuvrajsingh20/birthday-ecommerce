@@ -85,17 +85,20 @@ function musicOrigin() {
 /** Google Analytics hosts, allowed by the CSP only when GA4_MEASUREMENT_ID is set. */
 const GA_SCRIPT = config.ga4.measurementId ? ' https://www.googletagmanager.com' : '';
 const GA_CONNECT = config.ga4.measurementId ? ' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com' : '';
+/** Meta Pixel hosts, allowed by the CSP only when META_PIXEL_ID is set. */
+const META_SCRIPT = config.metaPixel.id ? ' https://connect.facebook.net' : '';
+const META_CONNECT = config.metaPixel.id ? ' https://www.facebook.com https://connect.facebook.net' : '';
 
 export function securityHeaders(res) {
   const music = musicOrigin();
   const csp = [
     "default-src 'self'",
-    `script-src 'self' https://checkout.razorpay.com${GA_SCRIPT}`,
+    `script-src 'self' https://checkout.razorpay.com${GA_SCRIPT}${META_SCRIPT}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https:",
     `media-src 'self' blob: data:${music ? ' ' + music : ''}`,
-    `connect-src 'self' https://*.razorpay.com${music ? ' ' + music : ''}${GA_CONNECT}`,
+    `connect-src 'self' https://*.razorpay.com${music ? ' ' + music : ''}${GA_CONNECT}${META_CONNECT}`,
     'frame-src https://*.razorpay.com',
     "frame-ancestors 'none'",
     "base-uri 'self'",

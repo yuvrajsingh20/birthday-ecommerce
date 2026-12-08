@@ -72,6 +72,20 @@ export function headTags(page, origin) {
   return tags.filter(Boolean).join('\n  ');
 }
 
+/**
+ * GA4 / Meta Pixel ids as <meta> tags (and Meta's noscript fallback). Client JS in
+ * public/js/core/analytics.js loads the scripts only when these are present.
+ */
+export function analyticsMetaTags() {
+  const tags = [];
+  if (config.ga4.measurementId) tags.push(`<meta name="ga4-id" content="${esc(config.ga4.measurementId)}">`);
+  if (config.metaPixel.id) {
+    tags.push(`<meta name="meta-pixel-id" content="${esc(config.metaPixel.id)}">`);
+    tags.push(`<noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=${esc(config.metaPixel.id)}&ev=PageView&noscript=1" alt="" /></noscript>`);
+  }
+  return tags.join('\n  ');
+}
+
 /** Search engine verification tokens: placed on the home page only, which is where they look. */
 export function verificationTags(p) {
   if (p !== '/') return [];

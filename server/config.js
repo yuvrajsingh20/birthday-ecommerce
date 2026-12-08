@@ -208,6 +208,14 @@ export const config = Object.freeze({
   }),
 
   /**
+   * Meta (Facebook) Pixel. Off unless META_PIXEL_ID is a numeric pixel id.
+   * Loaded from public/js/core/analytics.js when <meta name="meta-pixel-id"> is present.
+   */
+  metaPixel: Object.freeze({
+    id: /^\d{10,20}$/.test(env.META_PIXEL_ID || '') ? env.META_PIXEL_ID : '',
+  }),
+
+  /**
    * Supabase Storage for photos/videos. Enabled when SUPABASE_URL + SUPABASE_SECRET_KEY are set.
    * New keys: sb_publishable_… (client) and sb_secret_… (server only).
    */

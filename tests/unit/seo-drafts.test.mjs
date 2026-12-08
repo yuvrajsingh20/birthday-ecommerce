@@ -52,7 +52,7 @@ function blankEnv() {
     try { text = fs.readFileSync(path.join(REPO, file), 'utf8'); } catch { continue; }
     for (const m of text.matchAll(/^\s*([A-Z][A-Z0-9_]*)\s*=/gm)) env[m[1]] = '';
   }
-  for (const n of ['VERCEL', 'VERCEL_ENV', 'VERCEL_URL', 'GA4_MEASUREMENT_ID', 'GA4_API_SECRET', 'AI_TRAINING_CRAWLERS', 'BRAND_TAGLINE', 'CANONICAL_REDIRECT']) env[n] = '';
+  for (const n of ['VERCEL', 'VERCEL_ENV', 'VERCEL_URL', 'GA4_MEASUREMENT_ID', 'GA4_API_SECRET', 'META_PIXEL_ID', 'AI_TRAINING_CRAWLERS', 'BRAND_TAGLINE', 'CANONICAL_REDIRECT']) env[n] = '';
   return env;
 }
 const ENV = {

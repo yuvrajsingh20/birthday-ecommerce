@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 import { config, ROOT } from '../config.js';
 import { esc, attrs, humanDate, stripTags } from './html.js';
 import { allPages, articles, getPage, lastModified } from './content.js';
-import { headTags, robotsFor, isIndexable, graph, organization, website, webApplication, breadcrumbList, webPage, article, OG_IMAGE } from './seo.js';
+import { headTags, robotsFor, isIndexable, graph, organization, website, webApplication, breadcrumbList, webPage, article, OG_IMAGE, analyticsMetaTags } from './seo.js';
 
 const PUBLIC = path.join(ROOT, 'public');
 export const CREATE_PATH = '/birthday';
@@ -229,7 +229,7 @@ function documentHtml({ head, body, bodyClass = '' }) {
   <link rel="preload" href="${asset('/fonts/baloo2-latin.woff2')}" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="${asset('/fonts/nunito-latin.woff2')}" as="font" type="font/woff2" crossorigin>
   <style>${inlineCss()}</style>
-  ${config.ga4.measurementId ? `<meta name="ga4-id" content="${esc(config.ga4.measurementId)}">` : ''}
+  ${analyticsMetaTags()}
   <script type="module" src="${asset('/js/site.js')}"></script>
 </head>
 <body class="site ${esc(bodyClass)}">
