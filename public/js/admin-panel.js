@@ -2,7 +2,7 @@
  * Hidden owner admin: footer © → /secret, or modal fallback.
  * Credentials never live in this file; the server checks them.
  */
-import { h } from './core/dom.js';
+import { h, fromHTML } from './core/dom.js';
 import { setBusy, toast } from './core/ui.js';
 
 const TOKEN_KEY = 'wishora_admin_token';
@@ -65,40 +65,14 @@ function field(label, name, { type = 'text', autocomplete = 'off', autofocus = f
 }
 
 function eyeIcon({ slashed = false } = {}) {
-  return h('svg', {
-    class: 'admin-pass-toggle__icon',
-    svg: true,
-    viewBox: '0 0 24 24',
-    attrs: { 'aria-hidden': 'true' },
-  },
-  h('path', {
-    svg: true,
-    d: 'M1.5 12s3.8-6.5 10.5-6.5S22.5 12 22.5 12s-3.8 6.5-10.5 6.5S1.5 12 1.5 12Z',
-    fill: 'none',
-    stroke: 'currentColor',
-    'stroke-width': '1.8',
-    'stroke-linecap': 'round',
-    'stroke-linejoin': 'round',
-  }),
-  h('circle', {
-    svg: true,
-    cx: '12',
-    cy: '12',
-    r: '3.2',
-    fill: 'none',
-    stroke: 'currentColor',
-    'stroke-width': '1.8',
-  }),
-  slashed ? h('line', {
-    svg: true,
-    x1: '4',
-    y1: '4',
-    x2: '20',
-    y2: '20',
-    stroke: 'currentColor',
-    'stroke-width': '1.8',
-    'stroke-linecap': 'round',
-  }) : null);
+  const slash = slashed
+    ? '<line x1="4" y1="4" x2="20" y2="20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'
+    : '';
+  return fromHTML(`<svg class="admin-pass-toggle__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path d="M1.5 12s3.8-6.5 10.5-6.5S22.5 12 22.5 12s-3.8 6.5-10.5 6.5S1.5 12 1.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+    ${slash}
+  </svg>`);
 }
 
 export function loginForm(onSubmit) {
@@ -125,7 +99,11 @@ export function loginForm(onSubmit) {
       },
     },
   }, eyeIcon());
-  passInput.replaceWith(h('div', { class: 'admin-input-wrap' }, passInput, passToggle));
+  // Move the input into a wrap after creating it — do not pass the live input as a
+  // child of a node that then replaces it (HierarchyRequestError).
+  const passWrap = h('div', { class: 'admin-input-wrap' });
+  passInput.replaceWith(passWrap);
+  passWrap.append(passInput, passToggle);
   const submit = h('button', { class: 'btn btn--primary btn--block', type: 'submit', text: 'Log in' });
   return h('form', { class: 'admin-form', on: { submit: async (e) => {
     e.preventDefault();
@@ -256,12 +234,24 @@ export async function mountAdminPage(root) {
   if (!root) return;
 
   const showLogin = () => {
-    root.replaceChildren(h('div', { class: 'admin-page__card' },
-      loginForm(async ({ id, password }) => {
-        const data = await api('/api/admin/login', { method: 'POST', body: { id, password } });
-        setToken(data.token);
-        await showPayments();
-      })));
+    try {
+      root.replaceChildren(h('div', { class: 'admin-page__card' },
+        loginForm(async ({ id, password }) => {
+          const data = await api('/api/admin/login', { method: 'POST', body: { id, password } });
+          setToken(data.token);
+          await showPayments();
+        })));
+    } catch (err) {
+      root.replaceChildren(h('div', { class: 'admin-page__card' },
+        h('p', { class: 'admin-lead', text: 'Could not load login.' }),
+        h('p', { class: 'admin-summary', text: 'Refresh the page and try again.' }),
+        h('button', {
+          class: 'btn btn--primary',
+          type: 'button',
+          text: 'Refresh',
+          on: { click: () => location.reload() },
+        })));
+    }
   };
 
   const showPayments = async () => {
