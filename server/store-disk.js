@@ -320,6 +320,19 @@ export async function listGiftIds() {
   return names.filter((n) => n.endsWith('.json')).map((n) => n.slice(0, -5)).filter((id) => isId(id));
 }
 
+const LIST_GIFTS_CONCURRENCY = 32;
+
+/** All gift records, read in parallel chunks (admin scans — avoids serial disk I/O). */
+export async function listGifts() {
+  const ids = await listGiftIds();
+  const out = [];
+  for (let i = 0; i < ids.length; i += LIST_GIFTS_CONCURRENCY) {
+    const chunk = await Promise.all(ids.slice(i, i + LIST_GIFTS_CONCURRENCY).map((id) => readGiftFile(id)));
+    for (const g of chunk) if (g) out.push(g);
+  }
+  return out;
+}
+
 /** A gift read straight from disk, bypassing the cache (maintenance scans). */
 export function readGiftFile(id) {
   return isId(id) ? readJsonFile(giftFile(id)) : Promise.resolve(null);

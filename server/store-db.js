@@ -129,6 +129,12 @@ export async function listGiftIds() {
   return rows.map((r) => r.id).filter((id) => isId(id));
 }
 
+/** All gift records in one query (admin scans — avoids N+1 round trips). */
+export async function listGifts() {
+  const rows = await prisma().gift.findMany({ select: { data: true } });
+  return rows.map((r) => r.data).filter((g) => g && typeof g === 'object' && isId(g.id));
+}
+
 export async function readGiftFile(id) {
   return getGift(id);
 }

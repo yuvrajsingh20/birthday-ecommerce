@@ -94,15 +94,11 @@ function isPaidGift(g) {
 
 /**
  * Every paid gift as a payment record, newest first.
+ * Uses one bulk store read so production (Postgres over the network) does not N+1.
  */
 export async function listPayments() {
-  const ids = await store.listGiftIds();
-  const rows = [];
-  for (const id of ids) {
-    const g = await store.readGiftFile(id);
-    if (!isPaidGift(g)) continue;
-    rows.push(paymentRecord(g));
-  }
+  const gifts = await store.listGifts();
+  const rows = gifts.filter(isPaidGift).map(paymentRecord);
   rows.sort((a, b) => String(b.paidAt || b.createdAt || '').localeCompare(String(a.paidAt || a.createdAt || '')));
   const totalInr = rows.reduce((sum, r) => sum + (Number(r.amountInr) || 0), 0);
   return { count: rows.length, totalInr, payments: rows };

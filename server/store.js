@@ -32,6 +32,7 @@ export const updateGift = (...a) => impl.updateGift(...a);
 export const giftExists = (...a) => impl.giftExists(...a);
 export const deleteGiftRecord = (...a) => impl.deleteGiftRecord(...a);
 export const listGiftIds = (...a) => impl.listGiftIds(...a);
+export const listGifts = (...a) => impl.listGifts(...a);
 export const readGiftFile = (...a) => impl.readGiftFile(...a);
 export const purgeContent = (...a) => impl.purgeContent(...a);
 export const attachPhotos = (...a) => impl.attachPhotos(...a);
