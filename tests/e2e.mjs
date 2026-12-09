@@ -1,6 +1,6 @@
 /**
  * End-to-end: builder -> photos upload -> letter -> PIN -> crafting -> preview lock -> film start
- * -> (demo) checkout -> thank-you popup -> sealed page -> share sheet -> recipient page (lock -> gate -> film).
+ * -> (demo) checkout -> /thank-you (popup) -> sealed page -> share sheet -> recipient page (lock -> gate -> film).
  *
  * node tests/e2e.mjs --base http://localhost:3000 --lang en|hi [--mobile] --out <dir> [--skipfilm] [--gacheck]
  *
@@ -155,6 +155,7 @@ await step('checkout (demo)', async () => {
   await shot('paywall-phone-error');
   await page.fill('.pay-input input[type=tel]', '9876543210');
   await page.click('.pay-btn');
+  await page.waitForURL((u) => u.pathname.replace(/\/+$/, '') === '/thank-you', { timeout: 15000 });
   await page.waitForSelector('.thanks', { timeout: 10000 });
   await sleep(600);
   await shot('thanks');
@@ -163,12 +164,13 @@ let giftUrl = '';
 await step('read link', async () => {
   giftUrl = await page.evaluate(() => JSON.parse(localStorage.getItem('bd.order.v1')).url);
   console.log('gift url', giftUrl);
-  // Right after paying, only the small thank-you popup is open, with this gift's link and PIN.
+  // Conversion URL for Meta ads; only the small thank-you popup is open, with this gift's link and PIN.
+  if (!page.url().includes('/thank-you')) throw new Error(`expected /thank-you after paying, got ${page.url()}`);
   if ((await page.$$('.modal-root')).length !== 1 || await page.$('.share')) throw new Error('more than the thank-you popup opened after paying');
   const shown = (await page.textContent('.thanks-url')).trim();
   if (!giftUrl.endsWith(shown)) throw new Error(`popup shows "${shown}", order has "${giftUrl}"`);
   if (!(await page.textContent('.thanks-pin')).includes('1234')) throw new Error('PIN missing from the thank-you popup');
-  // Done just closes it (no "not sent" reminder): the sealed page is left.
+  // Done just closes it (no "not sent" reminder): the sealed page is left on /thank-you.
   await page.click('.thanks-done');
   await sleep(500);
   if (await page.$('.modal-root')) throw new Error('something opened after Done');

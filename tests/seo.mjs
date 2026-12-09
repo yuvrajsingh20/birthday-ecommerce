@@ -198,6 +198,13 @@ ok(/noindex/.test(builder.headers.get('x-robots-tag') || '') && /<meta name="rob
 ok(builderHtml.includes(`<link rel="canonical" href="${origin}/birthday">`), '/birthday: canonical');
 const demo = await get('/demo');
 ok(demo.status === 200 && /noindex/.test(demo.headers.get('x-robots-tag') || ''), '/demo: should be 200 + noindex');
+const thanks = await get('/thank-you');
+const thanksHtml = await thanks.text();
+ok(thanks.status === 200, '/thank-you: not 200');
+ok(/noindex/.test(thanks.headers.get('x-robots-tag') || '') && /<meta name="robots" content="noindex/.test(thanksHtml), '/thank-you: should be noindex (conversion page)');
+ok(thanksHtml.includes(`<link rel="canonical" href="${origin}/thank-you">`), '/thank-you: canonical');
+const thanksSlash = await get('/thank-you/');
+ok(thanksSlash.status === 301 && new URL(thanksSlash.headers.get('location'), BASE).pathname === '/thank-you', 'redirect /thank-you/ -> /thank-you');
 
 const gift = await get('/g/abcdefghjk');
 const giftHtml = await gift.text();

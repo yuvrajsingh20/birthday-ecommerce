@@ -176,6 +176,19 @@ export function track(name, params = {}) {
   window.gtag('event', name, cleanParams({ page_type: pageTypeLabel, ...params }));
 }
 
+/**
+ * Meta Pixel standard event (e.g. Purchase on /thank-you). Amount and currency only — never
+ * names, PINs, phones, emails or gift links. No-op when the pixel is off.
+ */
+export function trackMeta(event, params = {}) {
+  if (!PIXEL_ID || typeof window.fbq !== 'function' || !/^[A-Za-z][A-Za-z0-9_]{2,40}$/.test(event)) return;
+  const out = {};
+  if (typeof params.value === 'number' && Number.isFinite(params.value)) out.value = params.value;
+  if (typeof params.currency === 'string' && /^[A-Z]{3}$/.test(params.currency)) out.currency = params.currency;
+  if (typeof params.content_name === 'string' && TOKEN.test(params.content_name)) out.content_name = params.content_name;
+  window.fbq('track', event, out);
+}
+
 /** Sent with POST /api/gifts so the server can attribute the verified purchase (no personal data). */
 export function attributionForServer() {
   let landing = null;

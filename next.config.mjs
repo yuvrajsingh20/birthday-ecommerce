@@ -82,6 +82,7 @@ const nextConfig = {
       { source: '/invoice.html', headers: noindex },
       { source: '/secret', headers: noindex },
       { source: '/secret.html', headers: noindex },
+      { source: '/thank-you', headers: noindex },
     ];
   },
 };

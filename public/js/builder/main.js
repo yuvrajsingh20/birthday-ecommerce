@@ -3,9 +3,9 @@
  *
  * Flow: 1 star -> 2 cake -> 3 balloons -> 4 photos -> 5 letter -> 6 lock
  *       -> crafting -> preview lock screen -> film (preview) -> finale "Send it" -> checkout
- *       -> thank-you popup (link, PIN, WhatsApp) over the sealed screen
+ *       -> /thank-you (Meta ads conversion URL) with thank-you popup over the sealed screen
  *       ("Share options" opens the share sheet; "Create another gift" starts over)
- * A return visit after paying shows the sealed screen, plus the share sheet if the link wasn't shared yet.
+ * A return visit after paying on /birthday shows the sealed screen, plus the share sheet if unshared.
  */
 import { register, t, onLangChange, getLang, mountLangSwitch } from '../core/i18n.js';
 import builderStrings from '../i18n/builder.js';
@@ -24,10 +24,47 @@ import { openShare, openThanks } from './share.js';
 import { showLock } from '../film/lock.js';
 import { createPlayer, normaliseGift } from '../film/player.js';
 import { loadScenes } from '../film/scenes/index.js';
-import { initAnalytics, track, trackOnce } from '../core/analytics.js';
+import { initAnalytics, track, trackOnce, trackMeta } from '../core/analytics.js';
 
 register(builderStrings);
 register(filmStrings);
+
+/** Post-payment page used as the Meta ads conversion / URL-rule target. */
+const THANKS_PATH = '/thank-you';
+const CREATE_PATH = '/birthday';
+
+function appPath() {
+  return location.pathname.replace(/\/+$/, '') || '/';
+}
+
+function isThanksPage() {
+  return appPath() === THANKS_PATH;
+}
+
+/** Keep ?lang= when moving between /birthday and /thank-you. */
+function withLang(path) {
+  const lang = new URLSearchParams(location.search).get('lang');
+  const q = lang === 'hi' || lang === 'en' ? `?lang=${lang}` : '';
+  return `${path}${q}`;
+}
+
+/** Fire Meta Purchase once per gift in this tab (PageView already fires via initAnalytics). */
+function trackThanksPurchase(order) {
+  const id = order && order.giftId ? String(order.giftId) : '';
+  if (!id) return;
+  const key = `bd.meta.purchase.${id}`;
+  try {
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
+  } catch { /* may send twice if storage is blocked */ }
+  const amount = Number(state.config && state.config.price && state.config.price.amount);
+  const currency = (state.config && state.config.price && state.config.price.currency) || 'INR';
+  trackMeta('Purchase', {
+    value: Number.isFinite(amount) ? amount : undefined,
+    currency: typeof currency === 'string' ? currency : 'INR',
+    content_name: 'birthday_surprise',
+  });
+}
 
 const DEFAULT_CONFIG = {
   brand: 'Wishora',
@@ -255,10 +292,8 @@ async function startCheckout() {
   if (!state.sheet) track('begin_checkout', { value: state.config.price.amount, currency: 'INR' });
   const res = await openSheet(() => openCheckout({ draft, photos: state.photos.toDraft(), config: state.config }));
   if (!res || res.status !== 'paid') return;
-  if (state.player) { state.player.destroy(); state.player = null; }
-  showSealed(res.order);
-  // Only the small thank-you popup opens by itself; the full share sheet is behind "Share options".
-  openThanks({ order: res.order });
+  // Full navigation so Meta Pixel PageView + URL rules land on /thank-you (order is in localStorage).
+  location.assign(withLang(THANKS_PATH));
 }
 
 /* ------------------------------------------------------------------ after payment */
@@ -302,8 +337,8 @@ function showSealed(order) {
 function startOver() {
   setOrder(null);
   resetDraft();
-  // Same page and query (keeps ?lang=, and the path if the app lives under e.g. /birthday/).
-  location.assign(location.pathname + location.search);
+  // Always back to the builder (never reload /thank-you without an order).
+  location.assign(withLang(CREATE_PATH));
 }
 
 /* ------------------------------------------------------------------ boot */
@@ -329,8 +364,12 @@ async function restoreOrder() {
 
 async function boot() {
   state.root = document.getElementById('app');
+  const thanks = isThanksPage();
   // Fixed title: the tab title holds the recipient's name, which must never reach analytics.
-  initAnalytics({ pageType: 'builder', title: 'Create a birthday surprise' });
+  initAnalytics({
+    pageType: thanks ? 'thanks' : 'builder',
+    title: thanks ? 'Thank you for your order' : 'Create a birthday surprise',
+  });
   try {
     state.config = { ...DEFAULT_CONFIG, ...(await getConfig()) };
   } catch {
@@ -344,6 +383,14 @@ async function boot() {
   window.addEventListener('keydown', unlock, { capture: true, once: true });
 
   const paid = await restoreOrder();
+  if (thanks) {
+    // /thank-you is only for paid orders (Meta conversion URL). Cold visits go back to the builder.
+    if (!paid) { location.replace(withLang(CREATE_PATH)); return; }
+    showSealed(paid);
+    trackThanksPurchase(paid);
+    openThanks({ order: paid });
+    return;
+  }
   if (paid) {
     showSealed(paid);
     const fresh = getOrder();

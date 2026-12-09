@@ -87,7 +87,7 @@ test('next.config.mjs redirects the public/ app shells and keeps dev/invoice pag
   for (const r of redirects) assert.equal(r.permanent, true, `${r.source} should be permanent`);
   assert.ok(!to['/invoice.html'], '/invoice.html is linked from the builder and must keep working');
   const headers = await nextConfig.headers();
-  for (const source of ['/dev/:path*', '/invoice.html']) {
+  for (const source of ['/dev/:path*', '/invoice.html', '/thank-you']) {
     const h = headers.find((x) => x.source === source);
     assert.ok(h, `${source} has headers`);
     assert.match(h.headers.find((x) => x.key === 'X-Robots-Tag').value, /noindex/);
@@ -136,6 +136,7 @@ test('former production hosts 301 public pages to the canonical origin; API, gif
     ['www.mylifafa.co', '/sitemap.xml', 'https://www.wishora.store/sitemap.xml'],
     ['birthday-ecommerce.vercel.app', '/birthday', null],
     ['birthday-ecommerce.vercel.app', '/birthday/', null],
+    ['birthday-ecommerce.vercel.app', '/thank-you', null],
     ['birthday-ecommerce.vercel.app', '/demo', null],
     ['birthday-ecommerce.vercel.app', '/api/razorpay/webhook', null],
     ['birthday-ecommerce.vercel.app', '/api/cron/cleanup', null],

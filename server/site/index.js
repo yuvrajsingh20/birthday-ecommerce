@@ -3,7 +3,8 @@
  *
  *   /  and content pages      server-rendered HTML from content/ (see content.js, layout.js)
  *   /blog                     generated article list
- *   /birthday                 the builder app (public/index.html) with SEO head tags added
+ *   /birthday                 the builder app (public/birthday.html) with SEO head tags added
+ *   /thank-you                post-payment thank-you (same shell; Meta ads conversion URL)
  *   /demo                     a sample surprise anyone can watch (public/demo.html)
  *   /sitemap.xml /robots.txt /llms.txt  /<INDEXNOW_KEY>.txt
  *
@@ -16,7 +17,7 @@ import { config, ROOT } from '../config.js';
 import { sendText } from '../http.js';
 import { esc } from './html.js';
 import { getPage } from './content.js';
-import { renderPage, renderBlogIndex, renderNotFound, asset, CREATE_PATH, fillTokens } from './layout.js';
+import { renderPage, renderBlogIndex, renderNotFound, asset, CREATE_PATH, THANKS_PATH, fillTokens } from './layout.js';
 import { siteOrigin, absUrl, robotsFor, isIndexable, sitemapEntries, sitemapFiles, sitemapXml, robotsTxt, llmsTxt, OG_IMAGE, analyticsMetaTags } from './seo.js';
 
 const PUBLIC = path.join(ROOT, 'public');
@@ -71,7 +72,7 @@ export function legacyHostRedirect(req, res, url) {
   try { want = new URL(config.siteUrl); } catch { return false; } // a malformed SITE_URL must not break pages
   if (want.host.toLowerCase() === host) return false; // SITE_URL is the old host: nothing to move to
   const p = url.pathname;
-  if (/^\/(?:api|g|m|u|dev|demo|secret|secrete)(?:\/|$)/.test(p) || p === CREATE_PATH || p.startsWith(`${CREATE_PATH}/`)) return false;
+  if (/^\/(?:api|g|m|u|dev|demo|secret|secrete)(?:\/|$)/.test(p) || p === CREATE_PATH || p.startsWith(`${CREATE_PATH}/`) || p === THANKS_PATH || p.startsWith(`${THANKS_PATH}/`)) return false;
   if (/\.[a-z0-9]{1,8}$/i.test(p) && !/^\/(?:robots\.txt|llms\.txt|sitemap(?:-\d+)?\.xml)$/.test(p)) return false;
   redirect(res, 301, `${want.origin}${p}${url.search}`);
   return true;
@@ -144,6 +145,17 @@ function serveBuilder(req, res, origin) {
   sendText(req, res, 200, html, { cache: SHELL_CACHE, headers: { ...noindexHeaders(), ...cacheHeaders(SHELL_CDN_CACHE) }, memo: memo('builder') });
 }
 
+/** Same builder shell at /thank-you so Meta can track the conversion URL after payment. */
+function serveThanks(req, res, origin) {
+  const html = shellHead(readShell('birthday.html'), {
+    origin,
+    pathName: THANKS_PATH,
+    title: `Thank you for your order | ${config.brandName}`,
+    description: 'Your birthday surprise is ready. Copy the link, note the PIN, and send it.',
+  });
+  sendText(req, res, 200, html, { cache: SHELL_CACHE, headers: { ...noindexHeaders(), ...cacheHeaders(SHELL_CDN_CACHE) }, memo: memo('thanks') });
+}
+
 function serveDemo(req, res, origin) {
   const html = shellHead(readShell('demo.html'), {
     origin,
@@ -189,6 +201,8 @@ export function handleSite(req, res, url) {
   if (p !== p.toLowerCase() && (getPage(p.toLowerCase()) || p.toLowerCase() === '/blog')) { redirect(res, 301, `${p.toLowerCase()}${url.search}`); return true; }
 
   if (p === CREATE_PATH) { serveBuilder(req, res, origin); return true; }
+  if (p === `${THANKS_PATH}/` || p === `${THANKS_PATH}/index.html`) { redirect(res, 301, `${THANKS_PATH}${url.search}`); return true; }
+  if (p === THANKS_PATH) { serveThanks(req, res, origin); return true; }
   if (p === '/demo') { serveDemo(req, res, origin); return true; }
   if (p === '/secrete' || p === '/secrete/' || p === '/secret/') { redirect(res, 301, `/secret${url.search}`); return true; }
   if (p === '/secret.html') { redirect(res, 301, `/secret${url.search}`); return true; }

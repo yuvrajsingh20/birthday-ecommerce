@@ -13,6 +13,8 @@ import { headTags, robotsFor, isIndexable, graph, organization, website, webAppl
 
 const PUBLIC = path.join(ROOT, 'public');
 export const CREATE_PATH = '/birthday';
+/** Post-payment thank-you URL (Meta ads conversion / URL rules). */
+export const THANKS_PATH = '/thank-you';
 
 /* ------------------------------------------------------------------ assets */
 const hashes = new Map();

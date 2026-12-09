@@ -39,7 +39,7 @@ function analyticsNote() {
   }
   if (config.metaPixel && config.metaPixel.id) {
     parts.push(
-      'We use the Meta Pixel (provided by Meta Platforms, Inc.) to measure visits from Meta ads (Facebook and Instagram) and to understand which pages people open after clicking those ads. '
+      'We use the Meta Pixel (provided by Meta Platforms, Inc.) to measure visits from Meta ads (Facebook and Instagram), to understand which pages people open after clicking those ads, and to record when a purchase is completed on the thank-you page (amount and currency only). '
       + 'It may set Meta cookies such as _fbp (and _fbc when someone arrives from a Meta ad) and Meta may receive your browser\'s technical details and IP address. '
       + 'We do not send names, messages, photos, PINs, phone numbers, email addresses or gift links to Meta through this pixel.',
     );
