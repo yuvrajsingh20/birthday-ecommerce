@@ -301,21 +301,40 @@ function paywall({ draft, photos, config }) {
 
     const phoneOptional = h('small', { text: t('pay.phoneOptional') });
 
-    const trustTrack = h('div', {
-      class: 'pay-trust-track',
-      attrs: { role: 'list', tabindex: '0', 'aria-label': t('pay.customers') },
-    }, ...TRUST_SHOTS.map((src, i) => h('figure', {
-      class: 'pay-trust-shot',
-      attrs: { role: 'listitem' },
+    // Auto-drifting marquee: the shots are rendered twice in one rail and the rail slides by
+    // exactly half its width, so the loop is seamless. The second copy is hidden from assistive
+    // tech. Hover, keyboard focus or press-and-hold pauses it; reduced motion gets a swipe row.
+    const trustShot = (src, i, clone) => h('figure', {
+      class: clone ? 'pay-trust-shot is-clone' : 'pay-trust-shot',
+      attrs: clone ? { 'aria-hidden': 'true' } : { role: 'listitem' },
     }, h('img', {
       attrs: {
         src,
         alt: '',
-        loading: i < 2 ? 'eager' : 'lazy',
+        // Eager: lazy images inside a clipped, transformed rail can stay blank as they slide in.
+        loading: 'eager',
+        fetchpriority: i < 3 && !clone ? null : 'low',
         decoding: 'async',
         draggable: 'false',
       },
-    }))));
+    }));
+    const trustRail = h('div', {
+      class: 'pay-trust-rail',
+      attrs: { role: 'list', 'aria-label': t('pay.customers'), style: `--trust-count:${TRUST_SHOTS.length}` },
+    }, ...TRUST_SHOTS.map((src, i) => trustShot(src, i, false)),
+      ...TRUST_SHOTS.map((src, i) => trustShot(src, i, true)));
+    const holdOn = () => trustRail.classList.add('is-held');
+    const holdOff = () => trustRail.classList.remove('is-held');
+    const trustTrack = h('div', {
+      class: 'pay-trust-track',
+      attrs: { tabindex: '0' },
+      on: {
+        pointerdown: holdOn,
+        pointerup: holdOff,
+        pointercancel: holdOff,
+        pointerleave: holdOff,
+      },
+    }, trustRail);
     const customers = h('section', { class: 'pay-customers' },
       h('h4', { class: 'pay-customers-title' }, icon('chat'), h('span', { text: t('pay.customers') })),
       trustTrack);
