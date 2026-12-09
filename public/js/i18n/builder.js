@@ -282,6 +282,12 @@ export default {
     'sealed.sub': 'It’s sealed and waiting at its private link.',
     'sealed.openShare': 'Share options',
 
+    'thanks.title': 'Thank you for your order!',
+    'thanks.sub': 'We’ve received your payment.',
+    'thanks.pin': 'PIN {pin} · tell {name} yourself',
+    'thanks.pinAnon': 'PIN {pin} · tell them yourself',
+    'thanks.done': 'Done',
+
     'legal.aria': 'Policies',
     'legal.about': 'About',
     'legal.pricing': 'Pricing',
@@ -622,6 +628,12 @@ export default {
     'sealed.title': '{name} के लिए आपका तोहफ़ा तैयार है',
     'sealed.sub': 'यह सील होकर अपने निजी लिंक पर इंतज़ार कर रहा है।',
     'sealed.openShare': 'शेयर करने के विकल्प',
+
+    'thanks.title': 'आपके ऑर्डर के लिए धन्यवाद!',
+    'thanks.sub': 'हमें आपका पेमेंट मिल गया है।',
+    'thanks.pin': 'PIN {pin} · {name} को ख़ुद बताइए',
+    'thanks.pinAnon': 'PIN {pin} · इसे ख़ुद बताइए',
+    'thanks.done': 'हो गया',
 
     'legal.aria': 'नीतियाँ',
     'legal.about': 'हमारे बारे में',

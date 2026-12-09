@@ -3,7 +3,9 @@
  *
  * Flow: 1 star -> 2 cake -> 3 balloons -> 4 photos -> 5 letter -> 6 lock
  *       -> crafting -> preview lock screen -> film (preview) -> finale "Send it" -> checkout
- *       -> share sheet -> sealed screen ("Create another gift" starts over)
+ *       -> thank-you popup (link, PIN, WhatsApp) over the sealed screen
+ *       ("Share options" opens the share sheet; "Create another gift" starts over)
+ * A return visit after paying shows the sealed screen, plus the share sheet if the link wasn't shared yet.
  */
 import { register, t, onLangChange, getLang, mountLangSwitch } from '../core/i18n.js';
 import builderStrings from '../i18n/builder.js';
@@ -18,7 +20,7 @@ import { stepStar, stepCake, stepBalloons, stepPhotos, stepLetter, stepLock, ste
 import { createPhotoManager } from './photos.js';
 import { runCrafting } from './crafting.js';
 import { openCheckout, buildPayload } from './checkout.js';
-import { openShare } from './share.js';
+import { openShare, openThanks } from './share.js';
 import { showLock } from '../film/lock.js';
 import { createPlayer, normaliseGift } from '../film/player.js';
 import { loadScenes } from '../film/scenes/index.js';
@@ -255,7 +257,8 @@ async function startCheckout() {
   if (!res || res.status !== 'paid') return;
   if (state.player) { state.player.destroy(); state.player = null; }
   showSealed(res.order);
-  openShare({ order: res.order, config: state.config, onAnother: startOver });
+  // Only the small thank-you popup opens by itself; the full share sheet is behind "Share options".
+  openThanks({ order: res.order });
 }
 
 /* ------------------------------------------------------------------ after payment */

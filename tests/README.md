@@ -7,7 +7,7 @@ npm install --no-save playwright-core     # test-only dependency
 npx playwright install chromium           # or set CHROME_PATH to an installed Chrome/Chromium
 npm start &                               # the app on http://localhost:3000 (demo payments)
 
-node tests/e2e.mjs --lang en              # builder → photos → PIN → preview → checkout → share → recipient
+node tests/e2e.mjs --lang en              # builder → photos → PIN → preview → checkout → thank-you → share → recipient
 node tests/e2e.mjs --lang hi --mobile     # same, Hindi, phone viewport
 node tests/film-walk.mjs --url "http://localhost:3000/dev/film.html?autostart=1&lang=en&preview=1"
 node tests/film-walk.mjs --mobile --url "http://localhost:3000/dev/film.html?autostart=1&lang=hi"

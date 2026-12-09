@@ -503,7 +503,7 @@ function paywall({ draft, photos, config }) {
       setOrder(orderRec);
       audio.sfx('success');
       vibrate([12, 40, 12]);
-      // Stay on-site after pay. WhatsApp opens only when the buyer taps Share on the next screen.
+      // Stay on-site after pay: the thank-you popup comes next. WhatsApp opens only when the buyer taps it there.
       modal.close();
       resolve({ status: 'paid', order: orderRec });
     }

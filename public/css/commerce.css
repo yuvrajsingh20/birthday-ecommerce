@@ -368,5 +368,32 @@ html[lang='hi'] .notsent-title { font-family: var(--font-display); }
 .notsent-sub { margin-top: 6px; color: var(--c-ink-500); }
 .notsent-actions { margin-top: 16px; display: grid; gap: 8px; }
 
+/* ---------------------------------------------------------------- thank-you popup (right after payment) */
+.thanks.modal { width: min(100%, 360px); padding: 26px 20px 18px; text-align: center; background: #fffdf9; }
+.thanks-emoji { font-size: 44px; line-height: 1; }
+.thanks-title { margin-top: 10px; font-family: var(--font-cine); font-weight: 700; font-size: var(--fs-20); line-height: 1.3; color: var(--c-ink-900); }
+html[lang='hi'] .thanks-title { font-family: var(--font-display); }
+.thanks-sub { margin-top: 6px; color: var(--c-ink-500); }
+.thanks-link {
+  margin-top: 16px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 14px;
+  border-radius: 14px;
+  border: 1.5px dashed rgba(192, 67, 28, 0.45);
+  background: #fff3ea;
+  text-align: left;
+}
+.thanks-link:hover { border-color: var(--c-brand-500); }
+.thanks-url { flex: 1; min-width: 0; font-weight: 800; font-size: var(--fs-14); color: var(--c-ink-900); word-break: break-all; user-select: all; }
+.thanks-copy { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--c-brand-600); color: #fff; transition: background-color 0.2s; }
+.thanks-copy svg { width: 16px; height: 16px; }
+.thanks-link.is-copied .thanks-copy { background: #13804f; }
+.thanks-pin { margin-top: 10px; font-size: var(--fs-14); color: var(--c-ink-500); }
+.thanks-pin strong { font-family: var(--font-display); font-weight: 800; letter-spacing: 0.14em; color: var(--c-ink-900); }
+.thanks-actions { margin-top: 16px; display: grid; gap: 8px; }
+
 /* ---------------------------------------------------------------- finale CTA host (preview) */
 .film .finale-open-link { margin-top: 10px; }

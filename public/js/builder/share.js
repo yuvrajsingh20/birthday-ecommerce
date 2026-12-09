@@ -1,7 +1,12 @@
 /**
- * Share sheet shown after payment: the gift link ticket, the PIN, WhatsApp / copy buttons, and a
- * quiet row for the order itself (invoice, help & refunds, delete).
+ * After payment.
+ * openThanks({ order }) -> Promise (resolves when closed)
+ *   The small thank-you popup shown right after paying: the gift link (tap to copy), the PIN and
+ *   WhatsApp. It is the only thing that opens by itself then.
  * openShare({ order, config, onAnother }) -> Promise (resolves when closed)
+ *   The share sheet ("Share options" on the sealed page; a return visit before the link was shared):
+ *   the gift link ticket, the PIN, WhatsApp / copy buttons, and a quiet row for the order itself
+ *   (invoice, help & refunds, delete).
  *
  * Privacy: the WhatsApp controls are buttons that call window.open(), not <a href="https://wa.me/...">
  * links, because analytics' outbound-click tracking watches links and that URL holds the gift link
@@ -254,6 +259,83 @@ export function openShare({ order, config, onAnother }) {
         later.addEventListener('click', () => m.close());
       });
     }
+  });
+}
+
+/**
+ * Right after payment: thank you, the link (tap to copy), the PIN, WhatsApp, Done. It stays open
+ * after WhatsApp, so the PIN is still there when they come back. Done, ✕, Esc and a tap outside
+ * just close it, with no "not sent" reminder. The sealed page behind keeps "Share options" for the
+ * full sheet (invoice, help & refunds, delete).
+ */
+export function openThanks({ order }) {
+  const stored = getOrder();
+  const rec = stored && stored.giftId === order.giftId ? { ...order, ...stored } : order;
+  return new Promise((resolve) => {
+    const name = firstName(rec.recipient);
+    const url = rec.url;
+    const pretty = url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+    let shared = !!rec.shared;
+    // Copied or sent from here counts as shared, as in the share sheet: a return visit won't reopen it.
+    const markShared = () => {
+      if (shared) return;
+      shared = true;
+      const cur = getOrder();
+      setOrder({ ...(cur && cur.giftId === rec.giftId ? cur : rec), shared: true });
+    };
+
+    // Focus starts on the title (not the link button), so screen readers begin with the thank-you.
+    const title = h('h2', { class: 'thanks-title', text: t('thanks.title'), attrs: { tabindex: '-1', autofocus: true } });
+    const copyMark = h('span', { class: 'thanks-copy', attrs: { 'aria-hidden': 'true' } }, icon('copy'));
+    const linkBtn = h('button', { class: 'thanks-link', type: 'button', attrs: { 'aria-label': `${t('share.copyLink')}: ${pretty}` } },
+      h('span', { class: 'thanks-url', text: pretty }),
+      copyMark);
+    const pinLine = rec.pin
+      ? h('p', { class: 'thanks-pin' }, richText(name ? 'thanks.pin' : 'thanks.pinAnon', { pin: h('strong', { text: rec.pin }), name }))
+      : null;
+    const wa = h('button', { class: 'btn btn-wa btn-block', type: 'button' }, icon('whatsapp'), h('span', { text: t('share.whatsapp') }));
+    const done = h('button', { class: 'btn btn-secondary btn-block thanks-done', type: 'button', text: t('thanks.done') });
+
+    const content = h('div', {},
+      h('div', { class: 'thanks-emoji', text: '💛', attrs: { 'aria-hidden': 'true' } }),
+      title,
+      h('p', { class: 'thanks-sub', text: t('thanks.sub') }),
+      linkBtn,
+      pinLine,
+      h('div', { class: 'thanks-actions' }, wa, done));
+
+    let copiedTimer = 0;
+    // Always copies: a click on the URL selects all of it (user-select: all), so a selection here
+    // never means "only part of it". The selection is kept only if copying fails (copy by hand).
+    linkBtn.addEventListener('click', async () => {
+      const ok = await copyText(url);
+      audio.sfx('tap');
+      vibrate(10);
+      if (!ok) { toast(t('share.copyFail')); return; }
+      const sel = window.getSelection && window.getSelection();
+      if (sel && sel.removeAllRanges) sel.removeAllRanges();
+      track('birthday_link_shared', { method: 'copy' });
+      toast(t('share.toastCopied'));
+      markShared();
+      linkBtn.classList.add('is-copied');
+      copyMark.replaceChildren(icon('check'));
+      clearTimeout(copiedTimer);
+      copiedTimer = setTimeout(() => {
+        linkBtn.classList.remove('is-copied');
+        copyMark.replaceChildren(icon('copy'));
+      }, 2200);
+    });
+    wa.addEventListener('click', () => { audio.sfx('tap'); openWhatsApp(rec, url); markShared(); });
+
+    const m = openModal({
+      content,
+      className: 'thanks',
+      sheet: false,
+      label: t('thanks.title'),
+      closeLabel: t('pay.close'),
+      onClose: () => { clearTimeout(copiedTimer); resolve('closed'); },
+    });
+    done.addEventListener('click', () => m.close('done'));
   });
 }
 

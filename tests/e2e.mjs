@@ -1,6 +1,6 @@
 /**
  * End-to-end: builder -> photos upload -> letter -> PIN -> crafting -> preview lock -> film start
- * -> (demo) checkout -> share sheet -> recipient page (lock -> gate -> film).
+ * -> (demo) checkout -> thank-you popup -> sealed page -> share sheet -> recipient page (lock -> gate -> film).
  *
  * node tests/e2e.mjs --base http://localhost:3000 --lang en|hi [--mobile] --out <dir> [--skipfilm] [--gacheck]
  *
@@ -155,20 +155,35 @@ await step('checkout (demo)', async () => {
   await shot('paywall-phone-error');
   await page.fill('.pay-input input[type=tel]', '9876543210');
   await page.click('.pay-btn');
-  await page.waitForSelector('.share', { timeout: 10000 });
+  await page.waitForSelector('.thanks', { timeout: 10000 });
   await sleep(600);
-  await shot('share');
+  await shot('thanks');
 });
 let giftUrl = '';
 await step('read link', async () => {
   giftUrl = await page.evaluate(() => JSON.parse(localStorage.getItem('bd.order.v1')).url);
   console.log('gift url', giftUrl);
-  await page.click('.modal-close');
+  // Right after paying, only the small thank-you popup is open, with this gift's link and PIN.
+  if ((await page.$$('.modal-root')).length !== 1 || await page.$('.share')) throw new Error('more than the thank-you popup opened after paying');
+  const shown = (await page.textContent('.thanks-url')).trim();
+  if (!giftUrl.endsWith(shown)) throw new Error(`popup shows "${shown}", order has "${giftUrl}"`);
+  if (!(await page.textContent('.thanks-pin')).includes('1234')) throw new Error('PIN missing from the thank-you popup');
+  // Done just closes it (no "not sent" reminder): the sealed page is left.
+  await page.click('.thanks-done');
   await sleep(500);
+  if (await page.$('.modal-root')) throw new Error('something opened after Done');
+  await shot('sealed');
+  // "Share options" still opens the full share sheet; closing it unshared shows the reminder once.
+  await page.click('.sealed-actions .btn-primary');
+  await page.waitForSelector('.share', { timeout: 5000 });
+  await sleep(600);
+  await shot('share');
+  await page.click('.share .modal-close');
+  await page.waitForSelector('.notsent', { timeout: 5000 });
+  await sleep(400);
   await shot('not-sent-interceptor');
   await page.keyboard.press('Escape');
   await sleep(500);
-  await shot('sealed');
 });
 if (giftUrl) {
   const ctx2 = await browser.newContext(ctxOpts);
