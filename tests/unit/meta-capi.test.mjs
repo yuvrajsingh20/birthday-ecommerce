@@ -18,7 +18,7 @@ process.env.META_GRAPH_BASE = '';
 process.env.DATA_DIR = (await import('node:os')).tmpdir() + '/bd-unit-meta-' + process.pid;
 
 const meta = await import('../../server/meta.js');
-const { metaPixelScript, metaPixelCspSource } = await import('../../server/meta-pixel.js');
+const { metaPixelScript } = await import('../../server/meta-pixel.js');
 const { clientAddress, securityHeaders } = await import('../../server/http.js');
 const { analyticsMetaTags } = await import('../../server/site/seo.js');
 const { transactionId } = await import('../../server/analytics.js');
@@ -36,19 +36,22 @@ const gift = (over = {}) => ({
   ...over,
 });
 
-test('the base code turns autoConfig off before init, and the CSP source is the hash of exactly that script', () => {
+test('the base code turns autoConfig off before init, and the CSP lets every Meta host and inline script through', () => {
   const js = metaPixelScript();
   assert.match(js, /connect\.facebook\.net\/en_US\/fbevents\.js/);
   assert.ok(js.endsWith("fbq('set','autoConfig',false,'1234567890123456');fbq('init','1234567890123456');fbq('track','PageView');"));
-  assert.equal(metaPixelCspSource(), `'sha256-${crypto.createHash('sha256').update(js).digest('base64')}'`);
   const headers = {};
   securityHeaders({ setHeader: (k, v) => { headers[k] = v; } });
-  const scriptSrc = headers['Content-Security-Policy'].split(';').find((d) => d.trim().startsWith('script-src'));
-  assert.ok(scriptSrc.includes(metaPixelCspSource()) && scriptSrc.includes('https://connect.facebook.net'));
-  assert.ok(!scriptSrc.includes("'unsafe-inline'"));
+  const dir = (name) => headers['Content-Security-Policy'].split(';').map((d) => d.trim()).find((d) => d.startsWith(`${name} `));
+  const scriptSrc = dir('script-src');
+  assert.ok(scriptSrc.includes("'unsafe-inline'") && !scriptSrc.includes("'sha256-"), 'a hash would switch unsafe-inline off');
+  for (const name of ['script-src', 'style-src', 'font-src', 'connect-src', 'frame-src']) {
+    for (const host of ['https://*.facebook.com', 'https://*.facebook.net', 'https://*.fbcdn.net']) assert.ok(dir(name).includes(host), `${name} ${host}`);
+  }
+  assert.equal(headers['Cross-Origin-Opener-Policy'], undefined, "COOP would cut the Event Setup Tool's window.opener");
 });
 
-test('analyticsMetaTags inlines the base code in exactly the hashed form, and meta:false leaves Meta out', () => {
+test('analyticsMetaTags inlines the base code, and meta:false leaves Meta out', () => {
   const tags = analyticsMetaTags();
   assert.ok(tags.includes(`<script>${metaPixelScript()}</script>`));
   assert.ok(tags.includes('<meta name="meta-pixel-id" content="1234567890123456">'));

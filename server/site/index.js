@@ -110,7 +110,7 @@ function versionLocalAssets(html) {
   return String(html).replace(/\b(href|src)="(\/(?:css|js|fonts|img)\/[^"?#]+)"/g, (m, attr, path) => `${attr}="${asset(path)}"`);
 }
 
-function shellHead(html, { origin, pathName, title, description, image = OG_IMAGE }) {
+function shellHead(html, { origin, pathName, title, description, image = OG_IMAGE, analytics = true }) {
   const url = absUrl(origin, pathName);
   const tags = [
     `<link rel="canonical" href="${esc(url)}">`,
@@ -120,7 +120,7 @@ function shellHead(html, { origin, pathName, title, description, image = OG_IMAG
     '<meta name="twitter:card" content="summary_large_image">',
     `<meta property="og:image:width" content="${image.width}">`,
     `<meta property="og:image:height" content="${image.height}">`,
-    analyticsMetaTags(),
+    analytics ? analyticsMetaTags() : '',
   ].filter(Boolean).join('\n  ');
   let out = versionLocalAssets(html)
     .replace(/<meta property="og:image" content="[^"]*">/, `<meta property="og:image" content="${esc(absUrl(origin, image.path))}">`)
@@ -173,6 +173,8 @@ function serveSecret(req, res, origin) {
     pathName: '/secret',
     title: `Owner admin | ${config.brandName}`,
     description: 'Private owner admin.',
+    // No analytics or Meta pixel here: this page lists every active gift's link and PIN.
+    analytics: false,
   });
   sendText(req, res, 200, html, { cache: 'no-store', headers: noindexHeaders(true), memo: memo('secret') });
 }

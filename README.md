@@ -115,8 +115,9 @@ you use. With `VIDEO_URL=off`, or no file, the fireworks scene plays instead.
   longer than the link stays open (choose 6 digits for more). Each device can also make at most 60
   unlock attempts per 10 minutes.
 - Photo files have unguessable names and are only served while the gift is active.
-- All names and messages are rendered as text, never as HTML. The server sends a strict
-  Content-Security-Policy.
+- All names and messages are rendered as text, never as HTML. The server sends a
+  Content-Security-Policy. When `META_PIXEL_ID` is set it also allows inline scripts and every Meta
+  host, and no Cross-Origin-Opener-Policy is sent, so Meta's Event Setup Tool and Pixel Helper work.
 - Photos are resized to 1000px and re-encoded (WebP/JPEG) in the browser before upload; the server
   checks the file signature. Unused uploads are deleted after 7 days.
 

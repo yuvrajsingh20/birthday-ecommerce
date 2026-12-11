@@ -1,6 +1,6 @@
 /**
  * Meta Pixel base code. analyticsMetaTags() (server/site/seo.js) puts it inline in <head>, and the
- * CSP (server/http.js) allows exactly this script through its sha256 hash.
+ * CSP (server/http.js) allows inline scripts and every Meta host whenever the pixel is on.
  *
  * Inline rather than loaded by our own modules, so it starts while the page is still parsing (a
  * visitor from an ad who leaves after a second still counts as a PageView) and Meta's "is a pixel
@@ -11,7 +11,6 @@
  * email in the footer and reported it as every visitor's own email. Buyers are matched from
  * the server instead (server/meta.js).
  */
-import { createHash } from 'node:crypto';
 import { config } from './config.js';
 
 /** The script body ('' when META_PIXEL_ID is not set). The id is digits only (server/config.js). */
@@ -24,10 +23,4 @@ export function metaPixelScript() {
     + "s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script',"
     + "'https://connect.facebook.net/en_US/fbevents.js');"
     + `fbq('set','autoConfig',false,'${id}');fbq('init','${id}');fbq('track','PageView');`;
-}
-
-/** The CSP source that allows exactly that script, e.g. 'sha256-…' ('' when the pixel is off). */
-export function metaPixelCspSource() {
-  const js = metaPixelScript();
-  return js ? `'sha256-${createHash('sha256').update(js, 'utf8').digest('base64')}'` : '';
 }

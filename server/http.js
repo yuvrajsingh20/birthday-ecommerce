@@ -7,7 +7,6 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { pipeline } from 'node:stream';
 import { config } from './config.js';
-import { metaPixelCspSource } from './meta-pixel.js';
 
 export class HttpError extends Error {
   constructor(status, code, extra = {}) {
@@ -102,22 +101,25 @@ function musicOrigin() {
 /** Google Analytics hosts, allowed by the CSP only when GA4_MEASUREMENT_ID is set. */
 const GA_SCRIPT = config.ga4.measurementId ? ' https://www.googletagmanager.com' : '';
 const GA_CONNECT = config.ga4.measurementId ? ' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com' : '';
-/** Meta Pixel hosts, allowed by the CSP only when META_PIXEL_ID is set. */
-/** Meta Pixel hosts plus the hash of its inline base code (server/meta-pixel.js). */
-const META_SCRIPT = config.metaPixel.id ? ` https://connect.facebook.net ${metaPixelCspSource()}` : '';
-const META_CONNECT = config.metaPixel.id ? ' https://www.facebook.com https://connect.facebook.net' : '';
+/**
+ * Meta, opened wide on purpose when META_PIXEL_ID is set (owner's call, 2026-12-12): every Meta host
+ * in every directive, plus inline and eval scripts, so nothing Meta loads is ever blocked, including
+ * the Event Setup Tool and the Pixel Helper. Gift pages carry no pixel, so this adds nothing there.
+ */
+const META = config.metaPixel.id ? ' https://*.facebook.com https://*.facebook.net https://*.fbcdn.net' : '';
+const META_INLINE = config.metaPixel.id ? " 'unsafe-inline' 'unsafe-eval'" : '';
 
 export function securityHeaders(res) {
   const music = musicOrigin();
   const csp = [
     "default-src 'self'",
-    `script-src 'self' https://checkout.razorpay.com${GA_SCRIPT}${META_SCRIPT}`,
-    "style-src 'self' 'unsafe-inline'",
-    "font-src 'self' data:",
+    `script-src 'self'${META_INLINE} https://checkout.razorpay.com${GA_SCRIPT}${META}`,
+    `style-src 'self' 'unsafe-inline'${META}`,
+    `font-src 'self' data:${META}`,
     "img-src 'self' data: blob: https:",
     `media-src 'self' blob: data:${music ? ' ' + music : ''}`,
-    `connect-src 'self' https://*.razorpay.com${music ? ' ' + music : ''}${GA_CONNECT}${META_CONNECT}`,
-    'frame-src https://*.razorpay.com',
+    `connect-src 'self' https://*.razorpay.com${music ? ' ' + music : ''}${GA_CONNECT}${META}`,
+    `frame-src https://*.razorpay.com${META}`,
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -128,7 +130,8 @@ export function securityHeaders(res) {
   if (config.baseUrl.startsWith('https://')) res.setHeader('Strict-Transport-Security', 'max-age=15552000');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=(), payment=(self "https://checkout.razorpay.com" "https://api.razorpay.com")');
-  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  // No Cross-Origin-Opener-Policy: Meta's Event Setup Tool opens the site in a popup and talks to it
+  // through window.opener, which any COOP value other than unsafe-none cuts.
 }
 
 export function sendJson(res, status, data) {

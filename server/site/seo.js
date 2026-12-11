@@ -75,7 +75,7 @@ export function headTags(page, origin) {
 
 /**
  * GA4 / Meta Pixel ids as <meta> tags for public/js/core/analytics.js, plus Meta's base code
- * (inline, allowed by the CSP through its hash: server/meta-pixel.js) and its noscript fallback.
+ * (inline: server/meta-pixel.js) and its noscript fallback.
  * `meta: false` leaves Meta out: gift pages, whose URL is the gift's private link.
  */
 export function analyticsMetaTags({ meta = true } = {}) {

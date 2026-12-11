@@ -43,6 +43,12 @@ function when(iso) {
   }
 }
 
+/** tel: target with the country code (10-digit numbers are Indian mobiles saved without +91). */
+function phoneHref(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  return `tel:+${digits.length === 10 ? `91${digits}` : digits}`;
+}
+
 function phoneLabel(phone) {
   if (!phone) return null;
   const digits = String(phone).replace(/\D/g, '');
@@ -135,22 +141,26 @@ export function loginForm(onSubmit) {
 /* ------------------------------------------------------------------ order cards */
 
 /** Copy with the async Clipboard API, falling back to a hidden textarea (older browsers, http). */
+function legacyCopy(text) {
+  const area = h('textarea', { attrs: { readonly: '', 'aria-hidden': 'true' }, style: { position: 'fixed', top: '-1000px', opacity: '0' } });
+  area.value = text;
+  document.body.append(area);
+  area.select();
+  const ok = document.execCommand('copy');
+  area.remove();
+  if (!ok) throw new Error('copy_failed');
+}
+
 async function copyText(text, what) {
   try {
     if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
+      try { await navigator.clipboard.writeText(text); } catch { legacyCopy(text); }
     } else {
-      const area = h('textarea', { attrs: { readonly: '', 'aria-hidden': 'true' }, style: { position: 'fixed', top: '-1000px', opacity: '0' } });
-      area.value = text;
-      document.body.append(area);
-      area.select();
-      const ok = document.execCommand('copy');
-      area.remove();
-      if (!ok) throw new Error('copy_failed');
+      legacyCopy(text);
     }
     toast(`${what} copied`);
   } catch {
-    toast('Could not copy. Select it and copy it by hand.');
+    toast('Could not copy. Try again, or use Show and copy it by hand.');
   }
 }
 
@@ -234,7 +244,7 @@ function orderCard(p) {
       cardRow('Gift link', ...linkValue(p)),
       cardRow('PIN', ...pinValue(p)),
       cardRow('Phone', phone
-        ? h('a', { href: `tel:+${String(p.phone).replace(/\D/g, '')}`, text: phone })
+        ? h('a', { href: phoneHref(p.phone), text: phone })
         : dash()),
       cardRow('Email', p.email
         ? h('a', { class: 'admin-order__email', href: `mailto:${p.email}`, text: p.email })

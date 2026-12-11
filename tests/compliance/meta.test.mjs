@@ -1,6 +1,6 @@
 /**
- * Meta Pixel + Conversions API, end to end against the real server: the inline base code and its
- * CSP hash (never on gift pages), and the server's AddPaymentInfo and Purchase events (hashed
+ * Meta Pixel + Conversions API, end to end against the real server: the inline base code and a
+ * CSP open to Meta (never a pixel on gift pages), and the server's AddPaymentInfo and Purchase events (hashed
  * contact details, browser ids, IP and user agent, event ids shared with the browser, once per
  * gift, context dropped afterwards) through checkout confirmation and the webhook.
  * Meta's Graph API is a local mock (META_GRAPH_BASE, honoured only outside production).
@@ -56,17 +56,16 @@ after(async () => {
 
 const sent = (name, id) => graph.received.flatMap((r) => (r.body && r.body.data) || []).filter((e) => e.event_name === name && e.event_id === id);
 
-test('M1 pages carry the base code with autoConfig off, allowed by its CSP hash; gift pages carry no pixel', T, async () => {
+test('M1 pages carry the base code with autoConfig off, allowed by a CSP open to Meta; gift pages carry no pixel', T, async () => {
   for (const p of ['/', '/birthday', '/privacy-policy']) {
     const r = await app.get(p);
     assert.equal(r.status, 200, p);
     const m = /<script>(!function\(f,b,e,v,n,t,s\)[^<]*)<\/script>/.exec(r.text);
     assert.ok(m, `${p} has the inline base code`);
     assert.ok(m[1].endsWith(`fbq('set','autoConfig',false,'${PIXEL}');fbq('init','${PIXEL}');fbq('track','PageView');`), p);
-    const hash = `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`;
     const scriptSrc = r.headers.get('content-security-policy').split(';').find((d) => d.trim().startsWith('script-src'));
-    assert.ok(scriptSrc.includes(hash), `${p}: the CSP allows exactly this inline script`);
-    assert.ok(!scriptSrc.includes("'unsafe-inline'"), p);
+    assert.ok(scriptSrc.includes("'unsafe-inline'") && !scriptSrc.includes("'sha256-") && scriptSrc.includes('https://*.facebook.net'), `${p}: ${scriptSrc}`);
+    assert.equal(r.headers.get('cross-origin-opener-policy'), null, `${p}: no COOP, so the Event Setup Tool keeps window.opener`);
   }
   const { gift } = await app.paidGift();
   const g = await app.get(`/g/${gift.id}`);
