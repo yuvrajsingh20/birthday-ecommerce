@@ -43,7 +43,7 @@ Useful pages while developing (not served in production):
 | `TRUST_PROXY` | 0 | Number of reverse proxies in front of the app: 1 behind the host's proxy or nginx, 2 if a CDN such as Cloudflare is also in front |
 | `DATA_DIR` | `data` | Gifts, photos and the order index (back this up) |
 | `BRAND_NAME` | mylifafa | Shown in the header, footer, Razorpay Checkout and legal pages |
-| `PRICE_INR` | 199 | |
+| `PRICE_INR` | 99 | |
 | `MRP_INR` | empty | Optional real "regular price" shown struck through |
 | `LINK_EXPIRY_DAYS` | 90 | After this the link shows "This surprise has floated away" and photos are deleted |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | empty | Turns on real payments |

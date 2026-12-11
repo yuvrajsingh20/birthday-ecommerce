@@ -111,7 +111,7 @@ export const config = Object.freeze({
   brandName: env.BRAND_NAME || 'Wishora',
   /** Short brand line, used in the footer, Organization "slogan" and llms.txt. BRAND_TAGLINE=off hides it. */
   brandTagline: env.BRAND_TAGLINE === 'off' ? '' : (env.BRAND_TAGLINE || 'Digital Surprises, Wrapped With Love.'),
-  priceInr: int(env.PRICE_INR, 199),
+  priceInr: int(env.PRICE_INR, 99),
   /** Optional "regular price" shown struck through. Leave empty to show no discount. */
   mrpInr: int(env.MRP_INR, 0),
   /**
