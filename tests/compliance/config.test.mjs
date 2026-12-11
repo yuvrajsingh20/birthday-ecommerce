@@ -57,7 +57,7 @@ test('GET /api/config exposes the price, the Razorpay key id and the business de
   const r = await app.get('/api/config');
   assert.equal(r.status, 200, r.text);
   const c = r.body;
-  assert.deepEqual(c.price, { amount: 199, mrp: 0, currency: 'INR', exitDiscount: 30 });
+  assert.deepEqual(c.price, { amount: 199, mrp: 0, currency: 'INR', exitDiscount: 20 });
   assert.deepEqual(c.payments, { provider: 'razorpay', keyId: KEYS.keyId });
   assert.equal(c.business.legalName, BUSINESS.BUSINESS_LEGAL_NAME);
   assert.equal(c.business.brandName, BUSINESS.BUSINESS_BRAND_NAME);

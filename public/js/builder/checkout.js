@@ -16,6 +16,7 @@ import * as audio from '../core/audio.js';
 import { icon, toast, openModal, setBusy } from '../core/ui.js';
 import { getConfig, createGift, confirmPayment, ownerStatus, ApiError } from '../core/api.js';
 import { getOrder, setOrder, hasExitOffer, getExitOfferContact, unlockExitOffer, clearExitOffer } from '../core/store.js';
+import { staleOrderAction } from '../core/pending-order.js';
 import { cakeThumb } from '../art/cakes.js';
 
 /** Customer DM screenshots shown in the checkout trust carousel. */
@@ -573,6 +574,24 @@ function paywall({ draft, photos, config }) {
           ? Promise.all([loadRazorpay(), logoUrl()])
           : Promise.resolve([true, null]);
         let payment = base && base.snap === snap && base.status === 'pending' ? base.payment : null;
+        if (payment && Number(payment.amount) !== Math.round(priceNow() * 100)) {
+          // Made at another price (the price or the comeback offer changed since): Razorpay would
+          // charge the old amount. Ask the server first (it checks with Razorpay): a payment that did
+          // go through is finished, never charged twice; a new order is made only once the old one
+          // is known to be unpaid.
+          let st;
+          try {
+            st = await ownerStatus(base.giftId, base.ownerKey);
+          } catch (err) {
+            if (!(err instanceof ApiError && err.status === 404)) throw err;
+            st = { status: 'missing' };
+          }
+          const action = staleOrderAction(st);
+          if (action === 'paid') { finishPaid({ ...base, status: 'active', url: st.url, expiresAt: st.expiresAt, invoiceNo: st.invoiceNo || null }); return; }
+          if (action !== 'replace') throw new ApiError(503, 'payments_unavailable');
+          setOrder(null);
+          payment = null;
+        }
         if (!payment) {
           const res = await createGift(payload);
           base = {

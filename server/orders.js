@@ -369,14 +369,26 @@ async function orderPaymentState(gift) {
   }
 }
 
+/**
+ * If Razorpay says this pending gift's order was paid, activate it now. Returns the latest gift and,
+ * while it is still pending, what is known about its order: 'unpaid' when Razorpay confirmed nothing
+ * was paid on it (or no money is involved: a demo gift, or one whose order was never created), and
+ * 'unknown' when Razorpay could not be asked or a payment on it needs a person. Otherwise null.
+ */
+export async function reconcileGiftState(gift, via = 'reconcile') {
+  if (!gift || gift.status !== 'pending') return { gift, orderState: null };
+  if (gift.payment.provider !== 'razorpay' || !gift.payment.orderId) return { gift, orderState: 'unpaid' };
+  if (payments.provider() !== 'razorpay') return { gift, orderState: 'unknown' };
+  const s = await orderPaymentState(gift);
+  if (s.state !== 'paid') return { gift, orderState: s.state };
+  const r = await activate(gift.id, { paymentId: s.payment.id, method: s.payment.method, via });
+  const latest = r.gift || gift;
+  return { gift: latest, orderState: latest.status === 'pending' ? 'unknown' : null };
+}
+
 /** If Razorpay says this pending gift's order was paid, activate it now. Returns the latest gift. */
 export async function reconcileGift(gift, via = 'reconcile') {
-  if (!gift || gift.status !== 'pending' || gift.payment.provider !== 'razorpay' || !gift.payment.orderId) return gift;
-  if (payments.provider() !== 'razorpay') return gift;
-  const s = await orderPaymentState(gift);
-  if (s.state !== 'paid') return gift;
-  const r = await activate(gift.id, { paymentId: s.payment.id, method: s.payment.method, via });
-  return r.gift || gift;
+  return (await reconcileGiftState(gift, via)).gift;
 }
 
 /** The invoice for a gift with the payment's current refund state, or null when there is none. */

@@ -271,7 +271,7 @@ async function getOwner(req, res, { id }) {
   // Header only: a key in the URL would end up in proxy and access logs.
   if (!ownerOk(gift, req.headers['x-owner-key'])) throw new HttpError(403, 'forbidden');
   // Paid, but the tab closed before the confirmation: ask Razorpay and finish it now.
-  const latest = await orders.reconcileGift(gift, 'reconcile');
+  const { gift: latest, orderState } = await orders.reconcileGiftState(gift, 'reconcile');
   const status = giftStatus(latest);
   sendJson(res, 200, {
     status,
@@ -279,6 +279,9 @@ async function getOwner(req, res, { id }) {
     expiresAt: latest.expiresAt || null,
     recipient: latest.content ? latest.content.recipient : '',
     invoiceNo: latest.invoiceNo || null,
+    // Pending only: 'unpaid' once Razorpay confirmed nothing was paid on the order, 'unknown' when it
+    // could not tell. The builder replaces an order made at an old price only when it is 'unpaid'.
+    orderState: status === 'pending' ? orderState : null,
   });
 }
 

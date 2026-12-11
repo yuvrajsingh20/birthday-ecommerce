@@ -118,7 +118,7 @@ export const config = Object.freeze({
    * Comeback offer: when a shopper leaves checkout after filling details, the next Pay
    * can request offer "exit" and pay this many rupees less. 0 disables it. Capped below PRICE_INR.
    */
-  exitDiscountInr: Math.max(0, int(env.EXIT_DISCOUNT_INR, 30)),
+  exitDiscountInr: Math.max(0, int(env.EXIT_DISCOUNT_INR, 20)),
   linkExpiryDays: int(env.LINK_EXPIRY_DAYS, 90),
   /**
    * Background track for the film/builder. Defaults to Blue Yung Kai in public/audio.

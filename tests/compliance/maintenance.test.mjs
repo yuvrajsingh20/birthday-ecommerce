@@ -46,6 +46,7 @@ test('S3 an abandoned checkout (no payment) leaves the gift pending, and the own
   assert.equal(r.body.status, 'pending');
   assert.equal(r.body.url, null);
   assert.equal(r.body.invoiceNo, null);
+  assert.equal(r.body.orderState, 'unpaid', 'Razorpay confirmed nothing was paid on the order');
   assert.ok(rzp.requests({ method: 'GET', path: `/v1/orders/${gift.orderId}/payments` }).length >= 1, 'the order was checked at Razorpay');
   assert.equal((await app.meta(gift.id)).body.status, 'pending');
   assert.equal(app.readGift(gift.id).status, 'pending');
@@ -61,9 +62,54 @@ test('S3 the owner status finishes a paid checkout whose confirmation never arri
   assert.equal(r.body.status, 'active');
   assert.match(r.body.url, new RegExp(`/g/${gift.id}$`));
   assert.ok(r.body.invoiceNo);
+  assert.equal(r.body.orderState, null);
   const activated = app.ledger({ type: 'gift_activated', giftId: gift.id });
   assert.equal(activated.length, 1);
   assert.equal(activated[0].via, 'reconcile');
+});
+
+test('S3 during a Razorpay outage the owner status says pending with orderState unknown, so the builder never makes a second order', T, async () => {
+  await app.start();
+  const gift = await app.createGift();
+  rzp.setOutage(true);
+  try {
+    const r = await app.owner(gift);
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.body.status, 'pending');
+    assert.equal(r.body.orderState, 'unknown');
+  } finally {
+    rzp.setOutage(false);
+  }
+  assert.equal((await app.owner(gift)).body.orderState, 'unpaid');
+});
+
+test('S3 after a price change an open checkout keeps its order amount, the owner status confirms it unpaid, and a new checkout is at the new price', T, async () => {
+  await app.start();
+  const old = await app.createGift();
+  assert.equal(old.amount, PRICE_PAISE);
+  await app.stop();
+  const env = app.env;
+  app.env = { ...env, PRICE_INR: '99' };
+  try {
+    await app.start();
+    assert.equal((await app.get('/api/config')).body.price.amount, 99);
+    const r = await app.owner(old);
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.body.status, 'pending');
+    assert.equal(r.body.orderState, 'unpaid', 'the builder may replace it with an order at the new price');
+    assert.equal(app.readGift(old.id).payment.amount, PRICE_PAISE, 'the old order keeps the amount Razorpay holds');
+    const fresh = await app.createGift();
+    assert.equal(fresh.amount, 9900);
+    assert.equal(rzp.order(fresh.orderId).amount, 9900);
+    // The old order can still be paid (an open Razorpay window): it then activates its own gift.
+    rzp.createPayment({ orderId: old.orderId, status: 'captured' });
+    const late = await app.owner(old);
+    assert.equal(late.body.status, 'active');
+    assert.equal(app.readGift(old.id).payment.amount, PRICE_PAISE);
+  } finally {
+    await app.stop();
+    app.env = env;
+  }
 });
 
 test('S3 during a Razorpay outage maintenance deletes nothing, even a pending gift past the 7-day retention', T, async () => {

@@ -91,15 +91,15 @@ test('S1 successful payment: the server prices the order (browser amount ignored
 test('S1 exit comeback offer: offer=exit charges PRICE_INR minus EXIT_DISCOUNT_INR; unknown offers stay full price', T, async () => {
   const cfg = await app.get('/api/config');
   assert.equal(cfg.body.price.amount, 199);
-  assert.equal(cfg.body.price.exitDiscount, 30);
+  assert.equal(cfg.body.price.exitDiscount, 20);
 
   const discounted = await app.createGift({ offer: 'exit' });
-  assert.equal(discounted.amount, 16900);
+  assert.equal(discounted.amount, 17900);
   const discOrder = rzp.order(discounted.orderId);
-  assert.equal(discOrder.amount, 16900);
+  assert.equal(discOrder.amount, 17900);
   assert.equal(discOrder.notes.offer, 'exit');
   const stored = app.readGift(discounted.id);
-  assert.equal(stored.payment.amount, 16900);
+  assert.equal(stored.payment.amount, 17900);
   assert.equal(stored.payment.offer, 'exit');
 
   const ignored = await app.createGift({ offer: 'hackerman', amount: 1 });
