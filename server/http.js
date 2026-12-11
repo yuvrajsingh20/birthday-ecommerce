@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { pipeline } from 'node:stream';
 import { config } from './config.js';
+import { metaPixelCspSource } from './meta-pixel.js';
 
 export class HttpError extends Error {
   constructor(status, code, extra = {}) {
@@ -53,12 +54,28 @@ export function mimeFor(file) {
  * machine can usually pick any address in its /64.
  */
 export function clientIp(req) {
-  let ip = req.socket.remoteAddress || 'unknown';
+  return addressKey(forwardedAddress(req) || 'unknown');
+}
+
+function forwardedAddress(req) {
+  let ip = req.socket.remoteAddress || '';
   if (config.trustProxy) {
     const fwd = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean);
     if (fwd.length) ip = fwd[Math.max(0, fwd.length - config.trustProxy)];
   }
-  return addressKey(ip);
+  return ip;
+}
+
+/**
+ * The client's full IP address (same proxy rules as clientIp, without the /64 grouping), or '' if
+ * it doesn't look like one. Only for the Meta Conversions API, which matches on the exact address.
+ */
+export function clientAddress(req) {
+  const ip = forwardedAddress(req);
+  const v4 = /^(?:::ffff:)?(\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?$/i.exec(ip);
+  if (v4) return v4[1];
+  const v6 = ip.replace(/^\[([^\]]*)\](?::\d+)?$/, '$1').split('%')[0].toLowerCase();
+  return /^[0-9a-f:]{2,39}$/.test(v6) && v6.includes(':') ? v6 : '';
 }
 
 function addressKey(ip) {
@@ -86,7 +103,8 @@ function musicOrigin() {
 const GA_SCRIPT = config.ga4.measurementId ? ' https://www.googletagmanager.com' : '';
 const GA_CONNECT = config.ga4.measurementId ? ' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com' : '';
 /** Meta Pixel hosts, allowed by the CSP only when META_PIXEL_ID is set. */
-const META_SCRIPT = config.metaPixel.id ? ' https://connect.facebook.net' : '';
+/** Meta Pixel hosts plus the hash of its inline base code (server/meta-pixel.js). */
+const META_SCRIPT = config.metaPixel.id ? ` https://connect.facebook.net ${metaPixelCspSource()}` : '';
 const META_CONNECT = config.metaPixel.id ? ' https://www.facebook.com https://connect.facebook.net' : '';
 
 export function securityHeaders(res) {

@@ -354,6 +354,9 @@ export function purgeContent(gift, now = Date.now()) {
     void cid; void sid;
     gift.analytics = rest;
   }
+  // Meta Conversions API context (IP address, user agent, browser ids): personal data. Keep only
+  // the stamp that the purchase was reported.
+  if (gift.meta) gift.meta = gift.meta.purchaseSentAt ? { purchaseSentAt: gift.meta.purchaseSentAt } : null;
   gift.purgedAt = now;
   return gift;
 }

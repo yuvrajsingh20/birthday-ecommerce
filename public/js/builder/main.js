@@ -24,7 +24,7 @@ import { openShare, openThanks } from './share.js';
 import { showLock } from '../film/lock.js';
 import { createPlayer, normaliseGift } from '../film/player.js';
 import { loadScenes } from '../film/scenes/index.js';
-import { initAnalytics, track, trackOnce, trackMeta } from '../core/analytics.js';
+import { initAnalytics, track, trackOnce, trackMeta, trackMetaOnce, setMetaUser } from '../core/analytics.js';
 
 register(builderStrings);
 register(filmStrings);
@@ -48,22 +48,37 @@ function withLang(path) {
   return `${path}${q}`;
 }
 
-/** Fire Meta Purchase once per gift in this tab (PageView already fires via initAnalytics). */
+/** The list price, for Meta events before an order exists. */
+function listPrice() {
+  const amount = Number(state.config && state.config.price && state.config.price.amount);
+  return Number.isFinite(amount) && amount > 0 ? amount : undefined;
+}
+
+/**
+ * Meta Purchase on /thank-you, once per order in this tab. The value is what this order was charged
+ * (₹79 with the comeback offer), and the event id is the one the server's own Purchase uses
+ * (server/meta.js), so Meta counts the sale once however many copies arrive.
+ */
 function trackThanksPurchase(order) {
   const id = order && order.giftId ? String(order.giftId) : '';
   if (!id) return;
+  const eventId = order.meta && typeof order.meta.purchase === 'string' ? order.meta.purchase : '';
+  const paise = Number(order.payment && order.payment.amount);
+  const params = {
+    value: Number.isFinite(paise) && paise > 0 ? paise / 100 : listPrice(),
+    currency: (order.payment && order.payment.currency) || 'INR',
+    content_name: 'birthday_surprise',
+  };
+  // The buyer's email/phone (hashed by the pixel), as on the server's copy of this Purchase.
+  setMetaUser(order.contact);
+  if (eventId) { trackMetaOnce('Purchase', eventId, params, eventId); return; }
+  // Orders made before event ids existed.
   const key = `bd.meta.purchase.${id}`;
   try {
     if (sessionStorage.getItem(key)) return;
     sessionStorage.setItem(key, '1');
   } catch { /* may send twice if storage is blocked */ }
-  const amount = Number(state.config && state.config.price && state.config.price.amount);
-  const currency = (state.config && state.config.price && state.config.price.currency) || 'INR';
-  trackMeta('Purchase', {
-    value: Number.isFinite(amount) ? amount : undefined,
-    currency: typeof currency === 'string' ? currency : 'INR',
-    content_name: 'birthday_surprise',
-  });
+  trackMeta('Purchase', params);
 }
 
 const DEFAULT_CONFIG = {
@@ -240,6 +255,9 @@ function launchFilm(gift, scenes) {
   trackOnce('birthday_preview_viewed', getDraft().id, { lang: getLang() });
   const name = firstName(gift.recipient);
   const paid = currentPaidOrder();
+  // Meta: the surprise is made and the buyer is watching it, the closest thing to "added to cart"
+  // (once per draft). AddToCart shows in Ads Manager's standard columns and can be optimised for.
+  if (!paid) trackMetaOnce('AddToCart', getDraft().id, { value: listPrice(), currency: 'INR' });
   const player = createPlayer({
     gift,
     scenes,
@@ -289,7 +307,10 @@ async function onFinaleCta() {
 
 async function startCheckout() {
   const draft = getDraft();
-  if (!state.sheet) track('begin_checkout', { value: state.config.price.amount, currency: 'INR' });
+  if (!state.sheet) {
+    track('begin_checkout', { value: state.config.price.amount, currency: 'INR' });
+    trackMeta('InitiateCheckout', { value: listPrice(), currency: 'INR', num_items: 1 });
+  }
   const res = await openSheet(() => openCheckout({ draft, photos: state.photos.toDraft(), config: state.config }));
   if (!res || res.status !== 'paid') return;
   // Full navigation so Meta Pixel PageView + URL rules land on /thank-you (order is in localStorage).
@@ -398,6 +419,8 @@ async function boot() {
     return;
   }
 
+  // Meta: the product page (the builder) was viewed.
+  trackMeta('ViewContent', { value: listPrice(), currency: 'INR' });
   state.shell = createShell(state.root, { onBack: back, onCta: next });
   const draft = getDraft();
   state.photos = createPhotoManager({

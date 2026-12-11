@@ -121,3 +121,23 @@ node tests/e2e.mjs --base http://localhost:3000 --lang en --gacheck
 ```
 
 Google's tag is stubbed and nothing is sent to Google. The test prints every event recorded and fails if any call contains the test names, the PIN or the gift ID. On 4 December 2026 it recorded 11 calls with events page_view, birthday_create_started, birthday_details_completed, birthday_preview_viewed, begin_checkout and birthday_experience_opened in English/desktop and Hindi/mobile runs, with no leaks.
+
+## Meta Pixel and Conversions API
+
+On when `META_PIXEL_ID` is set; the server side also needs `META_CAPI_TOKEN` (see `.env.example`).
+
+| Step | Event | Browser (`public/js`) | Server (`server/meta.js`) |
+|---|---|---|---|
+| Any page except gift pages | PageView | inline base code in `<head>` (`server/meta-pixel.js`) | — |
+| Builder loads | ViewContent | `builder/main.js` boot | — |
+| Preview of the finished surprise | AddToCart (once per draft) | `builder/main.js` launchFilm | — |
+| Checkout sheet opens | InitiateCheckout | `builder/main.js` startCheckout | — |
+| Pay pressed, Razorpay order created | AddPaymentInfo | `builder/checkout.js` | POST /api/gifts |
+| Payment verified | Purchase | `/thank-you` (`builder/main.js`) | `orders.activate()`: confirm, webhook or reconcile |
+
+- **Deduplication:** the browser and server copies share an event id (`payinfo_…`/`purchase_…`, a hash of the gift id, never the id itself), returned by POST /api/gifts and kept in `bd.order.v1`. Meta keeps one copy per id.
+- **Matching:** the server sends the buyer's email and Indian mobile (SHA-256, normalised as Meta requires: `91` + 10 digits), `_fbp`/`_fbc`, and the IP and user agent of the request that created the order. The browser gives the pixel the same email/phone (`setMetaUser`, hashed by the pixel) before AddPaymentInfo and Purchase. The IP, user agent and browser ids are dropped from the gift once the Purchase is reported, or when its content is purged.
+- **Never sent:** names, messages, photos, PINs, gift ids or links. `fbq('set','autoConfig',false,id)` keeps the pixel from scraping page text, button labels and metadata (it used to report the footer's support email as every visitor's email). No pixel on `/g/…`.
+- **Values:** the amount actually charged (₹79 with the comeback offer), INR, product id `birthday-surprise`.
+- **Reliability:** server sends run through `runAfterResponse()` (`server/background.js`, Next's `after()`), so Vercel doesn't freeze them mid-request; one retry on network errors, 429 and 5xx.
+- **Tests:** `tests/unit/meta-capi.test.mjs`, `tests/compliance/meta.test.mjs` (mock Graph API through `META_GRAPH_BASE`, honoured outside production only).

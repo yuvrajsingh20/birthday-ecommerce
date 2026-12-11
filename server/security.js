@@ -45,6 +45,46 @@ export async function verifyPin(pin, stored) {
   return safeEqual(hash, Buffer.from(stored.hash, 'base64'));
 }
 
+/*
+ * The copy of a gift's PIN that the owner admin can read back, so that support can give a lost PIN
+ * to the buyer (gifts made since this copy was introduced; older gifts have only the hash above).
+ * AES-256-GCM with a key derived from `secret`, which lives in the server's environment, not in the
+ * gift record: a copy of the database alone doesn't reveal PINs. The gift id is bound in as
+ * additional data, so a sealed PIN can't be moved to another gift. Format: v1.<iv>.<tag>.<ciphertext>
+ * (base64url). openPin() returns null for anything it can't open (no secret, a changed secret, a
+ * tampered value, another gift's copy) instead of throwing.
+ */
+const PIN_COPY_INFO = 'wishora pin copy v1';
+const SEALED_PIN_RE = /^v1\.([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{4,16})$/;
+
+function pinCopyKey(secret) {
+  return Buffer.from(crypto.hkdfSync('sha256', Buffer.from(String(secret), 'utf8'), Buffer.alloc(0), PIN_COPY_INFO, 32));
+}
+
+export function sealPin(pin, secret, giftId) {
+  if (!secret || !giftId || !/^\d{4,6}$/.test(String(pin))) return null;
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', pinCopyKey(secret), iv);
+  cipher.setAAD(Buffer.from(String(giftId), 'utf8'));
+  const ct = Buffer.concat([cipher.update(String(pin), 'utf8'), cipher.final()]);
+  return `v1.${iv.toString('base64url')}.${cipher.getAuthTag().toString('base64url')}.${ct.toString('base64url')}`;
+}
+
+export function openPin(sealed, secret, giftId) {
+  if (!secret || !giftId || typeof sealed !== 'string') return null;
+  const m = SEALED_PIN_RE.exec(sealed);
+  if (!m) return null;
+  try {
+    const decipher = crypto.createDecipheriv('aes-256-gcm', pinCopyKey(secret), Buffer.from(m[1], 'base64url'));
+    decipher.setAAD(Buffer.from(String(giftId), 'utf8'));
+    decipher.setAuthTag(Buffer.from(m[2], 'base64url'));
+    const pin = Buffer.concat([decipher.update(Buffer.from(m[3], 'base64url')), decipher.final()]).toString('utf8');
+    return /^\d{4,6}$/.test(pin) ? pin : null;
+  } catch {
+    return null;
+  }
+}
+
 export function safeEqual(a, b) {
   const ba = Buffer.isBuffer(a) ? a : Buffer.from(String(a));
   const bb = Buffer.isBuffer(b) ? b : Buffer.from(String(b));

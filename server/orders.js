@@ -16,7 +16,9 @@ import * as ledger from './ledger.js';
 import { retention } from './business.js';
 import { issueInvoice, readInvoice, invoiceView } from './invoices.js';
 import { sendPurchase } from './analytics.js';
+import { sendPurchase as sendMetaPurchase } from './meta.js';
 import { sendPurchaseEmail } from './mail.js';
+import { runAfterResponse } from './background.js';
 
 const DAY = 24 * 3600 * 1000;
 const RECONCILE_AFTER_MS = 15 * 60 * 1000;
@@ -84,15 +86,21 @@ export async function activate(giftId, { paymentId = '', method = '', via = 'che
     store.removeUploads(photoFiles(gift)).catch((err) => ledger.record('upload_cleanup_failed', { giftId, note: err.message }));
     await ledger.record('gift_activated', { ...base, invoiceNo: gift.invoiceNo });
     if (invoiceError) await ledger.record('invoice_failed', { giftId, code: invoiceError.code, note: invoiceError.message });
-    // Verified revenue only, once per gift, in the background (server/analytics.js). Its save merges
-    // just the analytics stamp into a fresh read, so it can never undo a later change.
-    sendPurchase(gift, (g) => store.updateGift(g.id, (fresh) => {
+    // Verified revenue only, once per gift, after the response (server/background.js keeps a
+    // serverless function alive until these finish). Each save merges just its own stamp into a
+    // fresh read, so it can never undo a later change.
+    runAfterResponse(() => sendPurchase(gift, (g) => store.updateGift(g.id, (fresh) => {
       fresh.analytics = { ...(fresh.analytics || {}), purchaseSentAt: g.analytics && g.analytics.purchaseSentAt };
-    })).catch(() => {});
+    })), 'GA4 purchase');
+    // Meta Conversions API (server/meta.js). Once reported, the IP address, user agent and browser
+    // ids kept for it are dropped: only the stamp stays.
+    runAfterResponse(() => sendMetaPurchase(gift, (stamp) => store.updateGift(gift.id, (fresh) => {
+      fresh.meta = { purchaseSentAt: stamp.purchaseSentAt };
+    })), 'Meta purchase');
     // Buyer receipt with the gift link (only if they left an email + SMTP is configured).
-    sendPurchaseEmail(gift, (g) => store.updateGift(g.id, (fresh) => {
+    runAfterResponse(() => sendPurchaseEmail(gift, (g) => store.updateGift(g.id, (fresh) => {
       fresh.mail = { ...(fresh.mail || {}), ...(g.mail || {}) };
-    })).catch(() => {});
+    })), 'purchase email');
   } else if (duplicate) {
     await store.savePaymentIndex(paymentId, giftId, gift.payment.orderId).catch(() => {});
     await ledger.record('duplicate_payment', { ...base, status: 'needs_refund', note: `gift already paid by ${gift.payment.paymentId}` });

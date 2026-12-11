@@ -107,7 +107,10 @@ you use. With `VIDEO_URL=off`, or no file, the fireworks scene plays instead.
 ## How the gift is protected
 
 - The PIN (4 or 6 digits) is hashed with scrypt on the server. The gift's content and photo URLs
-  are only returned after the right PIN. Wrong PINs are limited to 6 tries per device per
+  are only returned after the right PIN. New gifts also keep an AES-256-GCM copy of the PIN, sealed
+  with a key derived from `ADMIN_SESSION_SECRET` (or `CRON_SECRET`) and bound to the gift id, so the
+  owner admin at `/secret` can give a lost link and PIN back to the buyer. Changing that secret makes
+  the copies saved before the change unreadable in the admin; the gifts still open normally. Wrong PINs are limited to 6 tries per device per
   10 minutes, 30 per gift per hour and 40 per gift per day, so guessing every 4-digit PIN would take
   longer than the link stays open (choose 6 digits for more). Each device can also make at most 60
   unlock attempts per 10 minutes.

@@ -4,6 +4,7 @@
  * added under content/ shows up in all of them, and nothing is hard-coded to a domain.
  */
 import { config } from '../config.js';
+import { metaPixelScript } from '../meta-pixel.js';
 import { esc, escXml, jsonForScript, stripTags } from './html.js';
 import { allPages, articles, lastModified } from './content.js';
 
@@ -73,14 +74,16 @@ export function headTags(page, origin) {
 }
 
 /**
- * GA4 / Meta Pixel ids as <meta> tags (and Meta's noscript fallback). Client JS in
- * public/js/core/analytics.js loads the scripts only when these are present.
+ * GA4 / Meta Pixel ids as <meta> tags for public/js/core/analytics.js, plus Meta's base code
+ * (inline, allowed by the CSP through its hash: server/meta-pixel.js) and its noscript fallback.
+ * `meta: false` leaves Meta out: gift pages, whose URL is the gift's private link.
  */
-export function analyticsMetaTags() {
+export function analyticsMetaTags({ meta = true } = {}) {
   const tags = [];
   if (config.ga4.measurementId) tags.push(`<meta name="ga4-id" content="${esc(config.ga4.measurementId)}">`);
-  if (config.metaPixel.id) {
+  if (meta && config.metaPixel.id) {
     tags.push(`<meta name="meta-pixel-id" content="${esc(config.metaPixel.id)}">`);
+    tags.push(`<script>${metaPixelScript()}</script>`);
     tags.push(`<noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=${esc(config.metaPixel.id)}&ev=PageView&noscript=1" alt="" /></noscript>`);
   }
   return tags.join('\n  ');
@@ -92,6 +95,7 @@ export function verificationTags(p) {
   return [
     config.googleSiteVerification ? `<meta name="google-site-verification" content="${esc(config.googleSiteVerification)}">` : '',
     config.bingSiteVerification ? `<meta name="msvalidate.01" content="${esc(config.bingSiteVerification)}">` : '',
+    config.metaPixel.domainVerification ? `<meta name="facebook-domain-verification" content="${esc(config.metaPixel.domainVerification)}">` : '',
   ];
 }
 

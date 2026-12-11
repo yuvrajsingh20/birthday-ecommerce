@@ -13,7 +13,7 @@
  * (e.g. 'wrong_pin', 'locked', 'expired', 'not_found', 'invalid', 'rate_limited', 'network').
  */
 
-import { attributionForServer } from './analytics.js';
+import { attributionForServer, metaForServer } from './analytics.js';
 
 export class ApiError extends Error {
   constructor(status, code, data = {}) {
@@ -83,8 +83,9 @@ export function uploadPhoto(blob, { onProgress, signal, draftId = '' } = {}) {
 
 export function createGift(payload) {
   // Where this visit came from (landing page, traffic type, GA client id): never personal data.
-  // Added here, after checkout.js has fingerprinted the payload, so it never changes "same gift".
-  return request('POST', '/api/gifts', { body: { ...payload, analytics: attributionForServer() }, timeout: 30000 });
+  // `meta`: the browser's Meta ids (_fbp/_fbc) for the server's Conversions API events.
+  // Added here, after checkout.js has fingerprinted the payload, so they never change "same gift".
+  return request('POST', '/api/gifts', { body: { ...payload, analytics: attributionForServer(), meta: metaForServer() }, timeout: 30000 });
 }
 
 export function confirmPayment(giftId, body) {

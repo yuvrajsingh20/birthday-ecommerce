@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { config, ROOT } from './config.js';
-import { HttpError, sendJson, readBody, readJson, serveFile, clientIp } from './http.js';
+import { HttpError, sendJson, readBody, readJson, serveFile, clientIp, clientAddress } from './http.js';
 import { RateLimiter, randomId, secretToken, sha256, hashPin, verifyPin, safeEqual } from './security.js';
 import * as store from './store.js';
 import * as payments from './payments.js';
@@ -12,6 +12,8 @@ import { validateGiftPayload, ValidationError } from './validate.js';
 import { handleSite, notFoundPage, canonicalRedirect } from './site/index.js';
 import { analyticsMetaTags } from './site/seo.js';
 import { cleanAttribution } from './analytics.js';
+import * as meta from './meta.js';
+import { runAfterResponse } from './background.js';
 import * as orders from './orders.js';
 import * as ledger from './ledger.js';
 import { publicBusinessConfig, policy } from './business.js';
@@ -143,7 +145,8 @@ async function postGift(req, res) {
     status: 'pending',
     createdAt: Date.now(),
     ownerKeyHash: sha256(ownerKey),
-    pin: { len: data.pinLength, ...pinHash },
+    // The hash opens the gift; the sealed copy lets the owner admin give a lost PIN back to the buyer.
+    pin: { len: data.pinLength, ...pinHash, ...admin.pinCopy(id, data.pin) },
     hint: data.hint,
     lang: data.lang,
     content: { ...data.content, photos },
@@ -156,6 +159,9 @@ async function postGift(req, res) {
     },
     // Where the buyer came from (landing page, traffic type, GA client id). No personal data.
     analytics: cleanAttribution(body.analytics),
+    // Meta Conversions API only (server/meta.js): the browser's _fbp/_fbc ids, IP address and user
+    // agent, used to match this order's events to Meta ads. Dropped once the purchase is reported.
+    meta: meta.captureContext({ input: body.meta, ip: clientAddress(req), userAgent: req.headers['user-agent'] }),
     // The checkout states that paying accepts the Terms: keep which version was in force
     // (evidence for disputes, which can be raised up to 120 days later).
     consent: { policiesVersion: policy.lastUpdated, at: Date.now() },
@@ -184,9 +190,14 @@ async function postGift(req, res) {
     note: offer ? `policies ${policy.lastUpdated}; offer ${offer}` : `policies ${policy.lastUpdated}`,
   });
 
+  // The buyer pressed Pay: tell Meta from the server too (the browser sends the same event id).
+  runAfterResponse(() => meta.sendAddPaymentInfo(gift), 'meta AddPaymentInfo');
+
   sendJson(res, 201, {
     giftId: id,
     ownerKey,
+    // Ids for the browser's copies of the Meta events, so Meta counts each event once.
+    meta: meta.eventIds(id),
     payment: {
       provider: order.provider,
       orderId: order.orderId,
@@ -494,7 +505,8 @@ async function giftPage(req, res, { id }) {
       '<meta name="twitter:card" content="summary_large_image">',
       '<meta name="robots" content="noindex, nofollow, noarchive">',
       '<meta name="referrer" content="strict-origin">',
-      analyticsMetaTags(),
+      // No Meta Pixel here: it would send Meta this page's URL, which is the gift's private link.
+      analyticsMetaTags({ meta: false }),
     ].filter(Boolean).join('\n  ');
     // A function replacer: with a string, "$`" or "$&" in a name would splice template markup in.
     const html = giftTemplate.replace('<!--OG-->', () => og);
@@ -592,7 +604,7 @@ async function postAdminLogin(req, res) {
 async function getAdminPayments(req, res) {
   limit(req, 'admin-payments', 60, 3600 * 1000);
   requireAdmin(req);
-  sendJson(res, 200, await admin.listPayments());
+  sendJson(res, 200, await admin.listPayments({ baseUrl: baseUrl(req) }));
 }
 
 async function getCronCleanup(req, res) {

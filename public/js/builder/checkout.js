@@ -17,6 +17,7 @@ import { icon, toast, openModal, setBusy } from '../core/ui.js';
 import { getConfig, createGift, confirmPayment, ownerStatus, ApiError } from '../core/api.js';
 import { getOrder, setOrder, hasExitOffer, getExitOfferContact, unlockExitOffer, clearExitOffer } from '../core/store.js';
 import { staleOrderAction } from '../core/pending-order.js';
+import { trackMeta, setMetaUser } from '../core/analytics.js';
 import { cakeThumb } from '../art/cakes.js';
 
 /** Customer DM screenshots shown in the checkout trust carousel. */
@@ -606,9 +607,16 @@ function paywall({ draft, photos, config }) {
             lang: payload.lang,
             contact,
             createdAt: Date.now(),
+            // Ids of this order's Meta events, shared with the server's copies (server/meta.js).
+            ...(res.meta && typeof res.meta === 'object' ? { meta: { payinfo: String(res.meta.payinfo || ''), purchase: String(res.meta.purchase || '') } } : {}),
           };
           setOrder(base);
           payment = res.payment;
+          // Meta: the buyer pressed Pay and the order exists (the server reports the same event).
+          if (payment.provider !== 'demo') {
+            setMetaUser(contact);
+            trackMeta('AddPaymentInfo', { value: Number(payment.amount) / 100, currency: payment.currency || 'INR' }, base.meta && base.meta.payinfo);
+          }
         }
         if (payment.provider === 'demo') {
           await confirmAndFinish(base, { provider: 'demo' });

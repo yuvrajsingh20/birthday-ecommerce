@@ -1,6 +1,7 @@
 /**
- * Hidden owner admin: footer © → /secret, or modal fallback.
- * Credentials never live in this file; the server checks them.
+ * Hidden owner admin at /secret (the footer © links there): log in, then one card per paid order
+ * with its gift link and, when a copy was saved, its PIN, so a buyer who lost them can be given
+ * them again. Credentials never live in this file; the server checks them.
  */
 import { h, fromHTML } from './core/dom.js';
 import { setBusy, toast } from './core/ui.js';
@@ -131,70 +132,122 @@ export function loginForm(onSubmit) {
   submit);
 }
 
-function detail(label, value, { href, mono = false } = {}) {
-  if (!value) return null;
-  const body = href
-    ? h('a', { class: 'admin-detail__value', href, text: value })
-    : h(mono ? 'code' : 'span', { class: ['admin-detail__value', mono ? 'is-mono' : null], text: value });
-  return h('div', { class: 'admin-detail' },
-    h('span', { class: 'admin-detail__label', text: label }),
-    body);
+/* ------------------------------------------------------------------ order cards */
+
+/** Copy with the async Clipboard API, falling back to a hidden textarea (older browsers, http). */
+async function copyText(text, what) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const area = h('textarea', { attrs: { readonly: '', 'aria-hidden': 'true' }, style: { position: 'fixed', top: '-1000px', opacity: '0' } });
+      area.value = text;
+      document.body.append(area);
+      area.select();
+      const ok = document.execCommand('copy');
+      area.remove();
+      if (!ok) throw new Error('copy_failed');
+    }
+    toast(`${what} copied`);
+  } catch {
+    toast('Could not copy. Select it and copy it by hand.');
+  }
 }
 
-function paymentCard(p) {
+const smallBtn = (text, onClick, { primary = false } = {}) => h('button', {
+  class: ['btn', primary ? 'btn--primary' : 'btn--ghost', 'btn--sm', 'admin-btn'],
+  type: 'button',
+  text,
+  on: { click: onClick },
+});
+
+/** One labelled line of a card: "Gift link | wishora.store/g/… [Copy] [Open]". */
+function cardRow(label, ...value) {
+  return h('div', { class: 'admin-order__row' },
+    h('dt', { class: 'admin-order__label', text: label }),
+    h('dd', { class: 'admin-order__value' }, ...value));
+}
+
+const dash = () => h('span', { class: 'admin-muted', text: '—' });
+
+const CLOSED_NOTE = {
+  expired: 'The link has expired and no longer opens.',
+  deleted: 'The gift was deleted. The link no longer opens.',
+  revoked: 'The gift was cancelled and refunded. The link no longer opens.',
+};
+
+function linkValue(p) {
+  const shown = String(p.link || '').replace(/^https?:\/\//, '');
+  return [
+    h('span', { class: 'admin-order__link', text: shown }),
+    h('span', { class: 'admin-order__actions' },
+      smallBtn('Copy', () => copyText(p.link, 'Link')),
+      h('a', {
+        class: 'btn btn--ghost btn--sm admin-btn',
+        href: p.link,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        text: 'Open',
+      })),
+    p.status !== 'active' ? h('p', { class: 'admin-order__note', text: CLOSED_NOTE[p.status] || 'The link no longer opens.' }) : null,
+  ];
+}
+
+function pinValue(p) {
+  const pin = p.pin || { state: 'gone' };
+  if (pin.state === 'not_saved') return [h('span', { class: 'admin-muted', text: 'Not saved (ordered before PIN saving started)' })];
+  if (pin.state === 'unreadable') return [h('span', { class: 'admin-muted', text: 'Saved, but this server can’t read it (the admin session secret was changed)' })];
+  if (pin.state !== 'saved') return [dash()];
+
+  const masked = '•'.repeat(pin.length || pin.value.length);
+  const code = h('code', { class: 'admin-pin', text: masked });
+  let shown = false;
+  const toggle = smallBtn('Show', () => {
+    shown = !shown;
+    code.textContent = shown ? pin.value : masked;
+    toggle.textContent = shown ? 'Hide' : 'Show';
+    toggle.setAttribute('aria-pressed', String(shown));
+  });
+  toggle.setAttribute('aria-pressed', 'false');
+  toggle.setAttribute('aria-label', 'Show or hide the PIN');
+  return [
+    code,
+    h('span', { class: 'admin-order__actions' },
+      toggle,
+      smallBtn('Copy', () => copyText(pin.value, 'PIN'))),
+    h('span', { class: 'admin-order__actions admin-order__actions--block' },
+      smallBtn('Copy link + PIN', () => copyText(`Gift link: ${p.link}\nPIN: ${pin.value}`, 'Link and PIN'), { primary: true })),
+  ];
+}
+
+function orderCard(p) {
   const phone = phoneLabel(p.phone);
-  const email = p.email || null;
-  return h('li', { class: 'admin-row admin-row--detail' },
-    h('div', { class: 'admin-row__top' },
-      h('strong', { text: money(p.amountInr) }),
-      h('span', { class: ['admin-badge', `is-${p.status}`], text: p.status })),
-    h('div', { class: 'admin-row__meta' },
-      h('span', { text: when(p.paidAt || p.createdAt) }),
-      p.invoiceNo ? h('span', { text: p.invoiceNo }) : null),
-    h('div', { class: 'admin-row__contact' },
-      detail('Phone', phone, phone ? { href: `tel:+${String(p.phone).replace(/\D/g, '')}` } : {}),
-      detail('Email', email, email ? { href: `mailto:${email}` } : {})),
-    h('div', { class: 'admin-row__ids' },
-      detail('Payment', p.paymentId || p.orderId || p.giftId, { mono: true }),
-      detail('Method', p.method || p.provider || null),
-      detail('Gift', p.giftId, { mono: true })));
-}
-
-function paymentsTable(payments) {
-  const head = h('thead', null,
-    h('tr', null,
-      ...['Paid', 'Amount', 'Status', 'Phone', 'Email', 'Invoice', 'Payment', 'Method'].map((label) =>
-        h('th', { text: label }))));
-
-  const body = h('tbody', null, payments.map((p) => {
-    const phone = phoneLabel(p.phone);
-    return h('tr', null,
-      h('td', { text: when(p.paidAt || p.createdAt) }),
-      h('td', { class: 'admin-td--strong', text: money(p.amountInr) }),
-      h('td', null, h('span', { class: ['admin-badge', `is-${p.status}`], text: p.status })),
-      h('td', null, phone
+  const ref = p.paymentId || p.orderId || '';
+  const foot = [p.invoiceNo, p.method || p.provider].filter(Boolean).join(' · ');
+  return h('li', { class: 'admin-order' },
+    h('div', { class: 'admin-order__head' },
+      h('div', { class: 'admin-order__title' },
+        h('strong', { class: 'admin-order__amount', text: money(p.amountInr) }),
+        h('span', { class: ['admin-badge', `is-${p.status}`], text: p.status })),
+      h('span', { class: 'admin-order__when', text: when(p.paidAt || p.createdAt) })),
+    h('dl', { class: 'admin-order__rows' },
+      cardRow('Gift link', ...linkValue(p)),
+      cardRow('PIN', ...pinValue(p)),
+      cardRow('Phone', phone
         ? h('a', { href: `tel:+${String(p.phone).replace(/\D/g, '')}`, text: phone })
-        : h('span', { class: 'admin-muted', text: '—' })),
-      h('td', null, p.email
-        ? h('a', { href: `mailto:${p.email}`, text: p.email })
-        : h('span', { class: 'admin-muted', text: '—' })),
-      h('td', { text: p.invoiceNo || '—' }),
-      h('td', null, h('code', { text: p.paymentId || p.orderId || p.giftId || '—' })),
-      h('td', { text: p.method || p.provider || '—' }));
-  }));
-
-  return h('div', { class: 'admin-table-wrap' },
-    h('table', { class: 'admin-table' }, head, body));
+        : dash()),
+      cardRow('Email', p.email
+        ? h('a', { class: 'admin-order__email', href: `mailto:${p.email}`, text: p.email })
+        : dash())),
+    (foot || ref) ? h('p', { class: 'admin-order__foot' },
+      foot ? h('span', { text: foot }) : null,
+      ref ? h('code', { text: ref }) : null) : null);
 }
 
-export function paymentsView(data, { onLogout, page = false } = {}) {
+export function paymentsView(data, { onLogout } = {}) {
   const rows = data.payments || [];
   const list = rows.length
-    ? (page
-      ? h('div', { class: 'admin-records' },
-        paymentsTable(rows),
-        h('ul', { class: 'admin-list admin-list--mobile' }, rows.map(paymentCard)))
-      : h('ul', { class: 'admin-list' }, rows.map(paymentCard)))
+    ? h('ul', { class: 'admin-orders' }, rows.map(orderCard))
     : h('div', { class: 'admin-empty' },
       h('p', { class: 'admin-empty__title', text: 'No payments yet' }),
       h('p', { class: 'admin-empty__text', text: 'Real Razorpay payments will show up here once checkout is live.' }));
@@ -210,11 +263,12 @@ export function paymentsView(data, { onLogout, page = false } = {}) {
     ? `${data.count} paid · ${money(data.totalInr)} total`
     : 'Waiting for live payments';
 
-  return h('div', { class: ['admin-panel', page ? 'admin-panel--page' : null] },
+  return h('div', { class: 'admin-panel admin-panel--page' },
     h('div', { class: 'admin-panel__head' },
       h('div', null,
-        h('p', { class: 'admin-lead', text: page ? 'Owner admin' : 'Payment records' }),
-        h('p', { class: 'admin-summary', text: summary })),
+        h('p', { class: 'admin-lead', text: 'Owner admin' }),
+        h('p', { class: 'admin-summary', text: summary }),
+        rows.length ? h('p', { class: 'admin-note', text: 'Don’t type a customer’s PIN on their link yourself: that counts as opening the gift, and an opened gift can’t be cancelled for a refund.' }) : null),
       logout),
     list);
 }
@@ -259,7 +313,6 @@ export async function mountAdminPage(root) {
     try {
       const data = await api('/api/admin/payments');
       root.replaceChildren(paymentsView(data, {
-        page: true,
         onLogout: () => {
           setToken('');
           toast('Logged out');

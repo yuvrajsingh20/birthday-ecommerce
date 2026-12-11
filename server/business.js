@@ -51,7 +51,7 @@ export const policy = Object.freeze({
   /** A paid gift that nobody has opened yet can be cancelled for a full refund within this many hours. */
   cancellationWindowHours: Math.max(0, int(env.CANCELLATION_WINDOW_HOURS, 24)),
   /** 'Last updated' date printed on the policy pages (YYYY-MM-DD). */
-  lastUpdated: /^\d{4}-\d{2}-\d{2}$/.test(str(env.POLICY_LAST_UPDATED)) ? str(env.POLICY_LAST_UPDATED) : '2026-12-04',
+  lastUpdated: /^\d{4}-\d{2}-\d{2}$/.test(str(env.POLICY_LAST_UPDATED)) ? str(env.POLICY_LAST_UPDATED) : '2026-12-12',
 });
 
 /** How long data lives when nobody pays for it. Paid gifts follow config.linkExpiryDays. */
@@ -150,6 +150,10 @@ export function complianceWarnings() {
   else if (!rz.keyId) out.push('RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET are not set: real payments are off');
   else if (/^rzp_test_/.test(rz.keyId) && config.isProd) out.push('Razorpay TEST keys are in use in production: switch to live keys after activation');
   if (!rz.webhookSecret) out.push('RAZORPAY_WEBHOOK_SECRET is not set: closed-tab payments, failures and refunds will not sync automatically');
+  const mp = config.metaPixel;
+  if (mp.id && !mp.capiToken) out.push('META_CAPI_TOKEN is not set: purchases reach Meta only from the browser pixel, so sales from blocked pixels or tabs that never come back from the UPI app are not credited to your ads');
+  if (mp.capiToken && !mp.id) out.push('META_CAPI_TOKEN is set without META_PIXEL_ID: the Conversions API stays off');
+  if (mp.id && mp.capiToken && mp.testEventCode && config.isProd) out.push('META_TEST_EVENT_CODE is set in production: every server event is marked as a test event. Remove it once testing is done');
   if (config.demoPayments && config.isProd) out.push('Demo payments are on in production (ALLOW_DEMO_PAYMENTS): gifts activate without payment');
   // A struck-through 'regular price' must be a real price the product was sold at (CCPA dark-patterns guidelines).
   if (config.mrpInr > config.priceInr) out.push(`MRP_INR=${config.mrpInr} shows a struck-through regular price: keep it only if the product really sold at that price (otherwise remove it)`);

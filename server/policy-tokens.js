@@ -27,6 +27,40 @@ function taxNote() {
   return 'No GST is added: the price shown is the total you pay.';
 }
 
+/** The Meta Pixel runs on the website (META_PIXEL_ID). */
+const metaOn = () => Boolean(config.metaPixel && config.metaPixel.id);
+/** The buyer's email and mobile number reach Meta, hashed: from the pixel at payment (advanced matching). */
+const contactToMeta = () => metaOn();
+/** The server also reports to Meta (META_CAPI_TOKEN, server/meta.js). */
+const serverToMeta = () => Boolean(metaOn() && config.metaPixel.capiToken);
+
+/** Sentences about advertising that depend on whether Meta's tools are on (privacy policy, terms). */
+function adsTokens() {
+  const ads = metaOn();
+  const contact = contactToMeta();
+  return {
+    polAdsSummary: ads
+      ? 'We don\'t sell your data or send you marketing. We share some data with Meta to measure and improve our ads on Facebook and Instagram (see section 10).'
+      : 'We don\'t sell your data, use it for advertising or send you marketing.',
+    polProviderList: ads ? 'Razorpay, our hosting and storage providers, Google and Meta' : 'Razorpay, our hosting and storage providers and Google',
+    polAdsUse: ads
+      ? 'We do not sell your data. We use it for advertising only as section 10 describes: to measure and improve our ads on Facebook and Instagram.'
+      : 'We do not sell your data, and we do not use it for advertising.',
+    polAdsShare: ads
+      ? 'We do not sell personal data. The only data we share for advertising is what section 10 describes under Analytics, for Meta.'
+      : 'We do not sell personal data, and we do not share it with anyone for advertising.',
+    polOtherCookies: ads
+      ? 'Razorpay\'s payment form, Google\'s services (fonts, and analytics if we use it) and the Meta Pixel may set or read their own cookies or similar data in your browser, under their own policies.'
+      : 'Razorpay\'s payment form and Google\'s services (fonts, and analytics if we use it) may set or read their own cookies or similar data in your browser, under their own policies.',
+    polCheckoutContactUse: contact
+      ? 'We use them to help you with this order, for example to contact you about a payment, a refund or a complaint about the gift. They are also sent to Meta in hashed form, to measure and improve our ads on Facebook and Instagram (see section 10).'
+      : 'We use them only to help you with this order, for example to contact you about a payment, a refund or a complaint about the gift.',
+    polTermsContactUse: contact
+      ? 'We use the phone number and email you give at checkout to help with your order, for example with your invoice or a refund, and, in hashed form, to measure our ads on Facebook and Instagram. We don\'t send marketing messages, and we don\'t sell personal data.'
+      : 'We use the phone number and email you give at checkout only to help with your order, for example with your invoice or a refund. We don\'t send marketing messages, and we don\'t sell personal data or use it for advertising.',
+  };
+}
+
 function analyticsNote() {
   const parts = [];
   if (config.ga4 && config.ga4.measurementId) {
@@ -37,11 +71,24 @@ function analyticsNote() {
       + 'When a payment is confirmed, our server reports the sale (amount and a one-way code, not the gift\'s id) to Google Analytics.',
     );
   }
-  if (config.metaPixel && config.metaPixel.id) {
+  if (metaOn()) {
     parts.push(
-      'We use the Meta Pixel (provided by Meta Platforms, Inc.) to measure visits from Meta ads (Facebook and Instagram), to understand which pages people open after clicking those ads, and to record when a purchase is completed on the thank-you page (amount and currency only). '
-      + 'It may set Meta cookies such as _fbp (and _fbc when someone arrives from a Meta ad) and Meta may receive your browser\'s technical details and IP address. '
-      + 'We do not send names, messages, photos, PINs, phone numbers, email addresses or gift links to Meta through this pixel.',
+      'We use the Meta Pixel, a tool provided by Meta Platforms, Inc., to measure and improve our ads on Facebook and Instagram. '
+      + 'It runs on our website, except on gift pages. It records which of our pages you visit and the steps of buying: viewing the product, finishing a preview, opening checkout, starting a payment and completing a purchase, with the amount and currency. '
+      + 'When you start a payment and on the thank-you page, it also sends your mobile number and email address if you gave them, in hashed form: the pixel makes them unreadable (SHA-256) in your browser before sending them. '
+      + 'It sets Meta\'s cookies _fbp, which identifies your browser, and _fbc, when you arrive from one of our ads. Both last up to 90 days. Meta receives your browser\'s technical details and your IP address. '
+      + 'If you arrive from one of our ads, the app also keeps the ad\'s click code in your browser (bd.fbc.v1, below), so that the purchase can be credited to that ad even if cookies are blocked.',
+    );
+    if (serverToMeta()) {
+      parts.push(
+        'When you start a payment and when it is confirmed, our server also reports these two steps directly to Meta (Meta\'s Conversions API), so that they count even if your browser blocks the pixel. '
+        + 'It sends the amount and currency, a one-way code for the order, your mobile number and email address if you gave them, in hashed form (made unreadable with SHA-256 before they leave our server), the _fbp and _fbc codes, and the IP address and browser details you used when you started the payment.',
+      );
+    }
+    parts.push(
+      'Meta uses this to work out which purchases came from our ads, to report the results to us and to show our ads to people more likely to be interested in them, under its own terms and privacy policy. '
+      + 'We never send names, messages, photos, PINs or gift links to Meta. '
+      + 'You can limit ads based on your activity on other websites in your Facebook or Instagram ad settings (Accounts Center, Ad preferences).',
     );
   }
   if (!parts.length) return 'We do not use analytics, advertising or tracking cookies.';
@@ -90,6 +137,7 @@ export function policyTokens() {
     polUpdated: longDate(policy.lastUpdated),
     polTaxNote: taxNote(),
     polAnalyticsNote: analyticsNote(),
+    ...adsTokens(),
     polPhotoStorageNote: photoStorageNote(),
     polPaymentMethods: paymentMethodsNote(),
   };

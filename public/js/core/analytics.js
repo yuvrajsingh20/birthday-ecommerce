@@ -5,6 +5,9 @@
  *                                        and Meta Pixel if <meta name="meta-pixel-id"> exists
  *   track(name, params)                  send an event (dropped silently when GA4 is off)
  *   attributionForServer()               first-touch info sent with a new gift, for the server-side purchase
+ *   trackMeta(event, params, eventId)    Meta Pixel standard event; eventId matches the server's copy
+ *   metaForServer()                      the browser's Meta ids (_fbp/_fbc), sent with a new gift for
+ *                                        the server's Conversions API events (server/meta.js)
  *
  * Privacy rules enforced here, whatever the caller passes:
  *  - event parameters are allow-listed, and values must be numbers, booleans or short tokens
@@ -20,6 +23,14 @@ const GA_ID = META && /^G-[A-Z0-9]{4,20}$/.test(META.content) ? META.content : '
 const PIXEL_META = typeof document !== 'undefined' ? document.querySelector('meta[name="meta-pixel-id"]') : null;
 const PIXEL_ID = PIXEL_META && /^\d{10,20}$/.test(PIXEL_META.content) ? PIXEL_META.content : '';
 const ATTR_KEY = 'bd.attr.v1';
+/** The fbclid of a Meta ad click, kept in case the _fbc cookie is blocked (listed in the privacy policy). */
+const FBC_KEY = 'bd.fbc.v1';
+const FBC_TTL_MS = 90 * 24 * 3600 * 1000;
+const FBP_RE = /^fb\.\d\.\d{10,13}\.\d{1,30}$/;
+const FBC_RE = /^fb\.\d\.\d{10,13}\.[A-Za-z0-9_\-.]{8,500}$/;
+const FBCLID_RE = /^[A-Za-z0-9_\-.]{8,480}$/;
+/** Same product id as the GA4 item and the server's Meta events. */
+const META_PRODUCT = 'birthday-surprise';
 
 const PARAMS = new Set(['page_type', 'cta_location', 'step', 'method', 'traffic_type', 'source_type', 'lang', 'value', 'currency', 'photo_count', 'reason_count', 'has_age', 'cake', 'link_path']);
 const TOKEN = /^[A-Za-z0-9_\-./[\]]{1,60}$/;
@@ -98,8 +109,12 @@ function rememberLanding() {
 }
 
 /* ------------------------------------------------------------------ GA4 */
+function cookieJar() {
+  return Object.fromEntries(document.cookie.split(/;\s*/).filter(Boolean).map((c) => { const i = c.indexOf('='); return [c.slice(0, i), c.slice(i + 1)]; }));
+}
+
 function gaCookieIds() {
-  const jar = Object.fromEntries(document.cookie.split(/;\s*/).filter(Boolean).map((c) => { const i = c.indexOf('='); return [c.slice(0, i), c.slice(i + 1)]; }));
+  const jar = cookieJar();
   const ga = jar._ga || '';
   const cid = (/^GA\d\.\d\.(\d+\.\d+)$/.exec(ga) || [])[1] || '';
   const sess = GA_ID ? jar[`_ga_${GA_ID.slice(2)}`] || '' : '';
@@ -119,10 +134,15 @@ function loadGtag(config) {
   document.head.appendChild(s);
 }
 
-/** Meta Pixel base code (same as Events Manager), loaded only when META_PIXEL_ID is configured. */
+/**
+ * Meta Pixel. Its base code normally runs inline in <head> (server/meta-pixel.js) and has already
+ * sent the PageView. This loads it only for a page served without that script (e.g. a copy cached
+ * before it existed), with the same settings.
+ */
 function loadMetaPixel() {
   if (!PIXEL_ID || pixelReady) return;
   pixelReady = true;
+  if (typeof window.fbq === 'function') return;
   /* eslint-disable prefer-rest-params, no-unused-expressions */
   !(function (f, b, e, v, n, t, s) {
     if (f.fbq) return;
@@ -141,8 +161,48 @@ function loadMetaPixel() {
     s.parentNode.insertBefore(t, s);
   })(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
   /* eslint-enable prefer-rest-params, no-unused-expressions */
+  // No automatic events, page metadata or matching of emails/phones found in the page (it read the
+  // footer's support email as every visitor's email). Buyers are matched by the server instead.
+  window.fbq('set', 'autoConfig', false, PIXEL_ID);
   window.fbq('init', PIXEL_ID);
   window.fbq('track', 'PageView');
+}
+
+/** Keep the fbclid of a Meta ad click (as an _fbc value), for when the _fbc cookie is blocked. */
+function rememberAdClick() {
+  let id = '';
+  try { id = new URLSearchParams(location.search).get('fbclid') || ''; } catch { id = ''; }
+  if (!FBCLID_RE.test(id)) return;
+  try {
+    const prev = JSON.parse(localStorage.getItem(FBC_KEY) || 'null');
+    if (prev && typeof prev.fbc === 'string' && prev.fbc.endsWith(`.${id}`)) return; // same click: keep its first time
+    const now = Date.now();
+    localStorage.setItem(FBC_KEY, JSON.stringify({ fbc: `fb.1.${now}.${id}`, at: now }));
+  } catch { /* storage blocked */ }
+}
+
+function storedFbc() {
+  try {
+    const v = JSON.parse(localStorage.getItem(FBC_KEY) || 'null');
+    if (v && typeof v.fbc === 'string' && FBC_RE.test(v.fbc) && Date.now() - Number(v.at) < FBC_TTL_MS) return v.fbc;
+  } catch { /* storage blocked or bad JSON */ }
+  return '';
+}
+
+/**
+ * The browser's Meta ids for the server's Conversions API events (null when the pixel is off):
+ * _fbp (this browser) and _fbc (the Meta ad click that brought the visitor), from the pixel's
+ * cookies, or the remembered ad click when the cookie is missing.
+ */
+export function metaForServer() {
+  if (!PIXEL_ID) return null;
+  let jar = {};
+  try { jar = cookieJar(); } catch { jar = {}; }
+  const out = {};
+  if (FBP_RE.test(jar._fbp || '')) out.fbp = jar._fbp;
+  const fbc = FBC_RE.test(jar._fbc || '') ? jar._fbc : storedFbc();
+  if (fbc) out.fbc = fbc;
+  return Object.keys(out).length ? out : null;
 }
 
 /**
@@ -153,6 +213,7 @@ export function initAnalytics({ pageType = 'other', title = '' } = {}) {
   pageTypeLabel = pageType;
   const { landing, isLanding } = rememberLanding();
   loadMetaPixel();
+  if (PIXEL_ID) rememberAdClick();
   if (!GA_ID || ready) return { landing, isLanding };
   ready = true;
   const ref = document.referrer ? sanitizeUrl(document.referrer) : '';
@@ -177,16 +238,51 @@ export function track(name, params = {}) {
 }
 
 /**
- * Meta Pixel standard event (e.g. Purchase on /thank-you). Amount and currency only — never
- * names, PINs, phones, emails or gift links. No-op when the pixel is off.
+ * Meta Pixel standard event (ViewContent, CustomizeProduct, InitiateCheckout, AddPaymentInfo,
+ * Purchase). The product id, amount and currency only — never names, PINs, phones, emails or gift
+ * links. `eventId` is the id the server's copy of the same event uses (server/meta.js), so Meta
+ * counts it once. No-op when the pixel is off.
  */
-export function trackMeta(event, params = {}) {
+export function trackMeta(event, params = {}, eventId = '') {
   if (!PIXEL_ID || typeof window.fbq !== 'function' || !/^[A-Za-z][A-Za-z0-9_]{2,40}$/.test(event)) return;
-  const out = {};
+  const out = { content_ids: [META_PRODUCT], content_type: 'product', contents: [{ id: META_PRODUCT, quantity: 1 }] };
   if (typeof params.value === 'number' && Number.isFinite(params.value)) out.value = params.value;
   if (typeof params.currency === 'string' && /^[A-Z]{3}$/.test(params.currency)) out.currency = params.currency;
   if (typeof params.content_name === 'string' && TOKEN.test(params.content_name)) out.content_name = params.content_name;
-  window.fbq('track', event, out);
+  if (Number.isInteger(params.num_items) && params.num_items > 0 && params.num_items < 100) out.num_items = params.num_items;
+  if (typeof eventId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(eventId)) window.fbq('track', event, out, { eventID: eventId });
+  else window.fbq('track', event, out);
+}
+
+/**
+ * Advanced matching: give the pixel the buyer's email and mobile number for this page's later
+ * events (AddPaymentInfo, Purchase). The pixel hashes them (SHA-256) before anything is sent.
+ * Meta keeps the browser copy of an event that both the browser and the server send within a few
+ * minutes, so the browser copy needs them too. The base code's init had no user data, so this
+ * second init applies them; once per page.
+ */
+let metaUserSet = false;
+export function setMetaUser(contact) {
+  if (!PIXEL_ID || metaUserSet || typeof window.fbq !== 'function' || !contact) return;
+  const ud = {};
+  const email = typeof contact.email === 'string' ? contact.email.trim().toLowerCase() : '';
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) ud.em = email;
+  const phone = typeof contact.phone === 'string' ? contact.phone.replace(/\D/g, '') : '';
+  if (/^[6-9]\d{9}$/.test(phone)) ud.ph = `91${phone}`;
+  if (!ud.em && !ud.ph) return;
+  metaUserSet = true;
+  window.fbq('init', PIXEL_ID, ud);
+}
+
+/** trackMeta at most once per key in this browser tab (e.g. once per draft, or per order). */
+export function trackMetaOnce(event, key, params, eventId) {
+  if (!PIXEL_ID) return;
+  const k = `bd.evt.meta.${event}.${key}`;
+  try {
+    if (sessionStorage.getItem(k)) return;
+    sessionStorage.setItem(k, '1');
+  } catch { /* storage blocked: may send twice (Meta still drops repeats that carry an event id) */ }
+  trackMeta(event, params, eventId);
 }
 
 /** Sent with POST /api/gifts so the server can attribute the verified purchase (no personal data). */

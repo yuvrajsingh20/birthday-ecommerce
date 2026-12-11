@@ -1,8 +1,10 @@
 /**
- * Owner admin panel: login sessions and payment-record listing (no gift content).
+ * Owner admin panel: login sessions and the list of paid orders, each with its payment details, its
+ * gift link and, when a copy was kept, its PIN, so that support can give them back to a buyer who
+ * lost them. Never the gift's content (names, reasons, letter, photos).
  */
 import { config } from './config.js';
-import { hmacHex, safeEqual, secretToken } from './security.js';
+import { hmacHex, safeEqual, secretToken, sealPin, openPin } from './security.js';
 import * as store from './store.js';
 import { giftStatus } from './orders.js';
 
@@ -55,14 +57,42 @@ function iso(ms) {
   return ms ? new Date(ms).toISOString() : null;
 }
 
-/** Payment/support view of a gift. Leaves out names, messages, photos and PIN. */
-function paymentRecord(g) {
+/**
+ * The PIN copy stored with a new gift ({ sealed } to spread into gift.pin), or {} when the server has
+ * no admin secret to seal it with. Sealed with the admin session secret: changing that secret makes
+ * the copies saved before the change unreadable in the admin (the gifts still open with their PINs).
+ */
+export function pinCopy(giftId, pin) {
+  const sealed = sealPin(pin, sessionSecret(), giftId);
+  return sealed ? { sealed } : {};
+}
+
+/**
+ * What the admin shows for a gift's PIN:
+ *   saved      { state, length, value }  the PIN the buyer chose, from the sealed copy
+ *   not_saved  { state, length }         made before PIN copies were kept: only the hash exists
+ *   unreadable { state, length }         a copy exists but this server's secret can't open it
+ *   gone       { state }                 the link no longer opens (expired, deleted, refunded)
+ */
+function pinView(g, status) {
+  if (status !== 'active' || !g.pin) return { state: 'gone' };
+  const length = g.pin.len === 6 ? 6 : 4;
+  if (!g.pin.sealed) return { state: 'not_saved', length };
+  const value = openPin(g.pin.sealed, sessionSecret(), g.id);
+  return value ? { state: 'saved', length, value } : { state: 'unreadable', length };
+}
+
+/** Payment/support view of a gift: link and PIN for support, never names, messages or photos. */
+function paymentRecord(g, baseUrl) {
   const p = g.payment || {};
   const contact = g.contact || {};
   const phoneDigits = String(contact.phone || '').replace(/\D/g, '');
+  const status = giftStatus(g);
   return {
     giftId: g.id,
-    status: giftStatus(g),
+    link: `${baseUrl}/g/${g.id}`,
+    pin: pinView(g, status),
+    status,
     createdAt: iso(g.createdAt),
     paidAt: iso(p.paidAt || g.activatedAt),
     expiresAt: iso(g.expiresAt),
@@ -93,12 +123,12 @@ function isPaidGift(g) {
 }
 
 /**
- * Every paid gift as a payment record, newest first.
+ * Every paid gift as a payment record, newest first. `baseUrl` (the site's origin) builds the links.
  * Uses one bulk store read so production (Postgres over the network) does not N+1.
  */
-export async function listPayments() {
+export async function listPayments({ baseUrl = config.baseUrl } = {}) {
   const gifts = await store.listGifts();
-  const rows = gifts.filter(isPaidGift).map(paymentRecord);
+  const rows = gifts.filter(isPaidGift).map((g) => paymentRecord(g, String(baseUrl || '').replace(/\/+$/, '')));
   rows.sort((a, b) => String(b.paidAt || b.createdAt || '').localeCompare(String(a.paidAt || a.createdAt || '')));
   const totalInr = rows.reduce((sum, r) => sum + (Number(r.amountInr) || 0), 0);
   return { count: rows.length, totalInr, payments: rows };

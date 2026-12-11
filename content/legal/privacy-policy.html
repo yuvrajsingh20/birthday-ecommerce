@@ -4,7 +4,7 @@
   "title": "Privacy Policy",
   "description": "How {{brand}} handles personal data: what we collect when you make and share a gift, why, who receives it, how long we keep it and your rights.",
   "h1": "Privacy Policy",
-  "updated": "2026-12-04",
+  "updated": "2026-12-12",
   "status": "published",
   "navLabel": "Privacy Policy",
   "breadcrumb": "Privacy Policy"
@@ -15,11 +15,11 @@
 <h2 id="summary">This policy in brief</h2>
 <div class="tldr">
   <ul>
-    <li><strong>What we collect:</strong> what you put into a gift (names, reasons, photos, your letter and a scrambled form of the PIN), an optional mobile number and email address at checkout, and your payment records from Razorpay. We never see your card number or bank account details.</li>
-    <li><strong>Why:</strong> to make and show your gift, take your payment, issue your invoice and help you. We don't sell your data, use it for advertising or send you marketing.</li>
+    <li><strong>What we collect:</strong> what you put into a gift (names, reasons, photos, your letter, and the PIN in scrambled and encrypted form), an optional mobile number and email address at checkout, and your payment records from Razorpay. We never see your card number or bank account details.</li>
+    <li><strong>Why:</strong> to make and show your gift, take your payment, issue your invoice and help you. {{polAdsSummary}}</li>
     <li><strong>Who can see a gift:</strong> anyone with its link sees the recipient's name, your name, the PIN hint, how many digits the PIN has and when the link expires. Only someone who also has the PIN can see the rest.</li>
     <li><strong>How long we keep it:</strong> a gift's content is deleted when its {{days}}-day link ends, or sooner if you delete it. Invoices and payment records are kept for as long as tax and accounting laws require us to keep them (currently up to eight years).</li>
-    <li><strong>Who else receives data:</strong> the services we use to run {{brand}}, such as Razorpay, our hosting and storage providers and Google, and authorities when the law requires it.</li>
+    <li><strong>Who else receives data:</strong> the services we use to run {{brand}}, such as {{polProviderList}}, and authorities when the law requires it.</li>
     <li><strong>Your rights:</strong> you can ask for a summary of your data, have it corrected or deleted, withdraw your consent, nominate someone to act for you, and complain. We acknowledge every request within 48 hours and resolve it within one month at the latest.</li>
   </ul>
   <p>This summary is only a guide. The full policy below is what applies.</p>
@@ -94,10 +94,10 @@
   </ul>
   <p>While you build, your text is saved only in your browser. Photos are uploaded to our service as you add them, so that they can appear in your preview. When you tap the button to pay, everything is sent to our server and saved as your gift, ready for payment. If you don't complete the payment, that unpaid gift is deleted later (see <a href="#retention">section 11</a>).</p>
   <p>Your browser resizes each photo and saves it as a new image file before uploading it. This removes hidden details stored in the original file, such as the camera model and the place where the photo was taken. Our server accepts only JPEG, PNG and WebP images of up to {{polUploadMb}} MB, and checks that each file really is one of these.</p>
-  <p>We store the PIN only in a scrambled form (a salted scrypt hash). Nobody at {{brand}} can read it, and we can't recover it if it is forgotten. It is shown on the share screen in the browser you used to buy the gift.</p>
+  <p>We store the PIN in two forms. A scrambled form (a salted scrypt hash) is used to check the PIN when someone opens the gift. An encrypted copy lets us give the PIN back to you if you lose it: only the people who run {{brand}} can see it, on our password-protected admin page, and we give it only to the person who bought the gift, once we have checked that the request comes from them (see <a href="#your-rights">section 13</a>). Gifts made before we started keeping this copy have only the scrambled form, so we can't recover their PIN. The PIN is also shown on the share screen in the browser you used to buy the gift.</p>
 
   <h3>From you, at checkout</h3>
-  <p>Before you pay, you can give us an Indian mobile number and an email address. Both are optional. We use them only to help you with this order, for example to contact you about a payment, a refund or a complaint about the gift. If you give an email address, it is printed on your invoice. We also fill both in on Razorpay's payment form for you, to save you typing them again. We don't send marketing messages.</p>
+  <p>Before you pay, you can give us an Indian mobile number and an email address. Both are optional. {{polCheckoutContactUse}} If you give an email address, it is printed on your invoice. We also fill both in on Razorpay's payment form for you, to save you typing them again. We don't send marketing messages.</p>
 
   <h3>From Razorpay, about your payment</h3>
   <p>Razorpay, our payment gateway, processes your payment and tells us the result. We keep:</p>
@@ -157,13 +157,14 @@
       <tr><td>Make your gift, show you its full preview, and show it to anyone who opens its link with the correct PIN during its {{days}} days</td><td>Everything you enter while making the gift, including the photos, the scrambled PIN and the hint</td></tr>
       <tr><td>Take your payment and deliver your link</td><td>Our reference code for the gift, the amount, your mobile number and email if you gave them, and the payment details Razorpay sends us</td></tr>
       <tr><td>Issue your invoice and keep our accounts</td><td>The name you signed the gift with, your email if you gave one, and the payment records</td></tr>
-      <tr><td>Help you: answer questions, and deal with refunds, cancellations, deletion requests and complaints</td><td>Your contact details, the Razorpay IDs, your invoice number, when the gift was first opened, and what you tell us</td></tr>
+      <tr><td>Help you: answer questions, give you back a lost link and PIN, and deal with refunds, cancellations, deletion requests and complaints</td><td>Your contact details, the Razorpay IDs, your invoice number, the gift's link and the encrypted copy of its PIN, when the gift was first opened, and what you tell us</td></tr>
       <tr><td>Keep gifts private and the service secure, for example by limiting wrong PINs and repeated requests</td><td>IP addresses (in memory only), the scrambled PIN and purchase key, and server logs</td></tr>
       <tr><td>Understand how people find and use the website, so that we can improve it</td><td>How you found us, and analytics if we use it (see <a href="#cookies">section 10</a>)</td></tr>
+      <tr><td>Measure and improve our ads on Facebook and Instagram, if we use Meta's tools</td><td>The data described for Meta in <a href="#cookies">section 10</a></td></tr>
       <tr><td>Meet our legal obligations, such as keeping tax and accounting records and answering lawful requests from authorities</td><td>Invoices, payment records and the transaction log, and any other data that a lawful request covers</td></tr>
     </tbody>
   </table>
-  <p>We do not sell your data, and we do not use it for advertising. We don't send marketing messages, and we don't use your photos, reasons or letter for anything else, such as examples or promotion.</p>
+  <p>{{polAdsUse}} We don't send marketing messages, and we don't use your photos, reasons or letter for anything else, such as examples or promotion.</p>
 </section>
 
 <section id="legal-basis">
@@ -184,7 +185,7 @@
     <tbody>
       <tr><td>Anyone who has the gift's link, without the PIN</td><td>The recipient's name, your name, the PIN hint, how many digits the PIN has and the date the link expires. These appear on the lock screen.</td></tr>
       <tr><td>Anyone who has the link and the PIN</td><td>Everything in the gift: the names, age, cake, reasons, photos with their captions, and your letter.</td></tr>
-      <tr><td>Us, the people who run {{brand}}</td><td>We can technically access the data we store. We use that access only to run the service, deal with requests and complaints, and meet our legal duties.</td></tr>
+      <tr><td>Us, the people who run {{brand}}</td><td>We can technically access the data we store. We use that access only to run the service, deal with requests and complaints, and meet our legal duties. Our admin page shows each paid gift's link and, if we keep an encrypted copy of it, its PIN, so that we can give them back to you if you lose them.</td></tr>
     </tbody>
   </table>
   <ul>
@@ -192,7 +193,7 @@
     <li><strong>Search engines.</strong> Gift pages, photos, invoices and our server's data responses tell search engines not to index them.</li>
     <li><strong>Guessing the PIN.</strong> We limit wrong attempts: a device is blocked for a while after a few wrong PINs, and each gift also has an hourly and a daily limit across all devices. A 6-digit PIN is much harder to guess than a 4-digit one, and a good hint doesn't give the PIN away.</li>
     <li><strong>Passing the link on.</strong> Anyone you give the link and PIN to can open the gift, and we can't control who the recipient passes them on to. Share them only with the recipient.</li>
-    <li><strong>Our own access.</strong> We may need to look at a gift's content to deal with a report about it, for example that it contains a photo used without permission, or to fix a fault you tell us about. Our support tools can find a gift and show its payment, refund and opening status without showing its content.</li>
+    <li><strong>Our own access.</strong> We may need to look at a gift's content to deal with a report about it, for example that it contains a photo used without permission, or to fix a fault you tell us about. Our support tools can find a gift and show its payment, refund and opening status, its link and, if we keep an encrypted copy, its PIN, without showing its content. We use that copy of the PIN only to give it back to the person who bought the gift.</li>
   </ul>
 </section>
 
@@ -200,7 +201,7 @@
   <h2>8. Where your data is stored</h2>
   <ul>
     <li>{{polPhotoStorageNote}}</li>
-    <li>Gift records (the names and texts, the scrambled PIN, the hint and your contact details), invoices, payment records and the transaction log are stored on our application server, provided by our hosting provider, {{bizHosting}}.</li>
+    <li>Gift records (the names and texts, the scrambled PIN and its encrypted copy, the hint and your contact details), invoices, payment records and the transaction log are stored on our application server, provided by our hosting provider, {{bizHosting}}.</li>
     <li>Countries or regions where we store data: {{bizStorageRegions}}.</li>
   </ul>
   <p>This means your data may be stored or processed outside India. Some of our service providers, such as Google, may also process data in other countries. Wherever your data is stored, we handle it as this policy describes.</p>
@@ -213,12 +214,12 @@
     <li><strong>Razorpay (payments).</strong> To process your payment and any refund, Razorpay receives the amount, our reference code for the gift (the same code as in its link, but never the PIN), the mobile number and email you gave at checkout, and everything you enter on its payment form, such as your card or UPI details. Its payment form runs on Razorpay's own servers, so Razorpay also receives your IP address and browser details. See <a href="https://razorpay.com/privacy-policy/" rel="noopener">Razorpay's privacy policy</a>.</li>
     <li><strong>Supabase (file storage).</strong> Photos we keep with Supabase are held in a private storage bucket that only our server can read (see <a href="#where-stored">section 8</a>). When a gift plays its short birthday video, the viewer's browser loads the video file directly from Supabase, so Supabase receives the viewer's IP address and browser details. See <a href="https://supabase.com/privacy" rel="noopener">Supabase's privacy policy</a>.</li>
     <li><strong>Google Fonts.</strong> When you make or preview a gift, watch the example, or open a gift, your browser loads fonts from Google's servers, so Google receives your IP address and browser details. See <a href="https://policies.google.com/privacy" rel="noopener">Google's privacy policy</a>.</li>
-    <li><strong>Analytics.</strong> <a href="#cookies">Section 10</a> explains whether we use an analytics service and exactly what it receives.</li>
+    <li><strong>Analytics and advertising.</strong> <a href="#cookies">Section 10</a> explains whether we use an analytics or advertising service, such as Google Analytics or Meta, and exactly what it receives.</li>
     <li><strong>Our hosting provider, {{bizHosting}}.</strong> It runs the server that stores gift records, invoices, payment records and the transaction log, and photos when they are stored on our own server. It may keep access logs that include IP addresses.</li>
     <li><strong>WhatsApp, only if you choose.</strong> If you tap the WhatsApp button on the share screen, WhatsApp opens with a ready-made message containing the recipient's first name and the gift's link, never the PIN, so WhatsApp receives that text. Whatever you send through WhatsApp, or through any other app you use to share the link, is handled under that app's own terms and privacy policy. See <a href="https://www.whatsapp.com/legal/privacy-policy" rel="noopener">WhatsApp's privacy policy</a>.</li>
     <li><strong>Authorities.</strong> We disclose personal data to a court, the police or another government authority when the law requires us to, for example in response to a lawful order.</li>
   </ul>
-  <p>We do not sell personal data, and we do not share it with anyone for advertising.</p>
+  <p>{{polAdsShare}}</p>
 </section>
 
 <section id="cookies">
@@ -232,18 +233,19 @@
     <thead><tr><th scope="col">Name and type</th><th scope="col">What it holds, and for how long</th></tr></thead>
     <tbody>
       <tr><td><code>bd.draft.v1</code><br>local storage</td><td>Your draft: the names, age, cake, reasons, letter, links to your uploaded photos and their captions, the language, the PIN and hint, and the step you were on. Kept until you start another gift or clear your browser's data.</td></tr>
-      <tr><td><code>bd.order.v1</code><br>local storage</td><td>Your gift after checkout: its code and link, your purchase key, the PIN, the recipient's name, the mobile number and email you gave, the language, the state of the payment and the date the link expires. If confirming a payment didn't finish, it also holds the Razorpay order ID, payment ID and signature needed to finish it (our server doesn't store the signature). Kept until you start another gift or clear your browser's data.</td></tr>
+      <tr><td><code>bd.order.v1</code><br>local storage</td><td>Your gift after checkout: its code and link, your purchase key, the PIN, the recipient's name, the mobile number and email you gave, the language, the state of the payment and the date the link expires. If confirming a payment didn't finish, it also holds the Razorpay order ID, payment ID and signature needed to finish it (our server doesn't store the signature). If we use Meta's tools, it also holds two codes that let Meta count your payment and purchase only once. Kept until you start another gift or clear your browser's data.</td></tr>
       <tr><td><code>bd.lang</code><br>local storage</td><td>The language you chose.</td></tr>
       <tr><td><code>bd.muted</code><br>local storage</td><td>Whether you turned the sound off.</td></tr>
       <tr><td><code>bd.unlocked.</code> followed by the gift's code<br>session storage, on the device that opens a gift</td><td>The PIN entered on that device, so the gift doesn't ask for it again if the page is reloaded. Removed when the tab is closed.</td></tr>
       <tr><td><code>bd.attr.v1</code><br>session storage</td><td>How you found us on this visit (see <a href="#data-we-collect">section 3</a>). Removed when the tab is closed.</td></tr>
-      <tr><td><code>bd.evt.</code> followed by an event name and your draft's random code<br>session storage</td><td>A marker that a step of making a gift has already been recorded in this tab, so that analytics, if we use it, counts it only once. It holds no personal details. Removed when the tab is closed.</td></tr>
+      <tr><td><code>bd.fbc.v1</code><br>local storage</td><td>Only if we use Meta's tools, and only if you arrive by clicking one of our ads on Facebook or Instagram: the click code from the ad's link and the time you arrived, so that a purchase can be credited to that ad even if cookies are blocked. Kept for up to 90 days, or until you clear your browser's data.</td></tr>
+      <tr><td><code>bd.evt.</code> followed by an event name and a random code for your draft or order<br>session storage</td><td>A marker that a step of making or buying a gift has already been recorded in this tab, so that analytics and Meta, if we use them, count it only once. It holds no personal details. Removed when the tab is closed.</td></tr>
     </tbody>
   </table>
   <p>The app may also keep other small technical flags, such as whether a one-time reminder has already been shown. They hold no personal details.</p>
-  <p>Anyone who uses the same browser can see this data, including the PIN, so take care on a shared device and clear this website's data when you no longer need it. If you clear it before saving your link and PIN somewhere else, you won't be able to reopen your share screen. We can still find your gift from the Razorpay payment ID, order ID or invoice number, but we can't recover the PIN.</p>
+  <p>Anyone who uses the same browser can see this data, including the PIN, so take care on a shared device and clear this website's data when you no longer need it. If you clear it before saving your link and PIN somewhere else, you won't be able to reopen your share screen. We can still find your gift from the Razorpay payment ID, order ID or invoice number, and send you its link and, if we keep an encrypted copy of it, its PIN (see <a href="#data-we-collect">section 3</a>).</p>
   <h3>Cookies and data set by other services</h3>
-  <p>Razorpay's payment form and Google's services (fonts, and analytics if we use it) may set or read their own cookies or similar data in your browser, under their own policies.</p>
+  <p>{{polOtherCookies}}</p>
   <h3>Your choices</h3>
   <p>You can block or delete cookies and stored data in your browser's settings. If you block browser storage, the app can't save your draft or your share screen.</p>
 </section>
@@ -255,11 +257,12 @@
     <tbody>
       <tr><td>Photos uploaded while you make a gift</td><td>Deleted {{polUploadDays}} days after upload, whether or not you used them. A paid gift keeps its own copy of its photos until the gift's content is deleted.</td></tr>
       <tr><td>A gift that was never paid for, with its photos and contact details</td><td>Deleted {{polPendingDays}} days after it was created, once we have checked with Razorpay that it wasn't paid.</td></tr>
-      <tr><td>A paid gift's content: the names, age, cake, reasons, letter, photos and captions, the hint, the scrambled PIN, your mobile number and email, and analytics identifiers</td><td>Until the gift's {{days}}-day validity ends. The link stops working at that moment, and the content is deleted at our next housekeeping run. Housekeeping runs every 6 hours, so this happens within about 6 hours. If you delete the gift earlier, its content is deleted at once (see <a href="#deletion">section 12</a>).</td></tr>
+      <tr><td>A paid gift's content: the names, age, cake, reasons, letter, photos and captions, the hint, the scrambled PIN and its encrypted copy, your mobile number and email, and analytics identifiers</td><td>Until the gift's {{days}}-day validity ends. The link stops working at that moment, and the content is deleted at our next housekeeping run. Housekeeping runs every 6 hours, so this happens within about 6 hours. If you delete the gift earlier, its content is deleted at once (see <a href="#deletion">section 12</a>).</td></tr>
       <tr><td>Invoices, payment and refund records, and the transaction log</td><td>For as long as tax and accounting laws require us to keep them (currently up to eight years).</td></tr>
       <tr><td>What remains of a gift's record after its content is deleted: its code, status, language and dates (including when it was first opened), the scrambled purchase key, its invoice number and how you found us</td><td>Kept with the payment records, for the same period, so that we can deal with refunds, payment disputes and questions about the order, and so that you can still open your invoice.</td></tr>
       <tr><td>Razorpay webhook event IDs: the reference numbers of the payment notices Razorpay sends our server, which contain no personal details</td><td>{{polEventDays}} days, so that we don't act on the same notice twice.</td></tr>
       <tr><td>IP addresses used to limit repeated requests</td><td>Only in our server's memory, for at most about an hour.</td></tr>
+      <tr><td>If we use Meta's tools: the IP address, browser details and Meta's _fbp and _fbc codes saved with your order when you start a payment</td><td>Until our server has reported your purchase to Meta, normally within seconds of the payment. For an order that isn't paid, until the order is deleted ({{polPendingDays}} days after it was created). At the latest, they are deleted with the gift's content.</td></tr>
       <tr><td>Our server logs, which contain no names, messages, contact details or PINs</td><td>Kept by our hosting provider under its own settings.</td></tr>
       <tr><td>Messages you send us</td><td>As long as we need them to deal with your request and anything that follows from it, such as a refund or a complaint.</td></tr>
       <tr><td>Data in your browser</td><td>Until you clear it, or for session storage until you close the tab (see <a href="#cookies">section 10</a>).</td></tr>
@@ -271,7 +274,7 @@
 <section id="deletion">
   <h2>12. Deleting a gift, and what we keep afterwards</h2>
   <p>You can delete your gift at any time with “Delete this gift” on the share screen, in the browser you used to buy it. If you can't, for example because you are using another device, write to us with the gift's link, the Razorpay payment ID or order ID (from Razorpay's payment confirmation) or your invoice number, and we will delete it for you. Recipients and people who appear in a gift can ask us too (see <a href="#other-people">section 4</a>).</p>
-  <p>When a gift is deleted, its link stops working at once, and its content and photos are deleted: the names, age, cake, reasons, letter, photos and captions, the hint, the scrambled PIN, and the mobile number and email stored with it.</p>
+  <p>When a gift is deleted, its link stops working at once, and its content and photos are deleted: the names, age, cake, reasons, letter, photos and captions, the hint, the scrambled PIN and its encrypted copy, and the mobile number and email stored with it.</p>
   <h3>What we keep, and why</h3>
   <ul>
     <li><strong>Your invoice</strong>, which shows the name you signed the gift with and your email address if you gave one, together with the payment and refund records and the transaction log. Tax and accounting laws require us to keep these, so we keep them for as long as those laws require (currently up to eight years).</li>
@@ -302,7 +305,7 @@
 <section id="security">
   <h2>14. How we keep data secure</h2>
   <ul>
-    <li>PINs are stored only in a scrambled form (a salted scrypt hash) that can't be turned back into the PIN. Your purchase key is also stored only in a scrambled form.</li>
+    <li>PINs are checked against a scrambled form (a salted scrypt hash) that can't be turned back into the PIN. The copy we keep to give a lost PIN back is encrypted (AES-256-GCM), and the key that decrypts it is kept in our server's settings, separately from the gift records. Your purchase key is stored only in a scrambled form.</li>
     <li>The website uses HTTPS, so data travelling between your browser and our server is encrypted.</li>
     <li>Customer data is kept in private storage that only our application can read, and a gift's photos are served only while the gift is active.</li>
     <li>We keep logging to a minimum. Our server logs and transaction log contain no names, messages, photos, contact details or PINs, and the server logs show only the first few characters of a gift's code.</li>

@@ -213,11 +213,19 @@ export const config = Object.freeze({
   }),
 
   /**
-   * Meta (Facebook) Pixel. Off unless META_PIXEL_ID is a numeric pixel id.
-   * Loaded from public/js/core/analytics.js when <meta name="meta-pixel-id"> is present.
+   * Meta (Facebook) Pixel. Off unless META_PIXEL_ID is a numeric pixel id. Its base code is inlined
+   * in <head> (server/meta-pixel.js); public/js/core/analytics.js sends the funnel events.
+   * META_CAPI_TOKEN turns on the Conversions API (server/meta.js): the server reports AddPaymentInfo
+   * and verified purchases itself. META_TEST_EVENT_CODE sends those to Events Manager > Test events
+   * only (remove it after testing). META_DOMAIN_VERIFICATION is the content of Meta's
+   * facebook-domain-verification meta tag (home page only).
    */
   metaPixel: Object.freeze({
     id: /^\d{10,20}$/.test(env.META_PIXEL_ID || '') ? env.META_PIXEL_ID : '',
+    capiToken: /^[A-Za-z0-9_\-|.]{20,1000}$/.test(env.META_CAPI_TOKEN || '') ? env.META_CAPI_TOKEN : '',
+    testEventCode: /^[A-Za-z0-9]{4,32}$/.test(env.META_TEST_EVENT_CODE || '') ? env.META_TEST_EVENT_CODE : '',
+    apiVersion: /^v\d{2,3}\.\d$/.test(env.META_API_VERSION || '') ? env.META_API_VERSION : 'v27.0',
+    domainVerification: /^[A-Za-z0-9]{10,64}$/.test(env.META_DOMAIN_VERIFICATION || '') ? env.META_DOMAIN_VERIFICATION : '',
   }),
 
   /**
