@@ -2,17 +2,22 @@
 
 /* ---------------------------------------------------------------- paywall */
 .pay-modal.modal { width: min(100%, 880px); max-width: 100%; padding: 0; overflow: hidden; display: grid; }
-@media (min-width: 760px) { .pay-modal.modal { grid-template-columns: 1fr 1fr; max-height: min(720px, calc(100dvh - 40px)); } }
+/* Desktop: two columns, each scrolling inside the sheet. The row is held to the sheet's height
+   (minmax(0, 1fr)); an auto row grows with the content and the sheet would clip the Pay button. */
+@media (min-width: 760px) { .pay-modal.modal { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr); max-height: min(720px, calc(100dvh - 40px)); } }
 .pay-left { padding: 26px 24px; background: #fff3ea; overflow-y: auto; min-width: 0; }
 .pay-right { padding: 26px 24px 20px; overflow-y: auto; display: flex; flex-direction: column; min-width: 0; }
 /* Short landscape viewports (small laptops/tablets): keep CTA visible without feeling cramped. */
 @media (min-width: 760px) and (max-height: 700px) {
   .pay-left { padding: 18px 16px; }
-  .pay-right { padding: 18px 16px 14px; }
+  /* No bottom padding: a sticky box stops that far above the bottom, and the shots would show under it. */
+  .pay-right { padding: 18px 16px 0; }
   .pay-feats { margin-top: 12px; gap: 8px; }
   .pay-feats li { font-size: var(--fs-14); }
   .pay-preview { margin-top: 10px; padding: 10px; }
   .pay-bill { margin-top: 10px; padding: 12px 14px; }
+  .pay-coupon { margin-top: 6px; }
+  .pay-coupon-link { min-height: 28px; }
   .pay-fields { margin-top: 12px; gap: 10px; }
   .pay-customers { margin-top: 10px; }
   .pay-trust-shot { width: 92px; }
@@ -21,7 +26,7 @@
     position: sticky;
     bottom: 0;
     z-index: 2;
-    margin: 10px -16px -14px;
+    margin: 10px -16px 0;
     padding: 10px 16px 12px;
     background: #fff3ea;
     border-top: 1px solid var(--c-line);
@@ -67,6 +72,58 @@ html[lang='hi'] .pay-title { font-family: var(--font-display); }
 .pay-total-label { font-weight: 700; color: var(--c-ink-900); }
 .pay-total { font-family: var(--font-cine); font-weight: 800; font-size: 26px; color: var(--c-ink-900); }
 .pay-tax { margin-top: 6px; font-size: 12.5px; line-height: 1.45; color: var(--c-ink-700); }
+/* A new price (coupon applied or removed) counts in green, then settles back. */
+.pay-total { transition: color 0.6s ease; }
+.pay-total.is-counting { color: #17784a; transition: none; }
+/* coupon in the bill: "Coupon WISH20 ✕   −₹20" */
+.pay-bill-coupon { align-items: center; }
+.pay-coupon-name { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0; font-size: var(--fs-14); color: var(--c-ink-500); }
+.pay-coupon-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; letter-spacing: 0.04em; color: var(--c-ink-900); overflow-wrap: anywhere; }
+.pay-coupon-x {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px 0;
+  border-radius: 50%;
+  color: var(--c-ink-500);
+  background: rgba(52, 32, 28, 0.06);
+  transition: background-color var(--t-base), color var(--t-base);
+}
+.pay-coupon-x:hover { color: #b3261e; background: #fdecea; }
+.pay-coupon-x svg { width: 14px; height: 14px; }
+.pay-coupon-off { flex: none; font-weight: 700; font-size: var(--fs-14); color: #17784a; }
+/* coupon box under the bill: a quiet link that opens a code field + Apply */
+.pay-coupon { margin-top: 8px; min-width: 0; }
+.pay-coupon-link {
+  min-height: 32px;
+  padding: 4px 2px;
+  font-size: var(--fs-14);
+  font-weight: 700;
+  color: var(--c-brand-600);
+  text-decoration: underline;
+  text-decoration-style: dashed;
+  text-underline-offset: 4px;
+  border-radius: 4px;
+}
+.pay-coupon-link:hover { color: var(--c-brand-700); text-decoration-style: solid; }
+.pay-coupon-form { display: flex; align-items: stretch; gap: 8px; min-width: 0; }
+/* .pay-input twice: these come before the shared .pay-input rules below and must win over them. */
+.pay-input.pay-coupon-input { flex: 1 1 auto; min-height: 46px; }
+.pay-input.pay-coupon-input input {
+  height: 44px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.pay-input.pay-coupon-input input::placeholder { text-transform: none; letter-spacing: normal; font-family: var(--font-ui); }
+.pay-input.pay-coupon-input input:read-only { color: var(--c-ink-500); }
+.pay-coupon-apply { --btn-h: 46px; flex: none; padding: 0 18px; font-size: var(--fs-15); }
+/* Always in the page (empty = no height), so screen readers hear the text when it appears. */
+.pay-coupon-err:not(:empty) { margin-top: 6px; font-size: var(--fs-13); font-weight: 600; color: #b3261e; }
+.pay-coupon-note:not(:empty) { margin-top: 6px; font-size: var(--fs-13); line-height: 1.45; color: var(--c-ink-500); }
+.pay-coupon-note.is-ok { font-weight: 600; color: #17784a; }
 .pay-fields { margin-top: 18px; display: grid; gap: 14px; min-width: 0; max-width: 100%; }
 .pay-fields > div { min-width: 0; max-width: 100%; }
 .pay-label { display: block; margin-bottom: 6px; font-weight: 700; font-size: var(--fs-14); color: var(--c-ink-900); }
@@ -238,6 +295,7 @@ html[lang='hi'] .pay-title { font-family: var(--font-display); }
   .pay-feats li { font-size: var(--fs-14); gap: 8px; }
   .pay-preview { margin-top: 12px; padding: 10px; }
   .pay-bill { margin-top: 10px; padding: 12px 14px; }
+  .pay-coupon-apply { padding: 0 14px; }
   .pay-fields { margin-top: 14px; gap: 12px; }
   .pay-customers { margin-top: 12px; }
   /* Bleed edge to edge of the sheet; the fade softens the screen edges. */

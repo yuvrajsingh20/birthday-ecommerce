@@ -17,10 +17,15 @@
  * }
  *
  * The pending order (after "Pay") is kept separately so the share sheet can be restored:
- *   { giftId, ownerKey, recipient, pin, pinLength, url?, status, createdAt }
+ *   { giftId, ownerKey, recipient, pin, pinLength, url?, status, payment, createdAt }
+ *   (payment.provider 'free' marks an order a free coupon paid for: see isFreeOrder)
+ *
+ * The checkout coupon lives here too: the applied one (bd.coupon.v1) and a code from a
+ * ?coupon= link waiting for the pay sheet (bd.couponLink.v1, saved by coupon-link.js).
  */
 import { debounce, uid } from './dom.js';
 import { getLang } from './i18n.js';
+import { COUPON_LINK_KEY, COUPON_LINK_TTL_MS, normalizeCouponCode, isCouponCode } from './coupon-link.js';
 
 const DRAFT_KEY = 'bd.draft.v1';
 const ORDER_KEY = 'bd.order.v1';
@@ -148,6 +153,11 @@ export function setOrder(order) {
   } catch { /* ignore */ }
 }
 
+/** An order a free coupon paid for: no money, no invoice, no purchase events. */
+export function isFreeOrder(order) {
+  return Boolean(order && order.payment && order.payment.provider === 'free');
+}
+
 /* ------------------------------------------------------------------ exit comeback offer */
 const EXIT_OFFER_KEY = 'bd.exitOffer.v1';
 
@@ -200,4 +210,58 @@ export function unlockExitOffer(contact) {
 /** Clear the offer after a successful payment (or when no longer relevant). */
 export function clearExitOffer() {
   try { localStorage.removeItem(EXIT_OFFER_KEY); } catch { /* ignore */ }
+}
+
+/* ------------------------------------------------------------------ checkout coupon */
+const COUPON_KEY = 'bd.coupon.v1';
+
+/**
+ * The coupon applied in the pay sheet, as POST /api/coupons/check described it, so it survives the
+ * exit nudge and a reload: { code, kind: 'flat' | 'free', offInr, finalInr, source: 'box' | 'link', at }.
+ * Only the code is ever sent to the server; it works out the price itself.
+ */
+export function getCoupon() {
+  try {
+    const raw = localStorage.getItem(COUPON_KEY);
+    const c = raw ? JSON.parse(raw) : null;
+    if (!c || !isCouponCode(c.code) || (c.kind !== 'flat' && c.kind !== 'free')) return null;
+    const offInr = Number(c.offInr);
+    if (!Number.isFinite(offInr) || offInr < 0) return null;
+    return {
+      code: c.code,
+      kind: c.kind,
+      offInr,
+      finalInr: Number(c.finalInr) || 0,
+      source: c.source === 'link' ? 'link' : 'box',
+      at: Number(c.at) || 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function setCoupon(coupon) {
+  try { localStorage.setItem(COUPON_KEY, JSON.stringify(coupon)); } catch { /* this page load only */ }
+}
+
+/** After a successful order, on remove, or when the server says the code no longer works. */
+export function clearCoupon() {
+  try { localStorage.removeItem(COUPON_KEY); } catch { /* ignore */ }
+}
+
+/**
+ * The code from a ?coupon= link, if one is waiting and is under a week old. Taking it removes it
+ * (valid or not), so the pay sheet tries each link once.
+ */
+export function takeCouponLink() {
+  try {
+    const raw = localStorage.getItem(COUPON_LINK_KEY);
+    if (!raw) return null;
+    localStorage.removeItem(COUPON_LINK_KEY);
+    const data = JSON.parse(raw);
+    const code = normalizeCouponCode(data && data.code);
+    return isCouponCode(code) && Date.now() - Number(data.at) < COUPON_LINK_TTL_MS ? code : null;
+  } catch {
+    return null;
+  }
 }

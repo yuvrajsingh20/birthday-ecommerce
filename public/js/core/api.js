@@ -8,9 +8,11 @@
  *   ownerStatus(giftId, ownerKey)       GET  /api/gifts/:id/owner        (X-Owner-Key header)
  *   giftMeta(giftId)                    GET  /api/gifts/:id           -> public lock-screen info
  *   unlockGift(giftId, pin)             POST /api/gifts/:id/unlock    -> { gift }
+ *   checkCoupon(code)                   POST /api/coupons/check       -> { coupon: { code, kind, offInr, finalInr, priceInr } }
  *
  * Errors throw ApiError { status, code, data }. code is the server's `error` field
  * (e.g. 'wrong_pin', 'locked', 'expired', 'not_found', 'invalid', 'rate_limited', 'network').
+ * The body's other fields are copied onto the error too (e.g. `reason` of 'coupon_invalid').
  */
 
 import { attributionForServer, metaForServer } from './analytics.js';
@@ -22,6 +24,10 @@ export class ApiError extends Error {
     this.status = status;
     this.code = code || 'error';
     this.data = data;
+    // Extra detail the UI needs for the right message (reason, field…). Never over our own fields.
+    for (const [k, v] of Object.entries(data && typeof data === 'object' ? data : {})) {
+      if (k !== 'error' && !(k in this)) this[k] = v;
+    }
   }
 }
 
@@ -103,4 +109,9 @@ export function giftMeta(giftId) {
 
 export function unlockGift(giftId, pin) {
   return request('POST', `/api/gifts/${encodeURIComponent(giftId)}/unlock`, { body: { pin } });
+}
+
+/** Is this coupon code usable? 404 'coupon_invalid' carries `reason`: 'not_found' | 'expired' | 'used_up'. */
+export function checkCoupon(code) {
+  return request('POST', '/api/coupons/check', { body: { code } });
 }

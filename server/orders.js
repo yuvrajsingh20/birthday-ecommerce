@@ -31,6 +31,12 @@ export function giftStatus(gift) {
 
 const isClosed = (gift) => gift.status === 'deleted' || gift.status === 'revoked';
 
+/**
+ * A free coupon order (₹0, no payment). It gets no invoice (nothing was sold) and is never reported
+ * to GA4 or Meta as a purchase. The ₹0 check also keeps any other ₹0 gift out of invoicing.
+ */
+export const isFreeOrder = (gift) => Boolean(gift && gift.payment && (gift.payment.provider === 'free' || Number(gift.payment.amount) === 0));
+
 /** The gift's photo file names (<uploadId>.<ext>), before its content is purged. */
 const photoFiles = (g) => ((g.content && Array.isArray(g.content.photos)) ? g.content.photos.map((p) => p.file).filter(Boolean) : []);
 
@@ -42,11 +48,15 @@ export const logId = (id) => `${String(id).slice(0, 4)}…`;
 /**
  * Activate a pending gift for a verified payment. Idempotent: an active gift stays as it is, and a
  * different captured payment for it is recorded as a duplicate (to be refunded).
- * Returns { gift, activated, duplicate }.
+ * A free coupon order is activated only if its coupon can still be used, and takes one use as it is
+ * (couponEnded: true and the gift stays pending otherwise). A paid order's coupon use is counted
+ * once, when it activates.
+ * Returns { gift, activated, duplicate, couponEnded }.
  */
 export async function activate(giftId, { paymentId = '', method = '', via = 'checkout' } = {}) {
   let activated = false;
   let duplicate = false;
+  let couponEnded = false;
   let invoiceError = null;
   const gift = await store.updateGift(giftId, async (g) => {
     if (g.status === 'active') {
@@ -60,11 +70,21 @@ export async function activate(giftId, { paymentId = '', method = '', via = 'che
     }
     if (g.status !== 'pending') return false; // deleted / revoked gifts are never brought back
     const now = Date.now();
+    const free = g.payment.provider === 'free';
+    if (free) {
+      // Under this gift's lock, and one conditional update in the coupon store: a limited free
+      // coupon can't be used more often than allowed, however many buyers confirm at once.
+      const code = g.payment.coupon && g.payment.coupon.code;
+      if (!code || !(await store.claimFreeCouponUse(code, now))) {
+        couponEnded = true;
+        return false;
+      }
+    }
     g.status = 'active';
     g.activatedAt = now;
     g.expiresAt = now + config.linkExpiryDays * DAY;
-    g.payment = { ...g.payment, paymentId, paidAt: now, via, method: method || g.payment.method || '', captured: true };
-    if (!g.invoiceNo) {
+    g.payment = { ...g.payment, paymentId, paidAt: now, via, method: method || g.payment.method || '', ...(free ? {} : { captured: true }) };
+    if (!g.invoiceNo && !isFreeOrder(g)) {
       try {
         g.invoiceNo = (await issueInvoice(g, { now })).number;
       } catch (err) {
@@ -75,7 +95,7 @@ export async function activate(giftId, { paymentId = '', method = '', via = 'che
     activated = true;
     return undefined;
   });
-  if (!gift) return { gift: null, activated: false, duplicate: false };
+  if (!gift) return { gift: null, activated: false, duplicate: false, couponEnded };
 
   const base = { giftId, orderId: gift.payment.orderId, paymentId, amount: gift.payment.amount, currency: gift.payment.currency, method, via };
   if (activated) {
@@ -84,19 +104,28 @@ export async function activate(giftId, { paymentId = '', method = '', via = 'che
     // The photos now live in the gift's own folder: drop the originals so they stop being reachable
     // at /u/<file>. Not critical (stale uploads are pruned after a few days anyway).
     store.removeUploads(photoFiles(gift)).catch((err) => ledger.record('upload_cleanup_failed', { giftId, note: err.message }));
-    await ledger.record('gift_activated', { ...base, invoiceNo: gift.invoiceNo });
+    const coupon = gift.payment.coupon && gift.payment.coupon.code ? gift.payment.coupon : null;
+    const free = isFreeOrder(gift);
+    await ledger.record('gift_activated', { ...base, invoiceNo: gift.invoiceNo, ...(coupon ? { note: `${free ? 'free ' : ''}coupon ${coupon.code}` } : {}) });
     if (invoiceError) await ledger.record('invoice_failed', { giftId, code: invoiceError.code, note: invoiceError.message });
-    // Verified revenue only, once per gift, after the response (server/background.js keeps a
-    // serverless function alive until these finish). Each save merges just its own stamp into a
-    // fresh read, so it can never undo a later change.
-    runAfterResponse(() => sendPurchase(gift, (g) => store.updateGift(g.id, (fresh) => {
-      fresh.analytics = { ...(fresh.analytics || {}), purchaseSentAt: g.analytics && g.analytics.purchaseSentAt };
-    })), 'GA4 purchase');
-    // Meta Conversions API (server/meta.js). Once reported, the IP address, user agent and browser
-    // ids kept for it are dropped: only the stamp stays.
-    runAfterResponse(() => sendMetaPurchase(gift, (stamp) => store.updateGift(gift.id, (fresh) => {
-      fresh.meta = { purchaseSentAt: stamp.purchaseSentAt };
-    })), 'Meta purchase');
+    if (coupon && !free) {
+      // A paid use always counts, even if the coupon was switched off or ended while the buyer paid
+      // (free uses were taken above). Counting must never fail an activation that already happened.
+      await store.recordCouponUse(coupon.code).catch((err) => ledger.record('coupon_count_failed', { giftId, note: `${coupon.code}: ${err.message}` }));
+    }
+    if (!free) {
+      // Verified revenue only, once per gift, after the response (server/background.js keeps a
+      // serverless function alive until these finish). Each save merges just its own stamp into a
+      // fresh read, so it can never undo a later change. Free coupon orders are not purchases.
+      runAfterResponse(() => sendPurchase(gift, (g) => store.updateGift(g.id, (fresh) => {
+        fresh.analytics = { ...(fresh.analytics || {}), purchaseSentAt: g.analytics && g.analytics.purchaseSentAt };
+      })), 'GA4 purchase');
+      // Meta Conversions API (server/meta.js). Once reported, the IP address, user agent and browser
+      // ids kept for it are dropped: only the stamp stays.
+      runAfterResponse(() => sendMetaPurchase(gift, (stamp) => store.updateGift(gift.id, (fresh) => {
+        fresh.meta = { purchaseSentAt: stamp.purchaseSentAt };
+      })), 'Meta purchase');
+    }
     // Buyer receipt with the gift link (only if they left an email + SMTP is configured).
     runAfterResponse(() => sendPurchaseEmail(gift, (g) => store.updateGift(g.id, (fresh) => {
       fresh.mail = { ...(fresh.mail || {}), ...(g.mail || {}) };
@@ -105,7 +134,7 @@ export async function activate(giftId, { paymentId = '', method = '', via = 'che
     await store.savePaymentIndex(paymentId, giftId, gift.payment.orderId).catch(() => {});
     await ledger.record('duplicate_payment', { ...base, status: 'needs_refund', note: `gift already paid by ${gift.payment.paymentId}` });
   }
-  return { gift, activated, duplicate };
+  return { gift, activated, duplicate, couponEnded };
 }
 
 /**
@@ -445,7 +474,7 @@ export async function runMaintenance({ now = Date.now() } = {}) {
             }
             await store.removeGiftMedia(id, photoFiles(fresh));
             await store.deleteGiftRecord(id);
-            await store.deleteOrderIndex(fresh.payment.orderId);
+            if (fresh.payment.orderId) await store.deleteOrderIndex(fresh.payment.orderId); // free orders have none
             return 'deleted';
           });
           if (outcome === 'deleted') {
@@ -459,9 +488,9 @@ export async function runMaintenance({ now = Date.now() } = {}) {
         }
         continue;
       }
-      if (gift.status === 'active' && !gift.invoiceNo) {
+      if (gift.status === 'active' && !gift.invoiceNo && !isFreeOrder(gift)) {
         gift = await store.updateGift(id, async (g) => {
-          if (g.status !== 'active' || g.invoiceNo) return false;
+          if (g.status !== 'active' || g.invoiceNo || isFreeOrder(g)) return false;
           g.invoiceNo = (await issueInvoice(g, { now: g.payment.paidAt || now })).number;
           return undefined;
         });

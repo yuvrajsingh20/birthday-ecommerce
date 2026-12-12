@@ -8,6 +8,8 @@
  *   the gift link ticket, the PIN, WhatsApp / copy buttons, and a quiet row for the order itself
  *   (invoice, help & refunds, delete).
  *
+ * A free order (a ₹0 coupon) has no invoice and no payment: those lines and words are left out.
+ *
  * Privacy: the WhatsApp controls are buttons that call window.open(), not <a href="https://wa.me/...">
  * links, because analytics' outbound-click tracking watches links and that URL holds the gift link
  * and the recipient's name. The gift id appears in no other URL except the invoice page's own
@@ -17,7 +19,7 @@ import { h, copyText, vibrate } from '../core/dom.js';
 import { t, tIn, getLang } from '../core/i18n.js';
 import * as audio from '../core/audio.js';
 import { icon, toast, openModal, setBusy } from '../core/ui.js';
-import { setOrder, getOrder } from '../core/store.js';
+import { setOrder, getOrder, isFreeOrder } from '../core/store.js';
 import { getConfig, ownerStatus } from '../core/api.js';
 import { deleteGift } from '../core/orders.js';
 import { track } from '../core/analytics.js';
@@ -34,6 +36,7 @@ export function openShare({ order, config, onAnother }) {
   return new Promise((resolve) => {
     const name = firstName(rec.recipient);
     const days = (config && config.linkExpiryDays) || 90;
+    const free = isFreeOrder(rec); // no invoice was made, nothing was paid
     const url = rec.url;
     const pretty = url.replace(/^https?:\/\//, '').replace(/\/$/, '');
     const until = rec.expiresAt ? formatDate(rec.expiresAt) : '';
@@ -77,7 +80,7 @@ export function openShare({ order, config, onAnother }) {
         setTimeout(() => { pinBtn.textContent = t('share.copyPin'); }, 2200);
       });
     } else {
-      pinBlock = h('p', { class: 'share-note', text: t('share.pinUnknown') });
+      pinBlock = h('p', { class: 'share-note', text: t(free ? 'share.pinUnknownFree' : 'share.pinUnknown') });
     }
 
     const wa = h('button', { class: 'btn btn-wa btn-block', type: 'button' }, icon('whatsapp'), h('span', { text: t('share.whatsapp') }));
@@ -87,7 +90,7 @@ export function openShare({ order, config, onAnother }) {
 
     /* ---------- the order itself: support, invoice, help & refunds, delete, references */
     const support = h('p', { class: 'share-support' });
-    const help = pageLink(policyPath(business, 'contact'), t('share.help'), 'share-tool');
+    const help = pageLink(policyPath(business, 'contact'), t(free ? 'share.helpFree' : 'share.help'), 'share-tool');
     const paintSupport = () => {
       // Email / WhatsApp only when the business set them; "Help & refunds" is always there.
       const links = contactLinks(business);
@@ -98,7 +101,7 @@ export function openShare({ order, config, onAnother }) {
     paintSupport();
     if (!business) getConfig().then((c) => { business = c.business || null; paintSupport(); }, () => {});
 
-    const invoiceLink = h('a', { class: 'share-tool', text: t('share.invoice'), attrs: { href: invoiceHref(rec.giftId), target: '_blank', rel: 'noopener' } });
+    const invoiceLink = free ? null : h('a', { class: 'share-tool', text: t('share.invoice'), attrs: { href: invoiceHref(rec.giftId), target: '_blank', rel: 'noopener' } });
     const delBtn = h('button', { class: 'share-tool', type: 'button', text: t('share.delete') });
     const refs = h('p', { class: 'share-ref' });
     // A Razorpay order id (order_...) is what support can look up. Demo ids embed the gift id: never shown.
@@ -107,12 +110,12 @@ export function openShare({ order, config, onAnother }) {
     const paintRefs = () => {
       const parts = [];
       if (orderId) parts.push(t('share.orderRef', { id: orderId }));
-      if (invoiceNo) parts.push(t('share.invoiceNo', { n: invoiceNo }));
+      if (invoiceNo && !free) parts.push(t('share.invoiceNo', { n: invoiceNo }));
       refs.textContent = parts.join(' · ');
       refs.hidden = !parts.length;
     };
     paintRefs();
-    if (!invoiceNo && rec.ownerKey) {
+    if (!invoiceNo && rec.ownerKey && !free) {
       // Confirmed by a reload or the webhook: the number wasn't stored with the order yet.
       ownerStatus(rec.giftId, rec.ownerKey).then((st) => {
         if (!st || !st.invoiceNo) return;
@@ -125,7 +128,7 @@ export function openShare({ order, config, onAnother }) {
     const sep = () => h('span', { class: 'share-sep', text: '·', attrs: { 'aria-hidden': 'true' } });
     const tools = h('div', { class: 'share-tools' },
       support,
-      h('div', { class: 'share-tools-row' }, invoiceLink, sep(), help, sep(), delBtn),
+      h('div', { class: 'share-tools-row' }, invoiceLink, invoiceLink ? sep() : null, help, sep(), delBtn),
       refs);
 
     const content = h('div', {},
@@ -163,7 +166,7 @@ export function openShare({ order, config, onAnother }) {
     copyBtn.addEventListener('click', () => copyLink(copyBtn.querySelector('span')));
     wa.addEventListener('click', () => { audio.sfx('tap'); openWhatsApp(rec, url); markShared(); });
     another.addEventListener('click', () => {
-      if (!window.confirm(t('share.anotherConfirm'))) return;
+      if (!window.confirm(t(free ? 'share.anotherConfirmFree' : 'share.anotherConfirm'))) return;
       closing = true;
       modal.close('another');
       if (onAnother) onAnother();
@@ -176,7 +179,7 @@ export function openShare({ order, config, onAnother }) {
     delErr.hidden = true;
     const delView = h('div', { class: 'share-del' },
       h('h2', { class: 'share-h', text: t('share.deleteTitle') }),
-      h('p', { class: 'share-del-text', text: t('share.deleteText') }),
+      h('p', { class: 'share-del-text', text: t(free ? 'share.deleteTextFree' : 'share.deleteText') }),
       delErr,
       h('div', { class: 'share-del-actions' }, delYes, delNo));
 
@@ -214,7 +217,7 @@ export function openShare({ order, config, onAnother }) {
       } catch (err) {
         setBusy(delYes, false);
         delNo.disabled = false;
-        delErr.textContent = err && (err.status === 403 || err.status === 404) ? t('share.deleteDenied') : t('share.deleteFailed');
+        delErr.textContent = err && (err.status === 403 || err.status === 404) ? t(free ? 'share.deleteDeniedFree' : 'share.deleteDenied') : t('share.deleteFailed');
         delErr.hidden = false;
       }
     });
@@ -299,7 +302,7 @@ export function openThanks({ order }) {
     const content = h('div', {},
       h('div', { class: 'thanks-emoji', text: '💛', attrs: { 'aria-hidden': 'true' } }),
       title,
-      h('p', { class: 'thanks-sub', text: t('thanks.sub') }),
+      h('p', { class: 'thanks-sub', text: t(isFreeOrder(rec) ? 'thanks.subFree' : 'thanks.sub') }),
       linkBtn,
       pinLine,
       h('div', { class: 'thanks-actions' }, wa, done));
@@ -339,10 +342,11 @@ export function openThanks({ order }) {
   });
 }
 
-/** After "Delete this gift": the invoice is still there; or start a new gift. */
+/** After "Delete this gift": the invoice is still there (none for a free order); or start a new gift. */
 function showDeleted({ order, onAnother }) {
   return new Promise((resolve) => {
-    const view = h('a', { class: 'btn btn-secondary btn-block', text: t('share.viewInvoice'), attrs: { href: invoiceHref(order.giftId), target: '_blank', rel: 'noopener' } });
+    const free = isFreeOrder(order);
+    const view = free ? null : h('a', { class: 'btn btn-secondary btn-block', text: t('share.viewInvoice'), attrs: { href: invoiceHref(order.giftId), target: '_blank', rel: 'noopener' } });
     const another = h('button', { class: 'btn btn-primary btn-block', type: 'button', text: t('share.makeAnother') });
     const m = openModal({
       className: 'notsent',
@@ -352,7 +356,7 @@ function showDeleted({ order, onAnother }) {
       content: h('div', {},
         h('span', { class: 'notsent-icon' }, icon('check')),
         h('h3', { class: 'notsent-title', text: t('share.deletedTitle') }),
-        h('p', { class: 'notsent-sub', text: t('share.deletedText') }),
+        h('p', { class: 'notsent-sub', text: t(free ? 'share.deletedTextFree' : 'share.deletedText') }),
         h('div', { class: 'notsent-actions' }, view, another)),
       onClose: (r) => resolve(r === 'another' ? 'another' : 'closed'),
     });

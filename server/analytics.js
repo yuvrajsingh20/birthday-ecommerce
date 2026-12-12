@@ -64,7 +64,8 @@ export function purchasePayload(gift) {
  */
 export async function sendPurchase(gift, save) {
   try {
-    if (!purchaseEnabled() || !gift || gift.payment.provider !== 'razorpay') return false;
+    // Paid Razorpay orders only (never a demo or a free ₹0 coupon order).
+    if (!purchaseEnabled() || !gift || gift.payment.provider !== 'razorpay' || !(Number(gift.payment.amount) > 0)) return false;
     if (gift.analytics && gift.analytics.purchaseSentAt) return false;
     const url = `${MP_URL}?measurement_id=${encodeURIComponent(config.ga4.measurementId)}&api_secret=${encodeURIComponent(config.ga4.apiSecret)}`;
     const res = await fetch(url, {

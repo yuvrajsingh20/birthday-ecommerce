@@ -60,3 +60,17 @@ model LedgerEntry {
 
   @@index([month, at])
 }
+
+/// Checkout coupon codes managed in the /secret admin (server/coupons.js). expiresAt is ms since the
+/// epoch: the exclusive end (00:00 India time after the "ends on" day); null = never ends.
+model Coupon {
+  code      String   @id
+  kind      String
+  amountInr Int      @default(0)
+  active    Boolean  @default(true)
+  maxUses   Int?
+  usedCount Int      @default(0)
+  expiresAt BigInt?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

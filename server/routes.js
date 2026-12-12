@@ -19,6 +19,7 @@ import * as ledger from './ledger.js';
 import { publicBusinessConfig, policy } from './business.js';
 import { sampleInvoice, invoiceView } from './invoices.js';
 import * as admin from './admin.js';
+import * as coupons from './coupons.js';
 // Business/policy {{tokens}} for content pages. Imported here, not only in server/index.js: on
 // Vercel the entry is app/route-handler.js -> web-adapter.js -> this file, and without it every
 // policy page and /pricing went out with raw {{polPrice}}, {{bizLegalName}}... tokens.
@@ -54,13 +55,6 @@ function ownerOk(gift, key) {
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* ------------------------------------------------------------------ API handlers */
-/** Rupees charged for a gift. `offer: 'exit'` applies the comeback discount when configured. */
-function priceInrForOffer(offer) {
-  const off = config.exitDiscountInr;
-  if (offer === 'exit' && off > 0 && off < config.priceInr) return config.priceInr - off;
-  return config.priceInr;
-}
-
 function exitDiscountInr() {
   const off = config.exitDiscountInr;
   return off > 0 && off < config.priceInr ? off : 0;
@@ -110,6 +104,32 @@ async function postUpload(req, res) {
   sendJson(res, 201, { id, url: `/u/${id}.${ext}` });
 }
 
+/**
+ * A coupon a buyer typed, if it can be used now; otherwise HttpError(status, 'coupon_invalid',
+ * { reason: 'not_found' | 'expired' | 'used_up' }). A switched-off code reads as not_found.
+ */
+async function liveCoupon(raw, status) {
+  const code = coupons.normalizeCode(raw);
+  if (!coupons.isCode(code)) throw new HttpError(status, 'coupon_invalid', { reason: 'not_found' });
+  let c;
+  try {
+    c = await store.getCoupon(code);
+  } catch (err) {
+    throw coupons.storeError(err);
+  }
+  const state = c ? coupons.couponStatus(c) : 'missing';
+  if (state !== 'live') throw new HttpError(status, 'coupon_invalid', { reason: coupons.publicReason(state) });
+  return c;
+}
+
+/** The checkout's coupon box: is this code usable, and what does it take off? */
+async function postCouponCheck(req, res) {
+  limit(req, 'coupon', 20, 600 * 1000);
+  const body = await readJson(req, 4096);
+  const c = await liveCoupon(body.code, 404);
+  sendJson(res, 200, { coupon: coupons.publicView(c, config.priceInr) });
+}
+
 async function postGift(req, res) {
   limit(req, 'gift', 20, 3600 * 1000);
   if (payments.provider() === 'none') throw new HttpError(503, 'payments_unavailable');
@@ -121,6 +141,15 @@ async function postGift(req, res) {
     if (err instanceof ValidationError) throw new HttpError(400, 'invalid', { field: err.field, reason: err.reason });
     throw err;
   }
+  // The amount is always computed here: the browser can only name a coupon code and ask for the
+  // comeback offer. The coupon is checked before anything is stored or copied, so a refused code
+  // leaves nothing behind; a code that ended since the buyer applied it is refused (409), never
+  // charged at another price than the one they saw. Without a code the coupon store isn't touched.
+  const hasCoupon = body.coupon !== undefined && body.coupon !== null && body.coupon !== '';
+  const coupon = hasCoupon ? await liveCoupon(body.coupon, 409) : null;
+  const price = coupons.priceFor({ priceInr: config.priceInr, exitOffInr: exitDiscountInr(), exit: body.offer === 'exit', coupon });
+  // A free coupon: nothing to pay, so no Razorpay order; the gift is made on confirmation.
+  const free = price.amountInr === 0;
   let id = randomId(10);
   while (await store.giftExists(id)) id = randomId(10);
   const ownerKey = secretToken();
@@ -135,10 +164,9 @@ async function postGift(req, res) {
     throw new HttpError(409, 'photo_missing', { missing: data.photos.length - photos.length });
   }
 
-  // Amount is always computed on the server. The browser may request the exit comeback offer;
-  // anything else (or a disabled discount) charges the full PRICE_INR.
-  const offer = body.offer === 'exit' && exitDiscountInr() ? 'exit' : null;
-  const amountInr = priceInrForOffer(offer);
+  const offer = price.applied === 'exit' ? 'exit' : null;
+  // The coupon as it was when ordered: the admin can switch it off or delete it later.
+  const usedCoupon = price.applied === 'coupon' ? { code: price.coupon.code, kind: price.coupon.kind, offInr: price.offInr } : null;
   const gift = {
     id,
     v: 1,
@@ -152,27 +180,52 @@ async function postGift(req, res) {
     content: { ...data.content, photos },
     contact: data.contact,
     payment: {
-      provider: payments.provider(),
-      amount: amountInr * 100,
+      provider: free ? 'free' : payments.provider(),
+      amount: price.amountInr * 100,
       currency: 'INR',
       ...(offer ? { offer } : {}),
+      ...(usedCoupon ? { coupon: usedCoupon } : {}),
     },
     // Where the buyer came from (landing page, traffic type, GA client id). No personal data.
     analytics: cleanAttribution(body.analytics),
     // Meta Conversions API only (server/meta.js): the browser's _fbp/_fbc ids, IP address and user
     // agent, used to match this order's events to Meta ads. Dropped once the purchase is reported.
-    meta: meta.captureContext({ input: body.meta, ip: clientAddress(req), userAgent: req.headers['user-agent'] }),
+    // Free orders are never reported to Meta, so nothing is kept for them.
+    meta: free ? null : meta.captureContext({ input: body.meta, ip: clientAddress(req), userAgent: req.headers['user-agent'] }),
     // The checkout states that paying accepts the Terms: keep which version was in force
     // (evidence for disputes, which can be raised up to 120 days later).
     consent: { policiesVersion: policy.lastUpdated, at: Date.now() },
   };
   await store.saveGift(gift);
 
+  const notes = `policies ${policy.lastUpdated}${offer ? `; offer ${offer}` : ''}${usedCoupon ? `; coupon ${usedCoupon.code}` : ''}`;
+  if (free) {
+    // No order, no order index, no Meta event: confirmation activates the gift and takes the
+    // coupon's use then (refused if the coupon ended meanwhile).
+    await ledger.record('order_created', { giftId: id, amount: 0, currency: 'INR', via: 'free', note: notes });
+    sendJson(res, 201, {
+      giftId: id,
+      ownerKey,
+      meta: null,
+      payment: {
+        provider: 'free',
+        orderId: null,
+        amount: 0,
+        currency: 'INR',
+        keyId: null,
+        name: config.brandName,
+        prefill: { contact: data.contact.phone ? `+91${data.contact.phone}` : '', email: data.contact.email },
+      },
+    });
+    return;
+  }
+
   let order;
   try {
     // The amount is the server's price (never a raw figure from the browser). The order carries only the
-    // gift id: no names or messages go to Razorpay.
-    order = await payments.createOrder({ giftId: id, amountPaise: gift.payment.amount, notes: offer ? { offer } : {} });
+    // gift id (and the offer or coupon code): no names or messages go to Razorpay.
+    const orderNotes = { ...(offer ? { offer } : {}), ...(usedCoupon ? { coupon: usedCoupon.code } : {}) };
+    order = await payments.createOrder({ giftId: id, amountPaise: gift.payment.amount, notes: orderNotes });
   } catch (err) {
     console.error('[pay] order failed', err.detail || err.message);
     await ledger.record('order_failed', { giftId: id, amount: gift.payment.amount, currency: 'INR', note: err.detail || err.message });
@@ -187,7 +240,7 @@ async function postGift(req, res) {
     amount: order.amount,
     currency: order.currency,
     via: order.provider,
-    note: offer ? `policies ${policy.lastUpdated}; offer ${offer}` : `policies ${policy.lastUpdated}`,
+    note: notes,
   });
 
   // The buyer pressed Pay: tell Meta from the server too (the browser sends the same event id).
@@ -223,7 +276,13 @@ async function postConfirm(req, res, { id }) {
   if ((gift.status === 'active' || isClosed(gift.status)) && gift.payment.provider === 'razorpay') await recordExtraPayment(gift, body);
   if (isClosed(gift.status)) throw new HttpError(410, 'removed');
   if (gift.status !== 'active') {
-    if (gift.payment.provider === 'demo') {
+    if (gift.payment.provider === 'free') {
+      // A free coupon order: nothing to pay. The coupon's use is taken as the gift is activated, and
+      // refused (410) when the coupon was switched off, ended or used up since it was applied.
+      const r = await orders.activate(id, { method: 'coupon', via: 'coupon' });
+      if (r.couponEnded) throw new HttpError(410, 'coupon_ended');
+      current = r.gift;
+    } else if (gift.payment.provider === 'demo') {
       if (payments.provider() !== 'demo') throw new HttpError(402, 'payment_required');
       current = (await orders.activate(id, { paymentId: 'demo', method: 'demo', via: 'demo' })).gift;
     } else {
@@ -579,8 +638,13 @@ const ROUTES = [
   ['GET', /^\/api\/invoices\/sample$/, getSampleInvoice],
   ['POST', /^\/api\/payments\/razorpay\/webhook$/, postWebhook],
   ['GET', /^\/api\/cron\/cleanup$/, getCronCleanup],
+  ['POST', /^\/api\/coupons\/check$/, postCouponCheck],
   ['POST', /^\/api\/admin\/login$/, postAdminLogin],
   ['GET', /^\/api\/admin\/payments$/, getAdminPayments],
+  ['GET', /^\/api\/admin\/coupons$/, getAdminCoupons],
+  ['POST', /^\/api\/admin\/coupons$/, postAdminCoupon],
+  ['POST', /^\/api\/admin\/coupons\/(?<code>[A-Z0-9]{3,20})\/state$/, postAdminCouponState],
+  ['POST', /^\/api\/admin\/coupons\/(?<code>[A-Z0-9]{3,20})\/delete$/, postAdminCouponDelete],
   ['GET', /^\/g\/(?<id>[A-Za-z0-9]{8,32})\/?$/, giftPage],
   ['GET', /^\/m\/(?<id>[A-Za-z0-9]{8,32})\/(?<file>[^/]+)$/, serveMedia],
   ['GET', /^\/u\/(?<file>[^/]+)$/, serveUpload],
@@ -605,6 +669,75 @@ async function getAdminPayments(req, res) {
   limit(req, 'admin-payments', 60, 3600 * 1000);
   requireAdmin(req);
   sendJson(res, 200, await admin.listPayments({ baseUrl: baseUrl(req) }));
+}
+
+/* ------------------------------------------------------------------ admin: coupons */
+function adminCouponGate(req) {
+  limit(req, 'admin-coupons', 120, 3600 * 1000);
+  requireAdmin(req);
+}
+
+/** Ledger line for a new coupon, e.g. "WISH20 flat 20 max 50 ends 2026-12-31". */
+function couponLedgerNote(c) {
+  return [c.code, c.kind, c.kind === 'flat' ? c.amountInr : '', c.maxUses ? `max ${c.maxUses}` : '', c.expiresAt ? `ends ${coupons.endsOnFor(c.expiresAt)}` : '']
+    .filter((x) => x !== '').join(' ');
+}
+
+async function getAdminCoupons(req, res) {
+  adminCouponGate(req);
+  let list;
+  try {
+    list = await store.listCoupons();
+  } catch (err) {
+    throw coupons.storeError(err);
+  }
+  const now = Date.now();
+  sendJson(res, 200, { priceInr: config.priceInr, coupons: list.map((c) => coupons.adminView(c, config.priceInr, now)) });
+}
+
+async function postAdminCoupon(req, res) {
+  adminCouponGate(req);
+  const body = await readJson(req, 4096);
+  const rec = coupons.validateNewCoupon(body, config.priceInr);
+  let saved;
+  try {
+    saved = await store.createCoupon(rec);
+  } catch (err) {
+    if (err && err.code === 'code_taken') throw new HttpError(409, 'code_taken');
+    throw coupons.storeError(err);
+  }
+  await ledger.record('coupon_created', { via: 'admin', note: couponLedgerNote(saved) });
+  sendJson(res, 201, { coupon: coupons.adminView(saved, config.priceInr) });
+}
+
+async function postAdminCouponState(req, res, { code }) {
+  adminCouponGate(req);
+  const body = await readJson(req, 4096);
+  if (typeof body.active !== 'boolean') throw new HttpError(400, 'invalid', { field: 'active', reason: 'format' });
+  let c;
+  try {
+    c = await store.setCouponActive(coupons.normalizeCode(code), body.active);
+  } catch (err) {
+    throw coupons.storeError(err);
+  }
+  if (!c) throw new HttpError(404, 'not_found');
+  await ledger.record('coupon_switched', { via: 'admin', note: `${c.code} ${c.active ? 'on' : 'off'}` });
+  sendJson(res, 200, { coupon: coupons.adminView(c, config.priceInr) });
+}
+
+/** Delete a coupon. No body is read (a POST without one is fine here). */
+async function postAdminCouponDelete(req, res, { code }) {
+  adminCouponGate(req);
+  const key = coupons.normalizeCode(code);
+  let ok;
+  try {
+    ok = await store.deleteCoupon(key);
+  } catch (err) {
+    throw coupons.storeError(err);
+  }
+  if (!ok) throw new HttpError(404, 'not_found');
+  await ledger.record('coupon_deleted', { via: 'admin', note: key });
+  sendJson(res, 200, { ok: true });
 }
 
 async function getCronCleanup(req, res) {

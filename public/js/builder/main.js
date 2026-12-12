@@ -5,6 +5,8 @@
  *       -> crafting -> preview lock screen -> film (preview) -> finale "Send it" -> checkout
  *       -> /thank-you (Meta ads conversion URL) with thank-you popup over the sealed screen
  *       ("Share options" opens the share sheet; "Create another gift" starts over)
+ * A free order (a ₹0 coupon) gets the same sealed screen and popup in place on /birthday: it never
+ * visits /thank-you, so it can't count as a sale in Meta, and it sends no purchase events.
  * A return visit after paying on /birthday shows the sealed screen, plus the share sheet if unshared.
  */
 import { register, t, onLangChange, getLang, mountLangSwitch } from '../core/i18n.js';
@@ -13,7 +15,8 @@ import filmStrings from '../i18n/film.js';
 import * as audio from '../core/audio.js';
 import { h, clamp } from '../core/dom.js';
 import { getConfig, ownerStatus } from '../core/api.js';
-import { getDraft, updateDraft, draftHasContent, getOrder, setOrder, resetDraft, saveNow, onDraftChange } from '../core/store.js';
+import { getDraft, updateDraft, draftHasContent, getOrder, setOrder, resetDraft, saveNow, onDraftChange, isFreeOrder } from '../core/store.js';
+import { captureCouponParam } from '../core/coupon-link.js';
 import { toast, clearToasts } from '../core/ui.js';
 import { createShell } from './shell.js';
 import { stepStar, stepCake, stepBalloons, stepPhotos, stepLetter, stepLock, stepHeader, firstName } from './steps.js';
@@ -61,7 +64,8 @@ function listPrice() {
  */
 function trackThanksPurchase(order) {
   const id = order && order.giftId ? String(order.giftId) : '';
-  if (!id) return;
+  // A free order was not a sale (and has no ₹ value): never report one, whatever page it lands on.
+  if (!id || isFreeOrder(order)) return;
   const eventId = order.meta && typeof order.meta.purchase === 'string' ? order.meta.purchase : '';
   const paise = Number(order.payment && order.payment.amount);
   const params = {
@@ -312,8 +316,23 @@ async function startCheckout() {
   }
   const res = await openSheet(() => openCheckout({ draft, photos: state.photos.toDraft(), config: state.config }));
   if (!res || res.status !== 'paid') return;
+  if (isFreeOrder(res.order)) { finishFree(res.order); return; }
   // Full navigation so Meta Pixel PageView + URL rules land on /thank-you (order is in localStorage).
   location.assign(withLang(THANKS_PATH));
+}
+
+/**
+ * A free order: what /thank-you shows (the sealed screen with the thank-you popup), right here.
+ * /thank-you is the Meta conversion URL, so a ₹0 order must not load it.
+ */
+function finishFree(order) {
+  // Checkout can start from the film's finale: take the preview down first (as closePreview does).
+  document.querySelectorAll('.craft').forEach((el) => el.remove());
+  if (state.lock) { state.lock.destroy(); state.lock = null; }
+  if (state.player) { const p = state.player; state.player = null; p.destroy(); }
+  showSealed(order);
+  window.scrollTo({ top: 0 });
+  openThanks({ order });
 }
 
 /* ------------------------------------------------------------------ after payment */
@@ -348,7 +367,7 @@ function showSealed(order) {
   onLangChange(paint);
   shareBtn.addEventListener('click', () => openShare({ order, config: state.config, onAnother: startOver }));
   another.addEventListener('click', () => {
-    if (window.confirm(t('share.anotherConfirm'))) startOver();
+    if (window.confirm(t(isFreeOrder(order) ? 'share.anotherConfirmFree' : 'share.anotherConfirm'))) startOver();
   });
   state.shell = null;
   state.root.replaceChildren(wrap);
@@ -383,6 +402,8 @@ async function restoreOrder() {
 }
 
 async function boot() {
+  // A ?coupon= link: keep the code for the pay sheet, before analytics reads the page URL.
+  captureCouponParam();
   state.root = document.getElementById('app');
   const thanks = isThanksPage();
   // Fixed title: the tab title holds the recipient's name, which must never reach analytics.

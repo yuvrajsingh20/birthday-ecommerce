@@ -11,7 +11,10 @@ import { showGate } from './film/lock.js';
 import { createPlayer, normaliseGift, firstName } from './film/player.js';
 import { loadScenes } from './film/scenes/index.js';
 import { initAnalytics, track } from './core/analytics.js';
+import { captureCouponParam } from './core/coupon-link.js';
 
+// A ?coupon= link to the example: keep the code for the pay sheet (before analytics reads the URL).
+captureCouponParam();
 register(filmStrings);
 const q = new URLSearchParams(location.search);
 if (q.get('lang') === 'hi' || q.get('lang') === 'en') setLang(q.get('lang'), { persist: false });

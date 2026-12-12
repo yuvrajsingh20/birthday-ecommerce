@@ -1,5 +1,5 @@
 /**
- * Owner admin panel: login sessions and the list of paid orders, each with its payment details, its
+ * Owner admin panel: login sessions and the list of paid (and free coupon) orders, each with its payment details, its
  * gift link and, when a copy was kept, its PIN, so that support can give them back to a buyer who
  * lost them. Never the gift's content (names, reasons, letter, photos).
  */
@@ -104,6 +104,9 @@ function paymentRecord(g, baseUrl) {
     paymentId: p.paymentId || null,
     method: p.method || null,
     via: p.via || null,
+    // A free coupon order (₹0, no payment) and the coupon an order used, as it was when ordered.
+    free: p.provider === 'free',
+    coupon: p.coupon && p.coupon.code ? { code: p.coupon.code, kind: p.coupon.kind === 'free' ? 'free' : 'flat', offInr: Number(p.coupon.offInr) || 0 } : null,
     duplicates: Array.isArray(p.duplicates) ? p.duplicates.length : 0,
     refunds: Array.isArray(p.refunds) ? p.refunds.length : 0,
     // Buyer checkout contact (what they typed before paying).
@@ -116,6 +119,8 @@ function isPaidGift(g) {
   if (!g || !g.payment) return false;
   // Local/demo checkouts stay out of the owner panel — only real gateway payments.
   if (g.payment.provider === 'demo') return false;
+  // Free coupon orders: listed once the gift was made, never while still pending.
+  if (g.payment.provider === 'free') return Boolean(g.activatedAt);
   if (g.payment.paymentId && g.payment.paymentId !== 'demo') return true;
   if (g.invoiceNo && !String(g.invoiceNo).startsWith('DEMO/')) return true;
   if (g.payment.captured) return true;
@@ -131,5 +136,6 @@ export async function listPayments({ baseUrl = config.baseUrl } = {}) {
   const rows = gifts.filter(isPaidGift).map((g) => paymentRecord(g, String(baseUrl || '').replace(/\/+$/, '')));
   rows.sort((a, b) => String(b.paidAt || b.createdAt || '').localeCompare(String(a.paidAt || a.createdAt || '')));
   const totalInr = rows.reduce((sum, r) => sum + (Number(r.amountInr) || 0), 0);
-  return { count: rows.length, totalInr, payments: rows };
+  const freeCount = rows.filter((r) => r.free).length;
+  return { count: rows.length, freeCount, totalInr, payments: rows };
 }

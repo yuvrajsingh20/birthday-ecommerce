@@ -153,7 +153,8 @@ async function post(events) {
  * Real (Razorpay) orders that carry the buyer's user agent: Meta rejects a website event without
  * client_user_agent (e.g. an order made before this code captured it).
  */
-const isRealOrder = (gift) => Boolean(gift && gift.payment && gift.payment.provider === 'razorpay' && gift.meta && gift.meta.ua);
+// Paid Razorpay orders only: never a demo or a free (₹0) coupon order, which isn't a purchase.
+const isRealOrder = (gift) => Boolean(gift && gift.payment && gift.payment.provider === 'razorpay' && Number(gift.payment.amount) > 0 && gift.meta && gift.meta.ua);
 
 /** A Razorpay order was created: the buyer pressed Pay. */
 export async function sendAddPaymentInfo(gift) {

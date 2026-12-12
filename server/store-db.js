@@ -222,3 +222,102 @@ export async function giftIdForPayment(paymentId) {
   const row = await prisma().paymentIndex.findUnique({ where: { paymentId } });
   return row ? row.giftId : null;
 }
+
+/* ------------------------------------------------------------------ coupons */
+/** A coupon row as a plain record: BigInt/Date fields become numbers, so it can go into JSON. */
+function couponRecord(row) {
+  if (!row) return null;
+  const ms = (d) => (d instanceof Date ? d.getTime() : d === null || d === undefined ? null : Number(d));
+  return {
+    code: row.code,
+    kind: row.kind,
+    amountInr: row.amountInr,
+    active: row.active,
+    maxUses: row.maxUses ?? null,
+    usedCount: row.usedCount,
+    expiresAt: ms(row.expiresAt),
+    createdAt: ms(row.createdAt),
+    updatedAt: ms(row.updatedAt),
+  };
+}
+
+/**
+ * Run a coupon query. A missing table (the coupons migration not applied to this database yet) is
+ * reported with code 'coupons_unavailable'; routes answer 503 and checkout without a coupon is unaffected.
+ */
+async function couponCall(fn) {
+  try {
+    return await fn(prisma());
+  } catch (err) {
+    const msg = String((err && err.message) || '');
+    if ((err && err.code === 'P2021') || /relation "?Coupon"? does not exist|table .*Coupon.* does not exist/i.test(msg)) {
+      throw Object.assign(new Error('coupons table missing: run `npm run prisma:migrate`'), { code: 'coupons_unavailable' });
+    }
+    throw err;
+  }
+}
+
+/** Every coupon, newest first. */
+export function listCoupons() {
+  return couponCall(async (p) => (await p.coupon.findMany({ orderBy: { createdAt: 'desc' } })).map(couponRecord));
+}
+
+export function getCoupon(code) {
+  return couponCall(async (p) => couponRecord(await p.coupon.findUnique({ where: { code } })));
+}
+
+/** Store a new coupon; throws { code: 'code_taken' } when the code exists. */
+export function createCoupon(rec) {
+  return couponCall(async (p) => {
+    try {
+      return couponRecord(await p.coupon.create({
+        data: {
+          code: rec.code,
+          kind: rec.kind,
+          amountInr: rec.amountInr,
+          active: rec.active,
+          maxUses: rec.maxUses,
+          usedCount: 0,
+          expiresAt: rec.expiresAt === null || rec.expiresAt === undefined ? null : BigInt(rec.expiresAt),
+          createdAt: new Date(rec.createdAt || Date.now()),
+        },
+      }));
+    } catch (err) {
+      if (err && err.code === 'P2002') throw Object.assign(new Error('coupon code already exists'), { code: 'code_taken' });
+      throw err;
+    }
+  });
+}
+
+/** Switch a coupon on or off. The updated coupon, or null when there is no such code. */
+export function setCouponActive(code, active) {
+  return couponCall(async (p) => {
+    const { count } = await p.coupon.updateMany({ where: { code }, data: { active: Boolean(active) } });
+    return count ? couponRecord(await p.coupon.findUnique({ where: { code } })) : null;
+  });
+}
+
+/** Delete a coupon. Orders that used it keep their price and their copy of the code. */
+export function deleteCoupon(code) {
+  return couponCall(async (p) => (await p.coupon.deleteMany({ where: { code } })).count > 0);
+}
+
+/**
+ * Take one use of a free coupon if it can still be used. One conditional UPDATE, so two buyers on
+ * different serverless instances can never both take the last use. (Raw SQL skips @updatedAt, so it
+ * is set here.)
+ */
+export function claimFreeCouponUse(code, now = Date.now()) {
+  return couponCall(async (p) => {
+    const n = await p.$executeRaw`UPDATE "Coupon" SET "usedCount" = "usedCount" + 1, "updatedAt" = NOW()
+      WHERE "code" = ${code} AND "kind" = 'free' AND "active" = true
+        AND ("maxUses" IS NULL OR "usedCount" < "maxUses")
+        AND ("expiresAt" IS NULL OR "expiresAt" > ${BigInt(now)})`;
+    return n === 1;
+  });
+}
+
+/** Count a paid use: always (the buyer has paid). A deleted coupon is simply not counted. */
+export function recordCouponUse(code) {
+  return couponCall(async (p) => (await p.coupon.updateMany({ where: { code }, data: { usedCount: { increment: 1 } } })).count > 0);
+}

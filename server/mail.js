@@ -44,9 +44,11 @@ function buildPurchaseEmail(gift) {
     ? (first ? `${first} के लिए सरप्राइज़ तैयार है` : 'आपका सरप्राइज़ तैयार है')
     : (first ? `Your surprise for ${first} is ready` : 'Your surprise is ready');
 
+  // A free coupon order had no payment, so it doesn't say "payment received".
+  const free = gift.payment && gift.payment.provider === 'free';
   const lead = hi
-    ? 'भुगतान मिल गया। नीचे आपके गिफ्ट का निजी लिंक है — इसे और PIN अलग से शेयर करें।'
-    : 'Payment received. Here is your private gift link — share it when you are ready, and tell them the PIN yourself.';
+    ? `${free ? '' : 'भुगतान मिल गया। '}नीचे आपके गिफ्ट का निजी लिंक है — इसे और PIN अलग से शेयर करें।`
+    : `${free ? '' : 'Payment received. '}Here is your private gift link — share it when you are ready, and tell them the PIN yourself.`;
 
   const cta = hi ? 'गिफ्ट लिंक खोलें' : 'Open gift link';
   const pinNote = hi

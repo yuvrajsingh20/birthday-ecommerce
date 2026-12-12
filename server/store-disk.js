@@ -242,7 +242,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * scripts/admin.mjs). Waits up to ~20 s; a lock older than LOCK_STALE_MS is taken over.
  */
 async function acquireFileLock(id) {
-  const file = path.join(DIRS.gifts, `${id}.lock`);
+  return acquireLockFile(path.join(DIRS.gifts, `${id}.lock`), 'gift');
+}
+
+/** The lock-file loop behind acquireFileLock (also used for coupons.json). */
+async function acquireLockFile(file, what) {
   for (let attempt = 0; ; attempt++) {
     try {
       const h = await fsp.open(file, 'wx', 0o600);
@@ -254,7 +258,7 @@ async function acquireFileLock(id) {
     }
     const st = await fsp.stat(file).catch(() => null);
     if (st && Date.now() - st.mtimeMs > LOCK_STALE_MS) { await fsp.rm(file, { force: true }); continue; }
-    if (attempt >= 400) throw Object.assign(new Error('gift is locked by another process'), { code: 'ELOCKED' });
+    if (attempt >= 400) throw Object.assign(new Error(`${what} is locked by another process`), { code: 'ELOCKED' });
     await sleep(Math.min(50, 5 + attempt * 2));
   }
 }
@@ -459,4 +463,102 @@ export async function giftIdForPayment(paymentId) {
   if (!PAYMENT_ID_RE.test(String(paymentId))) return null;
   const rec = await readJsonFile(path.join(DIRS.payments, `${paymentId}.json`));
   return rec ? rec.giftId : null;
+}
+
+/* ------------------------------------------------------------------ coupons */
+// DATA_DIR/coupons.json = { v: 1, coupons: [record, ...] } (server/coupons.js has the record shape).
+// An array rather than an object keyed by code, so a code can never hit an object's built-in keys.
+// Every change runs under coupons.lock, which scripts/admin.mjs shares (its maintenance and reconcile
+// activate gifts, and so count coupon uses, from another process).
+const COUPONS_FILE = path.join(/* turbopackIgnore: true */ dataRoot, 'coupons.json');
+const COUPONS_LOCK = path.join(/* turbopackIgnore: true */ dataRoot, 'coupons.lock');
+let couponQueue = Promise.resolve();
+
+async function readCoupons() {
+  const data = await readJsonFile(COUPONS_FILE);
+  return data && Array.isArray(data.coupons) ? data.coupons.filter((c) => c && typeof c.code === 'string') : [];
+}
+
+/** Run fn(list) with the coupon list locked; fn returns { save, value } and may change list in place. */
+function withCoupons(fn) {
+  const run = couponQueue.catch(() => {}).then(async () => {
+    await fsp.mkdir(dataRoot, { recursive: true, mode: 0o700 });
+    const lockFile = await acquireLockFile(COUPONS_LOCK, 'coupon list');
+    try {
+      const list = await readCoupons();
+      const { save = false, value } = (await fn(list)) || {};
+      if (save) await writeJsonAtomic(COUPONS_FILE, { v: 1, coupons: list });
+      return value;
+    } finally {
+      await fsp.rm(lockFile, { force: true });
+    }
+  });
+  couponQueue = run;
+  return run;
+}
+
+const findCoupon = (list, code) => list.find((c) => c.code === code) || null;
+
+/** Every coupon, newest first. */
+export async function listCoupons() {
+  return (await readCoupons()).map((c) => ({ ...c })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+export async function getCoupon(code) {
+  const c = findCoupon(await readCoupons(), code);
+  return c ? { ...c } : null;
+}
+
+/** Store a new coupon; throws { code: 'code_taken' } when the code exists. */
+export function createCoupon(rec) {
+  return withCoupons((list) => {
+    if (findCoupon(list, rec.code)) throw Object.assign(new Error('coupon code already exists'), { code: 'code_taken' });
+    list.push({ ...rec });
+    return { save: true, value: { ...rec } };
+  });
+}
+
+/** Switch a coupon on or off. The updated coupon, or null when there is no such code. */
+export function setCouponActive(code, active) {
+  return withCoupons((list) => {
+    const c = findCoupon(list, code);
+    if (!c) return { value: null };
+    c.active = Boolean(active);
+    c.updatedAt = Date.now();
+    return { save: true, value: { ...c } };
+  });
+}
+
+/** Delete a coupon. Orders that used it keep their price and their copy of the code. */
+export function deleteCoupon(code) {
+  return withCoupons((list) => {
+    const i = list.findIndex((c) => c.code === code);
+    if (i < 0) return { value: false };
+    list.splice(i, 1);
+    return { save: true, value: true };
+  });
+}
+
+/** Take one use of a free coupon if it can still be used (on, not ended, under its limit). */
+export function claimFreeCouponUse(code, now = Date.now()) {
+  return withCoupons((list) => {
+    const c = findCoupon(list, code);
+    if (!c || c.kind !== 'free' || !c.active) return { value: false };
+    if (c.expiresAt !== null && c.expiresAt !== undefined && now >= c.expiresAt) return { value: false };
+    if (c.maxUses !== null && c.maxUses !== undefined && (c.usedCount || 0) >= c.maxUses) return { value: false };
+    c.usedCount = (c.usedCount || 0) + 1;
+    c.updatedAt = now;
+    return { save: true, value: true };
+  });
+}
+
+/** Count a paid use: always (the buyer has paid). A deleted coupon is simply not counted. */
+export function recordCouponUse(code) {
+  return withCoupons((list) => {
+    const c = findCoupon(list, code);
+    if (!c) return { value: false };
+    c.usedCount = (c.usedCount || 0) + 1;
+    c.updatedAt = Date.now();
+    return { save: true, value: true };
+  });
 }

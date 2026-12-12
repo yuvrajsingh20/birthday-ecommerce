@@ -1,21 +1,27 @@
 /**
- * Checkout: the paywall card, Razorpay (or demo) payment, and the one-time exit nudge.
+ * Checkout: the paywall card, Razorpay (or demo) payment, the coupon box and the one-time exit nudge.
  *
  * openCheckout({ draft, photos, config }) -> Promise<{ status: 'paid', order } | { status: 'closed' }>
- * On success the order ({ giftId, ownerKey, url, pin, invoiceNo, ... }) is saved with setOrder().
+ * On success the order ({ giftId, ownerKey, url, pin, invoiceNo, payment, ... }) is saved with setOrder().
+ * A free coupon makes a ₹0 order: no Razorpay, order.payment.provider === 'free'.
+ *
+ * Prices: core/pricing.js priceFor (the same rule as the server) picks the comeback offer or the
+ * coupon, whichever is better. Only the coupon's code is sent; the server works out what to charge.
  *
  * The caller's config can be a fallback (its /api/config request failed), so the live config is
  * fetched again before the sheet opens: demo-vs-real always comes from the server.
  *
  * Also exports the small helpers the share sheet and the shell reuse for policy and support links.
  */
-import { h, fromHTML, vibrate, toAsciiDigits } from '../core/dom.js';
+import { h, fromHTML, vibrate, toAsciiDigits, prefersReducedMotion, easeOutCubic } from '../core/dom.js';
 import { firstName } from './steps.js';
 import { t } from '../core/i18n.js';
 import * as audio from '../core/audio.js';
 import { icon, toast, openModal, setBusy } from '../core/ui.js';
-import { getConfig, createGift, confirmPayment, ownerStatus, ApiError } from '../core/api.js';
-import { getOrder, setOrder, hasExitOffer, getExitOfferContact, unlockExitOffer, clearExitOffer } from '../core/store.js';
+import { getConfig, createGift, confirmPayment, ownerStatus, checkCoupon, ApiError } from '../core/api.js';
+import { getOrder, setOrder, hasExitOffer, getExitOfferContact, unlockExitOffer, clearExitOffer, getCoupon, setCoupon, clearCoupon, takeCouponLink } from '../core/store.js';
+import { priceFor } from '../core/pricing.js';
+import { normalizeCouponCode, isCouponCode } from '../core/coupon-link.js';
 import { staleOrderAction } from '../core/pending-order.js';
 import { trackMeta, setMetaUser } from '../core/analytics.js';
 import { cakeThumb } from '../art/cakes.js';
@@ -119,10 +125,15 @@ function markNudge() {
 // nothing to confirm later, so the proof of payment is not kept.
 const NOT_PAID = new Set(['payment_not_captured', 'payment_mismatch', 'payment_not_found']);
 
-function snapshot(payload) {
-  const { contact, ...rest } = payload;
+/**
+ * A fingerprint of the order: this gift at this price (the contact details don't count).
+ * core: the gift alone, without the comeback offer or the coupon (see the paid-unconfirmed check).
+ */
+function snapshot(payload, { core = false } = {}) {
+  const { contact, offer, coupon, ...rest } = payload;
   void contact;
-  const s = JSON.stringify(rest);
+  // Same keys in the same order as before coupons existed, so orders saved then still match.
+  const s = JSON.stringify(core ? rest : { ...rest, offer, coupon });
   let hsh = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     hsh ^= s.charCodeAt(i);
@@ -195,6 +206,96 @@ function logoUrl() {
   return logoCheck;
 }
 
+/* ------------------------------------------------------------------ coupon box */
+// What the server may answer about a code that can't be used (POST /api/coupons/check, POST /api/gifts).
+const COUPON_REASONS = new Set(['not_found', 'expired', 'used_up']);
+const couponReason = (err) => (err && COUPON_REASONS.has(err.reason) ? err.reason : 'not_found');
+
+/**
+ * The coupon box under the bill: a "Have a coupon code?" link that opens a code field with Apply.
+ * It only draws; the pay sheet owns the coupon, the bill and the price.
+ *   onApply(rawCode)  Apply pressed (or Enter / the keyboard's Done)
+ */
+function couponBox({ onApply }) {
+  const uid = `cpn${Math.random().toString(36).slice(2, 8)}`;
+  const link = h('button', { class: 'pay-coupon-link', type: 'button', text: t('pay.couponLink') });
+  const err = h('p', { class: 'pay-coupon-err', attrs: { role: 'alert', id: `${uid}-err` } });
+  const input = h('input', {
+    type: 'text',
+    attrs: {
+      id: `${uid}-code`,
+      placeholder: t('pay.couponPh'),
+      autocapitalize: 'characters',
+      autocomplete: 'off',
+      autocorrect: 'off',
+      spellcheck: 'false',
+      maxlength: '20',
+      enterkeyhint: 'done',
+      'aria-describedby': err.id,
+      'aria-invalid': 'false',
+    },
+  });
+  const field = h('div', { class: 'pay-input pay-coupon-input' }, input);
+  const apply = h('button', { class: 'btn btn-secondary pay-coupon-apply', type: 'submit', text: t('pay.couponApply') });
+  // A form, so Enter and the phone keyboard's Done key both apply the code.
+  const form = h('form', { class: 'pay-coupon-form', attrs: { novalidate: true } },
+    h('label', { class: 'sr-only', text: t('pay.couponLabel'), attrs: { for: input.id } }),
+    field,
+    apply);
+  form.hidden = true;
+  // Polite, and never hidden, so screen readers announce "WISH20 applied" when it is filled in.
+  const note = h('p', { class: 'pay-coupon-note', attrs: { 'aria-live': 'polite' } });
+  const el = h('div', { class: 'pay-coupon' }, link, form, err, note);
+
+  const box = {
+    el,
+    link,
+    input,
+    /** The link only (no code applied, or it was just removed). */
+    collapse() {
+      link.hidden = false;
+      form.hidden = true;
+    },
+    /** The code field, with a code in it when one is given. */
+    open(code) {
+      link.hidden = true;
+      form.hidden = false;
+      if (code != null) input.value = code;
+    },
+    /** A code is applied: the bill shows it (with its remove button), so neither the link nor the field. */
+    applied() {
+      link.hidden = true;
+      form.hidden = true;
+      box.error('');
+    },
+    busy(on) {
+      setBusy(apply, on);
+      input.readOnly = !!on;
+    },
+    error(text) {
+      err.textContent = text || '';
+      field.classList.toggle('is-bad', !!text);
+      input.setAttribute('aria-invalid', text ? 'true' : 'false');
+    },
+    note(text, ok = false) {
+      note.textContent = text || '';
+      note.classList.toggle('is-ok', !!(text && ok));
+    },
+  };
+  link.addEventListener('click', () => {
+    box.open();
+    box.error('');
+    box.note('');
+    input.focus();
+  });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    onApply(input.value);
+  });
+  input.addEventListener('input', () => box.error(''));
+  return box;
+}
+
 export function openCheckout({ draft, photos, config }) {
   // getConfig() asks the server again if its last try failed; without the real settings we can't
   // know whether a press would charge money, so the sheet doesn't open.
@@ -220,10 +321,26 @@ function paywall({ draft, photos, config }) {
     const business = config.business || {};
     const tax = business.tax || null;
     let offerActive = !paused && exitOff > 0 && exitOff < fullPrice && hasExitOffer();
-    const priceNow = () => (offerActive ? fullPrice - exitOff : fullPrice);
+    // The applied coupon (saved, so it survives the nudge and a reload). None while payments are paused.
+    let coupon = paused ? null : getCoupon();
+    /** Today's price for this buyer, by the server's rule: the comeback offer or the coupon, whichever is lower. */
+    const quote = (c = coupon) => priceFor({
+      priceInr: fullPrice,
+      exitOffInr: exitOff,
+      exit: offerActive,
+      coupon: c ? { code: c.code, kind: c.kind, amountInr: c.offInr } : null,
+    });
+    // The comeback offer was unlocked after the coupon was applied (another tab, an older sheet) and is lower.
+    const keptExit = Boolean(coupon && quote().applied !== 'coupon');
+    if (keptExit) {
+      coupon = null;
+      clearCoupon();
+    }
+    const priceNow = () => quote().amountInr;
     const ctaText = () => {
-      if (demo) return t('pay.ctaDemo');
       const price = priceNow();
+      if (price === 0) return t('pay.ctaFree');
+      if (demo) return t('pay.ctaDemo');
       return t('pay.cta', { price });
     };
     const link = (key, text) => pageLink(policyPath(business, key), text);
@@ -254,40 +371,59 @@ function paywall({ draft, photos, config }) {
         h('span', { class: 'cake-thumb' }, fromHTML(cakeThumb(draft.cake))),
         h('p', {}, h('strong', { text: t(`cake.${draft.cake}`) }), h('span', { text: [draft.letter.trim().slice(0, 70), draft.letter.trim().length > 70 ? '…' : ''].join('') }))));
 
-    /* ---------- right column: bill + contact + pay */
+    /* ---------- right column: bill + coupon + contact + pay */
     const billWas = h('div', { class: 'pay-bill-row pay-bill-was' });
+    // With a coupon: "Price ₹99" and "Coupon WISH20 ✕ −₹20" above "To pay ₹79".
+    const billPrice = h('div', { class: 'pay-bill-row' });
+    const billCoupon = h('div', { class: 'pay-bill-row pay-bill-coupon' });
+    const couponX = h('button', { class: 'pay-coupon-x', type: 'button' }, icon('close'));
+    const total = h('span', { class: 'pay-total' });
     const billTotal = h('div', { class: 'pay-bill-row' },
       h('span', { class: 'pay-total-label', text: t('pay.total') }),
-      h('span', { class: 'pay-total' }));
-    const bill = h('div', { class: 'pay-bill' },
-      billWas,
-      billTotal,
-      tax ? h('p', { class: 'pay-tax', text: tax.gstRegistered ? t('pay.taxIncl', { rate: tax.ratePercent }) : t('pay.taxNone') }) : null);
-    const paintBill = () => {
-      const price = priceNow();
-      billWas.replaceChildren();
-      if (offerActive) {
-        billWas.append(
-          h('span', { class: 'pay-regular', text: t('pay.offer') }),
-          h('span', { class: 'pay-mrp' }, h('s', { text: `₹${fullPrice}` }), ` −₹${exitOff}`),
-        );
-        billWas.hidden = false;
-      } else if (mrp) {
-        // A struck-through regular price only when the owner configured a real one (MRP_INR).
-        billWas.append(
-          h('span', { class: 'pay-regular', text: t('pay.regular') }),
-          h('span', { class: 'pay-mrp', text: `₹${mrp}` }),
-        );
-        billWas.hidden = false;
-      } else {
-        billWas.hidden = true;
+      total);
+    const taxLine = tax ? h('p', { class: 'pay-tax', text: tax.gstRegistered ? t('pay.taxIncl', { rate: tax.ratePercent }) : t('pay.taxNone') }) : null;
+    const bill = h('div', { class: 'pay-bill' }, billWas, billPrice, billCoupon, billTotal, taxLine);
+
+    // "To pay" counts to a new price (about 400 ms) so the change is easy to see; the Pay button
+    // shows the new price at once. With reduced motion it just changes.
+    let shownTotal = null;
+    let countFrame = 0;
+    const totalText = (n) => (n === 0 ? t('pay.free') : `₹${n}`);
+    function showTotal(amount, animate) {
+      cancelAnimationFrame(countFrame);
+      const from = shownTotal;
+      shownTotal = amount;
+      if (!animate || from === null || from === amount || prefersReducedMotion()) {
+        total.classList.remove('is-counting');
+        total.textContent = totalText(amount);
+        return;
       }
-      billTotal.replaceChildren(
-        h('span', { class: 'pay-total-label', text: t('pay.total') }),
-        h('span', { class: 'pay-total', text: `₹${price}` }),
-      );
-    };
-    paintBill();
+      total.classList.add('is-counting');
+      const start = performance.now();
+      const step = (now) => {
+        const k = Math.min(1, Math.max(0, (now - start) / 400));
+        if (k < 1) {
+          total.textContent = `₹${Math.round(from + (amount - from) * easeOutCubic(k))}`;
+          countFrame = requestAnimationFrame(step);
+          return;
+        }
+        total.textContent = totalText(amount);
+        total.classList.remove('is-counting');
+      };
+      countFrame = requestAnimationFrame(step);
+    }
+
+    const codeBox = couponBox({
+      onApply: (raw) => {
+        if (paying || checking) return;
+        audio.sfx('tap');
+        checkCode(raw);
+      },
+    });
+    codeBox.el.hidden = paused;
+    if (keptExit) codeBox.note(t('pay.couponExitBetter'));
+    if (coupon) codeBox.applied();
+    else codeBox.collapse();
 
     const uid = `pay${Math.random().toString(36).slice(2, 8)}`;
     const phoneErr = h('p', { class: 'pay-err', attrs: { role: 'alert', id: `${uid}-phone-err` } });
@@ -356,23 +492,27 @@ function paywall({ draft, photos, config }) {
     const payBtn = h('button', { class: 'btn btn-primary pay-btn', type: 'button', text: paused ? t('pay.pausedCta') : ctaText() });
     if (paused) payBtn.disabled = true;
     const hours = Number(business.cancellationWindowHours) || 0;
+    const seller = business.legalName || business.brandName || config.brand || '';
+    const termsLink = link('terms', t('pay.termsLink'));
+    const privacyLink = link('privacy', t('pay.privacyLink'));
+    const legalLine = h('p'); // "By paying…", or "By continuing…" for a free order (see paint)
+    const refundLine = hours > 0 ? h('p', {}, richText('pay.refundLine', { hours })) : null;
     const legal = h('div', { class: 'pay-legal' },
-      h('p', {}, richText('pay.legal', {
-        seller: business.legalName || business.brandName || config.brand || '',
-        terms: link('terms', t('pay.termsLink')),
-        privacy: link('privacy', t('pay.privacyLink')),
-      })),
-      hours > 0 ? h('p', {}, richText('pay.refundLine', { hours })) : null,
+      legalLine,
+      refundLine,
       h('p', {}, richText('pay.help', { contact: link('contact', t('pay.contactUs')) }), contactLinks(business).flatMap((x) => [' · ', x])));
+    const rzpLine = provider === 'razorpay' ? h('p', { class: 'pay-info' }, icon('lock'), h('span', { text: t('pay.rzp') })) : null;
+    const iabLine = !demo && !paused && isInAppBrowser() ? h('p', { class: 'pay-iab', text: t('pay.iab') }) : null;
     const right = h('div', { class: 'pay-right' },
       h('h3', { class: 'pay-title', text: t('pay.title') }),
       bill,
+      codeBox.el,
       h('div', { class: 'pay-fields' },
         h('div', {}, h('label', { class: 'pay-label', attrs: { for: phone.id } }, t('pay.phone'), ' ', phoneOptional), phoneBox, phoneErr),
         h('div', {}, h('label', { class: 'pay-label', attrs: { for: email.id } }, t('pay.email'), ' ', h('small', { text: t('pay.emailOptional') })), emailBox, emailErr)),
       customers,
-      provider === 'razorpay' ? h('p', { class: 'pay-info' }, icon('lock'), h('span', { text: t('pay.rzp') })) : null,
-      !demo && !paused && isInAppBrowser() ? h('p', { class: 'pay-iab', text: t('pay.iab') }) : null,
+      rzpLine,
+      iabLine,
       h('div', { class: 'pay-foot' },
         demo ? h('p', { class: 'pay-demo', text: t('pay.demo') }) : null,
         paused ? h('p', { class: 'pay-demo' }, richText('pay.pausedNote', { contact: link('contact', t('pay.contactUsInline')) })) : null,
@@ -383,11 +523,53 @@ function paywall({ draft, photos, config }) {
           h('span', {}, icon('bolt'), t('pay.trust2')),
           h('span', {}, icon('calendar'), t('pay.trust3', { days })))));
 
+    /**
+     * The bill, and every line that depends on the price. A free order mentions no payment: no
+     * Razorpay, refund, tax or in-app-browser lines, and "By continuing" instead of "By paying".
+     */
+    function paint({ animate = false } = {}) {
+      const q = quote();
+      const free = q.amountInr === 0;
+      billWas.replaceChildren();
+      if (q.applied === 'exit') {
+        billWas.append(
+          h('span', { class: 'pay-regular', text: t('pay.offer') }),
+          h('span', { class: 'pay-mrp' }, h('s', { text: `₹${fullPrice}` }), ` −₹${exitOff}`),
+        );
+      } else if (mrp && !q.applied) {
+        // A struck-through regular price only when the owner configured a real one (MRP_INR).
+        billWas.append(
+          h('span', { class: 'pay-regular', text: t('pay.regular') }),
+          h('span', { class: 'pay-mrp', text: `₹${mrp}` }),
+        );
+      }
+      billWas.hidden = !billWas.childNodes.length;
+      const withCoupon = q.applied === 'coupon';
+      billPrice.hidden = !withCoupon;
+      billCoupon.hidden = !withCoupon;
+      if (withCoupon) {
+        billPrice.replaceChildren(
+          h('span', { class: 'pay-regular', text: t('pay.price') }),
+          h('span', { class: 'pay-regular', text: `₹${fullPrice}` }),
+        );
+        couponX.setAttribute('aria-label', t('pay.couponRemove', { code: q.coupon.code }));
+        billCoupon.replaceChildren(
+          h('span', { class: 'pay-coupon-name' }, h('span', { text: t('pay.couponRow') }), h('strong', { class: 'pay-coupon-code', text: q.coupon.code }), couponX),
+          h('span', { class: 'pay-coupon-off', text: `−₹${q.offInr}` }),
+        );
+      }
+      showTotal(q.amountInr, animate);
+      for (const line of [taxLine, rzpLine, iabLine, refundLine]) if (line) line.hidden = free;
+      legalLine.replaceChildren(...richText(free ? 'pay.legalFree' : 'pay.legal', { seller, terms: termsLink, privacy: privacyLink }));
+    }
+    paint();
+
     const content = h('div', { class: 'pay-grid' }, left, right);
     content.style.display = 'contents';
     let paying = false;
     let done = false;
     let closedWhilePaying = false;
+    let checking = null; // the coupon check in flight: Pay waits for its answer
     // A payment attempt ended without success: give the button back, or settle if the sheet is gone.
     const stopPaying = () => {
       paying = false;
@@ -398,6 +580,91 @@ function paywall({ draft, photos, config }) {
       payBtn.disabled = false;
       payBtn.textContent = ctaText();
     };
+
+    /* ---------- coupon */
+    /**
+     * Ask the server about a code, and apply it when it can be used and is better than the comeback
+     * offer. auto: a code from a ?coupon= link, tried as the sheet opens (focus stays put).
+     */
+    function checkCode(raw, { auto = false } = {}) {
+      const code = normalizeCouponCode(raw);
+      if (!isCouponCode(code)) {
+        // The server would only say "not found", without this costing one of the buyer's tries.
+        codeBox.error(code ? t('pay.couponErr.not_found') : '');
+        codeBox.input.focus();
+        return;
+      }
+      codeBox.open(code);
+      codeBox.error('');
+      codeBox.note('');
+      codeBox.busy(true);
+      const run = checkCoupon(code).then((res) => {
+        const c = res && res.coupon;
+        if (!c || !isCouponCode(c.code) || (c.kind !== 'flat' && c.kind !== 'free')) throw new ApiError(500, 'error');
+        codeBox.busy(false);
+        const next = {
+          code: c.code,
+          kind: c.kind,
+          offInr: Math.max(0, Math.round(Number(c.offInr) || 0)),
+          finalInr: Math.max(0, Math.round(Number(c.finalInr) || 0)),
+          source: auto ? 'link' : 'box',
+          at: Date.now(),
+        };
+        if (quote(next).applied !== 'coupon') {
+          // The comeback offer is the lower price: the better one wins, never both.
+          codeBox.collapse();
+          codeBox.note(t('pay.couponExitBetter'));
+          if (!auto) codeBox.link.focus({ preventScroll: true });
+          return;
+        }
+        coupon = next;
+        setCoupon(next);
+        paint({ animate: true });
+        if (!paying) payBtn.textContent = ctaText();
+        codeBox.applied();
+        codeBox.note(next.kind === 'free' ? t('pay.couponAppliedFree', { code: next.code }) : t('pay.couponApplied', { code: next.code, off: quote().offInr }), true);
+        if (!auto) couponX.focus({ preventScroll: true });
+      }).catch((err) => {
+        codeBox.busy(false);
+        const invalid = err instanceof ApiError && err.code === 'coupon_invalid';
+        if (invalid && auto) {
+          codeBox.collapse();
+          codeBox.note(t(`pay.couponLinkNote.${couponReason(err)}`, { code }));
+          return;
+        }
+        // Keep the code in the field, so the buyer can fix it or just press Apply again.
+        codeBox.open(code);
+        const why = invalid ? couponReason(err) : err instanceof ApiError && err.code === 'rate_limited' ? 'rate_limited' : 'other';
+        codeBox.error(t(`pay.couponErr.${why}`));
+        if (!auto) codeBox.input.focus();
+      }).finally(() => {
+        if (checking === run) checking = null;
+      });
+      checking = run;
+    }
+
+    couponX.addEventListener('click', () => {
+      if (paying) return;
+      audio.sfx('tap');
+      coupon = null;
+      clearCoupon();
+      paint({ animate: true });
+      payBtn.textContent = ctaText();
+      codeBox.collapse();
+      codeBox.note('');
+      codeBox.link.focus({ preventScroll: true });
+    });
+
+    /** The server says the coupon can't be used any more: drop it and show the price without it. */
+    function couponGone(reason) {
+      coupon = null;
+      clearCoupon();
+      paint({ animate: true });
+      codeBox.collapse();
+      codeBox.note('');
+      codeBox.error(reason ? t(`pay.couponErr.${reason}`) : '');
+      toast(t('pay.couponEnded', { price: priceNow() }), { ms: 6000 });
+    }
 
     /** Soft contact check for the exit offer: at least one valid phone or email. */
     function filledContact() {
@@ -413,12 +680,21 @@ function paywall({ draft, photos, config }) {
       if (paused || exitOff <= 0 || exitOff >= fullPrice) return false;
       const contact = filledContact();
       if (!contact) return false;
-      const wasActive = offerActive;
+      const before = quote();
       unlockExitOffer(contact);
       offerActive = true;
-      paintBill();
+      if (coupon && quote().applied !== 'coupon') {
+        // The comeback offer is now the lower price: the better one wins, never both.
+        coupon = null;
+        clearCoupon();
+        codeBox.collapse();
+        codeBox.note(t('pay.couponExitBetter'));
+      }
+      paint();
       if (!paying) resetButton();
-      if (toastOffer && !wasActive) toast(t('pay.offerToast', { off: exitOff, price: priceNow() }), { ms: 4500 });
+      const now = quote();
+      // "₹20 off unlocked" only when the comeback offer is the discount the buyer now gets.
+      if (toastOffer && before.applied !== 'exit' && now.applied === 'exit') toast(t('pay.offerToast', { off: exitOff, price: now.amountInr }), { ms: 4500 });
       return true;
     }
 
@@ -441,13 +717,21 @@ function paywall({ draft, photos, config }) {
       },
     });
 
+    // A code from a ?coupon= link waits for this moment: try it once (taking it uses it up), unless
+    // a coupon is already applied. While payments are paused it keeps waiting.
+    const linkCode = paused ? null : takeCouponLink();
+    if (linkCode && !coupon) checkCode(linkCode, { auto: true });
+
     function showNudge() {
-      const offer = offerActive && exitOff > 0;
-      const price = priceNow();
+      const q = quote();
+      const price = q.amountInr;
+      const free = price === 0;
+      // Struck through: the list price under a discount, else the MRP when the owner set one.
+      const struck = q.applied ? fullPrice : mrp;
       const finish = h('button', {
         class: 'btn btn-primary btn-block',
         type: 'button',
-        text: offer ? t('nudge.finishOffer', { price }) : t('nudge.finish'),
+        text: free ? t('pay.ctaFree') : q.applied ? t('nudge.finishOffer', { price }) : t('nudge.finish'),
       });
       const later = h('button', { class: 'btn btn-ghost btn-block', type: 'button', text: t('nudge.later') });
       const content2 = h('div', {},
@@ -457,9 +741,9 @@ function paywall({ draft, photos, config }) {
           h('span', { class: 'cake-thumb' }, fromHTML(cakeThumb(draft.cake))),
           h('div', {}, h('strong', { text: name ? t('pay.heading', { name }) : t('pay.headingAnon') }), h('span', { text: t(`cake.${draft.cake}`) })),
           h('div', { class: 'nudge-price' },
-            offer || mrp ? h('s', { text: `₹${offer ? fullPrice : mrp}` }) : null,
-            `₹${price}`)),
-        h('p', { class: 'nudge-sub', text: offer ? t('nudge.subOffer', { off: exitOff, price }) : t('nudge.sub') }),
+            struck ? h('s', { text: `₹${struck}` }) : null,
+            free ? t('pay.free') : `₹${price}`)),
+        h('p', { class: 'nudge-sub', text: q.applied === 'exit' ? t('nudge.subOffer', { off: exitOff, price }) : free ? t('nudge.subFree') : t('nudge.sub') }),
         h('div', { class: 'nudge-actions' }, finish, later));
       const n = openModal({ content: content2, className: 'nudge', sheet: false, label: t('nudge.eyebrow'), closeLabel: t('pay.close'), onClose: (r) => { if (r !== 'finish') resolve({ status: 'closed' }); } });
       finish.addEventListener('click', () => {
@@ -502,16 +786,19 @@ function paywall({ draft, photos, config }) {
     function finishPaid(orderRec) {
       done = true;
       clearExitOffer();
+      clearCoupon();
       setOrder(orderRec);
       audio.sfx('success');
       vibrate([12, 40, 12]);
-      // Stay on-site after pay: the builder navigates to /thank-you next. WhatsApp opens only when the buyer taps it there.
+      // Stay on-site after pay: the builder shows the thank-you next (on /thank-you, or right here
+      // for a free order). WhatsApp opens only when the buyer taps it there.
       modal.close();
       resolve({ status: 'paid', order: orderRec });
     }
 
     async function confirmAndFinish(base, body) {
-      payBtn.textContent = t('pay.confirming');
+      const free = base.payment && base.payment.provider === 'free';
+      payBtn.textContent = t(free ? 'pay.confirmingFree' : 'pay.confirming');
       let lastErr = null;
       for (let attempt = 0; attempt < 4; attempt++) {
         try {
@@ -529,11 +816,22 @@ function paywall({ draft, photos, config }) {
           await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
         }
       }
-      if (lastErr instanceof ApiError && NOT_PAID.has(lastErr.code)) {
+      const { confirmBody, ...rest } = base;
+      void confirmBody;
+      if (lastErr instanceof ApiError && lastErr.code === 'coupon_ended') {
+        // The free coupon ran out (or was switched off) before this gift could use it. Nothing was
+        // charged and the gift stays unmade: start again at the price without the coupon.
+        setOrder(null);
+        couponGone(null);
+      } else if (free) {
+        // Nothing was charged, so there's no proof to keep. A temporary failure keeps the order (the
+        // next press confirms this same gift again); a final answer starts over with a new one.
+        const temporary = !(lastErr instanceof ApiError) || lastErr.status === 0 || lastErr.status === 429 || lastErr.status >= 500;
+        setOrder(temporary ? { ...rest, status: 'pending' } : null);
+        toast(t('pay.errFreeRetry'), { ms: 6000 });
+      } else if (lastErr instanceof ApiError && NOT_PAID.has(lastErr.code)) {
         // Razorpay says this payment didn't go through: keep the gift pending at its Razorpay order,
         // so the next press pays again instead of re-sending a proof that will never pass.
-        const { confirmBody, ...rest } = base;
-        void confirmBody;
         setOrder({ ...rest, status: 'pending' });
         toast(t('pay.errNotConfirmed'), { ms: 9000 });
       } else {
@@ -554,28 +852,37 @@ function paywall({ draft, photos, config }) {
       paying = true;
       payBtn.textContent = t('pay.wait');
       setBusy(payBtn, true);
-      // offer is part of the fingerprint: a full-price pending order is not reused after the discount unlocks.
+      // A coupon still being checked (a link code, or Apply just pressed): pay the price it settles on.
+      if (checking) await checking.catch(() => {});
+      const q = quote();
+      // offer and coupon are part of the fingerprint: a pending order made at another price is not reused.
+      // offer: the server compares the comeback offer with the coupon itself. coupon: only when it is the
+      // better one (a lower comeback offer wins, and an ended coupon then doesn't stop the payment).
       const payload = {
         ...buildPayload(draft, photos),
         contact,
         ...(offerActive ? { offer: 'exit' } : {}),
+        ...(q.applied === 'coupon' ? { coupon: q.coupon.code } : {}),
       };
       const snap = snapshot(payload);
+      const snapCore = snapshot(payload, { core: true });
       try {
         let base = getOrder();
         // A payment that went through but wasn't confirmed: never charge again, just re-confirm.
-        if (base && base.snap === snap && base.status === 'paid-unconfirmed') {
+        // Matched on the gift alone, so an offer or coupon changed since can't lead to a second
+        // charge. (Orders saved before snapCore existed match on the full fingerprint.)
+        if (base && base.status === 'paid-unconfirmed' && (base.snapCore ? base.snapCore === snapCore : base.snap === snap)) {
           if (base.confirmBody) { await confirmAndFinish(base, base.confirmBody); return; }
           const st = await ownerStatus(base.giftId, base.ownerKey).catch(() => null);
           if (st && st.status === 'active' && st.url) { finishPaid({ ...base, status: 'active', url: st.url, expiresAt: st.expiresAt, invoiceNo: st.invoiceNo || null }); return; }
           throw new ApiError(202, 'pending');
         }
         // Start checkout.js load in parallel with gift creation when it wasn't warmed yet.
-        const razorpayReady = (!demo && provider === 'razorpay')
+        const razorpayReady = (!demo && provider === 'razorpay' && q.amountInr > 0)
           ? Promise.all([loadRazorpay(), logoUrl()])
           : Promise.resolve([true, null]);
         let payment = base && base.snap === snap && base.status === 'pending' ? base.payment : null;
-        if (payment && Number(payment.amount) !== Math.round(priceNow() * 100)) {
+        if (payment && Number(payment.amount) !== Math.round(q.amountInr * 100)) {
           // Made at another price (the price or the comeback offer changed since): Razorpay would
           // charge the old amount. Ask the server first (it checks with Razorpay): a payment that did
           // go through is finished, never charged twice; a new order is made only once the old one
@@ -594,12 +901,14 @@ function paywall({ draft, photos, config }) {
           payment = null;
         }
         if (!payment) {
+          // 409 'coupon_invalid' if the coupon stopped working since it was applied (caught below).
           const res = await createGift(payload);
           base = {
             giftId: res.giftId,
             ownerKey: res.ownerKey,
             status: 'pending',
             snap,
+            snapCore,
             payment: res.payment,
             recipient: payload.recipient,
             pin: payload.pin,
@@ -613,13 +922,15 @@ function paywall({ draft, photos, config }) {
           setOrder(base);
           payment = res.payment;
           // Meta: the buyer pressed Pay and the order exists (the server reports the same event).
-          if (payment.provider !== 'demo') {
+          // Not for a demo or a free order: nothing is being paid.
+          if (payment.provider !== 'demo' && payment.provider !== 'free') {
             setMetaUser(contact);
             trackMeta('AddPaymentInfo', { value: Number(payment.amount) / 100, currency: payment.currency || 'INR' }, base.meta && base.meta.payinfo);
           }
         }
-        if (payment.provider === 'demo') {
-          await confirmAndFinish(base, { provider: 'demo' });
+        // No Razorpay for these: the server activates the gift on confirm.
+        if (payment.provider === 'demo' || payment.provider === 'free') {
+          await confirmAndFinish(base, { provider: payment.provider });
           return;
         }
         const [ok, logo] = await razorpayReady;
@@ -670,12 +981,16 @@ function paywall({ draft, photos, config }) {
         });
         rzp.open();
       } catch (err) {
+        const code = err instanceof ApiError ? err.code : err && err.message;
+        // The coupon stopped working since it was applied: show the new price, never charge it unasked.
+        if (code === 'coupon_invalid') couponGone(couponReason(err));
         stopPaying();
         resetButton();
-        const code = err instanceof ApiError ? err.code : err && err.message;
+        if (code === 'coupon_invalid') return;
         if (code === 'pending') toast(t('pay.errPending'), { ms: 6000 });
         else if (code === 'photo_missing') toast(t('pay.errPhoto'), { ms: 5000 });
         else if (code === 'payments_unavailable') toast(t('pay.errUnavailable'));
+        else if (code === 'coupons_unavailable') toast(t('pay.couponErr.other'));
         else if (code === 'rate_limited') toast(t('pay.errRate'));
         else if (code === 'load' || code === 'network' || code === 'timeout') toast(t('pay.errLoad'));
         else toast(t('pay.errGeneric'));

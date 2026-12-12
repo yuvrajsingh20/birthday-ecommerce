@@ -1,9 +1,14 @@
 /**
  * The only script on the server-rendered marketing pages. Everything on those pages works
- * without it; it adds analytics (when GA4 is configured) and a hidden owner-admin gate.
+ * without it; it adds analytics (when GA4 is configured), a hidden owner-admin gate, and keeps a
+ * ?coupon= code from the address for the pay sheet.
  */
 import { initAnalytics, track } from './core/analytics.js';
-import { initAdminGate } from './admin-panel.js';
+import { initAdminGate } from './admin-gate.js';
+import { captureCouponParam } from './core/coupon-link.js';
+
+// First, so the code leaves the address bar before analytics reads the page URL.
+captureCouponParam();
 
 const body = document.body;
 const pageType = body.classList.contains('is-home') ? 'home'
