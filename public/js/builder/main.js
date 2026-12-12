@@ -253,7 +253,6 @@ async function startPreview({ quick = false } = {}) {
 function launchFilm(gift, scenes) {
   if (state.player) state.player.destroy(); // never two films on top of each other
   trackOnce('birthday_preview_viewed', getDraft().id, { lang: getLang() });
-  const name = firstName(gift.recipient);
   const paid = currentPaidOrder();
   // Meta: the surprise is made and the buyer is watching it, the closest thing to "added to cart"
   // (once per draft). AddToCart shows in Ads Manager's standard columns and can be optimised for.
@@ -265,7 +264,7 @@ function launchFilm(gift, scenes) {
     onExit: () => { if (state.player === player) state.player = null; go(5); },
     finaleCta: {
       // functions, so the finale re-reads them when the language changes mid-film
-      label: () => (paid ? t('finale.open') : (name ? t('finale.send', { name }) : t('finale.sendAnon'))),
+      label: () => (paid ? t('finale.open') : t('finale.send')),
       hint: () => (paid ? '' : t('finale.sendHint')),
       onClick: () => onFinaleCta(),
     },

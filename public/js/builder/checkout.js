@@ -224,7 +224,7 @@ function paywall({ draft, photos, config }) {
     const ctaText = () => {
       if (demo) return t('pay.ctaDemo');
       const price = priceNow();
-      return name ? t('pay.cta', { price, name }) : t('pay.ctaAnon', { price });
+      return t('pay.cta', { price });
     };
     const link = (key, text) => pageLink(policyPath(business, key), text);
 

@@ -8,7 +8,7 @@
  *      whole time (CSS, compositor-only). Tapping it makes it hop and sends up hearts.
  *   3. On entry: side confetti cannons, 5 s of confetti rain and the "confetti" sound.
  *   4. At 2.8 s a panel fades in: "Made with love, just for you — {from} 💛".
- *      Preview with ctx.finaleCta: a big pulsing "Send it to {name} 🎁" pill + link hint; the
+ *      Preview with ctx.finaleCta: a big pulsing "Get my gift link 🎁" pill + link hint; the
  *      click calls ctx.finaleCta.onClick() and the builder takes over. finaleCta.label / .hint
  *      (strings, or functions so they follow language changes) replace ours; hint '' hides
  *      the hint; pulse: false keeps the pill still (e.g. "Open your link" once paid).
@@ -253,7 +253,7 @@ export default {
       }
       if (cta) {
         const custom = labelFrom(cta.label);
-        const label = custom || (toName ? t('finale.cta', { name: toName }) : t('finale.ctaAnon'));
+        const label = custom || t('finale.cta');
         ctaLabel.textContent = label;
         const n = charLength(label);
         ctaBtn.classList.toggle('is-long', n > 24);

@@ -147,8 +147,7 @@ export default {
     'craft.sign': 'Signed with love, {from} ✍️',
 
     'restore.welcome': 'Welcome back! Your surprise is safe 💛',
-    'finale.send': 'Send it to {name} 🎁',
-    'finale.sendAnon': 'Send the surprise 🎁',
+    'finale.send': 'Get my gift link 🎁',
     'finale.sendHint': '🔗 This creates the private link you’ll send them · one-time payment',
     'finale.open': 'Open your link 🔗',
 
@@ -181,8 +180,7 @@ export default {
     'pay.sendWaRec': 'Recommended',
     'pay.info': 'Add your email to get the gift link in your inbox after payment. Phone is optional for WhatsApp.',
     'pay.rzp': 'Payments are processed securely by Razorpay. We never see your card or UPI details.',
-    'pay.cta': 'Pay ₹{price} & send to {name}',
-    'pay.ctaAnon': 'Pay ₹{price} & get the link',
+    'pay.cta': 'Pay ₹{price} & get my gift link',
     'pay.ctaDemo': 'Complete demo payment',
     'pay.demo': 'Test mode: no money is taken.',
     'pay.pausedCta': 'Payments are paused',
@@ -494,8 +492,7 @@ export default {
     'craft.sign': 'ढेर सारे प्यार के साथ, {from} ✍️',
 
     'restore.welcome': 'फिर से स्वागत है! आपका सरप्राइज़ सुरक्षित है 💛',
-    'finale.send': '{name} को भेजें 🎁',
-    'finale.sendAnon': 'सरप्राइज़ भेजें 🎁',
+    'finale.send': 'मेरा गिफ़्ट लिंक पाएँ 🎁',
     'finale.sendHint': '🔗 इससे भेजने लायक़ निजी लिंक बन जाएगा · एक बार का पेमेंट',
     'finale.open': 'अपना लिंक खोलें 🔗',
 
@@ -528,8 +525,7 @@ export default {
     'pay.sendWaRec': 'सुझाया गया',
     'pay.info': 'पेमेंट के बाद गिफ्ट लिंक ईमेल पर पाने के लिए अपना ईमेल डालें। फ़ोन वैकल्पिक है।',
     'pay.rzp': 'पेमेंट Razorpay के ज़रिए सुरक्षित रूप से प्रोसेस होता है। आपके कार्ड या UPI की जानकारी हम तक कभी नहीं पहुँचती।',
-    'pay.cta': '₹{price} चुकाएँ और {name} को भेजें',
-    'pay.ctaAnon': '₹{price} चुकाएँ और लिंक पाएँ',
+    'pay.cta': '₹{price} चुकाएँ और गिफ़्ट लिंक पाएँ',
     'pay.ctaDemo': 'डेमो पेमेंट पूरा करें',
     'pay.demo': 'टेस्ट मोड: कोई पैसा नहीं कटेगा।',
     'pay.pausedCta': 'अभी पेमेंट बंद है',
