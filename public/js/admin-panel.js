@@ -254,13 +254,107 @@ function orderCard(p) {
       ref ? h('code', { text: ref }) : null) : null);
 }
 
+/* ------------------------------------------------------------------ date filter */
+
+/** 'YYYY-MM-DD' of a Date in this browser's time zone (the same zone the card times are shown in). */
+function dayKey(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function rowDay(p) {
+  const iso = p.paidAt || p.createdAt;
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : dayKey(d);
+}
+
+function keyDate(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+/** 'Sat, 12 Dec 2026' for a day key (built from parts: browsers differ on en-IN's commas). */
+function longDay(key) {
+  const d = keyDate(key);
+  const part = (opts) => d.toLocaleDateString('en-IN', opts);
+  return `${part({ weekday: 'short' })}, ${d.getDate()} ${part({ month: 'short' })} ${d.getFullYear()}`;
+}
+
+/** Today, yesterday, a week back and the 1st of this month, as day keys. */
+function calendarKeys() {
+  const now = new Date();
+  const back = (n) => dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n));
+  return { today: back(0), yesterday: back(1), weekStart: back(6), monthStart: dayKey(new Date(now.getFullYear(), now.getMonth(), 1)) };
+}
+
+const QUICK_RANGES = [
+  { key: 'all', label: 'All' },
+  { key: 'today', label: 'Today' },
+  { key: 'yesterday', label: 'Yesterday' },
+  { key: 'week', label: 'Last 7 days' },
+  { key: 'month', label: 'This month' },
+];
+
+/** Does an order made on `day` fall in the chosen range? (`all` also keeps orders with no date.) */
+function inRange(day, range, k) {
+  if (range.key === 'all') return true;
+  if (!day) return false;
+  switch (range.key) {
+    case 'today': return day === k.today;
+    case 'yesterday': return day === k.yesterday;
+    case 'week': return day >= k.weekStart && day <= k.today;
+    case 'month': return day >= k.monthStart && day <= k.today;
+    case 'day': return day === range.day;
+    default: return true;
+  }
+}
+
+function rangeLabel(range) {
+  if (range.key === 'day') return `on ${longDay(range.day)}`;
+  const quick = QUICK_RANGES.find((r) => r.key === range.key);
+  return quick ? quick.label.toLowerCase() : '';
+}
+
+function totalOf(rows) {
+  return rows.reduce((sum, r) => sum + (Number(r.amountInr) || 0), 0);
+}
+
+function countPaid(rows) {
+  return `${rows.length} paid · ${money(totalOf(rows))}`;
+}
+
+/** Rows (already newest first) split into one group per day, in the same order. */
+function groupByDay(rows) {
+  const groups = [];
+  let current = null;
+  for (const p of rows) {
+    const day = rowDay(p);
+    if (!current || current.day !== day) {
+      current = { day, rows: [] };
+      groups.push(current);
+    }
+    current.rows.push(p);
+  }
+  return groups;
+}
+
+function dayHeading(day, k) {
+  if (!day) return 'Date unknown';
+  if (day === k.today) return `Today · ${longDay(day)}`;
+  if (day === k.yesterday) return `Yesterday · ${longDay(day)}`;
+  return longDay(day);
+}
+
+function daySection(group, k) {
+  return h('section', { class: 'admin-day' },
+    h('h2', { class: 'admin-day__head' },
+      h('span', { class: 'admin-day__title', text: dayHeading(group.day, k) }),
+      h('span', { class: 'admin-day__meta', text: countPaid(group.rows) })),
+    h('ul', { class: 'admin-orders' }, group.rows.map(orderCard)));
+}
+
 export function paymentsView(data, { onLogout } = {}) {
   const rows = data.payments || [];
-  const list = rows.length
-    ? h('ul', { class: 'admin-orders' }, rows.map(orderCard))
-    : h('div', { class: 'admin-empty' },
-      h('p', { class: 'admin-empty__title', text: 'No payments yet' }),
-      h('p', { class: 'admin-empty__text', text: 'Real Razorpay payments will show up here once checkout is live.' }));
 
   const logout = h('button', {
     class: 'btn btn--ghost btn--sm',
@@ -269,18 +363,91 @@ export function paymentsView(data, { onLogout } = {}) {
     on: { click: onLogout },
   });
 
-  const summary = rows.length
-    ? `${data.count} paid · ${money(data.totalInr)} total`
-    : 'Waiting for live payments';
+  if (!rows.length) {
+    return h('div', { class: 'admin-panel admin-panel--page' },
+      h('div', { class: 'admin-panel__head' },
+        h('div', null,
+          h('p', { class: 'admin-lead', text: 'Owner admin' }),
+          h('p', { class: 'admin-summary', text: 'Waiting for live payments' })),
+        logout),
+      h('div', { class: 'admin-empty' },
+        h('p', { class: 'admin-empty__title', text: 'No payments yet' }),
+        h('p', { class: 'admin-empty__text', text: 'Real Razorpay payments will show up here once checkout is live.' })));
+  }
+
+  let range = { key: 'all' };
+  const summary = h('p', { class: 'admin-summary' });
+  const results = h('div', { class: 'admin-days' });
+
+  const quickBtns = QUICK_RANGES.map((r) => {
+    const btn = h('button', {
+      class: 'btn btn--ghost btn--sm admin-btn admin-filter__btn',
+      type: 'button',
+      text: r.label,
+      on: { click: () => { dateInput.value = ''; setRange({ key: r.key }); } },
+    });
+    btn.dataset.range = r.key;
+    return btn;
+  });
+
+  const days = rows.map(rowDay).filter(Boolean).sort();
+  const dateInput = h('input', {
+    class: 'admin-filter__input',
+    type: 'date',
+    attrs: { 'aria-label': 'Pick a date', min: days[0] || null, max: calendarKeys().today },
+    on: { change: () => setRange(dateInput.value ? { key: 'day', day: dateInput.value } : { key: 'all' }) },
+  });
+  const dateField = h('label', { class: 'admin-filter__date' },
+    h('span', { text: 'Pick a date' }),
+    dateInput);
+
+  function setRange(next) {
+    range = next;
+    render();
+  }
+
+  function render() {
+    // Worked out on every change, so "Today" stays right on a page left open past midnight.
+    const k = calendarKeys();
+    dateInput.max = k.today;
+    for (const btn of quickBtns) {
+      const on = btn.dataset.range === range.key;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', String(on));
+    }
+    dateField.classList.toggle('is-active', range.key === 'day');
+
+    const shown = rows.filter((p) => inRange(rowDay(p), range, k));
+    summary.textContent = range.key === 'all'
+      ? `${countPaid(shown)} total`
+      : `${countPaid(shown)} ${rangeLabel(range)}`;
+
+    results.replaceChildren(...(shown.length
+      ? groupByDay(shown).map((g) => daySection(g, k))
+      : [h('div', { class: 'admin-empty' },
+        h('p', { class: 'admin-empty__title', text: 'No orders on these dates' }),
+        h('p', { class: 'admin-empty__text', text: 'Pick another date, or show every order.' }),
+        h('button', {
+          class: 'btn btn--ghost btn--sm admin-empty__btn',
+          type: 'button',
+          text: 'Show all',
+          on: { click: () => { dateInput.value = ''; setRange({ key: 'all' }); } },
+        }))]));
+  }
+
+  render();
 
   return h('div', { class: 'admin-panel admin-panel--page' },
     h('div', { class: 'admin-panel__head' },
       h('div', null,
         h('p', { class: 'admin-lead', text: 'Owner admin' }),
-        h('p', { class: 'admin-summary', text: summary }),
-        rows.length ? h('p', { class: 'admin-note', text: 'Don’t type a customer’s PIN on their link yourself: that counts as opening the gift, and an opened gift can’t be cancelled for a refund.' }) : null),
+        summary,
+        h('p', { class: 'admin-note', text: 'Don’t type a customer’s PIN on their link yourself: that counts as opening the gift, and an opened gift can’t be cancelled for a refund.' })),
       logout),
-    list);
+    h('div', { class: 'admin-filter', attrs: { role: 'group', 'aria-label': 'Filter orders by date' } },
+      ...quickBtns,
+      dateField),
+    results);
 }
 
 /** Footer © → dedicated admin page (keeps PII off the marketing modal). */
