@@ -16,6 +16,9 @@ const THEMES = {
   musicbox: { themeUrl: '/audio/theme.mp3', themeLoopSeconds: 96 },
 };
 
+/** Christmas tree-lighting song. Always set on the client so a slow /api/christmas/song can never leave the film on an old carol. */
+export const CHRISTMAS_CAROL = '/audio/snowman.mp3';
+
 /**
  * Point the audio engine at the right music: the configured track, or one of the built-in themes.
  * A Christmas gift always plays our own music box theme, whatever the shop has set for birthdays.
@@ -23,18 +26,25 @@ const THEMES = {
 export function useConfiguredMusic(cfg) {
   const music = (cfg && cfg.music) || {};
   // Built-in theme: drop any hardcoded custom track so the seamless loop plays.
-  if (isChristmas()) audio.configure({ musicUrl: '', ...THEMES.musicbox });
+  if (isChristmas()) audio.configure({ musicUrl: '', ...THEMES.musicbox, carolUrl: CHRISTMAS_CAROL });
   else if (music.url) audio.configure({ musicUrl: music.url });
   else if (THEMES[music.theme]) audio.configure({ musicUrl: '', ...THEMES[music.theme] });
 }
 
 /**
  * The song for the lit tree is chosen in the database (server/music.js). Asked for in the background:
- * there is time before the tree is lit, and without an answer the built-in one plays.
+ * there is time before the tree is lit, and without an answer Snowman (already configured) plays.
  */
 let song = null;
 function askForSong() {
-  if (!song) song = getChristmasSong().then((carolUrl) => { audio.configure({ carolUrl }); }, () => { song = null; });
+  if (!song) {
+    song = getChristmasSong().then((carolUrl) => {
+      audio.configure({ carolUrl: carolUrl || CHRISTMAS_CAROL });
+    }, () => {
+      audio.configure({ carolUrl: CHRISTMAS_CAROL });
+      song = null;
+    });
+  }
 }
 
 async function applyMusicConfig() {

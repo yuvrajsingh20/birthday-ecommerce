@@ -88,7 +88,8 @@ async function getConfig(req, res) {
  * /api/config, which every page waits for and which needs no database.
  */
 async function getChristmasSong(req, res) {
-  sendJson(res, 200, { song: await christmasSong() });
+  // Never send null to the film: a cold database would otherwise leave the client guessing.
+  sendJson(res, 200, { song: (await christmasSong()) || '/audio/snowman.mp3' });
 }
 
 function sniffImage(buf) {

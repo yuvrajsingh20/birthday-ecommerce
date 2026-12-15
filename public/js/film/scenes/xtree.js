@@ -922,10 +922,13 @@ export default {
     fitTitle();
     titleCard.classList.add('is-on');
     titleCard.style.visibility = 'visible';
-    // Snowman's opening crest lands ~1.65s in — start early so that crest hits with the lit tree.
+    // Snowman: swell under the cream wipe, then lock in with the lights (retry if the early cue missed).
     const CAROL_CREST_MS = 1650;
     const LIGHTS_AT = T.bloom + T.bloomDur;
-    const swellCarol = () => ctx.audio.playMusic('carol', { fade: 0.85, then: 'theme', level: 0.9 });
+    const playSnowman = (fade = 0.85) => {
+      try { ctx.audio.unlock(); } catch { /* bonus */ }
+      return ctx.audio.playMusic('carol', { fade, then: 'theme', level: 1 });
+    };
     if (reduced) {
       animate(titleCard, [{ opacity: 0 }, { opacity: 1 }], { duration: 480, essential: true, fill: 'both' });
       ctx.setChrome('dark');
@@ -936,7 +939,7 @@ export default {
       if (swashFlake) swashFlake.style.opacity = '1';
       const afterHold = 200 + T.bloomDur;
       await ctx.sleep(Math.max(0, 900 - Math.max(0, CAROL_CREST_MS - afterHold)));
-      swellCarol();
+      playSnowman(0.85);
       await ctx.sleep(Math.max(0, CAROL_CREST_MS - afterHold));
       barsOut();
       animate(titleBloom, [{ opacity: 0.35, transform: 'scale(0.05)' }, { opacity: 1, transform: `scale(${bloomScale().toFixed(2)})` }], { duration: T.bloomDur, easing: 'cubic-bezier(0.42, 0.02, 0.7, 0.4)', fill: 'both' });
@@ -962,7 +965,7 @@ export default {
       await at(T.sub);
       fadeUp(titleSub, 640);
       await at(LIGHTS_AT - CAROL_CREST_MS);
-      swellCarol();
+      playSnowman(0.85);
       await at(T.hold);
       barsOut();
       animate(titleBloom, [{ opacity: 0.35, transform: 'scale(0.05)' }, { opacity: 1, transform: `scale(${bloomScale().toFixed(2)})` }], { duration: T.bloomDur, easing: 'cubic-bezier(0.42, 0.02, 0.7, 0.4)', fill: 'both' });
@@ -988,6 +991,8 @@ export default {
     // Soft sparkle under Snowman — a bright success arpeggio would step on the vocal.
     ctx.audio.sfx('light');
     later(() => ctx.audio.sfx('chime', { notes: 3, spread: 0.09 }), 90);
+    // Guarantee Snowman is in under the lights (no-op if the early swell already started it).
+    if (ctx.audio.currentMusic() !== 'carol') playSnowman(0.4);
     if (!reduced) {
       tween(1500, (p) => { wave = lerp(-0.15, 1.2, easeOutCubic(p)); }).then(() => { wave = -1; });
       const sr = stage.getBoundingClientRect();
@@ -996,8 +1001,8 @@ export default {
     card.classList.add('is-in');
     withButton = true;
     makeRoom();
-    // Let the opening phrase (crest ~0.8s, swell ~1.5s) land before the continue control.
-    await ctx.sleep(reduced ? 700 : 2200);
+    // Let the opening phrase land before the continue control.
+    await ctx.sleep(reduced ? 700 : 2400);
     await ctx.continueButton({ label: () => t('xtree.next') });
   },
 };
