@@ -130,14 +130,23 @@ const actions = {
     await page.mouse.up();
     await sleep(600);
     await shot('cake-lit');
-    await waitVisible('.ck-santa__sled, .ck-santa__gift', 9000);
-    await sleep(1800);
+    await waitVisible('.ck-santa__sled', 9000);
+    await sleep(700);
     await shot('cake-santa');
-    const gifts = await page.locator('.ck-santa__gift').count();
+    const gifts = await page.locator('.ck-santa__cell').count();
+    if (gifts) await waitVisible(`.ck-santa__cell:nth-child(${gifts}) .is-ready`, 9000); // all have landed
     for (let i = 0; i < gifts; i++) {
-      await page.locator('.ck-santa__gift').nth(i).click({ force: true });
+      await clickBox(await page.locator('.ck-santa__cell').nth(i).boundingBox());
       await sleep(700);
       if (i === 0) await shot('cake-santa-gift');
+    }
+    if (gifts) {
+      await waitVisible('.film-cta', 9000);
+      await sleep(600);
+      await shot('cake-santa-notes');
+      const kept = await page.locator('.ck-note__text').allTextContents();
+      if (kept.length !== gifts || kept.some((t) => !t.trim())) logs.push(`[walk] ${gifts} gifts but ${kept.length} notes on screen`);
+      await advanceGeneric();
     }
     if (!await waitVisible('.ck-knife', 12000)) return;
     await sleep(400);

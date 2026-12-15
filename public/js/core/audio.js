@@ -29,7 +29,7 @@ const state = {
     theme: { url: '/audio/theme-acoustic.mp3', loop: true, loopSeconds: 82.1053, buffer: null, loading: null },
     birthday: { url: '/audio/happy-birthday.mp3', loop: false, buffer: null, loading: null },
     // Built-in Christmas song, unless the shop chose another in the database (configure's carolUrl).
-    carol: { url: '/audio/jingle-bells.mp3', loop: false, buffer: null, loading: null },
+    carol: { url: '/audio/snowman.mp3', loop: false, buffer: null, loading: null },
   },
   // Default soundtrack (also set via /api/config music.url). MUSIC_URL=off clears this from the server path.
   customMusicUrl: '/audio/blue-yung-kai.mp3',
@@ -127,8 +127,9 @@ export function preload(name) {
 /**
  * Start (or crossfade to) a music track. Does nothing until unlock() has run.
  * play('birthday', { then: 'theme' }) plays the song once and returns to the theme.
+ * `level` (0..1) is the track's peak gain; `offset` skips into the buffer (seconds).
  */
-export async function playMusic(name = 'theme', { fade = 1.6, then = null } = {}) {
+export async function playMusic(name = 'theme', { fade = 1.6, then = null, level = 1, offset = 0 } = {}) {
   state.wantMusic = name;
   if (!state.ctx) return;
   if (state.current && state.current.name === name) return;
@@ -158,20 +159,23 @@ export async function playMusic(name = 'theme', { fade = 1.6, then = null } = {}
     src.loopStart = start;
     src.loopEnd = Math.min(buffer.duration, start + tr.loopSeconds);
   }
+  const peak = Math.max(0.0001, Math.min(1, level));
   const g = ctx.createGain();
   const now = ctx.currentTime;
   g.gain.setValueAtTime(0.0001, now);
-  g.gain.exponentialRampToValueAtTime(1, now + Math.max(0.05, fade));
+  g.gain.exponentialRampToValueAtTime(peak, now + Math.max(0.05, fade));
   src.connect(g);
   g.connect(state.music);
   fadeOutCurrent(fade);
-  src.start(now);
+  const skip = Math.max(0, Math.min(offset, Math.max(0, buffer.duration - 0.05)));
+  src.start(now, skip);
   const entry = { name, src, gain: g };
   state.current = entry;
   src.onended = () => {
     if (state.current === entry) {
       state.current = null;
-      if (then && state.wantMusic === name) playMusic(then, { fade: 2 });
+      // Soft return after a one-shot carol / birthday cue.
+      if (then && state.wantMusic === name) playMusic(then, { fade: name === 'carol' ? 2.4 : 2 });
     }
   };
 }

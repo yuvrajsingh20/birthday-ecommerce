@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { cleanSong, songReader, SONG_KEY } from '../../server/music.js';
 
-const SONG = '/audio/we-wish-you-a-merry-christmas.mp3';
+const SONG = '/audio/snowman.mp3';
 const quiet = (t) => t.mock.method(console, 'warn', () => {});
 
 test('only an MP3 in /audio is accepted as a song', () => {
@@ -64,4 +64,10 @@ test('the song set by the migration is a file we ship', () => {
   const [, path] = /'christmas\.song', '([^']+)'/.exec(sql);
   assert.equal(cleanSong(path), path);
   assert.ok(fs.existsSync(new URL(`../../public${path}`, import.meta.url)));
+});
+
+test('the Snowman migration points at the shipped carol', () => {
+  const sql = fs.readFileSync(new URL('../../prisma/migrations/20261216004500_christmas_snowman/migration.sql', import.meta.url), 'utf8');
+  assert.match(sql, /\/audio\/snowman\.mp3/);
+  assert.ok(fs.existsSync(new URL('../../public/audio/snowman.mp3', import.meta.url)));
 });

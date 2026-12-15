@@ -20,5 +20,10 @@
     "file": "jingle-bells.mp3",
     "seconds": 40.83,
     "title": "Jingle Bells (J. L. Pierpont, 1857, public domain), music-box arrangement"
+  },
+  "snowman": {
+    "file": "snowman.mp3",
+    "seconds": 24.36,
+    "title": "Snowman — Christmas tree-lighting song"
   }
 }

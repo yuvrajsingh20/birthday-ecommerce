@@ -16,10 +16,11 @@ language it was made in.
 ## Christmas surprise
 
 The same product for Christmas: its page is `/christmas`, and `/christmas/make` is the same builder.
-The film: launch the star to the top of the tree → open the ornaments (each switches on a string of
-lights and gives a paper tag with one reason, which stays) → plum cake (hold to pour the icing, slide
-across the candles, slide the knife down, find the lucky coin) → photos on coloured bulbs → the letter
-in a red envelope → the kitten video → finale. Price, payment, PIN, links and deletion work exactly as for a birthday.
+The film: launch the star to the top of the tree, and the whole tree lights up → plum cake (hold to pour
+the icing, slide across the candles) → Santa flies in and tosses down one gift per reason; each opens into
+a note that stays (`public/js/film/santa.js`) → slide the knife down, find the lucky coin → photos on
+coloured bulbs → the letter in a red envelope → the kitten video → finale. Price, payment, PIN, links and
+deletion work exactly as for a birthday.
 
 - A Christmas gift stores `occasion: 'christmas'` and its `tree` (`server/occasion.js`). A gift
   without an occasion is a birthday gift.
@@ -129,10 +130,10 @@ your product. A track copied from another website is not licensed.
 
 **Christmas song.** The song that plays when the Christmas tree lights up is chosen in the database,
 not in env: the row `christmas.song` in the `Setting` table holds the path of an MP3 in
-`public/audio`, such as `/audio/we-wish-you-a-merry-christmas.mp3`. Edit that value (for example in
+`public/audio`, such as `/audio/snowman.mp3`. Edit that value (for example in
 Supabase's Table Editor) and the site uses it within about a minute, with no redeploy. A new MP3 does
 have to be deployed first. With no row, or when the database can't be reached, the film plays its own
-`jingle-bells.mp3`. Running locally without Postgres, the same setting lives in
+`snowman.mp3`. Running locally without Postgres, the same setting lives in
 `DATA_DIR/settings.json`: `{ "christmas.song": "/audio/<file>.mp3" }`.
 
 One-time setup on Postgres: `npm run prisma:migrate` creates the table and adds the song.

@@ -372,25 +372,18 @@ html[lang='hi'] .scene--cake .ck-wish { line-height: 1.45; }
   100% { text-shadow: 0 0 22px rgba(248, 176, 76, 0.42), 0 2px 0 rgba(60, 20, 10, 0.35); }
 }
 
-/* ---------------------------------------------------------------- Santa sleigh + gifts (Christmas) */
+/* ---------------------------------------------------------------- Christmas: Santa's visit
+   film/santa.js works out where everything goes (left, top, width, height, --box, --fs); these rules only
+   say how it looks. The cake is out of the frame while this layer is up. */
 .scene--cake .ck-santa {
   position: absolute;
   inset: 0;
-  z-index: 8;
+  z-index: 3;
   pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 0 16px calc(88px + var(--safe-bottom));
-  gap: 14px;
 }
-.scene--cake .ck-santa__sled {
-  width: min(420px, 92vw);
-  max-width: 100%;
-  filter: drop-shadow(0 12px 18px rgba(20, 4, 10, 0.35));
-  will-change: transform;
-}
+.scene--cake .ck-santa__sled { position: absolute; z-index: 3; visibility: hidden; } /* gifts and lids pass behind him */
+.scene--cake .ck-santa__sled.is-in { visibility: visible; }
+.scene--cake .ck-santa__bob { animation: cake-hover 1.9s ease-in-out infinite alternate; }
 .scene--cake .ck-santa__art {
   display: block;
   width: 100%;
@@ -398,92 +391,136 @@ html[lang='hi'] .scene--cake .ck-wish { line-height: 1.45; }
   max-width: none;
   overflow: visible;
 }
-.scene--cake .ck-santa__gifts {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  max-width: min(420px, 96vw);
-  pointer-events: auto;
+@keyframes cake-hover {
+  from { transform: translateY(-2.2%) rotate(-0.7deg); }
+  to { transform: translateY(2.2%) rotate(0.7deg); }
 }
+
+/* a gift in the middle of its place; the whole place can be tapped */
+.scene--cake .ck-santa__cell { position: absolute; }
 .scene--cake .ck-santa__gift {
-  position: relative;
-  appearance: none;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  width: clamp(72px, 18vw, 96px);
-  min-height: clamp(72px, 18vw, 96px);
+  position: absolute;
+  z-index: 2; /* the note rises from behind the box's front */
+  left: calc(50% - var(--box) / 2);
+  top: calc(50% - var(--box) / 2);
+  width: var(--box);
+  height: var(--box);
+  visibility: hidden;
   cursor: pointer;
-  opacity: 0;
-  transform: translateY(18px) scale(0.86);
+  pointer-events: auto;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.scene--cake .ck-santa__gift.is-in {
-  opacity: 1;
-  transform: none;
-  transition: opacity 0.35s var(--ease-out), transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+.scene--cake .ck-santa__gift.is-in { visibility: visible; }
+.scene--cake .ck-santa__gift.is-open { pointer-events: none; }
+.scene--cake .ck-santa__gift:focus-visible { outline: 2px dashed #ffe9b8; outline-offset: 5px; border-radius: 12px; }
+.scene--cake .ck-gift { position: absolute; inset: 0; display: block; transform-origin: 50% 97%; }
+.scene--cake .ck-gift__part { position: absolute; inset: 0; display: block; transition: transform 0.25s var(--ease-out); }
+.scene--cake .ck-gift__part svg { width: 100%; height: 100%; max-width: none; overflow: visible; }
+/* one after the other, each gives a little shake: open me */
+.scene--cake .ck-santa__gift.is-ready .ck-gift { animation: cake-gift-call 4.6s ease-in-out infinite; }
+@keyframes cake-gift-call {
+  0%, 84%, 100% { transform: rotate(0deg); }
+  87% { transform: rotate(-3.4deg); }
+  90.5% { transform: rotate(3deg); }
+  94% { transform: rotate(-1.8deg); }
+  97% { transform: rotate(0.9deg); }
 }
-.scene--cake .ck-santa__box {
-  position: relative;
-  display: block;
-  width: 100%;
-  aspect-ratio: 1;
-  border-radius: 10px;
-  background:
-    linear-gradient(90deg, transparent 42%, #fff6ea 42%, #fff6ea 58%, transparent 58%),
-    linear-gradient(0deg, transparent 42%, #fff6ea 42%, #fff6ea 58%, transparent 58%),
-    var(--wrap, #c41e3a);
-  background-size: 100% 100%, 100% 100%, 100% 100%;
-  box-shadow: 0 8px 16px rgba(40, 8, 16, 0.28), inset 0 0 0 2px rgba(255, 246, 234, 0.2);
+@media (hover: hover) {
+  .scene--cake .ck-santa__gift.is-ready:hover .ck-gift__part.is-lid { transform: translateY(-5%) rotate(-2.5deg); }
 }
-.scene--cake .ck-santa__box::after {
-  content: '';
+/* snow thrown up as a gift lands */
+.scene--cake .ck-gift__puff {
   position: absolute;
-  left: 50%;
-  top: 6%;
-  width: 22%;
-  height: 18%;
-  translate: -50% 0;
-  border-radius: 3px;
-  background: #ffe7a6;
-  box-shadow: 0 0 0 2px rgba(180, 90, 20, 0.25);
-}
-.scene--cake .ck-santa__gift.is-open .ck-santa__box {
+  left: -14%;
+  right: -14%;
+  bottom: -5%;
+  height: 24%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 252, 255, 0.85), rgba(236, 226, 246, 0.4) 55%, rgba(236, 226, 246, 0));
   opacity: 0;
-  transform: scale(0.6);
-  transition: opacity 0.2s ease, transform 0.25s ease;
-  pointer-events: none;
 }
-.scene--cake .ck-santa__note {
+/* the way back to the cake sits right under the notes */
+.scene--cake.is-xmas .film-cta-wrap { top: var(--ck-cta-y); bottom: auto; }
+@media (max-height: 479px) { .scene--cake.is-xmas .film-cta { min-height: 48px; font-size: var(--fs-16); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .scene--cake .ck-santa__bob,
+  .scene--cake .ck-santa__gift.is-ready .ck-gift { animation: none; }
+}
+
+/* ---------------------------------------------------------------- Christmas: the notes
+   A cream card on its own wrapping paper. The paper, its folds and the card's edge come from art/santa.js as
+   --note-* properties; --frame and --fs from film/santa.js. */
+.scene--cake .ck-note {
+  --frame: 7px;
   position: absolute;
   inset: 0;
+  z-index: 1;
+  border: var(--frame) solid;
+  border-color: var(--note-folds);
+  border-radius: 3px;
+  background: var(--note-paper) var(--note-tile) border-box round;
+  background-size: calc(var(--frame) * var(--note-tile-size));
+  box-shadow: 0 7px 16px rgba(12, 2, 8, 0.4);
+}
+.scene--cake .ck-note__sheet {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px;
-  border-radius: 10px;
-  background: var(--paper, #ffc4dd);
-  color: #3c1540;
+  width: 100%;
+  height: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--note-edge);
+  border-radius: 1px;
+  background:
+    repeating-linear-gradient(90deg, rgba(160, 112, 48, 0.06) 0 1px, rgba(160, 112, 48, 0) 1px 3px),
+    linear-gradient(165deg, #fffefa, #fdf5e4 55%, #f8ebd1);
+  box-shadow: 1px 3px 6px rgba(26, 0, 12, 0.5);
+}
+.scene--cake .ck-note__text {
+  min-width: 0;
+  max-width: 100%;
   font-family: var(--font-hand);
   font-weight: 600;
-  font-size: clamp(0.72rem, 0.64rem + 0.4vw, 0.92rem);
-  line-height: 1.25;
+  font-size: var(--fs, 15px);
+  line-height: 1.28;
   text-align: center;
-  opacity: 0;
-  transform: scale(0.85);
-  box-shadow: 0 8px 16px rgba(40, 8, 16, 0.22);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  color: #3c1540;
 }
-.scene--cake .ck-santa__gift.is-open .ck-santa__note {
-  opacity: 1;
-  transform: none;
-  transition: opacity 0.28s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+.scene--cake .ck-note__text.is-deva { font-family: 'Baloo 2', var(--font-ui); line-height: 1.36; }
+@media (min-width: 900px) and (min-height: 600px) { .scene--cake .ck-note__sheet { padding-inline: 18px; } }
+/* only used to measure the words (film/santa.js, fitNotes) */
+.scene--cake .ck-santa__probe { position: absolute; left: 0; top: 0; visibility: hidden; }
+.scene--cake .ck-santa__probe.is-whole .ck-note__text { overflow-wrap: normal; }
+
+/* ---------------------------------------------------------------- Christmas: the sleigh's moving parts
+   One stride of the reindeer takes 0.56 s and everything keeps that time (--turns: strides per loop).
+   --at: how far into its loop a part begins; --lead: how far the front reindeer is ahead; --pull: the angle
+   that keeps a strap tied at both ends. All three are set in art/santa.js. */
+.scene--cake .ck-santa__art .sn-knee { transform: rotate(26deg); }
+.scene--cake .ck-santa__art .sn-hock { transform: rotate(-14deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .scene--cake .ck-santa__art [class^='sn-'] {
+    animation: cake-sn-bob calc(0.56s * var(--turns, 1)) ease-in-out calc(-0.56s * (var(--at, 0) + var(--lead, 0))) infinite;
+  }
+  .scene--cake .ck-santa__art .sn-leg { animation-name: cake-sn-leg; }
+  .scene--cake .ck-santa__art .sn-knee { animation-name: cake-sn-knee; }
+  .scene--cake .ck-santa__art .sn-hock { animation-name: cake-sn-hock; }
+  .scene--cake .ck-santa__art .sn-tail { animation-name: cake-sn-tail; }
+  .scene--cake .ck-santa__art .sn-tie { animation-name: cake-sn-tie; }
+  .scene--cake .ck-santa__art .sn-arm { --turns: 2; animation-name: cake-sn-arm; }
+  .scene--cake .ck-santa__art .sn-hand { --turns: 2; animation-name: cake-sn-hand; }
+  .scene--cake .ck-santa__art .sn-hat { --turns: 2; animation-name: cake-sn-hat; }
 }
-.scene--cake .ck-santa__gift:focus-visible {
-  outline: 2px dashed rgba(255, 210, 120, 0.85);
-  outline-offset: 4px;
-  border-radius: 12px;
-}
+@keyframes cake-sn-bob { 0%, 100% { transform: translateY(-1.7px); } 50% { transform: translateY(1.7px); } } /* BOB in art/santa.js */
+@keyframes cake-sn-tie { 0%, 100% { transform: skewY(calc(var(--pull) * -1)); } 50% { transform: skewY(var(--pull)); } }
+@keyframes cake-sn-leg { 0%, 100% { transform: rotate(-22deg); } 50% { transform: rotate(22deg); } }
+@keyframes cake-sn-knee { 0%, 100% { transform: rotate(4deg); } 50% { transform: rotate(64deg); } }
+@keyframes cake-sn-hock { 0%, 100% { transform: rotate(5deg); } 50% { transform: rotate(-46deg); } }
+@keyframes cake-sn-tail { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(9deg); } }
+@keyframes cake-sn-arm { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(14deg); } }
+@keyframes cake-sn-hand { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
+@keyframes cake-sn-hat { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }

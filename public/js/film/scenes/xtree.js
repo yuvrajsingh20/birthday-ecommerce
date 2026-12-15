@@ -707,7 +707,16 @@ export default {
         animate(hint, [{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
       });
     };
-    const warm = () => { try { ctx.audio.unlock(); const p = ctx.audio.preload('theme'); if (p && p.catch) p.catch(() => {}); } catch { /* sound is a bonus */ } };
+    const warm = () => {
+      try {
+        ctx.audio.unlock();
+        const theme = ctx.audio.preload('theme');
+        if (theme && theme.catch) theme.catch(() => {});
+        // Decode Snowman early so the bloom cue never waits on the network.
+        const carol = ctx.audio.preload('carol');
+        if (carol && carol.catch) carol.catch(() => {});
+      } catch { /* sound is a bonus */ }
+    };
 
     function springBack() {
       const a = { x: off.x, y: off.y };
@@ -746,7 +755,7 @@ export default {
 
     function startMusic(ms = 0) {
       later(() => ctx.audio.playMusic('theme'), ms);
-      later(() => ctx.audio.preload('carol'), ms + 800);
+      later(() => { const p = ctx.audio.preload('carol'); if (p && p.catch) p.catch(() => {}); }, ms + 200);
     }
 
     async function launch() {
@@ -913,6 +922,10 @@ export default {
     fitTitle();
     titleCard.classList.add('is-on');
     titleCard.style.visibility = 'visible';
+    // Snowman's opening crest lands ~1.65s in — start early so that crest hits with the lit tree.
+    const CAROL_CREST_MS = 1650;
+    const LIGHTS_AT = T.bloom + T.bloomDur;
+    const swellCarol = () => ctx.audio.playMusic('carol', { fade: 0.85, then: 'theme', level: 0.9 });
     if (reduced) {
       animate(titleCard, [{ opacity: 0 }, { opacity: 1 }], { duration: 480, essential: true, fill: 'both' });
       ctx.setChrome('dark');
@@ -921,7 +934,10 @@ export default {
       swashPath.style.strokeDashoffset = '0';
       swashPath.style.opacity = '1';
       if (swashFlake) swashFlake.style.opacity = '1';
-      await ctx.sleep(900);
+      const afterHold = 200 + T.bloomDur;
+      await ctx.sleep(Math.max(0, 900 - Math.max(0, CAROL_CREST_MS - afterHold)));
+      swellCarol();
+      await ctx.sleep(Math.max(0, CAROL_CREST_MS - afterHold));
       barsOut();
       animate(titleBloom, [{ opacity: 0.35, transform: 'scale(0.05)' }, { opacity: 1, transform: `scale(${bloomScale().toFixed(2)})` }], { duration: T.bloomDur, easing: 'cubic-bezier(0.42, 0.02, 0.7, 0.4)', fill: 'both' });
       await ctx.sleep(200);
@@ -945,17 +961,23 @@ export default {
       if (swashFlake) animate(swashFlake, [{ opacity: 0 }, { opacity: 1 }], { duration: 480, delay: 280, fill: 'both' });
       await at(T.sub);
       fadeUp(titleSub, 640);
+      await at(LIGHTS_AT - CAROL_CREST_MS);
+      swellCarol();
       await at(T.hold);
       barsOut();
       animate(titleBloom, [{ opacity: 0.35, transform: 'scale(0.05)' }, { opacity: 1, transform: `scale(${bloomScale().toFixed(2)})` }], { duration: T.bloomDur, easing: 'cubic-bezier(0.42, 0.02, 0.7, 0.4)', fill: 'both' });
       await at(T.bloom + 200);
       ctx.setChrome('light');
-      await at(T.bloom + T.bloomDur);
+      await at(LIGHTS_AT);
     }
     titleCard.style.visibility = 'hidden';
     titleCard.classList.remove('is-on');
     for (const bar of [titleBarTop, titleBarBottom]) bar.style.visibility = 'hidden';
+    // fill:'both' keeps the bloom at opacity 1 and wins over style.opacity — cancel it or the
+    // cream wipe stays forever and covers the lit tree + "Keep going".
+    try { titleBloom.getAnimations().forEach((a) => a.cancel()); } catch { /* ignore */ }
     titleBloom.style.opacity = '0';
+    titleBloom.style.visibility = 'hidden';
     ctx.setChrome('dark');
 
     /* ---------------------------------------------------------------- the whole tree lights */
@@ -963,8 +985,9 @@ export default {
     levelTo = 1;
     stage.style.setProperty('--xt-lit', '1');
     lightStrings([0, 1, 2, 3, 4, 5], 0);
-    ctx.audio.sfx('success');
-    ctx.audio.playMusic('carol', { fade: 0.4, then: 'theme' });
+    // Soft sparkle under Snowman — a bright success arpeggio would step on the vocal.
+    ctx.audio.sfx('light');
+    later(() => ctx.audio.sfx('chime', { notes: 3, spread: 0.09 }), 90);
     if (!reduced) {
       tween(1500, (p) => { wave = lerp(-0.15, 1.2, easeOutCubic(p)); }).then(() => { wave = -1; });
       const sr = stage.getBoundingClientRect();
@@ -973,7 +996,8 @@ export default {
     card.classList.add('is-in');
     withButton = true;
     makeRoom();
-    await ctx.sleep(reduced ? 400 : 1200);
+    // Let the opening phrase (crest ~0.8s, swell ~1.5s) land before the continue control.
+    await ctx.sleep(reduced ? 700 : 2200);
     await ctx.continueButton({ label: () => t('xtree.next') });
   },
 };
