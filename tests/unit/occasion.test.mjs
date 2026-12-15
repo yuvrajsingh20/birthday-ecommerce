@@ -17,7 +17,7 @@ const strings = async (file) => (await import(pathToFileURL(path.join(ROOT, 'pub
 
 const shared = { en: {}, hi: {} };
 const christmas = { en: {}, hi: {} };
-for (const f of ['builder.js', 'film.js', 'scenes/cake.js', 'scenes/memories.js', 'scenes/letter.js', 'scenes/finale.js']) {
+for (const f of ['builder.js', 'film.js', 'scenes/cake.js', 'scenes/memories.js', 'scenes/letter.js', 'scenes/video.js', 'scenes/finale.js']) {
   const s = await strings(f);
   for (const l of ['en', 'hi']) Object.assign(shared[l], s[l]);
 }

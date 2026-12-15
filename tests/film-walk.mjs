@@ -190,7 +190,7 @@ const actions = {
     await shot('video-card');
     await sleep(2600);
     await shot('video-playing');
-    // let it play to the end (12s clip) unless it is long; Skip after 8s more
+    // let it play to the end (the clips are 10-12s) unless it is long; Skip after 8s more
     const t0 = Date.now();
     while (Date.now() - t0 < 8000) { if ((await scene()) !== 'video') return; await sleep(500); }
     await clickIfVisible('.vid-skip');

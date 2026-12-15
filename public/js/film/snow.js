@@ -1,6 +1,7 @@
 /**
  * Falling snow for Christmas gifts: one canvas behind the scenes (many small flakes) and one in
- * front (a few large, soft ones), so every scene of the film sits inside the same snowfall.
+ * front (a few large, soft ones), so every scene of the film sits inside the same snowfall. The front
+ * one is hidden while the clip plays (css/scenes/video.css).
  * Reduced motion: the flakes are drawn once and stay still.
  */
 import { prefersReducedMotion } from '../core/dom.js';
@@ -13,7 +14,7 @@ export function startSnow(root, stageHost) {
   ].map((o) => {
     const cv = document.createElement('canvas');
     cv.setAttribute('aria-hidden', 'true');
-    cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;max-width:none;pointer-events:none';
+    cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;max-width:none;pointer-events:none;transition:opacity 0.6s ease';
     if (o.front) stageHost.after(cv); else stageHost.before(cv);
     return { ...o, cv, c: cv.getContext('2d'), flakes: [] };
   });

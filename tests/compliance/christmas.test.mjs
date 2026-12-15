@@ -101,6 +101,19 @@ test('the gift page and its link preview are about Christmas, with no names in t
   assert.ok(image.buffer.length < 300_000, 'chat apps skip heavy preview pictures');
 });
 
+test('the clip in the Christmas film is there, light enough for a phone, and can be streamed', T, async () => {
+  const film = (await app.get('/js/film/scenes/index.js')).text;
+  const clip = /CHRISTMAS_CLIP = '([^']+)'/.exec(film)[1];
+  const whole = await app.get(clip);
+  assert.equal(whole.status, 200);
+  assert.equal(whole.headers.get('content-type'), 'video/mp4');
+  assert.ok(whole.buffer.length < 2_000_000, 'it loads on mobile data while the letter is read');
+  assert.ok(whole.buffer.indexOf('moov') < whole.buffer.indexOf('mdat'), 'saved with faststart');
+  // iPhones refuse to play a video from a server that does not answer range requests.
+  assert.equal((await app.get(clip, { headers: { Range: 'bytes=0-1' } })).status, 206);
+  assert.equal((await app.get(clip.replace('.mp4', '.jpg'))).status, 200, 'its poster');
+});
+
 test('the invoice, the owner list and the email name it as a Christmas gift', T, async () => {
   const { gift } = await app.paidGift(XMAS);
   assert.match((await app.invoice(gift)).body.invoice.item.description, /^Personalised digital Christmas surprise: private link and PIN, valid \d+ days$/);

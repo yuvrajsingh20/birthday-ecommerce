@@ -1,4 +1,4 @@
-/* Video scene: a 9:16 card with bunting and balloons. */
+/* Video scene: a 9:16 card with bunting and balloons; for Christmas, a plain gold-edged card. */
 
 .scene--video {
   justify-content: center;
@@ -95,6 +95,20 @@
   70% { scale: 1.08; }
   100% { scale: 1; }
 }
+
+/* ---------------------------------------------------------------- Christmas: only the clip, in a gold edge */
+.scene--video .vid-wrap--plain {
+  --vid-w: max(120px, min(82vw, 380px, calc((100svh - 176px) * 0.5625)));
+  margin-top: 0;
+}
+.scene--video .vid-wrap--plain .vid-clip {
+  border: 2px solid #e6b85c;
+  border-radius: 18px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.6), 0 0 46px rgba(243, 180, 76, 0.16);
+}
+.scene--video .vid-wrap--plain .vid-video { border-radius: 16px; }
+/* the snow falls behind the card, not over the clip */
+.film[data-occasion='christmas'][data-scene='video'] .film-stage + canvas { opacity: 0; }
 
 /* ---------------------------------------------------------------- progress + overlays */
 .scene--video .vid-bar {

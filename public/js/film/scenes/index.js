@@ -4,6 +4,7 @@
  *
  * The birthday video plays between the letter and the finale when one is configured (VIDEO_URL,
  * or public/video/birthday-wish.mp4). Without a video, the fireworks scene takes its place.
+ * The Christmas film has its own clip in the same place (CHRISTMAS_CLIP).
  */
 import { getChristmasSong, getConfig } from '../../core/api.js';
 import * as audio from '../../core/audio.js';
@@ -45,8 +46,10 @@ async function applyMusicConfig() {
 }
 
 export const SCENE_IDS = ['archery', 'tree', 'cake', 'balloons', 'memories', 'letter', 'video', 'fireworks', 'finale'];
-/** The Christmas film: the tree (which also shows the reasons) opens it, and no birthday clip plays. */
-export const CHRISTMAS_IDS = ['xtree', 'cake', 'memories', 'letter', 'finale'];
+/** The Christmas film: the tree (which also shows the reasons) opens it. To drop its clip, take 'video' out. */
+export const CHRISTMAS_IDS = ['xtree', 'cake', 'memories', 'letter', 'video', 'finale'];
+/** The clip in the Christmas film. VIDEO_URL is the birthday one and never changes this. */
+const CHRISTMAS_CLIP = '/video/christmas-wish.mp4';
 
 const cssLoads = new Map();
 
@@ -66,8 +69,9 @@ export function loadSceneCss(id) {
   return cssLoads.get(id);
 }
 
-/** The configured birthday video URL, or null. */
+/** The film's video: the Christmas clip, or the configured birthday one (null when there is none). */
 export async function videoUrl() {
+  if (isChristmas()) return CHRISTMAS_CLIP;
   try {
     const cfg = await getConfig();
     return (cfg && cfg.video && cfg.video.url) || null;

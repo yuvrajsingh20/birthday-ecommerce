@@ -10,7 +10,7 @@ import { clipChars, cleanName } from './core/dom.js';
 import { getOrder, reloadDraft, updateDraft, saveNow } from './core/store.js';
 import { paths, TREES } from './core/occasion.js';
 import { createPlayer, normaliseGift } from './film/player.js';
-import { loadScenes } from './film/scenes/index.js';
+import { loadScenes, CHRISTMAS_IDS } from './film/scenes/index.js';
 
 const $ = (s) => document.querySelector(s);
 const form = $('#make');
@@ -119,7 +119,7 @@ async function watch(start) {
   holdPage(true);
   close.focus({ preventScroll: true });
   try { history.pushState({ film: true }, ''); filmEntry = true; } catch { /* Back just leaves the page */ }
-  const scenes = await loadScenes(['cake', 'memories', 'letter', 'finale']);
+  const scenes = await loadScenes(CHRISTMAS_IDS.slice(1));
   if (film !== mine) return; // closed while loading
   mine.player = createPlayer({ gift: sampleGift(), scenes, mountInto: box });
   mine.player.start(start);

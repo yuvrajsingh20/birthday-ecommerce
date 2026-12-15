@@ -29,6 +29,8 @@ export default {
     'letter.fallback@christmas': 'Merry Christmas, {name}! I hope these days are slow and warm, with good food, long calls and no alarms. Thank you for being you. Sending you so much love 💛',
     'letter.fallbackAnon@christmas': 'Merry Christmas! I hope these days are slow and warm, with good food, long calls and no alarms. Thank you for being you. Sending you so much love 💛',
 
+    'video.aria@christmas': 'A Christmas video of a kitten in a Santa hat',
+
     'finale.happy@christmas': 'Merry',
     'finale.birthday@christmas': 'Christmas',
     'finale.makeOwn@christmas': (v) => (v.from ? `Make ${v.from} a tree too 🎄` : 'Make a tree for someone 🎄'),
@@ -57,6 +59,8 @@ export default {
 
     'letter.fallback@christmas': 'क्रिसमस मुबारक हो, {name}! दुआ है कि ये दिन सुकून और गर्माहट से भरे हों, अच्छा खाना हो, लंबी बातें हों और कोई अलार्म न हो। आपको बहुत सारा प्यार 💛',
     'letter.fallbackAnon@christmas': 'क्रिसमस मुबारक हो! दुआ है कि ये दिन सुकून और गर्माहट से भरे हों, अच्छा खाना हो, लंबी बातें हों और कोई अलार्म न हो। आपको बहुत सारा प्यार 💛',
+
+    'video.aria@christmas': 'सांता की टोपी वाली बिल्ली का क्रिसमस वीडियो',
 
     'finale.happy@christmas': 'क्रिसमस',
     'finale.birthday@christmas': 'मुबारक हो',

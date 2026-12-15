@@ -18,7 +18,7 @@ language it was made in.
 The same product for Christmas: its page is `/christmas`, and `/christmas/make` is the same builder.
 The film: launch the star to the top of the tree → tap the ornaments (each switches on a string of
 lights and shows one reason) → plum cake → photos on coloured bulbs → the letter in a red envelope →
-finale. Price, payment, PIN, links and deletion work exactly as for a birthday.
+the kitten video → finale. Price, payment, PIN, links and deletion work exactly as for a birthday.
 
 - A Christmas gift stores `occasion: 'christmas'` and its `tree` (`server/occasion.js`). A gift
   without an occasion is a birthday gift.
@@ -149,6 +149,11 @@ The clip plays with sound when the browser allows it. Otherwise it plays muted w
 sound" button, or as a last resort shows "Tap to play". It can always be skipped, and the scene
 moves on by itself if the clip stalls or fails to load. Make sure you have the rights to the clip
 you use. With `VIDEO_URL=off`, or no file, the fireworks scene plays instead.
+
+**Christmas video.** The Christmas film plays its own clip, `public/video/christmas-wish.mp4`, in the same
+place, in a plain gold-edged card. `VIDEO_URL` does not affect it. To change the clip, replace that file and
+its poster (`christmas-wish.jpg`, the first frame). To remove the scene, take `'video'` out of
+`CHRISTMAS_IDS` in `public/js/film/scenes/index.js`.
 
 ## How the gift is protected
 

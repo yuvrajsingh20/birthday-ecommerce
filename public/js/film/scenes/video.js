@@ -1,6 +1,8 @@
 /**
- * Video scene: a short birthday clip in a 9:16 card dressed with bunting and balloons, between the
- * letter and the finale. The clip is the configured VIDEO_URL (default /video/birthday-wish.mp4).
+ * Video scene: a short clip in a 9:16 card, between the letter and the finale.
+ * Birthday: the configured VIDEO_URL (default /video/birthday-wish.mp4), dressed with bunting and
+ * balloons. Christmas: /video/christmas-wish.mp4 in a plain gold-edged card with no decorations; the
+ * card only rises in and fades out (no bunch, confetti or chimes in the timeline below).
  *
  * Timeline (ms from scene start): card lifts in (1600) while a balloon bunch sways above it and the
  * music fades out (1200); 900 confetti drizzle; 1250 the bunch flies away with a chime and a burst;
@@ -13,8 +15,8 @@
  */
 import { h, fromHTML, animate, prefersReducedMotion, vibrate } from '../../core/dom.js';
 import { register } from '../../core/i18n.js';
-import { getConfig } from '../../core/api.js';
 import { icon } from '../../core/ui.js';
+import { videoUrl } from './index.js';
 import strings from '../../i18n/scenes/video.js';
 
 register(strings);
@@ -96,15 +98,6 @@ function videoElement(src) {
   return v;
 }
 
-async function configuredSrc() {
-  try {
-    const cfg = await getConfig();
-    return (cfg && cfg.video && cfg.video.url) || '';
-  } catch {
-    return '';
-  }
-}
-
 /*
  * iPhones only let a video play with sound if play() was first called on that element inside a
  * tap. So on the first tap after this module loads (e.g. "Open the gift" or "Unwrap it"), the
@@ -131,7 +124,7 @@ function primeOnTap() {
     }
   } catch { /* ignore */ }
 }
-configuredSrc().then((src) => { primeSrc = src; });
+videoUrl().then((src) => { primeSrc = src || ''; });
 document.addEventListener('click', primeOnTap, true);
 document.addEventListener('touchend', primeOnTap, true);
 
@@ -141,14 +134,15 @@ export default {
   chrome: 'dark',
 
   preload() {
-    configuredSrc().then((src) => { if (src) videoElement(src).load(); }).catch(() => {});
+    videoUrl().then((src) => { if (src) videoElement(src).load(); }).catch(() => {});
   },
 
   async play(stage, ctx) {
     const { t, audio, fx, signal } = ctx;
-    const src = await configuredSrc();
+    const src = await videoUrl();
     if (!src || signal.aborted) return;
     const reduced = prefersReducedMotion();
+    const plain = ctx.gift.occasion === 'christmas';
 
     /* ---------------------------------------------------------------- build */
     const video = videoElement(src);
@@ -167,11 +161,17 @@ export default {
     soundBtn.hidden = true;
 
     const clip = h('div', { class: 'vid-clip' }, video, h('div', { class: 'vid-bar', attrs: { 'aria-hidden': 'true' } }, fill), wait, playBtn, soundBtn);
-    const balloonL = h('span', { class: 'vid-balloon vid-balloon--l', attrs: { 'aria-hidden': 'true' } }, fromHTML(balloonSvg('#ff8fb1')));
-    const balloonR = h('span', { class: 'vid-balloon vid-balloon--r', attrs: { 'aria-hidden': 'true' } }, fromHTML(balloonSvg('#39d0c4')));
-    const card = h('div', { class: 'vid-card', attrs: { role: 'group' } }, fromHTML(buntingSvg()), clip, balloonL, balloonR);
-    const bunch = h('div', { class: 'vid-bunch', attrs: { 'aria-hidden': 'true' } }, fromHTML(bunchSvg()));
-    const wrap = h('div', { class: 'vid-wrap' }, bunch, card, skipBtn);
+    const card = h('div', { class: 'vid-card', attrs: { role: 'group' } }, clip);
+    const wrap = h('div', { class: ['vid-wrap', plain && 'vid-wrap--plain'] }, card, skipBtn);
+    let bunch = null;
+    if (!plain) {
+      card.prepend(fromHTML(buntingSvg()));
+      card.append(
+        h('span', { class: 'vid-balloon vid-balloon--l', attrs: { 'aria-hidden': 'true' } }, fromHTML(balloonSvg('#ff8fb1'))),
+        h('span', { class: 'vid-balloon vid-balloon--r', attrs: { 'aria-hidden': 'true' } }, fromHTML(balloonSvg('#39d0c4'))));
+      bunch = h('div', { class: 'vid-bunch', attrs: { 'aria-hidden': 'true' } }, fromHTML(bunchSvg()));
+      wrap.prepend(bunch);
+    }
     stage.appendChild(wrap);
 
     const render = () => {
@@ -350,8 +350,8 @@ export default {
         video.pause();
       }
       restoreMusic(T.musicIn);
-      audio.sfx('chime');
-      if (reduced) {
+      if (!plain) audio.sfx('chime');
+      if (plain || reduced) {
         await animate(card, [{ opacity: 1 }, { opacity: 0 }], { duration: 500 });
       } else {
         bunch.classList.remove('is-away');
@@ -368,11 +368,16 @@ export default {
         ], { duration: T.floatAway, delay: 200, easing: 'cubic-bezier(0.55, 0, 0.75, 0.2)' });
         setTimeout(() => { if (!signal.aborted) fx.confettiRain({ duration: 1600, density: 36 }); }, 400);
       }
-      setTimeout(() => resolveDone(), reduced ? 600 : T.toFinale);
+      setTimeout(() => resolveDone(), plain ? 100 : reduced ? 600 : T.toFinale);
     }
 
     /* ---------------------------------------------------------------- entry */
-    if (reduced) {
+    if (plain) {
+      animate(card, [
+        { opacity: 0, transform: 'translateY(22px) scale(0.97)' },
+        { opacity: 1, transform: 'translateY(0) scale(1)' },
+      ], { duration: 900 });
+    } else if (reduced) {
       await animate(card, [{ opacity: 0 }, { opacity: 1 }], { duration: 500 });
       bunch.hidden = true;
       later(500, () => fx.sparkles({ x: window.innerWidth / 2, y: card.getBoundingClientRect().top + 20, count: 8 }));
