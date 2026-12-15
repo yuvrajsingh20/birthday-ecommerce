@@ -9,6 +9,10 @@
  *   6. "Happy Birthday, {name}" writes itself under the cake.
  *   7. Tap anywhere: the slice flies up at the viewer, like a bite being offered, then the film moves on.
  *
+ * At Christmas it is a plum cake, finished by the viewer: hold to pour the icing, slide across the candles
+ * (they stay lit: there is no wish to make), slide the knife down. The first slice has a lucky coin in it,
+ * an old custom with Christmas cakes. Every one of these also works with plain taps, or Enter / Space.
+ *
  * All art is inline SVG drawn here (no image files). The cake lives in one SVG whose user units
  * are the "stage units" below; the moving slice is a second SVG with the same viewBox on top (so it
  * animates as a compositor transform), and candles, flames, the hold ring and the hit area are HTML
@@ -168,12 +172,16 @@ function band(y0, y1, rx = R, ry = RY, cx = CX) {
   return `M${n(cx - rx)} ${n(y0)}V${n(y1)}A${rx} ${ry} 0 0 0 ${n(cx + rx)} ${n(y1)}V${n(y0)}A${rx} ${ry} 0 0 1 ${n(cx - rx)} ${n(y0)}Z`;
 }
 
-/** The frosting cap's side: a thin band with drips hanging off it, sampled as a polyline. */
-function dripPath() {
+/**
+ * The frosting cap's side: a thin band with drips hanging off it, sampled as a polyline.
+ * While icing is being poured, run(i) is how far drip i has run (0..1) and `thick` how deep the band is.
+ */
+function dripPath(run = null, thick = 1) {
   const pts = [];
+  const drips = run ? DRIPS.map((d, i) => ({ ...d, len: d.len * run(i) })) : DRIPS;
   for (let x = CX + R; x >= CX - R - 1e-6; x -= 0.5) {
     let d = 0;
-    for (const dr of DRIPS) {
+    for (const dr of drips) {
       const xi = CX + dr.u * R;
       const r = Math.min(dr.w / 2, dr.len);
       const dist = Math.abs(x - xi);
@@ -183,7 +191,7 @@ function dripPath() {
       else if (dist < r + flare) v = (dr.len - r) * (1 - (dist - r) / flare) ** 3;
       if (v > d) d = v;
     }
-    pts.push(`${n(x)} ${n(frontY(x, YT + CREAM) + d)}`);
+    pts.push(`${n(x)} ${n(frontY(x, YT + CREAM * thick) + d)}`);
   }
   return `M${CX - R} ${YT}H${CX + R}L${pts.join('L')}Z`;
 }
@@ -467,6 +475,55 @@ function sliceSvg(id, f) {
 </svg>`;
 }
 
+/* ------------------------------------------------------------------ Christmas: the jug, the knife, the coin */
+const SPOUT = { x: CX + 5, y: 62 };            // the jug pours from here
+const COIN_REST = { x: PLATE.x - 45, y: PLATE.y + 6 };
+
+/** Icing on top of the cake, spreading from the middle to the rim (s: 0..1). */
+function puddle(s) {
+  const rough = 0.13 * (1 - s);
+  const pts = [];
+  for (let deg = 0; deg < 360; deg += 6) {
+    const a = (deg * Math.PI) / 180;
+    const r = s * (1 + rough * Math.sin(3 * a + 1) + rough * 0.7 * Math.sin(5 * a));
+    pts.push(`${n(CX + Math.cos(a) * (R + 1) * r)} ${n(lerp(YT + 6, YT, s) + Math.sin(a) * (RY + 0.6) * r)}`);
+  }
+  return `M${pts.join('L')}Z`;
+}
+
+/** Same viewBox as the cake, on top of it. Each thing is drawn around the point it is moved by. */
+function propsSvg(id) {
+  return `<svg class="ck-props" viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="${id}-enamel" x1="0" x2="1"><stop offset="0" stop-color="#d9d0de"/><stop offset=".3" stop-color="#fffdf8"/><stop offset=".7" stop-color="#f4eef2"/><stop offset="1" stop-color="#c9bccf"/></linearGradient>
+    <linearGradient id="${id}-steel" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#aeb6c6"/><stop offset=".5" stop-color="#e9edf5"/><stop offset=".52" stop-color="#cfd6e3"/><stop offset="1" stop-color="#f8faff"/></linearGradient>
+    <radialGradient id="${id}-coin" cx=".36" cy=".3" r=".85"><stop offset="0" stop-color="#fff2b8"/><stop offset=".5" stop-color="#f2bd45"/><stop offset="1" stop-color="#b0761a"/></radialGradient>
+  </defs>
+  <path class="ck-stream" fill="#fbf9ff"/>
+  <g class="ck-jug" style="display:none">
+    <path d="M47 14C70 8 74 46 49 50" fill="none" stroke="#c62f43" stroke-width="8" stroke-linecap="round"/>
+    <path d="M47 14C70 8 74 46 49 50" fill="none" stroke="#fffaf4" stroke-width="4" stroke-linecap="round"/>
+    <path d="M0 0L11 2H51C53 20 57 38 55 54 54 63 49 66 42 66H20C13 66 8 63 7 54 6 38 9 24 8 13Z" fill="url(#${id}-enamel)"/>
+    <path d="M7.400 57Q31 63 54.600 57" fill="none" stroke="#c62f43" stroke-width="3"/>
+    <path d="M0 0L11 2H51" fill="none" stroke="#c62f43" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g class="ck-knife" style="display:none"><g class="ck-knife__bob"><g transform="rotate(-57)">
+    <path d="M0 0C20-9 60-11 116-10V6H14C8 6 3 4 0 0Z" fill="url(#${id}-steel)"/>
+    <path d="M3 2.500C8 5 12 6 18 6H116" fill="none" stroke="#fff" stroke-width="1.200" opacity=".9"/>
+    <rect x="113" y="-11.500" width="7" height="19" rx="2" fill="#e8b85a"/>
+    <path d="M120-9.500H160C168-9.500 172-5 172-1.500S168 6 160 6H120Z" fill="#a8243a"/>
+    <path d="M122-6.500H160C164-6.500 166-5 167-3.500" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="131" cy="-1.500" r="2" fill="#e8b85a"/><circle cx="151" cy="-1.500" r="2" fill="#e8b85a"/>
+  </g></g></g>
+  <g class="ck-coin" style="display:none">
+    <circle cy="1.600" r="11" fill="#8f5c12"/><circle r="11" fill="url(#${id}-coin)"/>
+    <circle r="8.600" fill="none" stroke="#9a6616" stroke-opacity=".6" stroke-width="1"/>
+    <path d="M0-6.400 1.900-2.300 6.300-1.800 3 1.200 3.900 5.600 0 3.400-3.900 5.600-3 1.200-6.300-1.800-1.900-2.300Z" fill="#9a6616" opacity=".75"/>
+    <path d="M-7.500-5.500A9.300 9.300 0 01-1-9.200" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.500" stroke-linecap="round"/>
+  </g>
+</svg>`;
+}
+
 /* ------------------------------------------------------------------ candles */
 function candleSpecs(age, cake) {
   const f = FLAVOURS[cake] || FLAVOURS.chocolate;
@@ -679,7 +736,9 @@ export default {
       return { spec, i, btn, inner, flame, pop: flame.querySelector('.ck-flame__pop'), smoke, ember: artEl.querySelector('.ck-ember'), lit: false };
     });
 
-    const stageEl = h('div', { class: 'ck-stage' }, fromHTML(FLAME_DEFS(id)), art, slice, light, hit, anchor, candlesWrap, ring);
+    const props = xmas ? fromHTML(propsSvg(id)) : null;
+    const stageEl = h('div', { class: 'ck-stage' }, fromHTML(FLAME_DEFS(id)), art, slice, light, hit, anchor, candlesWrap, ring, props);
+    stage.classList.toggle('is-xmas', xmas);
     const wishGhost = h('span', { class: 'ck-wish__ghost', attrs: { 'aria-hidden': 'true' } });
     const wishTyped = h('span', { class: 'ck-wish__typed', attrs: { 'aria-hidden': 'true' } });
     const wishSr = h('span', { class: 'sr-only' });
@@ -696,7 +755,7 @@ export default {
 
     /* ---------- text */
     const wishText = () => (ctx.names.toFirst ? ctx.t('cake.happy', { name: ctx.names.toFirst }) : ctx.t('cake.happyAnon'));
-    const hitKey = () => ({ light: 'cake.hitLight', blow: 'cake.hitBlow', cut: 'cake.hitCut' }[phase] || 'cake.hitIdle');
+    const hitKey = () => ({ pour: 'cake.hitPour', light: 'cake.hitLight', blow: 'cake.hitBlow', cut: 'cake.hitCut' }[phase] || 'cake.hitIdle');
     function renderAria() {
       hit.setAttribute('aria-label', ctx.t(hitKey(), { total }));
       for (const c of candles) {
@@ -764,8 +823,20 @@ export default {
     };
     const showHint = (el, kind, delay) => {
       clearHint();
-      hintTimer = setTimeout(() => { if (!ctx.signal.aborted) hintOff = ctx.gestureHint(el, kind); }, delay);
+      hintTimer = setTimeout(() => { if (!ctx.signal.aborted) hintOff = kind === 'slide' ? slideHint() : ctx.gestureHint(el, kind); }, delay);
     };
+    /** Christmas: a small flame drifts along the wicks that are still dark. Slide across them. */
+    function slideHint() {
+      const dark = candles.filter((c) => !c.lit);
+      const box = candlesWrap.getBoundingClientRect();
+      const at = dark.map((c) => { const r = c.flame.getBoundingClientRect(); return [r.left - box.left + r.width / 2, r.top - box.top]; });
+      const el = h('span', { class: 'ck-slide', attrs: { 'aria-hidden': 'true' } }, fromHTML(FLAME_SVG(id)));
+      candlesWrap.append(el);
+      const [first, last] = [at[0], at[at.length - 1]];
+      const path = [[first[0] - 24, first[1]], ...at, [last[0] + 24, last[1]]];
+      el.animate(path.map(([x, y], i) => ({ transform: `translate(${x}px, ${y - 6}px)`, opacity: i === 0 || i === path.length - 1 ? 0 : 0.95 })), { duration: 700 + at.length * 260, iterations: Infinity, easing: 'linear' });
+      return () => el.remove();
+    }
     ctx.cleanup(clearHint);
 
     // Keyboard users get the cake focused for them; mouse and touch users never see a focus ring.
@@ -800,8 +871,14 @@ export default {
       clearHint();
       if (resolveCut) resolveCut();
     };
+    // Christmas: this press already lit a candle by sliding, or began in an earlier step (still holding
+    // when the last of the icing ran out), so its click does nothing more.
+    let slid = false;
+    let pressedIn = '';
     ctx.listen(stageEl, 'click', (e) => {
+      if (xmas && e.detail !== 0 && pressedIn !== phase) return;
       if (phase === 'light') {
+        if (slid) { slid = false; return; }
         const btn = e.target.closest('.ck-candle');
         let c = btn ? candles.find((k) => k.btn === btn) : null;
         if (!c || c.lit) c = candles.find((k) => !k.lit);
@@ -811,10 +888,40 @@ export default {
         tryCut();
       }
     });
+    if (xmas) {
+      // Slide: every wick the finger passes catches, however fast it goes. Down through the cake cuts it.
+      let from = null;
+      const passes = (x, y) => {
+        for (const c of candles) {
+          if (c.lit) continue;
+          const r = c.btn.getBoundingClientRect();
+          if (x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 34 && y <= r.bottom + 14) { ignite(c); slid = true; }
+        }
+      };
+      ctx.listen(stageEl, 'pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        from = { x: e.clientX, y: e.clientY, top: e.clientY };
+        slid = false;
+        pressedIn = phase;
+        if (phase === 'light') passes(e.clientX, e.clientY);
+      });
+      ctx.listen(document, 'pointermove', (e) => {
+        if (!from || pressedIn !== phase) return;
+        if (phase === 'light') {
+          const steps = Math.ceil(Math.hypot(e.clientX - from.x, e.clientY - from.y) / 8);
+          for (let i = 1; i <= steps && phase === 'light'; i++) passes(lerp(from.x, e.clientX, i / steps), lerp(from.y, e.clientY, i / steps));
+        } else if (phase === 'cut' && e.clientY - from.top > 26) tryCut();
+        from.x = e.clientX;
+        from.y = e.clientY;
+      });
+      const lift = () => { from = null; };
+      ctx.listen(document, 'pointerup', lift);
+      ctx.listen(document, 'pointercancel', lift);
+    }
     // Space / Enter with nothing focused still works: it focuses the cake and acts on it.
     ctx.listen(document, 'keydown', (e) => {
       if ((e.key !== ' ' && e.key !== 'Enter') || !nothingFocused()) return;
-      if (phase !== 'light' && phase !== 'blow' && phase !== 'cut') return;
+      if (phase !== 'pour' && phase !== 'light' && phase !== 'blow' && phase !== 'cut') return;
       e.preventDefault();
       try { hit.focus({ preventScroll: true }); } catch { /* ignore */ }
       if (e.repeat) return;
@@ -822,7 +929,7 @@ export default {
       if (phase === 'light') {
         const c = candles.find((k) => !k.lit);
         if (c) ignite(c);
-      } else if (phase === 'blow') {
+      } else if (phase === 'blow' || phase === 'pour') {
         hit.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, bubbles: true, cancelable: true }));
       } else tryCut();
     });
@@ -837,6 +944,14 @@ export default {
     }
     async function buildIn() {
       setPrompt('cake.building');
+      const cakeOnly = xmas ? layerEls.filter((el) => !el.classList.contains('ck-cap')) : layerEls; // the icing comes later
+      if (reduced && xmas) {
+        const show = (els) => Promise.all(els.map((el) => animate(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, essential: true })));
+        await show([stand, ...cakeOnly]);
+        await pourIcing();
+        await show([...pops, ...candles.map((c) => c.inner)]);
+        return;
+      }
       if (reduced) {
         await Promise.all([stand, ...layerEls, ...pops, ...candles.map((c) => c.inner)].map((el) => animate(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, essential: true })));
         drips.style.transform = '';
@@ -845,7 +960,7 @@ export default {
       }
       animate(stand, [{ opacity: 0, transform: 'translateY(14px) scale(0.94)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }], { duration: 420 });
       await ctx.sleep(100);
-      for (const el of layerEls) {
+      for (const el of cakeOnly) {
         animate(el, [
           { opacity: 0, transform: 'translateY(-96px) scale(1, 1)', easing: 'cubic-bezier(0.55, 0, 0.9, 0.55)' },
           { opacity: 1, transform: 'translateY(0) scale(1, 1)', offset: 0.6 },
@@ -856,8 +971,11 @@ export default {
         await ctx.sleep(220);
       }
       await ctx.sleep(90);
+      if (xmas) await pourIcing();
+      else {
       animate(drips, [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 540, easing: 'cubic-bezier(0.3, 0.7, 0.35, 1)' });
       await ctx.sleep(220);
+      }
       pops.forEach((el, i) => {
         animate(el, [
           { opacity: 0, transform: 'scale(0.2)' },
@@ -877,6 +995,109 @@ export default {
       await ctx.sleep(320 + (total - 1) * 80);
     }
 
+    /* ---------- Christmas: pour the icing */
+    /**
+     * Hold to pour. Letting go stops the jug and keeps what is on the cake; a tap pours a little. It can't
+     * go wrong, so there is nothing to start again.
+     */
+    async function pourIcing() {
+      const jug = props.querySelector('.ck-jug');
+      const stream = props.querySelector('.ck-stream');
+      const cap = q('.ck-cap');
+      const [, top, lip, gloss] = cap.children;
+      const [side, shine] = drips.children;
+      const icing = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      icing.setAttribute('fill', `url(#${id}-top)`);
+      cap.insertBefore(icing, top);
+      const later = [top, lip, gloss, shine];   // the finished cake's own icing, shown once it is all poured
+      for (const el of later) el.style.opacity = '0';
+      drips.style.transform = '';
+      const clamp01 = (v) => Math.min(1, Math.max(0, v));
+      const draw = (p, flow, now) => {
+        const over = clamp01((p - 0.36) / 0.64);
+        icing.setAttribute('d', puddle(easeOut(clamp01(p / 0.46))));
+        side.setAttribute('d', over ? dripPath((i) => easeInOut(clamp01(over * 1.55 - ((i * 5) % 12) / 22)), clamp01(over * 4)) : '');
+        jug.setAttribute('transform', `translate(${SPOUT.x} ${n(SPOUT.y - 8 * (1 - flow))}) rotate(${n(lerp(-4, -50, flow))})`);
+        const w = 4.4 * clamp01((flow - 0.45) * 2.4);
+        const sway = Math.sin(now / 85) * 0.9;
+        stream.setAttribute('d', w > 0.2 ? `M${SPOUT.x - w} ${SPOUT.y - 1}C${n(SPOUT.x - w - 3)} ${SPOUT.y + 26} ${n(CX - w * 0.7 + sway)} 104 ${n(CX - w + sway)} ${YT + 3}Q${CX} ${YT + 8} ${n(CX + w + sway)} ${YT + 3}C${n(CX + w * 0.7 + sway)} 104 ${n(SPOUT.x + w - 3)} ${SPOUT.y + 26} ${SPOUT.x + w * 0.5} ${SPOUT.y}Z` : '');
+      };
+      draw(0, 0, 0);
+      cap.style.opacity = '1';
+      jug.style.display = '';
+      animate(jug, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, essential: true });
+
+      phase = 'pour';
+      stageEl.classList.add('is-holdable');
+      renderAria();
+      setPrompt('cake.pour');
+      focusHit();
+      showHint(anchor, 'hold', 600);
+      let held = false;
+      let until = 0;
+      let p = 0;
+      const press = (least) => {
+        if (!ctx.audio.isUnlocked()) ctx.audio.unlock();
+        until = performance.now() + least;
+        clearHint();
+      };
+      const release = () => { if (!held) return; held = false; if (p < 1) showHint(anchor, 'hold', 900); };
+      const key = (e) => e.key === ' ' || e.key === 'Enter';
+      const offs = [
+        ctx.listen(hit, 'pointerdown', (e) => {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          try { hit.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+          held = true;
+          press(460);
+        }),
+        ctx.listen(hit, 'pointerup', release),
+        ctx.listen(hit, 'pointercancel', release),
+        ctx.listen(hit, 'contextmenu', (e) => e.preventDefault()),
+        ctx.listen(hit, 'keydown', (e) => { if (!key(e)) return; e.preventDefault(); if (!e.repeat) { held = true; press(460); } }),
+        ctx.listen(hit, 'keyup', (e) => { if (key(e)) { e.preventDefault(); release(); } }),
+        ctx.listen(hit, 'blur', release),
+        // a screen reader's "activate" has no length: it pours all of it
+        ctx.listen(hit, 'click', (e) => { if (e.detail === 0) press(2400); }),
+      ];
+      await new Promise((resolve, reject) => {
+        let raf = 0;
+        let last = performance.now();
+        let flow = 0;
+        let notes = 0;
+        const stop = () => { cancelAnimationFrame(raf); reject(abortError()); };
+        ctx.signal.addEventListener('abort', stop, { once: true });
+        const step = (now) => {
+          const dt = Math.min(0.05, (now - last) / 1000);
+          last = now;
+          const on = held || now < until;
+          if (reduced) p = on ? 1 : 0;
+          else {
+            flow += ((on ? 1 : 0) - flow) * Math.min(1, dt * 13);
+            if (flow > 0.62) p = Math.min(1, p + dt / 1.2);
+            draw(p, flow, now);
+          }
+          if (p * 7 > notes + 1 && p < 1) { notes++; ctx.audio.sfx('tap'); } // it sings as it fills
+          if (p < 1) { raf = requestAnimationFrame(step); return; }
+          ctx.signal.removeEventListener('abort', stop);
+          resolve();
+        };
+        raf = requestAnimationFrame(step);
+      });
+      for (const off of offs) off();
+      clearHint();
+      phase = 'build';
+      stageEl.classList.remove('is-holdable');
+      renderAria();
+      side.setAttribute('d', dripPath());
+      for (const el of later) animate(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
+      stream.remove();
+      animate(jug, [{ opacity: 1 }, { opacity: 0 }], { duration: 240 }).then(() => jug.remove());
+      ctx.audio.sfx('jingle');
+      vibrate(14);
+      await ctx.sleep(reduced ? 0 : 140);
+      icing.remove();
+    }
+
     /* ---------- 2. light the candles */
     function ignite(c) {
       if (c.lit || phase !== 'light') return;
@@ -889,6 +1110,7 @@ export default {
       c.btn.setAttribute('aria-disabled', 'true');
       setLit((litCount / total).toFixed(3));
       ctx.audio.sfx('light');
+      if (xmas) ctx.audio.sfx('tap'); // quick ones climb a scale
       vibrate(8);
       animate(c.pop, [
         { opacity: 0, transform: 'scale(0.15)' },
@@ -905,7 +1127,7 @@ export default {
         if (resolveLit) resolveLit();
       } else {
         setPrompt('cake.light', { n: total - litCount, total });
-        showHint(candles.find((k) => !k.lit).btn, 'tap', 2600);
+        showHint(candles.find((k) => !k.lit).btn, xmas ? 'slide' : 'tap', 2600);
       }
     }
 
@@ -1036,6 +1258,55 @@ export default {
       slice.classList.remove('is-moving'); // re-rasterised once, crisp at its final size
     }
 
+    /* ---------- Christmas: the knife and the coin */
+    const knife = xmas ? props.querySelector('.ck-knife') : null;
+    const knifeAt = (x, y) => knife.setAttribute('transform', `translate(${n(x)} ${n(y)})`);
+    function readyKnife() {
+      knifeAt(CX + 2, YT - 8);
+      knife.style.display = '';
+      animate(knife, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, essential: true });
+    }
+    /** Down through the front of the cake, then out of the way. */
+    async function chop() {
+      knife.classList.add('is-cutting');
+      if (reduced) { knife.remove(); return; }
+      await tween(ctx.signal, 330, (t) => knifeAt(CX + 2, lerp(YT - 8, YB + RY - 10, easeIn(t) * 0.55 + t * 0.45)));
+      animate(knife, [{ opacity: 1 }, { opacity: 0 }], { duration: 260 });
+      await tween(ctx.signal, 260, (t) => knifeAt(CX + 2 + 60 * easeOut(t), YB + RY - 10 - 34 * easeOut(t)));
+      knife.remove();
+    }
+    /** It jumps out of the slice, turns to show itself, drops onto the plate and rings until it lies flat. */
+    async function dropCoin() {
+      const coin = props.querySelector('.ck-coin');
+      const put = (x, y, sx, sy) => coin.setAttribute('transform', `translate(${n(x)} ${n(y)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)})`);
+      const FLAT = 0.46;
+      coin.style.display = '';
+      if (reduced) { put(COIN_REST.x, COIN_REST.y, 1, FLAT); return; }
+      const a = { x: SLICE_REST.x - 6, y: SLICE_REST.y - 2 };
+      const b = { x: CX + 34, y: YB - 36 };
+      let rang = false;
+      await tween(ctx.signal, 1500, (t) => {
+        const ms = t * 1500;
+        if (ms < 480) {
+          const u = ms / 480;
+          const e = easeOut(u);
+          const s = lerp(0.5, 2.5, e);
+          put(lerp(a.x, b.x, e), lerp(a.y, b.y, e), s * Math.max(0.1, Math.abs(Math.cos(u * Math.PI * 3))), s);
+        } else if (ms < 860) {                                  // held up for a moment
+          const u = (ms - 480) / 380;
+          put(b.x, b.y - 3 * Math.sin(Math.PI * u), 2.5 * Math.max(0.1, Math.abs(Math.cos(Math.PI * easeInOut(u)))), 2.5);
+        } else if (ms < 1120) {
+          const u = (ms - 860) / 260;
+          const s = lerp(2.5, 1, u);
+          put(lerp(b.x, COIN_REST.x, u), lerp(b.y, COIN_REST.y, u * u), s, s * lerp(1, FLAT, u));
+        } else {
+          if (!rang) { rang = true; ctx.audio.sfx('coin'); vibrate([8, 60, 5]); }
+          const u = (ms - 1120) / 380;
+          put(COIN_REST.x, COIN_REST.y - 9 * Math.abs(Math.sin(u * Math.PI * 2)) * (1 - u), 1, FLAT + 0.18 * Math.abs(Math.sin(u * Math.PI * 3)) * (1 - u));
+        }
+      });
+    }
+
     /* ---------- 7. the handwritten line */
     async function typeWish() {
       typing.started = true;
@@ -1126,7 +1397,7 @@ export default {
     setPrompt('cake.light', { n: total, total });
     focusHit();
     const lit = new Promise((resolve) => { resolveLit = resolve; });
-    showHint(candles[0].btn, 'tap', 1800);
+    showHint(candles[0].btn, xmas ? 'slide' : 'tap', xmas ? 700 : 1800);
     await guard(lit);
     stageEl.classList.remove('is-lighting');
     // From here on the whole cake is the control. Retire the candle buttons, and keep a keyboard
@@ -1137,9 +1408,9 @@ export default {
     for (const c of candles) c.btn.tabIndex = -1;
     candlesWrap.inert = true;
     candlesWrap.setAttribute('aria-hidden', 'true');
-    setPrompt('cake.allLit', { total }, { twinkle: true });
+    setPrompt('cake.allLit', { total }, { twinkle: !xmas });
 
-    if (xmas) await ctx.sleep(reduced ? 900 : 2100);
+    if (xmas) await ctx.sleep(1000);
     else {
     // 3. all lit: song, dim the room, make a wish — wait for birthday to start so it lands on the cue
     await ctx.sleep(reduced ? 150 : 380);
@@ -1222,13 +1493,15 @@ export default {
     plate.style.display = '';
     animate(plate, [{ opacity: 0, transform: 'translateY(10px) scale(0.9)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }], { duration: 420, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' });
     focusHit();
-    showHint(anchor, 'tap', 700);
+    if (xmas) { readyKnife(); stageEl.classList.add('is-holdable'); }
+    showHint(anchor, 'tap', xmas ? 1800 : 700);
     const cut = new Promise((resolve) => { resolveCut = resolve; });
     await guard(cut);
     renderAria();
+    if (xmas) { chop().catch(() => {}); await ctx.sleep(reduced ? 0 : 150); }
     await cutSlice();
-    ctx.audio.sfx('sparkle');
-    {
+    if (!xmas) ctx.audio.sfx('sparkle');
+    if (!xmas) {
       const r = stageEl.getBoundingClientRect();
       ctx.fx.sparkles({ x: r.left + (PLATE.x / W) * r.width, y: r.top + ((PLATE.y - 40) / H) * r.height, count: 14, radius: 44 });
     }
@@ -1239,7 +1512,8 @@ export default {
     hit.hidden = true; // nothing left to do with the cake; "tap anywhere" takes over
     renderAria();
     setPrompt('cake.sliced');
-    await ctx.sleep(reduced ? 0 : 260);
+    if (xmas) await dropCoin();
+    else await ctx.sleep(reduced ? 0 : 260);
     await typeWish();
     await ctx.sleep(reduced ? 0 : 350);
 

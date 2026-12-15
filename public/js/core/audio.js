@@ -5,7 +5,7 @@
  *          they loop without gaps and can be crossfaded/ducked. A licensed track can replace the
  *          theme through config (musicUrl); it then plays from an <audio> element.
  * SFX    : synthesised on the fly (no files): tap, pop, whoosh, swoosh, twang, thud, chime,
- *          sparkle, light, blow (held), paper, heartbeat, success, slice, confetti.
+ *          sparkle, light, blow (held), paper, heartbeat, success, slice, confetti, jingle, coin.
  * Mute   : persisted in localStorage; mountMuteButton() renders the round toggle.
  *
  * Browsers only allow sound after a user gesture: call unlock() inside the first click/tap.
@@ -466,6 +466,24 @@ const SFX = {
   confetti(ctx, out) {
     SFX.pop(ctx, out, { pitch: 0.7 });
     setTimeout(() => SFX.sparkle(ctx, out), 60);
+  },
+  /** A small brass bell, shaken: three quick strikes of slightly untuned partials. */
+  jingle(ctx, out, { pitch = 1 } = {}) {
+    const t = ctx.currentTime;
+    [0, 0.075, 0.16].forEach((d, i) => {
+      for (const m of [1, 1.52, 2.27, 3.01]) {
+        tone(ctx, out, { freq: 1568 * pitch * m * (1 + (Math.random() - 0.5) * 0.012), t: t + d, peak: (0.13 - i * 0.035) / m, attack: 0.002, decay: 0.34 });
+      }
+      burst(ctx, out, { t: t + d, type: 'highpass', freq: 6500, peak: 0.07, attack: 0.001, decay: 0.05 });
+    });
+  },
+  /** A coin dropped on a plate: it rings, then rattles faster and quieter until it lies still. */
+  coin(ctx, out) {
+    const t = ctx.currentTime;
+    [[0, 1], [0.2, 0.7], [0.34, 0.5], [0.44, 0.36], [0.51, 0.25], [0.56, 0.17]].forEach(([d, v]) => {
+      tone(ctx, out, { freq: 3136, t: t + d, peak: 0.12 * v, attack: 0.001, decay: 0.26 });
+      tone(ctx, out, { freq: 4990, t: t + d, peak: 0.06 * v, attack: 0.001, decay: 0.17 });
+    });
   },
 };
 

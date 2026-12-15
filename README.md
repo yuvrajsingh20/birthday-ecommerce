@@ -16,9 +16,10 @@ language it was made in.
 ## Christmas surprise
 
 The same product for Christmas: its page is `/christmas`, and `/christmas/make` is the same builder.
-The film: launch the star to the top of the tree → tap the ornaments (each switches on a string of
-lights and shows one reason) → plum cake → photos on coloured bulbs → the letter in a red envelope →
-the kitten video → finale. Price, payment, PIN, links and deletion work exactly as for a birthday.
+The film: launch the star to the top of the tree → open the ornaments (each switches on a string of
+lights and gives a paper tag with one reason, which stays) → plum cake (hold to pour the icing, slide
+across the candles, slide the knife down, find the lucky coin) → photos on coloured bulbs → the letter
+in a red envelope → the kitten video → finale. Price, payment, PIN, links and deletion work exactly as for a birthday.
 
 - A Christmas gift stores `occasion: 'christmas'` and its `tree` (`server/occasion.js`). A gift
   without an occasion is a birthday gift.

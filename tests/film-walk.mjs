@@ -80,7 +80,7 @@ const actions = {
     await sleep(2600);
     await shot('archery-title');
   },
-  /** Christmas: launch the star, then tap every ornament. */
+  /** Christmas: launch the star, then open every ornament. Every reason must still be there at the end. */
   async xtree() {
     await waitVisible('.xt-star', 8000);
     await sleep(1600);
@@ -102,9 +102,11 @@ const actions = {
       await sleep(1100);
       if (i === 0) await shot('xtree-reason');
     }
-    await sleep(2600);
-    await shot('xtree-lit');
     await waitVisible('.film-cta', 9000);
+    await sleep(900);
+    await shot('xtree-lit');
+    const tags = await page.locator('.xt-tag').count();
+    if (n && tags !== n + 1) logs.push(`[walk] ${n} ornaments opened but ${tags} tags at the end (one each, and the closing line)`);
     await advanceGeneric();
   },
   async tree() {
@@ -113,7 +115,40 @@ const actions = {
     await waitVisible('.film-tap', 9000);
     await advanceGeneric();
   },
+  /** Christmas: hold to pour the icing, slide across the candles, slide the knife down. */
+  async plumCake() {
+    if (!await waitVisible('.ck-stage.is-holdable', 9000)) return;
+    const hit = await visible('.ck-hit');
+    const c = { x: hit.x + hit.width / 2, y: hit.y + hit.height * 0.7 };
+    await page.mouse.move(c.x, c.y);
+    await page.mouse.down();
+    await sleep(700);
+    await shot('cake-pour');
+    await waitVisible('.ck-stage.is-lighting', 9000);
+    await page.mouse.up();
+    await sleep(300);
+    if (await page.locator('.ck-candle.is-lit').count()) logs.push('[walk] letting go of the jug lit a candle');
+    const row = await Promise.all((await page.$$('.ck-candle')).map((el) => el.boundingBox()));
+    await page.mouse.move(row[0].x - 8, row[2].y + 20);
+    await page.mouse.down();
+    await page.mouse.move(row[4].x + row[4].width + 8, row[2].y + 20, { steps: 4 });
+    await page.mouse.up();
+    await sleep(600);
+    await shot('cake-lit');
+    if (!await waitVisible('.ck-knife', 9000)) return;
+    await sleep(400);
+    await page.mouse.move(c.x, c.y - 50);
+    await page.mouse.down();
+    await page.mouse.move(c.x, c.y + 20, { steps: 5 });
+    await page.mouse.up();
+    await sleep(1900);
+    await shot('cake-coin');
+    await waitVisible('.film-tap', 9000);
+    await shot('cake-slice');
+    await advanceGeneric();
+  },
   async cake() {
+    if (await page.evaluate(() => document.querySelector('.film').dataset.occasion === 'christmas')) { await actions.plumCake(); return; }
     await sleep(2200);
     await shot('cake-built');
     // A tap before the cake is ready does nothing: go round again for any candle still unlit.
@@ -125,9 +160,7 @@ const actions = {
     await sleep(600);
     await shot('cake-lit');
     await sleep(2800);
-    // The Christmas cake keeps its candles lit: there is no wish, only the first slice to cut.
-    const christmas = await page.evaluate(() => document.querySelector('.film').dataset.occasion === 'christmas');
-    const hit = christmas ? null : await visible('.ck-hit');
+    const hit = await visible('.ck-hit');
     if (hit) {
       await page.mouse.move(hit.x + hit.width / 2, hit.y + hit.height / 2);
       await page.mouse.down();
@@ -136,10 +169,8 @@ const actions = {
       await sleep(900);
       await page.mouse.up();
     }
-    if (!christmas) {
-      await sleep(2200);
-      await shot('cake-blown');
-    }
+    await sleep(2200);
+    await shot('cake-blown');
     const hit2 = await visible('.ck-hit');
     if (hit2) await clickBox(hit2);
     await sleep(2500);
