@@ -1,0 +1,122 @@
+<!--
+{
+  "path": "/christmas",
+  "template": "christmas",
+  "title": "Personalised Christmas Surprise: A Tree Lit by Your Words",
+  "description": "Make a Christmas tree that lights up with your words, photos and letter. A private gift link to send on WhatsApp for ₹{{price}}. Nothing to ship, free to preview.",
+  "h1": "A Christmas tree that lights up with your words",
+  "breadcrumb": "Christmas surprise",
+  "navLabel": "Christmas surprise",
+  "updated": "2026-12-15",
+  "keywords": { "primary": "personalised christmas gift online", "secondary": ["christmas surprise link", "last minute christmas gift", "online christmas gift india", "digital christmas gift", "christmas gift for long distance"] },
+  "faqs": [
+    { "q": "Can I send it at midnight?", "a": "<p>Yes. The link is ready as soon as you have paid, and you send it yourself whenever you like. There is no scheduled sending, so make it earlier and keep the link ready for the night of the 24th.</p>" },
+    { "q": "Who can I make a tree for?", "a": "<p>Anyone who made your year better: a partner, a friend, your parents, a teacher, your team. You can write two names, like “Maa and Papa”, and the tree lights up for both of them.</p>" },
+    { "q": "What do they need to open it?", "a": "<p>Any phone or computer with a web browser, the link, and the PIN you choose. There is no app to install and no account to make. It works in English and Hindi.</p>" },
+    { "q": "Can I see it before I pay?", "a": "<p>Yes. You can build the whole thing and watch it from start to end for free. You pay ₹{{price}} once, only to create the private link.</p>" },
+    { "q": "How long does it stay open?", "a": "<p>{{days}} days from the day you pay, with unlimited views. After that the link closes, and the photos and messages are deleted.</p>" }
+  ]
+}
+-->
+<section class="xh" aria-labelledby="xh-title">
+  <div class="xh__in">
+    <div class="xh__copy">
+      <h1 id="xh-title">A Christmas tree that lights up with your words</h1>
+      <p class="xh__what">A private gift you send on WhatsApp. ₹{{price}} once, nothing to ship.</p>
+    </div>
+
+    <div class="xh__stage" id="stage" role="group" aria-label="Try it: the Christmas tree they will open"></div>
+
+    <p class="xh__intro">They pull back a star and let it fly. Then the lights come on, string by string, each with a reason this year was better with them.</p>
+
+    <!-- The two names have no name attribute on purpose: they must never end up in an address. -->
+    <form class="xh__make" id="make" action="/christmas/make" autocomplete="off">
+      <p class="xh__ready" id="ready" hidden></p>
+      <div class="xh__names">
+        <label for="f-to">Who is it for?<input id="f-to" type="text" maxlength="120" placeholder="Ananya" autocapitalize="words" spellcheck="false" enterkeyhint="next"></label>
+        <label for="f-from">From<input id="f-from" type="text" maxlength="120" placeholder="Rahul" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
+      </div>
+      <fieldset><legend>Pick their tree</legend>
+        <div class="swatches">
+          <label class="sw sw--classic"><input type="radio" name="look" value="classic" checked><span>Evergreen<small>warm gold</small></span></label>
+          <label class="sw sw--rose"><input type="radio" name="look" value="rose"><span>Rose<small>every colour</small></span></label>
+          <label class="sw sw--snow"><input type="radio" name="look" value="snow"><span>White<small>red and gold</small></span></label>
+        </div>
+      </fieldset>
+      <div class="xh__go">
+        <div class="xh__btns">
+          <button class="btn btn--primary btn--lg" type="submit" data-track="cta_click" data-cta="hero">Add your words</button>
+          <button class="btn btn--lg btn--night" type="button" id="play" data-track="demo_click" data-cta="hero">Play it from the star</button>
+        </div>
+        <p class="xh__note">Free to build and preview. ₹{{price}} once, when you’re happy with it.</p>
+      </div>
+    </form>
+  </div>
+</section>
+
+<section class="band" id="see">
+  <div class="wrap">
+    <h2>What they’ll see</h2>
+    <p class="lead">A short film they play on their phone, in their own time, with your words, photos and letter in it.</p>
+    <ul class="shots">
+      <li><figure class="shot"><div class="phone"><img src="/img/christmas/shot-wait.webp" width="390" height="844" loading="lazy" decoding="async" alt="A dark Christmas tree in the snow, with a glowing star held in a candy-cane sling below it"></div><figcaption><strong>A star to launch</strong> They pull it back and let go. It flies to the top of the tree.</figcaption></figure></li>
+      <li><figure class="shot"><div class="phone"><img src="/img/christmas/shot-lights.webp" width="390" height="844" loading="lazy" decoding="async" alt="The tree with its lights on, and a card showing one reason"></div><figcaption><strong>Lights made of your words</strong> Every ornament they tap switches on a string of lights and shows something you wrote.</figcaption></figure></li>
+      <li><figure class="shot"><div class="phone"><img src="/img/christmas/shot-cake.webp" width="390" height="844" loading="lazy" decoding="async" alt="A plum cake with lit candles and holly on top"></div><figcaption><strong>The plum cake</strong> They light the candles, leave them burning, and cut the first slice.</figcaption></figure></li>
+      <li><figure class="shot"><div class="phone"><img src="/img/christmas/shot-photos.webp" width="390" height="844" loading="lazy" decoding="async" alt="Photos pegged on a string of coloured bulbs"></div><figcaption><strong>Your photos</strong> Up to {{photos}}, pegged on a string of coloured bulbs, with your captions.</figcaption></figure></li>
+      <li><figure class="shot"><div class="phone"><img src="/img/christmas/shot-letter.webp" width="390" height="844" loading="lazy" decoding="async" alt="A red envelope with a gold seal"></div><figcaption><strong>Your letter</strong> In a red envelope, sealed with your initial.</figcaption></figure></li>
+      <li><figure class="shot"><div class="phone"><img src="/img/christmas/shot-finale.webp" width="390" height="844" loading="lazy" decoding="async" alt="Merry Christmas, with a dancing cat in a Santa hat"></div><figcaption><strong>Merry Christmas, from you</strong> And a link to make one back for you.</figcaption></figure></li>
+    </ul>
+    <p class="center"><button class="btn btn--ghost btn--lg" type="button" id="rest" data-track="demo_click" data-cta="inline">Play from the plum cake to the end</button></p>
+  </div>
+</section>
+
+<section class="band late">
+  <div class="wrap late__in">
+    <div>
+      <h2>The courier may be late. This won’t be.</h2>
+      <p class="lead">There is nothing to ship. You make it on your phone, pay, and the link is yours to send. Make it today and send it at midnight on the 24th, or make it on Christmas morning. The link stays open for {{days}} days.</p>
+    </div>
+    <ul class="late__list">
+      <li><strong>Someone in another city</strong><span>It opens on any phone, with no app and no account.</span></li>
+      <li><strong>The friend who comes for the cake</strong><span>For anyone who made this year better, whatever they celebrate.</span></li>
+      <li><strong>Maa and Papa</strong><span>Write both names, and the tree lights up for both of them.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band band--soft" id="how">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li class="step"><span class="step__n" aria-hidden="true">01</span><h3>Pick their tree</h3><p>Their name, and one of three trees with its own lights.</p></li>
+      <li class="step"><span class="step__n" aria-hidden="true">02</span><h3>Write the lights</h3><p>Up to {{reasons}} things that made this year better with them. Each one gets its own string of lights.</p></li>
+      <li class="step"><span class="step__n" aria-hidden="true">03</span><h3>Add photos and a letter</h3><p>Up to {{photos}} photos on coloured bulbs, and a letter in a red envelope.</p></li>
+      <li class="step"><span class="step__n" aria-hidden="true">04</span><h3>Lock it and send it</h3><p>Choose a PIN, watch the whole thing free, pay once and share the link on WhatsApp.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band" id="price">
+  <div class="wrap price2">
+    <div>
+      <h2>One price. Everything in it.</h2>
+      <p class="lead">No add-ons at checkout and no subscription. If you don’t love the preview, close the tab and you’ve paid nothing.</p>
+    </div>
+    <div class="price-card">
+      <p class="price"><span class="price__amount">₹{{price}}</span><span class="price__per">per tree, paid once</span></p>
+      <ul class="ticks2">
+        <li>The tree, the plum cake, your photos, your letter and the music</li>
+        <li>A private link locked with your PIN, open for {{days}} days</li>
+        <li>English and Hindi</li>
+        <li>UPI, cards and other methods through Razorpay</li>
+      </ul>
+      <a class="btn btn--primary btn--block" href="#make" data-track="cta_click" data-cta="pricing">Make a tree</a>
+    </div>
+  </div>
+</section>
+
+<section class="band band--soft">
+  <div class="wrap narrow">
+<!--@faq {"title":"Good to know"}-->
+  </div>
+</section>

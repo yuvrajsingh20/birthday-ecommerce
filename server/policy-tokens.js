@@ -46,6 +46,14 @@ function adsTokens() {
     polAdsUse: ads
       ? 'We do not sell your data. We use it for advertising only as section 10 describes: to measure and improve our ads on Facebook and Instagram.'
       : 'We do not sell your data, and we do not use it for advertising.',
+    // The same for the about page, which has no "section 10".
+    polAboutAds: ads
+      ? 'We share some of it with Meta, as the Privacy Policy describes, to measure and improve our own ads.'
+      : 'We don\'t use it for advertising.',
+    // OG_SHOW_RECIPIENT_NAME puts the first name in the preview's title (server/occasion.js linkPreview).
+    polLinkPreview: config.ogShowRecipientName
+      ? 'its preview shows a general description and picture, and a title that can include the recipient\'s name. It never shows photos or messages.'
+      : 'its preview shows a general title, description and picture, with no names, photos or messages.',
     polAdsShare: ads
       ? 'We do not sell personal data. The only data we share for advertising is what section 10 describes under Analytics, for Meta.'
       : 'We do not sell personal data, and we do not share it with anyone for advertising.',

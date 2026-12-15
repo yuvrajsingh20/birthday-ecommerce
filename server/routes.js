@@ -16,10 +16,12 @@ import * as meta from './meta.js';
 import { runAfterResponse } from './background.js';
 import * as orders from './orders.js';
 import * as ledger from './ledger.js';
+import { isChristmas, linkPreview, occasionField, shortName } from './occasion.js';
 import { publicBusinessConfig, policy } from './business.js';
 import { sampleInvoice, invoiceView } from './invoices.js';
 import * as admin from './admin.js';
 import * as coupons from './coupons.js';
+import { songReader } from './music.js';
 // Business/policy {{tokens}} for content pages. Imported here, not only in server/index.js: on
 // Vercel the entry is app/route-handler.js -> web-adapter.js -> this file, and without it every
 // policy page and /pricing went out with raw {{polPrice}}, {{bizLegalName}}... tokens.
@@ -27,6 +29,7 @@ import './policy-tokens.js';
 
 const PUBLIC = path.join(ROOT, 'public');
 const limiter = new RateLimiter();
+const christmasSong = songReader(store.getSetting);
 
 /* ------------------------------------------------------------------ helpers */
 function baseUrl(req) {
@@ -78,6 +81,14 @@ async function getConfig(req, res) {
     // Who sells it, how to reach them, tax and policy links: shown at checkout and in the share sheet.
     business: publicBusinessConfig(),
   });
+}
+
+/**
+ * The Christmas song from the database; null = the film's built-in one (server/music.js). Not part of
+ * /api/config, which every page waits for and which needs no database.
+ */
+async function getChristmasSong(req, res) {
+  sendJson(res, 200, { song: await christmasSong() });
 }
 
 function sniffImage(buf) {
@@ -177,6 +188,7 @@ async function postGift(req, res) {
     pin: { len: data.pinLength, ...pinHash, ...admin.pinCopy(id, data.pin) },
     hint: data.hint,
     lang: data.lang,
+    ...occasionField(data),
     content: { ...data.content, photos },
     contact: data.contact,
     payment: {
@@ -198,7 +210,7 @@ async function postGift(req, res) {
   };
   await store.saveGift(gift);
 
-  const notes = `policies ${policy.lastUpdated}${offer ? `; offer ${offer}` : ''}${usedCoupon ? `; coupon ${usedCoupon.code}` : ''}`;
+  const notes = `policies ${policy.lastUpdated}${offer ? `; offer ${offer}` : ''}${usedCoupon ? `; coupon ${usedCoupon.code}` : ''}${isChristmas(gift) ? '; christmas' : ''}`;
   if (free) {
     // No order, no order index, no Meta event: confirmation activates the gift and takes the
     // coupon's use then (refused if the coupon ended meanwhile).
@@ -223,8 +235,8 @@ async function postGift(req, res) {
   let order;
   try {
     // The amount is the server's price (never a raw figure from the browser). The order carries only the
-    // gift id (and the offer or coupon code): no names or messages go to Razorpay.
-    const orderNotes = { ...(offer ? { offer } : {}), ...(usedCoupon ? { coupon: usedCoupon.code } : {}) };
+    // gift id (and the offer or coupon code, and "christmas"): no names or messages go to Razorpay.
+    const orderNotes = { ...(offer ? { offer } : {}), ...(usedCoupon ? { coupon: usedCoupon.code } : {}), ...occasionField(gift) };
     order = await payments.createOrder({ giftId: id, amountPaise: gift.payment.amount, notes: orderNotes });
   } catch (err) {
     console.error('[pay] order failed', err.detail || err.message);
@@ -362,7 +374,7 @@ async function getGiftMeta(req, res, { id }) {
   if (status === 'missing') throw new HttpError(404, 'not_found');
   if (status !== 'active') {
     // Deleted on request or cancelled with a refund: the recipient just sees that it is gone.
-    sendJson(res, 200, { id, status: isClosed(status) ? 'removed' : status, lang: gift.lang });
+    sendJson(res, 200, { id, status: isClosed(status) ? 'removed' : status, lang: gift.lang, ...occasionField(gift) });
     return;
   }
   sendJson(res, 200, {
@@ -373,6 +385,7 @@ async function getGiftMeta(req, res, { id }) {
     hint: gift.hint || '',
     pinLength: gift.pin.len,
     lang: gift.lang,
+    ...occasionField(gift),
     expiresAt: gift.expiresAt,
   });
 }
@@ -438,6 +451,7 @@ async function postUnlock(req, res, { id }) {
       reasons: c.reasons,
       letter: c.letter,
       lang: gift.lang,
+      ...(isChristmas(gift) ? { ...occasionField(gift), tree: c.tree } : {}),
       photos: c.photos.map((p) => ({ url: `/m/${id}/${p.file}`, caption: p.caption, w: p.w, h: p.h })),
       expiresAt: gift.expiresAt,
     },
@@ -546,19 +560,14 @@ async function giftPage(req, res, { id }) {
   // and social networks and travel with forwarded links, so by default they carry no customer data.
   try {
     const gift = await store.getGift(id);
-    const name = config.ogShowRecipientName && gift && gift.content && giftStatus(gift) === 'active' ? gift.content.recipient.split(/\s+/)[0] : '';
-    const hi = gift && gift.lang === 'hi';
-    const title = hi
-      ? (name ? `${name} के लिए जन्मदिन का सरप्राइज़ 🎂` : 'आपके लिए जन्मदिन का सरप्राइज़ 🎂')
-      : (name ? `A birthday surprise for ${name} 🎂` : 'A birthday surprise for you 🎂');
-    const desc = hi
-      ? 'किसी ने आपके लिए कुछ ख़ास बनाया है। आराम से, आवाज़ चालू करके खोलिए।'
-      : 'Someone made you something special. Open it when you have a quiet minute, with sound on.';
+    const christmas = isChristmas(gift);
+    const name = config.ogShowRecipientName && gift && gift.content && giftStatus(gift) === 'active' ? shortName(gift) : '';
+    const { title, desc, image } = linkPreview(gift, name);
     const og = [
       `<meta property="og:title" content="${escapeHtml(title)}">`,
       `<meta property="og:description" content="${escapeHtml(desc)}">`,
       `<meta property="og:type" content="website">`,
-      `<meta property="og:image" content="${escapeHtml(baseUrl(req))}/img/og-gift.jpg">`,
+      `<meta property="og:image" content="${escapeHtml(baseUrl(req))}${image}">`,
       '<meta property="og:image:width" content="1200">',
       '<meta property="og:image:height" content="630">',
       '<meta name="twitter:card" content="summary_large_image">',
@@ -566,9 +575,12 @@ async function giftPage(req, res, { id }) {
       '<meta name="referrer" content="strict-origin">',
       // No Meta Pixel here: it would send Meta this page's URL, which is the gift's private link.
       analyticsMetaTags({ meta: false }),
+      // Read by public/js/core/occasion.js before the page draws anything.
+      christmas ? '<meta name="occasion" content="christmas">' : '',
     ].filter(Boolean).join('\n  ');
     // A function replacer: with a string, "$`" or "$&" in a name would splice template markup in.
-    const html = giftTemplate.replace('<!--OG-->', () => og);
+    const template = christmas ? giftTemplate.replace('<title>A birthday surprise 🎂</title>', '<title>A Christmas surprise 🎄</title>') : giftTemplate;
+    const html = template.replace('<!--OG-->', () => og);
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' });
     res.end(html);
   } catch (err) {
@@ -627,6 +639,7 @@ async function serveUpload(req, res, { file }) {
 const ROUTES = [
   ['GET', /^\/api\/health$/, (req, res) => sendJson(res, 200, { ok: true })],
   ['GET', /^\/api\/config$/, getConfig],
+  ['GET', /^\/api\/christmas\/song$/, getChristmasSong],
   ['POST', /^\/api\/uploads$/, postUpload],
   ['POST', /^\/api\/gifts$/, postGift],
   ['POST', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/confirm$/, postConfirm],

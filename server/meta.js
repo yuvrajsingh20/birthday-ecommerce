@@ -17,6 +17,7 @@
 import { config } from './config.js';
 import { sha256 } from './security.js';
 import { transactionId } from './analytics.js';
+import { detailsFor } from './occasion.js';
 
 /**
  * Graph API origin: always Meta's in production. Outside production META_GRAPH_BASE may point the
@@ -29,7 +30,8 @@ function graphBase() {
   return /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(v) ? v : real;
 }
 const GRAPH = graphBase();
-export const PRODUCT_ID = 'birthday-surprise';
+/** The birthday gift's product id; a Christmas gift has its own (server/occasion.js). */
+export const PRODUCT_ID = detailsFor(null).product.id;
 /** _fbp: fb.<subdomain index>.<creation ms>.<random>. _fbc: fb.<subdomain index>.<creation ms>.<fbclid>. */
 const FBP = /^fb\.\d\.\d{10,13}\.\d{1,30}$/;
 const FBC = /^fb\.\d\.\d{10,13}\.[A-Za-z0-9_\-.]{8,500}$/;
@@ -102,19 +104,21 @@ function pageUrl(pathName) {
 export function buildEvent(name, gift, { time = Date.now() } = {}) {
   const value = Math.round(Number(gift.payment && gift.payment.amount) || config.priceInr * 100) / 100;
   const purchase = name === 'Purchase';
+  // Birthday and Christmas gifts are two products, so ads for each can be judged on their own sales.
+  const { builderPath, product } = detailsFor(gift);
   return {
     event_name: name,
     event_time: Math.floor(time / 1000),
     event_id: metaEventId(purchase ? 'purchase' : 'payinfo', gift.id),
     action_source: 'website',
-    event_source_url: pageUrl(purchase ? '/thank-you' : '/birthday'),
+    event_source_url: pageUrl(purchase ? '/thank-you' : builderPath),
     user_data: userData(gift),
     custom_data: {
       currency: 'INR',
       value,
-      content_ids: [PRODUCT_ID],
+      content_ids: [product.id],
       content_type: 'product',
-      contents: [{ id: PRODUCT_ID, quantity: 1, item_price: value }],
+      contents: [{ id: product.id, quantity: 1, item_price: value }],
       ...(purchase ? { order_id: transactionId(gift) } : {}),
     },
   };

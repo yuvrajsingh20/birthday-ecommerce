@@ -15,6 +15,9 @@
  *   step: 1..6,                                    // the step the creator was on
  *   createdAt, updatedAt
  * }
+ * A Christmas draft also has occasion: 'christmas' and tree: null | 'classic' | 'rose' | 'snow'. It
+ * has no age, and its cake is always the plum cake. It is kept under its own name, like its order,
+ * so a birthday gift and a Christmas gift can be in progress in the same browser.
  *
  * The pending order (after "Pay") is kept separately so the share sheet can be restored:
  *   { giftId, ownerKey, recipient, pin, pinLength, url?, status, payment, createdAt }
@@ -25,10 +28,14 @@
  */
 import { debounce, uid } from './dom.js';
 import { getLang } from './i18n.js';
+import { CHRISTMAS, TREES, isChristmas } from './occasion.js';
 import { COUPON_LINK_KEY, COUPON_LINK_TTL_MS, normalizeCouponCode, isCouponCode } from './coupon-link.js';
 
-const DRAFT_KEY = 'bd.draft.v1';
-const ORDER_KEY = 'bd.order.v1';
+// The page's address decides the occasion, so it can't change while these are in use.
+const XMAS = isChristmas();
+const ORDER_KEYS = { birthday: 'bd.order.v1', christmas: 'bd.order.xmas.v1' };
+const DRAFT_KEY = XMAS ? 'bd.draft.xmas.v1' : 'bd.draft.v1';
+const ORDER_KEY = XMAS ? ORDER_KEYS.christmas : ORDER_KEYS.birthday;
 const LIMITS = { reasons: 5, photos: 5 };
 
 export const CAKES = ['chocolate', 'strawberry', 'vanilla'];
@@ -52,6 +59,7 @@ export function emptyDraft() {
     step: 1,
     createdAt: now,
     updatedAt: now,
+    ...(XMAS ? { occasion: CHRISTMAS, cake: 'plum', tree: null } : {}),
   };
 }
 
@@ -63,7 +71,8 @@ function normalise(raw) {
       id: String(p.id), url: p.url, caption: typeof p.caption === 'string' ? p.caption : '', w: p.w || 0, h: p.h || 0,
     }))
     : [];
-  if (!CAKES.includes(d.cake)) d.cake = null;
+  if (XMAS) Object.assign(d, { occasion: CHRISTMAS, cake: 'plum', age: '', tree: TREES.includes(d.tree) ? d.tree : null });
+  else if (!CAKES.includes(d.cake)) d.cake = null;
   if (d.pinLength !== 6) d.pinLength = 4;
   if (d.lang !== 'hi') d.lang = 'en';
   d.step = Math.min(6, Math.max(1, Number(d.step) || 1));
@@ -88,6 +97,15 @@ const persist = debounce(() => {
 }, 250);
 
 export function getDraft() {
+  return draft;
+}
+
+/**
+ * Read the saved draft again. For a page that may have been standing still while the gift was written
+ * elsewhere: /christmas, when the phone's Back button brings it back as it was, or in another tab.
+ */
+export function reloadDraft() {
+  draft = load();
   return draft;
 }
 
@@ -117,7 +135,7 @@ export function onDraftChange(fn) {
 
 /** True when the saved draft has anything worth a "welcome back" message. */
 export function draftHasContent(d = draft) {
-  return Boolean(d.recipient || d.sender || d.cake || d.letter || d.photos.length || d.reasons.some(Boolean));
+  return Boolean(d.recipient || d.sender || (XMAS ? d.tree : d.cake) || d.letter || d.photos.length || d.reasons.some(Boolean));
 }
 
 export function filledReasons(d = draft) {
@@ -128,8 +146,17 @@ export function filledReasons(d = draft) {
 const PIN_KEEP_AFTER_EXPIRY_MS = 7 * 24 * 3600 * 1000;
 
 export function getOrder() {
+  return readOrder(ORDER_KEY);
+}
+
+/** The order for this gift, whichever occasion it was made for (the invoice page serves both). */
+export function findOrder(giftId) {
+  return Object.values(ORDER_KEYS).map(readOrder).find((o) => o && o.giftId === giftId) || null;
+}
+
+function readOrder(key) {
   try {
-    const raw = localStorage.getItem(ORDER_KEY);
+    const raw = localStorage.getItem(key);
     const order = raw ? JSON.parse(raw) : null;
     // A week after the link closed, the PIN (and any payment proof) is of no use: forget it. The gift
     // id and owner key stay, so the invoice can still be opened from this browser.
@@ -137,7 +164,7 @@ export function getOrder() {
       const { pin, confirmBody, ...rest } = order;
       void pin;
       void confirmBody;
-      setOrder(rest);
+      writeOrder(key, rest);
       return rest;
     }
     return order;
@@ -147,9 +174,13 @@ export function getOrder() {
 }
 
 export function setOrder(order) {
+  writeOrder(ORDER_KEY, order);
+}
+
+function writeOrder(key, order) {
   try {
-    if (order) localStorage.setItem(ORDER_KEY, JSON.stringify(order));
-    else localStorage.removeItem(ORDER_KEY);
+    if (order) localStorage.setItem(key, JSON.stringify(order));
+    else localStorage.removeItem(key);
   } catch { /* ignore */ }
 }
 
@@ -187,7 +218,9 @@ export function getExitOfferContact() {
 
 /**
  * Unlock the exit comeback offer and remember optional contact fields.
- * Pending unpaid orders are cleared so the next Pay creates a discounted Razorpay order.
+ * A pending order is kept: closing the payment window doesn't prove that nothing was paid (a UPI
+ * payment can finish a little later), and the order holds the key to that gift. The next Pay asks the
+ * server about it before it makes an order at the lower price (builder/checkout.js).
  */
 export function unlockExitOffer(contact) {
   const saved = {
@@ -198,12 +231,6 @@ export function unlockExitOffer(contact) {
       : null,
   };
   try { localStorage.setItem(EXIT_OFFER_KEY, JSON.stringify(saved)); } catch { /* ignore */ }
-  const order = getOrder();
-  // Drop an unpaid full-price attempt so the discounted amount is charged next time.
-  // Never touch paid-unconfirmed: money may already have left the account.
-  if (order && order.status === 'pending') {
-    setOrder(null);
-  }
   return saved;
 }
 

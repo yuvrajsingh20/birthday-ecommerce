@@ -1,5 +1,8 @@
 /**
  * Recipient entry (/g/:id): lock screen -> "Dear you" gate -> the film.
+ *
+ * The server marks a Christmas gift's page with <meta name="occasion">, so core/occasion.js knows
+ * before anything is drawn; the gift's own answer from the API settles it.
  */
 import { register, t, setLang, hasExplicitLang, mountLangSwitch, onLangChange } from './core/i18n.js';
 import filmStrings from './i18n/film.js';
@@ -8,8 +11,9 @@ import { h } from './core/dom.js';
 import { giftMeta, unlockGift, getConfig } from './core/api.js';
 import { showLock, showGate, serviceFooter } from './film/lock.js';
 import { createPlayer, normaliseGift, firstName } from './film/player.js';
-import { loadScenes } from './film/scenes/index.js';
+import { loadScenes, useConfiguredMusic, CHRISTMAS_IDS } from './film/scenes/index.js';
 import { initAnalytics, track } from './core/analytics.js';
+import { giftName, isChristmas, paths, setOccasion } from './core/occasion.js';
 
 register(filmStrings);
 
@@ -18,10 +22,10 @@ const giftId = (location.pathname.match(/^\/g\/([A-Za-z0-9]{8,32})\/?$/) || [])[
 
 /** Simple full-page message (expired / broken / pending / removed / offline). */
 function showPage(kind, { onRetry } = {}) {
-  const emoji = { expired: '🎈', broken: '🔗', pending: '🎁', removed: '🎁', network: '📶' }[kind] || '🎁';
+  const emoji = { expired: isChristmas() ? '🎄' : '🎈', broken: '🔗', pending: '🎁', removed: '🎁', network: '📶' }[kind] || '🎁';
   const title = h('h1', { class: 'gift-page__title' });
   const text = h('p', { class: 'gift-page__text' });
-  const cta = h('a', { class: 'btn btn-primary gift-page__cta', attrs: { href: '/birthday', rel: 'noreferrer' } });
+  const cta = h('a', { class: 'btn btn-primary gift-page__cta', attrs: { href: paths().home, rel: 'noreferrer' } });
   const retry = onRetry ? h('button', { class: 'btn btn-secondary gift-page__cta', type: 'button' }) : null;
   const langHost = h('div', { class: 'gift-page__lang' });
   // How long links stay open comes from the server (LINK_EXPIRY_DAYS); the text waits for it.
@@ -47,7 +51,7 @@ function showPage(kind, { onRetry } = {}) {
 
 async function boot() {
   // Fixed title and a masked URL (/g/[gift]): nothing that identifies the gift or its people.
-  initAnalytics({ pageType: 'gift', title: 'Birthday surprise' });
+  initAnalytics({ pageType: isChristmas() ? 'christmas_gift' : 'gift', title: isChristmas() ? 'Christmas surprise' : 'Birthday surprise' });
   if (!giftId) { showPage('broken'); return; }
   let meta;
   try {
@@ -57,15 +61,17 @@ async function boot() {
     else showPage('network', { onRetry: () => location.reload() });
     return;
   }
+  setOccasion(meta.occasion);
   if (!hasExplicitLang() && meta.lang) setLang(meta.lang, { persist: false });
   if (meta.status === 'expired') { showPage('expired'); return; }
   if (meta.status === 'removed') { showPage('removed'); return; }
   if (meta.status !== 'active') { showPage('pending'); return; }
 
-  getConfig().then((cfg) => { if (cfg.music && cfg.music.url) audio.configure({ musicUrl: cfg.music.url }); }).catch(() => {});
-  const names = { to: meta.recipient, toFirst: firstName(meta.recipient), from: meta.sender, fromFirst: firstName(meta.sender) };
+  getConfig().then(useConfiguredMusic).catch(() => {});
+  const shortName = isChristmas() ? giftName : firstName;
+  const names = { to: meta.recipient, toFirst: shortName(meta.recipient), from: meta.sender, fromFirst: shortName(meta.sender) };
   document.title = `🎁 ${names.toFirst}`;
-  const scenesReady = loadScenes();
+  const scenesReady = loadScenes(isChristmas() ? CHRISTMAS_IDS : undefined);
 
   let gift = null;
   app.replaceChildren();

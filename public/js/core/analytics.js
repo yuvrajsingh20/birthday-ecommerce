@@ -18,6 +18,8 @@
  *  - Google signals and ad personalisation are turned off.
  */
 
+import { isChristmas } from './occasion.js';
+
 const META = typeof document !== 'undefined' ? document.querySelector('meta[name="ga4-id"]') : null;
 const GA_ID = META && /^G-[A-Z0-9]{4,20}$/.test(META.content) ? META.content : '';
 const PIXEL_META = typeof document !== 'undefined' ? document.querySelector('meta[name="meta-pixel-id"]') : null;
@@ -29,8 +31,8 @@ const FBC_TTL_MS = 90 * 24 * 3600 * 1000;
 const FBP_RE = /^fb\.\d\.\d{10,13}\.\d{1,30}$/;
 const FBC_RE = /^fb\.\d\.\d{10,13}\.[A-Za-z0-9_\-.]{8,500}$/;
 const FBCLID_RE = /^[A-Za-z0-9_\-.]{8,480}$/;
-/** Same product id as the GA4 item and the server's Meta events. */
-const META_PRODUCT = 'birthday-surprise';
+/** Same product id as the GA4 item and the server's Meta events (server/occasion.js). */
+const META_PRODUCT = isChristmas() ? 'christmas-surprise' : 'birthday-surprise';
 
 const PARAMS = new Set(['page_type', 'cta_location', 'step', 'method', 'traffic_type', 'source_type', 'lang', 'value', 'currency', 'photo_count', 'reason_count', 'has_age', 'cake', 'link_path']);
 const TOKEN = /^[A-Za-z0-9_\-./[\]]{1,60}$/;

@@ -43,8 +43,12 @@ import * as audio from '../core/audio.js';
 import * as fx from '../core/fx.js';
 import { icon } from '../core/ui.js';
 import filmStrings from '../i18n/film.js';
+import { startSnow } from './snow.js';
+import christmasStrings from '../i18n/christmas.js';
+import { CHRISTMAS, BIRTHDAY, TREES, TREE_LIGHTS, giftName } from '../core/occasion.js';
 
 i18n.register(filmStrings);
+i18n.register(christmasStrings);
 
 export function firstName(name) {
   const s = String(name || '').trim();
@@ -53,6 +57,7 @@ export function firstName(name) {
 
 /** Turn a draft or a server gift into the shape scenes use. */
 export function normaliseGift(src) {
+  const tree = TREES.includes(src.tree) ? src.tree : TREES[0];
   const reasons = (src.reasons || []).map((r) => String(r || '').trim()).filter(Boolean);
   const photos = (src.photos || [])
     .filter((p) => p && p.url)
@@ -67,6 +72,11 @@ export function normaliseGift(src) {
     photos,
     letter: String(src.letter || '').trim(),
     lang: src.lang === 'hi' ? 'hi' : 'en',
+    occasion: src.occasion === CHRISTMAS ? CHRISTMAS : BIRTHDAY,
+    // Christmas only. lit: start with the tree already lit (the /christmas page's live tree).
+    tree,
+    lights: TREE_LIGHTS[tree],
+    lit: !!src.lit,
   };
 }
 
@@ -80,11 +90,13 @@ export function normaliseGift(src) {
  * returns { root, start(), destroy(), replay() }
  */
 export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta = null, onScene = null, mountInto = document.body }) {
+  const xmas = gift.occasion === CHRISTMAS;
+  const shortName = xmas ? giftName : firstName;
   const names = {
     to: gift.recipient,
-    toFirst: firstName(gift.recipient),
+    toFirst: shortName(gift.recipient),
     from: gift.sender,
-    fromFirst: firstName(gift.sender),
+    fromFirst: shortName(gift.sender),
   };
 
   const sky = h('div', { class: 'film-backdrop', attrs: { 'aria-hidden': 'true' } },
@@ -106,8 +118,11 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
   const langSwitch = i18n.mountLangSwitch(right, { dark: true });
   const muteBtn = audio.mountMuteButton(right, () => ({ mute: i18n.t('common.mute'), unmute: i18n.t('common.unmute') }));
 
+  // "<key>@christmas" wherever that string exists, else the shared one. i18n does this by itself on
+  // Christmas pages; here it follows the gift, so a film shown anywhere has its own words.
+  const say = (key, vars) => i18n.t(xmas && i18n.has(`${key}@${CHRISTMAS}`) ? `${key}@${CHRISTMAS}` : key, vars);
   const renderChrome = () => {
-    root.setAttribute('aria-label', i18n.t('film.region', { name: names.to }));
+    root.setAttribute('aria-label', say('film.region', { name: names.to }));
     if (backBtn) {
       backBtn.querySelector('.film-back__label').textContent = i18n.t('film.back');
       backBtn.setAttribute('aria-label', i18n.t('film.backAria'));
@@ -120,7 +135,10 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
 
   let destroyed = false;
   let runAbort = null;
+  renderChrome();
   const stars = startStars(sky.querySelector('.film-stars'));
+  root.dataset.occasion = gift.occasion;
+  const snow = xmas ? startSnow(root, stageHost) : null;
 
   function setBackdrop(kind) {
     root.dataset.backdrop = kind || 'none';
@@ -145,7 +163,7 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
       names,
       preview,
       finaleCta,
-      t: i18n.t,
+      t: say,
       lang: i18n.getLang,
       onLang(fn) { const off = i18n.onLangChange(fn); langOffs.push(off); return off; },
       audio,
@@ -225,6 +243,7 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
     destroyed = true;
     if (runAbort) runAbort.abort();
     stars.stop();
+    if (snow) snow.stop();
     offLang();
     langSwitch.dispose();
     muteBtn.dispose();

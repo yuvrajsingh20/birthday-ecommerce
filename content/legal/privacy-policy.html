@@ -4,13 +4,13 @@
   "title": "Privacy Policy",
   "description": "How {{brand}} handles personal data: what we collect when you make and share a gift, why, who receives it, how long we keep it and your rights.",
   "h1": "Privacy Policy",
-  "updated": "2026-12-12",
+  "updated": "2026-12-15",
   "status": "published",
   "navLabel": "Privacy Policy",
   "breadcrumb": "Privacy Policy"
 }
 -->
-<p>This policy explains how {{bizLegalName}}, which runs {{brand}}, handles personal data: what we collect when you make, pay for and share a birthday surprise, why we use it, who we share it with, how long we keep it, and your rights over it. It also covers recipients and anyone else who appears in a gift. Please read it together with our <a href="/terms-and-conditions">Terms and Conditions</a>.</p>
+<p>This policy explains how {{bizLegalName}}, which runs {{brand}}, handles personal data: what we collect when you make, pay for and share a birthday or Christmas surprise, why we use it, who we share it with, how long we keep it, and your rights over it. It also covers recipients and anyone else who appears in a gift. Please read it together with our <a href="/terms-and-conditions">Terms and Conditions</a>.</p>
 
 <h2 id="summary">This policy in brief</h2>
 <div class="tldr">
@@ -69,7 +69,7 @@
     <li><strong>“We”, “us” and “our”</strong> mean {{bizLegalName}}, which runs {{brand}}.</li>
     <li><strong>“You”</strong> means the person who makes and pays for a gift. Where a part of this policy is meant for recipients or other people, it says so.</li>
     <li><strong>“Recipient”</strong> means the person the gift is for.</li>
-    <li><strong>“Gift”</strong> or <strong>“surprise”</strong> means the personalised birthday experience made with {{brand}}, together with its private link.</li>
+    <li><strong>“Gift”</strong> or <strong>“surprise”</strong> means the personalised birthday or Christmas experience made with {{brand}}, together with its private link.</li>
     <li><strong>“PIN”</strong> means the 4- or 6-digit code that opens a gift.</li>
     <li><strong>“Share screen”</strong> means the screen that appears in your browser after payment, with your gift's link and PIN.</li>
     <li><strong>“Personal data”</strong> means any information about a person who can be identified from it, such as a name or a photo.</li>
@@ -85,7 +85,7 @@
   <ul>
     <li>the recipient's name, and your own name as you want to sign the gift;</li>
     <li>the age they are turning, if you add it;</li>
-    <li>the cake you choose;</li>
+    <li>the cake or the Christmas tree you choose;</li>
     <li>up to {{reasons}} short reasons you love them;</li>
     <li>if you like, up to {{photos}} photos, each with a short caption;</li>
     <li>your letter, of up to {{letterMax}} characters;</li>
@@ -128,7 +128,7 @@
   </ul>
 
   <h3>When someone opens a gift</h3>
-  <p>We don't ask the recipient for anything except the PIN. When a gift is opened, we record the time of the first correct PIN, as described above. The recipient's browser keeps the PIN they typed for that tab (see <a href="#cookies">section 10</a>), and loads fonts from Google and the short birthday video from Supabase (see <a href="#sharing">section 9</a>). If we use Google Analytics, it runs on gift pages too.</p>
+  <p>We don't ask the recipient for anything except the PIN. When a gift is opened, we record the time of the first correct PIN, as described above. The recipient's browser keeps the PIN they typed for that tab (see <a href="#cookies">section 10</a>), and loads fonts from Google and, for a birthday gift, the short birthday video from Supabase (see <a href="#sharing">section 9</a>). If we use Google Analytics, it runs on gift pages too.</p>
 
   <h3>On your own device</h3>
   <p>The app keeps some data in your browser's storage, including your draft and, after payment, your gift's link and PIN. <a href="#cookies">Section 10</a> lists exactly what is stored, and for how long.</p>
@@ -184,12 +184,12 @@
     <thead><tr><th scope="col">Who</th><th scope="col">What they can see</th></tr></thead>
     <tbody>
       <tr><td>Anyone who has the gift's link, without the PIN</td><td>The recipient's name, your name, the PIN hint, how many digits the PIN has and the date the link expires. These appear on the lock screen.</td></tr>
-      <tr><td>Anyone who has the link and the PIN</td><td>Everything in the gift: the names, age, cake, reasons, photos with their captions, and your letter.</td></tr>
+      <tr><td>Anyone who has the link and the PIN</td><td>Everything in the gift: the names, age, cake or tree, reasons, photos with their captions, and your letter.</td></tr>
       <tr><td>Us, the people who run {{brand}}</td><td>We can technically access the data we store. We use that access only to run the service, deal with requests and complaints, and meet our legal duties. Our admin page shows each paid gift's link and, if we keep an encrypted copy of it, its PIN, so that we can give them back to you if you lose them.</td></tr>
     </tbody>
   </table>
   <ul>
-    <li><strong>Link previews.</strong> When the link is shared in a chat app, its preview shows a general title, description and picture, with no names, photos or messages.</li>
+    <li><strong>Link previews.</strong> When the link is shared in a chat app, {{polLinkPreview}}</li>
     <li><strong>Search engines.</strong> Gift pages, photos, invoices and our server's data responses tell search engines not to index them.</li>
     <li><strong>Guessing the PIN.</strong> We limit wrong attempts: a device is blocked for a while after a few wrong PINs, and each gift also has an hourly and a daily limit across all devices. A 6-digit PIN is much harder to guess than a 4-digit one, and a good hint doesn't give the PIN away.</li>
     <li><strong>Passing the link on.</strong> Anyone you give the link and PIN to can open the gift, and we can't control who the recipient passes them on to. Share them only with the recipient.</li>
@@ -232,8 +232,8 @@
   <table>
     <thead><tr><th scope="col">Name and type</th><th scope="col">What it holds, and for how long</th></tr></thead>
     <tbody>
-      <tr><td><code>bd.draft.v1</code><br>local storage</td><td>Your draft: the names, age, cake, reasons, letter, links to your uploaded photos and their captions, the language, the PIN and hint, and the step you were on. Kept until you start another gift or clear your browser's data.</td></tr>
-      <tr><td><code>bd.order.v1</code><br>local storage</td><td>Your gift after checkout: its code and link, your purchase key, the PIN, the recipient's name, the mobile number and email you gave, the language, the state of the payment and the date the link expires. If confirming a payment didn't finish, it also holds the Razorpay order ID, payment ID and signature needed to finish it (our server doesn't store the signature). If we use Meta's tools, it also holds two codes that let Meta count your payment and purchase only once. Kept until you start another gift or clear your browser's data.</td></tr>
+      <tr><td><code>bd.draft.v1</code>, or <code>bd.draft.xmas.v1</code> for a Christmas surprise<br>local storage</td><td>Your draft: the names, age, cake or tree, reasons, letter, links to your uploaded photos and their captions, the language, the PIN and hint, and the step you were on. Kept until you start another gift or clear your browser's data.</td></tr>
+      <tr><td><code>bd.order.v1</code>, or <code>bd.order.xmas.v1</code> for a Christmas surprise<br>local storage</td><td>Your gift after checkout: its code and link, your purchase key, the PIN, the recipient's name, the mobile number and email you gave, the language, the state of the payment and the date the link expires. If confirming a payment didn't finish, it also holds the Razorpay order ID, payment ID and signature needed to finish it (our server doesn't store the signature). If we use Meta's tools, it also holds two codes that let Meta count your payment and purchase only once. Kept until you start another gift or clear your browser's data.</td></tr>
       <tr><td><code>bd.lang</code><br>local storage</td><td>The language you chose.</td></tr>
       <tr><td><code>bd.muted</code><br>local storage</td><td>Whether you turned the sound off.</td></tr>
       <tr><td><code>bd.unlocked.</code> followed by the gift's code<br>session storage, on the device that opens a gift</td><td>The PIN entered on that device, so the gift doesn't ask for it again if the page is reloaded. Removed when the tab is closed.</td></tr>
@@ -257,9 +257,9 @@
     <tbody>
       <tr><td>Photos uploaded while you make a gift</td><td>Deleted {{polUploadDays}} days after upload, whether or not you used them. A paid gift keeps its own copy of its photos until the gift's content is deleted.</td></tr>
       <tr><td>A gift that was never paid for, with its photos and contact details</td><td>Deleted {{polPendingDays}} days after it was created, once we have checked with Razorpay that it wasn't paid.</td></tr>
-      <tr><td>A paid gift's content: the names, age, cake, reasons, letter, photos and captions, the hint, the scrambled PIN and its encrypted copy, your mobile number and email, and analytics identifiers</td><td>Until the gift's {{days}}-day validity ends. The link stops working at that moment, and the content is deleted at our next housekeeping run. Housekeeping runs every 6 hours, so this happens within about 6 hours. If you delete the gift earlier, its content is deleted at once (see <a href="#deletion">section 12</a>).</td></tr>
+      <tr><td>A paid gift's content: the names, age, cake or tree, reasons, letter, photos and captions, the hint, the scrambled PIN and its encrypted copy, your mobile number and email, and analytics identifiers</td><td>Until the gift's {{days}}-day validity ends. The link stops working at that moment, and the content is deleted at our next housekeeping run. Housekeeping runs every 6 hours, so this happens within about 6 hours. If you delete the gift earlier, its content is deleted at once (see <a href="#deletion">section 12</a>).</td></tr>
       <tr><td>Invoices, payment and refund records, and the transaction log</td><td>For as long as tax and accounting laws require us to keep them (currently up to eight years).</td></tr>
-      <tr><td>What remains of a gift's record after its content is deleted: its code, status, language and dates (including when it was first opened), the scrambled purchase key, its invoice number and how you found us</td><td>Kept with the payment records, for the same period, so that we can deal with refunds, payment disputes and questions about the order, and so that you can still open your invoice.</td></tr>
+      <tr><td>What remains of a gift's record after its content is deleted: its code, status, language, whether it was for Christmas, and dates (including when it was first opened), the scrambled purchase key, its invoice number and how you found us</td><td>Kept with the payment records, for the same period, so that we can deal with refunds, payment disputes and questions about the order, and so that you can still open your invoice.</td></tr>
       <tr><td>Razorpay webhook event IDs: the reference numbers of the payment notices Razorpay sends our server, which contain no personal details</td><td>{{polEventDays}} days, so that we don't act on the same notice twice.</td></tr>
       <tr><td>IP addresses used to limit repeated requests</td><td>Only in our server's memory, for at most about an hour.</td></tr>
       <tr><td>If we use Meta's tools: the IP address, browser details and Meta's _fbp and _fbc codes saved with your order when you start a payment</td><td>Until our server has reported your purchase to Meta, normally within seconds of the payment. For an order that isn't paid, until the order is deleted ({{polPendingDays}} days after it was created). At the latest, they are deleted with the gift's content.</td></tr>
@@ -274,11 +274,11 @@
 <section id="deletion">
   <h2>12. Deleting a gift, and what we keep afterwards</h2>
   <p>You can delete your gift at any time with “Delete this gift” on the share screen, in the browser you used to buy it. If you can't, for example because you are using another device, write to us with the gift's link, the Razorpay payment ID or order ID (from Razorpay's payment confirmation) or your invoice number, and we will delete it for you. Recipients and people who appear in a gift can ask us too (see <a href="#other-people">section 4</a>).</p>
-  <p>When a gift is deleted, its link stops working at once, and its content and photos are deleted: the names, age, cake, reasons, letter, photos and captions, the hint, the scrambled PIN and its encrypted copy, and the mobile number and email stored with it.</p>
+  <p>When a gift is deleted, its link stops working at once, and its content and photos are deleted: the names, age, cake or tree, reasons, letter, photos and captions, the hint, the scrambled PIN and its encrypted copy, and the mobile number and email stored with it.</p>
   <h3>What we keep, and why</h3>
   <ul>
     <li><strong>Your invoice</strong>, which shows the name you signed the gift with and your email address if you gave one, together with the payment and refund records and the transaction log. Tax and accounting laws require us to keep these, so we keep them for as long as those laws require (currently up to eight years).</li>
-    <li><strong>A minimal record of the gift</strong>: its code, status, language and dates, the scrambled purchase key, its invoice number and how you found us. We keep it with the payment records so that we can deal with refunds, payment disputes and questions about the order, and so that you can still open your invoice.</li>
+    <li><strong>A minimal record of the gift</strong>: its code, status, language, whether it was for Christmas, and dates, the scrambled purchase key, its invoice number and how you found us. We keep it with the payment records so that we can deal with refunds, payment disputes and questions about the order, and so that you can still open your invoice.</li>
   </ul>
   <p>Deleting a gift doesn't by itself lead to a refund. If one of the refund cases in our <a href="/terms-and-conditions#refunds">Terms and Conditions</a> applies, you can still ask for one.</p>
   <p>Deleted content can't be brought back, so keep your own copies of any photos and words you want to hold on to. Deleting a gift may not clear what is stored in your browser: to remove your draft and your copy of the link and PIN from your device, clear this website's data in your browser's settings.</p>

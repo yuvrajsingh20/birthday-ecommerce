@@ -11,7 +11,18 @@ node tests/e2e.mjs --lang en              # builder → photos → PIN → previ
 node tests/e2e.mjs --lang hi --mobile     # same, Hindi, phone viewport
 node tests/film-walk.mjs --url "http://localhost:3000/dev/film.html?autostart=1&lang=en&preview=1"
 node tests/film-walk.mjs --mobile --url "http://localhost:3000/dev/film.html?autostart=1&lang=hi"
+
+# the Christmas surprise: /christmas → its builder → … → recipient, and its film
+node tests/e2e.mjs --occasion christmas --lang en --mobile
+node tests/film-walk.mjs --url "http://localhost:3000/dev/film.html?autostart=1&occasion=christmas&tree=rose"
 ```
+
+```bash
+node tests/pay-recovery.mjs               # closing the Razorpay window never loses a gift or charges twice
+```
+
+That one starts its own copy of the app with the test suite's fake Razorpay, so it needs no server and
+no keys. Run it after any change to `public/js/builder/checkout.js` or `public/js/core/store.js`.
 
 Each run prints `ok` / `FAIL` per stage (or the scene order and timings) plus any console errors,
 and writes screenshots to `tests/output/`. The film walker uses the dev harness, which is not

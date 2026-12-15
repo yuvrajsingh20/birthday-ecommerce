@@ -20,6 +20,7 @@ import path from 'node:path';
 import { config } from './config.js';
 import { businessInfo, taxInfo, splitTax, invoiceSettings } from './business.js';
 import { getPrisma } from './prisma.js';
+import { detailsFor } from './occasion.js';
 
 const ROOT_DIR = path.join(config.dataDir, 'invoices');
 const BY_GIFT_DIR = path.join(ROOT_DIR, 'by-gift');
@@ -203,7 +204,7 @@ function buildRecord(gift, { now, demo }) {
       email: (gift.contact && gift.contact.email) || '',
     },
     item: {
-      description: `Personalised digital birthday surprise: private link and PIN, valid ${days} days`,
+      description: `${detailsFor(gift).invoiceItem}: private link and PIN, valid ${days} days`,
       sac: t.registered ? t.sac : '',
       quantity: 1,
       unitPaise: total,

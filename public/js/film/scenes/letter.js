@@ -68,6 +68,15 @@ const SIDE_R = 'M300 0L159 100Q152 106 159 112L300 190Z';
 const BOTTOM = 'M0 190L135 95Q150 85 165 95L300 190Z';
 const BOTTOM_EDGE = 'M0 190L135 95Q150 85 165 95L300 190';
 
+/** Christmas colours for the same envelope: paper, liner and wax, swapped one for one. */
+const RED_PAPER = {
+  '#faf0e1': '#e4475f', '#eedabd': '#c02a45', '#f3e3cb': '#cf344e', '#e3caa6': '#a81e39', '#fdf6ea': '#ee5a70', '#eed9bb': '#c52c47',
+  '#fcf5e9': '#ea4c64', '#efdcc1': '#bb2541', '#f3e2c8': '#a81e39', '#f2e0c4': '#b52540', '#a7774a': '#5c0a1d', '#a17044': '#5c0a1d',
+  '#f6d3da': '#fff5ee', '#e195a9': '#2f9e62',
+  '#f6909f': '#fff0b8', '#df4767': '#f4c352', '#ba2547': '#d0922a', '#84112d': '#8d5a12', '#d33b5b': '#ecb445', '#a71e3d': '#bd8120', '#ffa3b6': '#fff3c9',
+};
+const recolour = (svg) => { let m = svg.outerHTML; for (const [a, b] of Object.entries(RED_PAPER)) m = m.split(a).join(b); return fromHTML(m); };
+
 /** A wavy wax blob of radius r (deterministic, so every seal is the same shape). */
 function blobPath(r) {
   const n = 96;
@@ -324,7 +333,9 @@ export default {
     const sub = h('p', { class: 'scene-sub lt-sub' });
     const head = h('header', { class: 'lt-head' }, title, sub);
 
-    const art = envelopeArt(uid);
+    const red = ctx.gift.occasion === 'christmas';
+    const tint = red ? recolour : (svg) => svg;
+    const art = Object.fromEntries(Object.entries(envelopeArt(uid)).map(([k, svg]) => [k, tint(svg)]));
     const peek = h('span', { class: 'lt-peek' });
     const card = h('span', { class: 'lt-env__card' },
       h('span', { class: 'lt-peek__in' }, peek,
@@ -336,7 +347,7 @@ export default {
       h('span', { class: 'lt-flap__face lt-flap__face--in' }, art.flapIn));
     const front = h('span', { class: 'lt-env__front' }, art.front);
     const initial = initialOf(fromName);
-    const seal = h('span', { class: 'lt-seal' }, sealArt(`${uid}-s`),
+    const seal = h('span', { class: 'lt-seal' }, tint(sealArt(`${uid}-s`)),
       initial ? h('span', { class: ['lt-seal__mark', DEVANAGARI.test(initial) && 'is-deva'], text: initial }) : heartArt('lt-seal__heart'));
     const env = h('button', { class: 'lt-env', type: 'button' }, back, flap, card, front, seal);
     const glow = h('span', { class: 'lt-glow', attrs: { 'aria-hidden': 'true' } });
@@ -352,7 +363,7 @@ export default {
     const body = h('div', { class: 'lt-body', attrs: { dir: 'auto' } });
     const signoff = h('p', { class: 'lt-signoff' });
     const signature = h('p', { class: 'lt-signature' });
-    const sticker = h('span', { class: 'lt-sticker', attrs: { 'aria-hidden': 'true' } }, sealArt(`${uid}-k`), heartArt('lt-sticker__heart'));
+    const sticker = h('span', { class: 'lt-sticker', attrs: { 'aria-hidden': 'true' } }, tint(sealArt(`${uid}-k`)), heartArt('lt-sticker__heart'));
     const content = h('div', { class: 'lt-content' }, greet, body, h('div', { class: 'lt-sign' }, signoff, signature), sticker);
     const scroller = h('div', { class: 'lt-scroll', dataset: { fade: 'none' } }, content);
     const tape = h('span', { class: 'lt-tape', attrs: { 'aria-hidden': 'true' } });

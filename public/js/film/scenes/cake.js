@@ -99,6 +99,18 @@ const FLAVOURS = {
     topping: 'cherry',
     wax: [0, 1, 4],
   },
+  plum: {
+    sponge: { dark: '#2a1209', mid: '#5b2d18', light: '#8a4a2a', top: '#6b371e', crumb: '#f0b64a' },
+    fill: { dark: '#4a1f12', mid: '#7a3a22', light: '#a65a38', top: '#86422a' },
+    cream: { dark: '#d9d3e6', mid: '#fbf9ff', light: '#ffffff', top: '#fdfcff', topHi: '#ffffff' },
+    inner: { cream: '#fbf9ff', sponge: '#6a351d', fill: '#8c4429', crumb: '#f2a93b' },
+    gloss: 'rgba(255, 255, 255, 0.9)',
+    lip: 'rgba(255, 255, 255, 0.95)',
+    dollop: '#ffffff',
+    dollopHi: 'rgba(214, 205, 232, 0.9)',
+    topping: 'holly',
+    wax: [2, 0, 3],
+  },
 };
 
 /* candle wax colours: light, base, dark */
@@ -223,6 +235,15 @@ function cherry(id, f) {
     <path d="M6.6-17.6C9.4-20.6 13-20.2 14.6-18 11.8-16.2 8.8-16.4 6.6-17.6Z" fill="#4fa35a"/>`;
 }
 
+/** Three berries on two holly leaves. */
+function holly(id) {
+  const leaf = 'M0 0C3-7 8-6 10-10 13-7 17-9 20-13 22-8 27-8 31-8 28-4 30 0 33 3 27 3 25 7 22 9 18 6 14 8 11 10 9 6 4 5 0 0Z';
+  return `<ellipse cx="0" cy="6" rx="30" ry="5" fill="rgba(60, 40, 90, 0.2)"/>
+    <g transform="rotate(-14) scale(.92)"><path d="${leaf}" fill="#1f7a47"/><path d="M2 0C11-3 21-3 30-2" fill="none" stroke="#7fd3a0" stroke-width="1"/></g>
+    <g transform="scale(-1 1) rotate(-10) scale(.92)"><path d="${leaf}" fill="#2a9158"/><path d="M2 0C11-3 21-3 30-2" fill="none" stroke="#9be3b8" stroke-width="1"/></g>
+    ${[[-5, -2, 5.4], [5, -1, 5.2], [0, -8.5, 5.6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#${id}-cherry)"/><ellipse cx="${x - 1.7}" cy="${y - 2}" rx="1.5" ry="1" fill="#fff" opacity=".8"/>`).join('')}`;
+}
+
 function dragee(id, x, y, r = 2.3) {
   return `<circle cx="${n(x)}" cy="${n(y)}" r="${r}" fill="url(#${id}-gold)"/><circle cx="${n(x - r * 0.35)}" cy="${n(y - r * 0.4)}" r="${n(r * 0.32)}" fill="#fffbe6" opacity=".9"/>`;
 }
@@ -256,6 +277,10 @@ function toppingsMarkup(id, f) {
       const p = at(deg, rr);
       items.push(`<g transform="translate(${n(p.x)} ${n(p.y)})"><g class="ck-pop">${dragee(id, 0, 0, 2.2)}</g></g>`);
     }
+  } else if (f.topping === 'holly') {
+    items.push(`<g class="ck-pop">${sprinkles(rand, ['#e23b54', '#f3b64a', '#2a9158'], 26)}</g>`);
+    const p = at(0, 0.62);
+    items.push(`<g transform="translate(${n(p.x)} ${n(p.y)}) scale(1.12)"><g class="ck-pop">${holly(id)}</g></g>`);
   } else if (f.topping === 'strawberry') {
     for (const [deg, rr, s] of [[138, 0.78, 0.92], [-138, 0.78, 0.92], [40, 0.74, 1], [-40, 0.74, 1], [0, 0.6, 1.08]]) {
       const p = at(deg, rr);
@@ -323,6 +348,7 @@ function sliceSide(id, f) {
   let topping = '';
   if (f.topping === 'strawberry') topping = `<g transform="translate(34 ${-HC - 11}) scale(1.05)">${strawberry(id)}</g>`;
   else if (f.topping === 'cherry') topping = `<g transform="translate(32 ${-HC - 9})">${cherry(id, f)}</g>`;
+  else if (f.topping === 'holly') topping = `<g transform="translate(30 ${-HC - 9}) scale(.8)">${holly(id)}</g>`;
   else {
     topping = `<g>${dragee(id, 24, -HC - 11, 2.6)}${dragee(id, 35, -HC - 9, 2.3)}${dragee(id, 29, -HC - 16, 2.1)}</g>
       <g fill="#f7cf63"><rect x="-2.6" y="-.85" width="5.2" height="1.7" rx=".85" transform="translate(8 ${-HC - 8}) rotate(20)"/><rect x="-2.6" y="-.85" width="5.2" height="1.7" rx=".85" transform="translate(-14 ${-HC - 4}) rotate(-35)"/><rect x="-2.6" y="-.85" width="5.2" height="1.7" rx=".85" transform="translate(48 ${-HC - 5}) rotate(70)" fill="#ffe39a"/><rect x="-2.6" y="-.85" width="5.2" height="1.7" rx=".85" transform="translate(-30 ${-HC - 2}) rotate(10)" fill="#e3a737"/></g>`;
@@ -452,7 +478,7 @@ function candleSpecs(age, cake) {
   }
   const dx = [-80, -40, 0, 40, 80];
   const dy = [2, -7, -10, -7, 2];
-  return dx.map((x, i) => ({ kind: 'thin', k: 1, x: CX + x, y: YT + dy[i], wax: WAX[i] }));
+  return dx.map((x, i) => ({ kind: 'thin', k: 1, x: CX + x, y: YT + dy[i], wax: cake === 'plum' ? [['#fffdf6', '#f7ead2', '#d3b98c'], ['#ff9aa5', '#dc3149', '#97132a']][i % 2] : WAX[i] }));
 }
 
 /* Art box for each candle kind (stage units): x0, y0, w, h, and the point that stands on the cake. */
@@ -543,14 +569,15 @@ export default {
   chrome: 'dark',
 
   preload(gift, ctx) {
-    try { ctx.audio.preload('birthday'); } catch { /* best effort */ }
+    if (gift.occasion === 'birthday') try { ctx.audio.preload('birthday'); } catch { /* best effort */ }
   },
 
   async play(stage, ctx) {
     const reduced = prefersReducedMotion();
     const id = `ck${Math.random().toString(36).slice(2, 8)}`;
-    const flavour = FLAVOURS[ctx.gift.cake] || FLAVOURS.chocolate;
-    const specs = candleSpecs(ctx.gift.age, ctx.gift.cake);
+    const flavour = ctx.gift.occasion === 'christmas' ? FLAVOURS.plum : FLAVOURS[ctx.gift.cake] || FLAVOURS.chocolate;
+    const xmas = ctx.gift.occasion === 'christmas';
+    const specs = candleSpecs(xmas ? null : ctx.gift.age, xmas ? 'plum' : ctx.gift.cake);
     const total = specs.length;
     let phase = 'build';
     let litCount = 0;
@@ -562,7 +589,7 @@ export default {
     let resolveLit = null;
     let resolveCut = null;
 
-    try { ctx.audio.preload('birthday'); } catch { /* best effort */ }
+    if (ctx.gift.occasion === 'birthday') try { ctx.audio.preload('birthday'); } catch { /* best effort */ }
 
     const aborted = new Promise((_, reject) => {
       const fail = () => reject(abortError());
@@ -1112,6 +1139,8 @@ export default {
     candlesWrap.setAttribute('aria-hidden', 'true');
     setPrompt('cake.allLit', { total }, { twinkle: true });
 
+    if (xmas) await ctx.sleep(reduced ? 900 : 2100);
+    else {
     // 3. all lit: song, dim the room, make a wish — wait for birthday to start so it lands on the cue
     await ctx.sleep(reduced ? 150 : 380);
     await ctx.audio.playMusic('birthday', { fade: 0.35, then: 'theme' });
@@ -1183,6 +1212,7 @@ export default {
     // Hand the soundtrack back to the theme after the blow — don't let Happy Birthday run into balloons.
     ctx.audio.playMusic('theme', { fade: 1.2 });
     await ctx.sleep(1400);
+    }
 
     // 6. cut a slice
     phase = 'cut';

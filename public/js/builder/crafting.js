@@ -5,6 +5,7 @@
 import { h, sleep, prefersReducedMotion, animate } from '../core/dom.js';
 import { t } from '../core/i18n.js';
 import * as audio from '../core/audio.js';
+import { isChristmas } from '../core/occasion.js';
 import { firstName } from './steps.js';
 
 let craftedOnce = false;
@@ -14,9 +15,15 @@ export async function runCrafting(draft, photosCount) {
   const reasons = draft.reasons.filter((r) => r.trim()).length;
   const age = Number(draft.age) || 0;
   const lines = [
-    t('craft.cake', { cake: t(`cake.${draft.cake || 'chocolate'}`) }),
-    age ? t('craft.candlesAge', { age }) : t('craft.candles'),
-    reasons ? t('craft.balloons', { n: reasons }) : null,
+    ...(isChristmas() ? [
+      t('craft.tree', { tree: t(`tree.${draft.tree || 'classic'}`) }),
+      reasons ? t('craft.lights', { n: reasons }) : t('craft.star'),
+      t('craft.plum'),
+    ] : [
+      t('craft.cake', { cake: t(`cake.${draft.cake || 'chocolate'}`) }),
+      age ? t('craft.candlesAge', { age }) : t('craft.candles'),
+      reasons ? t('craft.balloons', { n: reasons }) : null,
+    ]),
     photosCount ? t('craft.photos', { n: photosCount }) : null,
     t('craft.letter'),
     t('craft.sign', { from: firstName(draft.sender) || '' }),
@@ -26,7 +33,7 @@ export async function runCrafting(draft, photosCount) {
   const fill = h('div', { class: 'craft-fill' });
   const el = h('div', { class: 'craft', attrs: { role: 'status', 'aria-live': 'polite' } },
     h('div', { class: 'craft-card' },
-      h('span', { class: 'craft-emoji', text: '🎂', attrs: { 'aria-hidden': 'true' } }),
+      h('span', { class: 'craft-emoji', text: isChristmas() ? '🎄' : '🎂', attrs: { 'aria-hidden': 'true' } }),
       h('h2', { class: 'craft-title', text: name ? t('craft.title', { name }) : t('craft.titleAnon') }),
       h('ul', { class: 'craft-list' }, items),
       h('div', { class: 'craft-bar' }, fill)));

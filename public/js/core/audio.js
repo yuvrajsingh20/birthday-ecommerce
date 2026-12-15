@@ -28,6 +28,8 @@ const state = {
     // "Blue Hour" (original fingerpicked guitar). MUSIC_THEME=musicbox switches to theme.mp3 (96 s).
     theme: { url: '/audio/theme-acoustic.mp3', loop: true, loopSeconds: 82.1053, buffer: null, loading: null },
     birthday: { url: '/audio/happy-birthday.mp3', loop: false, buffer: null, loading: null },
+    // Built-in Christmas song, unless the shop chose another in the database (configure's carolUrl).
+    carol: { url: '/audio/jingle-bells.mp3', loop: false, buffer: null, loading: null },
   },
   // Default soundtrack (also set via /api/config music.url). MUSIC_URL=off clears this from the server path.
   customMusicUrl: '/audio/blue-yung-kai.mp3',
@@ -41,13 +43,14 @@ function readMuted() {
 }
 
 /** Optional: override URLs / supply a licensed track. */
-export function configure({ themeUrl, themeLoopSeconds, birthdayUrl, musicUrl } = {}) {
+export function configure({ themeUrl, themeLoopSeconds, birthdayUrl, carolUrl, musicUrl } = {}) {
   if (themeUrl && themeUrl !== state.tracks.theme.url) {
     // a different built-in theme: forget anything already fetched for the old one
     Object.assign(state.tracks.theme, { url: themeUrl, buffer: null, loading: null });
   }
   if (themeLoopSeconds) state.tracks.theme.loopSeconds = themeLoopSeconds;
   if (birthdayUrl) state.tracks.birthday.url = birthdayUrl;
+  if (carolUrl && carolUrl !== state.tracks.carol.url) Object.assign(state.tracks.carol, { url: carolUrl, buffer: null, loading: null });
   if (musicUrl !== undefined) state.customMusicUrl = musicUrl || null;
 }
 
@@ -110,11 +113,13 @@ export function preload(name) {
   if (!tr || !state.ctx) return Promise.resolve(null);
   if (tr.buffer) return Promise.resolve(tr.buffer);
   if (!tr.loading) {
-    tr.loading = fetch(tr.url)
+    // configure() can change the track while this loads: a late answer must not replace the new song.
+    const url = tr.url;
+    tr.loading = fetch(url)
       .then((r) => { if (!r.ok) throw new Error(`audio ${r.status}`); return r.arrayBuffer(); })
       .then((ab) => decode(state.ctx, ab))
-      .then((buf) => { tr.buffer = buf; return buf; })
-      .catch((err) => { tr.loading = null; console.warn('[audio] load failed', name, err); return null; });
+      .then((buf) => { if (tr.url === url) tr.buffer = buf; return buf; })
+      .catch((err) => { if (tr.url === url) tr.loading = null; console.warn('[audio] load failed', name, err); return null; });
   }
   return tr.loading;
 }

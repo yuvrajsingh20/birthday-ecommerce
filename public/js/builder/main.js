@@ -8,46 +8,53 @@
  * A free order (a ₹0 coupon) gets the same sealed screen and popup in place on /birthday: it never
  * visits /thank-you, so it can't count as a sale in Meta, and it sends no purchase events.
  * A return visit after paying on /birthday shows the sealed screen, plus the share sheet if unshared.
+ *
+ * The Christmas surprise runs on this same builder at /christmas/make (core/occasion.js): step 2 is
+ * a tree instead of a cake, step 3's reasons are strings of lights, and the film is the Christmas one.
  */
 import { register, t, onLangChange, getLang, mountLangSwitch } from '../core/i18n.js';
 import builderStrings from '../i18n/builder.js';
 import filmStrings from '../i18n/film.js';
+import christmasBuilderStrings from '../i18n/christmas-builder.js';
 import * as audio from '../core/audio.js';
+import { isChristmas, paths } from '../core/occasion.js';
 import { h, clamp } from '../core/dom.js';
 import { getConfig, ownerStatus } from '../core/api.js';
 import { getDraft, updateDraft, draftHasContent, getOrder, setOrder, resetDraft, saveNow, onDraftChange, isFreeOrder } from '../core/store.js';
 import { captureCouponParam } from '../core/coupon-link.js';
 import { toast, clearToasts } from '../core/ui.js';
 import { createShell } from './shell.js';
-import { stepStar, stepCake, stepBalloons, stepPhotos, stepLetter, stepLock, stepHeader, firstName } from './steps.js';
+import { stepStar, stepCake, stepTree, stepBalloons, stepPhotos, stepLetter, stepLock, stepHeader, firstName } from './steps.js';
 import { createPhotoManager } from './photos.js';
 import { runCrafting } from './crafting.js';
 import { openCheckout, buildPayload } from './checkout.js';
 import { openShare, openThanks } from './share.js';
 import { showLock } from '../film/lock.js';
 import { createPlayer, normaliseGift } from '../film/player.js';
-import { loadScenes } from '../film/scenes/index.js';
+import { loadScenes, useConfiguredMusic, CHRISTMAS_IDS } from '../film/scenes/index.js';
 import { initAnalytics, track, trackOnce, trackMeta, trackMetaOnce, setMetaUser } from '../core/analytics.js';
 
 register(builderStrings);
 register(filmStrings);
+register(christmasBuilderStrings);
 
-/** Post-payment page used as the Meta ads conversion / URL-rule target. */
-const THANKS_PATH = '/thank-you';
-const CREATE_PATH = '/birthday';
+/** Known from the address, so it holds for the whole page. */
+const XMAS = isChristmas();
+/** thanks: the post-payment page, the Meta ads conversion / URL-rule target. create: this builder. */
+const { create: CREATE_PATH, thanks: THANKS_PATH } = paths();
 
 function appPath() {
   return location.pathname.replace(/\/+$/, '') || '/';
 }
 
 function isThanksPage() {
-  return appPath() === THANKS_PATH;
+  return appPath() === '/thank-you';
 }
 
-/** Keep ?lang= when moving between /birthday and /thank-you. */
+/** Keep ?lang= when moving between the builder and /thank-you. */
 function withLang(path) {
   const lang = new URLSearchParams(location.search).get('lang');
-  const q = lang === 'hi' || lang === 'en' ? `?lang=${lang}` : '';
+  const q = lang === 'hi' || lang === 'en' ? `${path.includes('?') ? '&' : '?'}lang=${lang}` : '';
   return `${path}${q}`;
 }
 
@@ -71,7 +78,7 @@ function trackThanksPurchase(order) {
   const params = {
     value: Number.isFinite(paise) && paise > 0 ? paise / 100 : listPrice(),
     currency: (order.payment && order.payment.currency) || 'INR',
-    content_name: 'birthday_surprise',
+    content_name: XMAS ? 'christmas_surprise' : 'birthday_surprise',
   };
   // The buyer's email/phone (hashed by the pixel), as on the server's copy of this Purchase.
   setMetaUser(order.contact);
@@ -111,7 +118,7 @@ const state = {
 let previewEntry = false; // the preview owns the current history entry
 let backPending = 0;      // our own history.back() calls whose popstate hasn't come yet
 
-const FACTORIES = { 1: stepStar, 2: stepCake, 3: stepBalloons, 4: stepPhotos, 5: stepLetter, 6: stepLock };
+const FACTORIES = { 1: stepStar, 2: XMAS ? stepTree : stepCake, 3: stepBalloons, 4: stepPhotos, 5: stepLetter, 6: stepLock };
 
 /* ------------------------------------------------------------------ wizard */
 function go(step) {
@@ -226,7 +233,7 @@ async function startPreview({ quick = false } = {}) {
   const gift = normaliseGift({ ...draft, photos });
   const [craft, scenes] = await Promise.all([
     quick ? Promise.resolve(null) : runCrafting(draft, photos.length),
-    loadScenes(),
+    loadScenes(XMAS ? CHRISTMAS_IDS : undefined),
   ]);
   audio.preload('theme');
   state.busy = false;
@@ -357,7 +364,7 @@ function showSealed(order) {
   };
   const wrap = h('div', { class: 'sealed' },
     h('div', { class: 'sealed-card' },
-      h('div', { class: 'sealed-emoji', text: '🎁', attrs: { 'aria-hidden': 'true' } }),
+      h('div', { class: 'sealed-emoji', text: XMAS ? '🎄' : '🎁', attrs: { 'aria-hidden': 'true' } }),
       title,
       sub,
       h('div', { class: 'sealed-actions' }, shareBtn, watch, another)),
@@ -374,8 +381,18 @@ function showSealed(order) {
 }
 
 function startOver() {
+  const { recipient, sender, tree } = getDraft();
+  const last = getOrder();
   setOrder(null);
   resetDraft();
+  if (XMAS) {
+    // Trees are often made one after another: keep the sender, and the next person if they were
+    // already named on /christmas.
+    const next = recipient && (!last || recipient !== last.recipient);
+    // Straight to the words only when both names are there: nothing after step 1 asks for them.
+    updateDraft(next ? { sender, recipient, tree, step: sender ? 3 : 1 } : { sender });
+    saveNow();
+  }
   // Always back to the builder (never reload /thank-you without an order).
   location.assign(withLang(CREATE_PATH));
 }
@@ -408,15 +425,15 @@ async function boot() {
   const thanks = isThanksPage();
   // Fixed title: the tab title holds the recipient's name, which must never reach analytics.
   initAnalytics({
-    pageType: thanks ? 'thanks' : 'builder',
-    title: thanks ? 'Thank you for your order' : 'Create a birthday surprise',
+    pageType: `${XMAS ? 'christmas_' : ''}${thanks ? 'thanks' : 'builder'}`,
+    title: thanks ? 'Thank you for your order' : `Create a ${XMAS ? 'Christmas' : 'birthday'} surprise`,
   });
   try {
     state.config = { ...DEFAULT_CONFIG, ...(await getConfig()) };
   } catch {
     state.config = DEFAULT_CONFIG;
   }
-  if (state.config.music && state.config.music.url) audio.configure({ musicUrl: state.config.music.url });
+  useConfiguredMusic(state.config);
 
   // Browsers allow sound only after a gesture: unlock on the first one anywhere.
   const unlock = () => audio.unlock();
@@ -450,7 +467,9 @@ async function boot() {
     onToast: (key, vars) => toast(t(key, vars), { ms: 3400 }),
   });
   if (draft.photos.length) state.photos.restore(draft.photos);
-  if (draftHasContent(draft)) setTimeout(() => toast(t('restore.welcome')), 700);
+  // "Welcome back" is for a draft from an earlier visit, not for names just typed on /christmas.
+  const justStarted = XMAS && Date.now() - Number(draft.updatedAt) < 20000;
+  if (draftHasContent(draft) && !justStarted) setTimeout(() => toast(t('restore.welcome')), 700);
 
   onLangChange(() => {
     refresh();

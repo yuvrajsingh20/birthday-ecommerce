@@ -49,3 +49,4 @@ export const setCouponActive = (...a) => impl.setCouponActive(...a);
 export const deleteCoupon = (...a) => impl.deleteCoupon(...a);
 export const claimFreeCouponUse = (...a) => impl.claimFreeCouponUse(...a);
 export const recordCouponUse = (...a) => impl.recordCouponUse(...a);
+export const getSetting = (...a) => impl.getSetting(...a);

@@ -7,6 +7,7 @@ import { config } from './config.js';
 import { hmacHex, safeEqual, secretToken, sealPin, openPin } from './security.js';
 import * as store from './store.js';
 import { giftStatus } from './orders.js';
+import { occasionField } from './occasion.js';
 
 const SESSION_TTL_MS = 12 * 3600 * 1000;
 const TOKEN_RE = /^(\d+)\.([A-Za-z0-9_-]+)\.([a-f0-9]{64})$/;
@@ -93,6 +94,7 @@ function paymentRecord(g, baseUrl) {
     link: `${baseUrl}/g/${g.id}`,
     pin: pinView(g, status),
     status,
+    ...occasionField(g),
     createdAt: iso(g.createdAt),
     paidAt: iso(p.paidAt || g.activatedAt),
     expiresAt: iso(g.expiresAt),

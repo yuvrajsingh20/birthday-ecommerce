@@ -254,6 +254,7 @@ function orderCard(p) {
         // A free-coupon order took no money: "Free" says so where "₹0" would look like a fault.
         h('strong', { class: 'admin-order__amount', text: p.free ? 'Free' : money(p.amountInr) }),
         h('span', { class: ['admin-badge', `is-${p.status}`], text: p.status }),
+        p.occasion === 'christmas' ? h('span', { class: 'admin-tag', text: 'Christmas' }) : null,
         p.coupon && p.coupon.code ? couponTag(p.coupon.code) : null),
       h('span', { class: 'admin-order__when', text: when(p.paidAt || p.createdAt) })),
     h('dl', { class: 'admin-order__rows' },
@@ -536,8 +537,8 @@ const COUPONS_UNAVAILABLE = 'Coupons aren’t set up on this server yet (databas
 /** Today in India as 'YYYY-MM-DD': coupon end dates are India dates, whatever this browser's zone. */
 const indiaToday = () => new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
 
-/** The checkout link that applies the code for the buyer. */
-const couponLink = (code) => `${location.origin}/birthday?coupon=${encodeURIComponent(code)}`;
+/** The links that apply the code for the buyer, for a birthday gift or a Christmas one. */
+const couponLink = (code, page = '/birthday') => `${location.origin}${page}?coupon=${encodeURIComponent(code)}`;
 
 /** The server's rule: case doesn't matter and spaces/dashes don't count; then 3–20 letters or digits. */
 const normalizeCode = (raw) => String(raw ?? '').trim().toUpperCase().replace(/[\s-]+/g, '');
@@ -597,6 +598,8 @@ function couponCard(c, { onToggle, onDelete }) {
   h('span', { text: 'Active' }));
   const copy = smallBtn('Copy link', () => copyText(couponLink(c.code), 'Link'));
   copy.setAttribute('aria-label', `Copy link for ${c.code}`);
+  const copyChristmas = smallBtn('Copy Christmas link', () => copyText(couponLink(c.code, '/christmas'), 'Christmas link'));
+  copyChristmas.setAttribute('aria-label', `Copy Christmas link for ${c.code}`);
   const del = smallBtn('Delete', () => onDelete(c, card, del));
   del.classList.add('admin-btn--danger');
   del.setAttribute('aria-label', `Delete ${c.code}`);
@@ -611,7 +614,7 @@ function couponCard(c, { onToggle, onDelete }) {
       toggle),
     h('p', { class: 'admin-coupon__offer', text: couponOffer(c) }),
     h('p', { class: 'admin-coupon__meta', text: couponUsage(c) }),
-    h('div', { class: 'admin-order__actions' }, copy, del));
+    h('div', { class: 'admin-order__actions' }, copy, copyChristmas, del));
   return card;
 }
 

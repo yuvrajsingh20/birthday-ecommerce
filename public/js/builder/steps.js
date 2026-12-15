@@ -8,7 +8,9 @@ import { t, onLangChange, getLang } from '../core/i18n.js';
 import * as audio from '../core/audio.js';
 import { icon, toast } from '../core/ui.js';
 import { getDraft, updateDraft, CAKES } from '../core/store.js';
+import { isChristmas, giftName, TREES } from '../core/occasion.js';
 import { cakeThumb } from '../art/cakes.js';
+import { treeThumb } from '../art/trees.js';
 
 export const LIMITS = { name: 30, reason: 50, letter: 500, letterMin: 10, hint: 60, ageMin: 1, ageMax: 120 };
 // Limits count characters as people see them (clipChars). maxlength counts UTF-16 units, so it is
@@ -18,7 +20,7 @@ const unitCap = (n) => String(n * 4);
 
 export function firstName(name) {
   const s = cleanName(name);
-  return s.split(' ')[0] || s;
+  return isChristmas() ? giftName(s) : s.split(' ')[0] || s;
 }
 
 /* ------------------------------------------------------------------ small builders */
@@ -78,7 +80,9 @@ export function stepStar() {
   const fFrom = field({ label: '', control: from });
   const fAge = field({ label: '', optional: ' ', control: age });
   fAge.classList.add('age-field');
-  const el = h('div', { class: 'es-step' }, fName, fFrom, fAge);
+  const withAge = !isChristmas(); // nobody turns an age at Christmas
+  const el = h('div', { class: 'es-step' }, fName, fFrom, withAge ? fAge : null);
+  if (!withAge) from.setAttribute('enterkeyhint', 'done');
 
   L.on(() => {
     fName.setLabel(t('s1.name'));
@@ -91,7 +95,7 @@ export function stepStar() {
   });
 
   const ageOk = () => {
-    if (!age.value) return true;
+    if (!withAge || !age.value) return true;
     const n = Number(age.value);
     return Number.isInteger(n) && n >= LIMITS.ageMin && n <= LIMITS.ageMax;
   };
@@ -110,7 +114,7 @@ export function stepStar() {
     updateDraft({ age: digits });
   });
   name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); from.focus(); } });
-  from.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); age.focus(); } });
+  from.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (withAge) age.focus(); else from.blur(); } });
 
   return {
     el,
@@ -130,19 +134,23 @@ export function stepStar() {
   };
 }
 
-/* ------------------------------------------------------------------ step 2: the cake */
-export function stepCake({ onChange } = {}) {
+/* ------------------------------------------------------------------ step 2: the cake, or the tree */
+export const stepCake = (opts) => stepPick({ ...opts, field: 'cake', options: CAKES, thumb: cakeThumb });
+export const stepTree = (opts) => stepPick({ ...opts, field: 'tree', options: TREES, thumb: treeThumb });
+
+/** One choice out of a few cards. `field` is the draft's key and the prefix of the cards' strings. */
+function stepPick({ onChange, field, options, thumb }) {
   const L = langBinder();
-  const cards = CAKES.map((flavour) => {
+  const cards = options.map((option) => {
     const nameEl = h('span', { class: 'cake-name' });
     const descEl = h('span', { class: 'cake-desc' });
     const card = h('button', {
       class: 'cake-card',
       type: 'button',
       attrs: { role: 'radio', 'aria-checked': 'false' },
-      dataset: { cake: flavour },
+      dataset: { [field]: option },
     },
-    h('span', { class: 'cake-thumb' }, fromHTML(cakeThumb(flavour))),
+    h('span', { class: 'cake-thumb' }, fromHTML(thumb(option))),
     h('span', {}, nameEl, descEl),
     h('span', { class: 'cake-check' }, icon('check')));
     card.nameEl = nameEl;
@@ -153,9 +161,9 @@ export function stepCake({ onChange } = {}) {
   const el = h('div', { class: 'es-step' }, group);
 
   function paint() {
-    const sel = getDraft().cake;
+    const sel = getDraft()[field];
     cards.forEach((c) => {
-      const on = c.dataset.cake === sel;
+      const on = c.dataset[field] === sel;
       c.classList.toggle('is-selected', on);
       c.setAttribute('aria-checked', String(on));
       c.tabIndex = on || (!sel && c === cards[0]) ? 0 : -1;
@@ -163,15 +171,15 @@ export function stepCake({ onChange } = {}) {
   }
   L.on(() => {
     cards.forEach((c) => {
-      c.nameEl.textContent = t(`cake.${c.dataset.cake}`);
-      c.descEl.textContent = t(`cake.${c.dataset.cake}.d`);
+      c.nameEl.textContent = t(`${field}.${c.dataset[field]}`);
+      c.descEl.textContent = t(`${field}.${c.dataset[field]}.d`);
     });
     group.setAttribute('aria-label', t('s2.title'));
   });
   paint();
 
   function choose(card) {
-    updateDraft({ cake: card.dataset.cake });
+    updateDraft({ [field]: card.dataset[field] });
     audio.sfx('tap');
     vibrate(12);
     paint();
@@ -191,9 +199,9 @@ export function stepCake({ onChange } = {}) {
 
   return {
     el,
-    isValid: () => CAKES.includes(getDraft().cake),
+    isValid: () => options.includes(getDraft()[field]),
     validate() {
-      if (CAKES.includes(getDraft().cake)) return true;
+      if (options.includes(getDraft()[field])) return true;
       toast(t('s2.err'));
       group.classList.remove('shake');
       void group.offsetWidth;
@@ -205,8 +213,9 @@ export function stepCake({ onChange } = {}) {
   };
 }
 
-/* ------------------------------------------------------------------ step 3: balloons (reasons) */
+/* ------------------------------------------------------------------ step 3: balloons or lights (reasons) */
 const BALLOON_ICON = '<svg viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c4.4 0 7.5 3.6 7.5 8 0 5-3.9 8.8-7.5 8.8S4.5 15.5 4.5 10.5c0-4.4 3.1-8 7.5-8z"/><path d="M10.8 19.2l1.2 1.8 1.2-1.8"/><path d="M12 21c-1.5 2.2 1.5 3.2 0 5.5"/></svg>';
+const BULB_ICON = '<svg viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5Q12 8.5 21.5 4.5"/><rect x="9" y="6.8" width="6" height="4.4" rx="1.2"/><path d="M9.3 11.2C7 12.9 6 15 6 17.2c0 3.6 2.7 6.3 6 9.3 3.3-3 6-5.7 6-9.3 0-2.2-1-4.3-3.3-6"/><path d="M9.2 17.2c0-1.3.5-2.3 1.4-3.1"/></svg>';
 
 export function stepBalloons({ onChange } = {}) {
   const L = langBinder();
@@ -215,7 +224,7 @@ export function stepBalloons({ onChange } = {}) {
     const input = h('input', { class: 'field-input', type: 'text', attrs: { maxlength: unitCap(LIMITS.reason), autocomplete: 'off', enterkeyhint: i < 4 ? 'next' : 'done' } });
     input.value = value;
     const counter = h('span', { class: 'counter', attrs: { 'aria-hidden': 'true' } });
-    const row = h('div', { class: 'reason-row', dataset: { row: String(i) } }, fromHTML(BALLOON_ICON), input, counter);
+    const row = h('div', { class: 'reason-row', dataset: { row: String(i) } }, fromHTML(isChristmas() ? BULB_ICON : BALLOON_ICON), input, counter);
     row.firstChild.classList.add('reason-dot');
     row.input = input;
     row.counter = counter;

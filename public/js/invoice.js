@@ -2,7 +2,8 @@
  * Invoice page (/invoice.html).
  *
  *   ?gift=<id>   the buyer's invoice, fetched with the owner key this browser saved at payment
- *                (localStorage bd.order.v1). The key never goes into a URL.
+ *                (localStorage bd.order.v1, or bd.order.xmas.v1 for a Christmas gift). The key
+ *                never goes into a URL.
  *   ?sample=1    the sample invoice for the Razorpay review, marked SAMPLE.
  *
  * The gift id is the private link token, so it is never displayed: the Razorpay order and payment
@@ -12,7 +13,7 @@ import { register, t, has, getLang, onLangChange, mountLangSwitch } from './core
 import builderStrings from './i18n/builder.js';
 import { h } from './core/dom.js';
 import { getInvoice, getSampleInvoice } from './core/orders.js';
-import { getOrder } from './core/store.js';
+import { findOrder } from './core/store.js';
 
 register(builderStrings);
 
@@ -196,8 +197,8 @@ async function load() {
   try {
     if (sample) inv = await getSampleInvoice();
     else {
-      const order = getOrder();
-      if (!giftId || !order || order.giftId !== giftId || !order.ownerKey) {
+      const order = giftId ? findOrder(giftId) : null;
+      if (!order || !order.ownerKey) {
         show(messageView('inv.errTitle', 'inv.errOtherBrowser'));
         return;
       }

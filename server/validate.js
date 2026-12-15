@@ -4,6 +4,7 @@
  */
 import { config } from './config.js';
 import { isId } from './security.js';
+import { CHRISTMAS, CHRISTMAS_CAKE, TREES } from './occasion.js';
 
 const L = config.limits;
 const CAKES = new Set(['chocolate', 'strawberry', 'vanilla']);
@@ -38,15 +39,22 @@ export function validateGiftPayload(body) {
   const recipient = text(body.recipient, 'recipient', { max: L.nameMax, required: true });
   const sender = text(body.sender, 'sender', { max: L.nameMax, required: true });
 
+  // No occasion means a birthday. An unknown one is refused: the buyer would pay for the wrong film.
+  const christmas = body.occasion === CHRISTMAS;
+  if (!christmas && body.occasion !== undefined && body.occasion !== null && body.occasion !== '' && body.occasion !== 'birthday') throw new ValidationError('occasion', 'unknown');
+
   let age = null;
-  if (body.age !== undefined && body.age !== null && body.age !== '') {
+  if (!christmas && body.age !== undefined && body.age !== null && body.age !== '') {
     const n = Number(body.age);
     if (!Number.isInteger(n) || n < L.ageMin || n > L.ageMax) throw new ValidationError('age', 'range');
     age = n;
   }
 
-  const cake = String(body.cake || '');
-  if (!CAKES.has(cake)) throw new ValidationError('cake', 'required');
+  // Christmas: the buyer picks a tree, and the cake is always the plum cake.
+  const cake = christmas ? CHRISTMAS_CAKE : String(body.cake || '');
+  if (!christmas && !CAKES.has(cake)) throw new ValidationError('cake', 'required');
+  const tree = christmas ? String(body.tree || '') : '';
+  if (christmas && !TREES.has(tree)) throw new ValidationError('tree', 'required');
 
   if (!Array.isArray(body.reasons)) throw new ValidationError('reasons', 'type');
   const reasons = body.reasons
@@ -91,5 +99,9 @@ export function validateGiftPayload(body) {
 
   const clientRef = typeof body.clientRef === 'string' && /^[A-Za-z0-9]{8,40}$/.test(body.clientRef) ? body.clientRef : '';
 
-  return { content: { recipient, sender, age, cake, reasons, letter }, photos, pin, pinLength, hint, lang, contact, clientRef };
+  return {
+    content: { recipient, sender, age, cake, ...(christmas ? { tree } : {}), reasons, letter },
+    photos, pin, pinLength, hint, lang, contact, clientRef,
+    ...(christmas ? { occasion: CHRISTMAS } : {}),
+  };
 }

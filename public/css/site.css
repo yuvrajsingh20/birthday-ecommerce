@@ -123,6 +123,11 @@ li + li { margin-top: 0.35em; }
 .site-nav a:hover, .site-nav a[aria-current='page'] { color: var(--brand-600); }
 @media (min-width: 820px) { .site-nav { display: flex; } }
 
+.xmas-strip { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 16px; background: #3a1a45; color: #fff3e2; font-size: 0.95rem; line-height: 1.35; text-align: center; text-decoration: none; }
+.xmas-strip strong { color: #ffd37a; }
+.xmas-strip svg { flex: none; width: 18px; height: 18px; color: #ffd37a; }
+.xmas-strip:hover { color: #fff; background: #4b2359; }
+
 .site-footer { background: var(--peach-200); color: var(--ink-700); padding: 48px 0 calc(96px + var(--safe-bottom)); margin-top: 0; }
 @media (min-width: 820px) { .site-footer { padding-bottom: 40px; } }
 .site-footer__grid { display: grid; gap: 28px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }

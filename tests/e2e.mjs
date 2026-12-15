@@ -3,6 +3,10 @@
  * -> (demo) checkout -> /thank-you (popup) -> sealed page -> share sheet -> recipient page (lock -> gate -> film).
  *
  * node tests/e2e.mjs --base http://localhost:3000 --lang en|hi [--mobile] --out <dir> [--skipfilm] [--gacheck]
+ *                    [--occasion christmas]
+ *
+ * --occasion christmas: the same journey for a Christmas surprise. It starts on /christmas (names and
+ * a tree picked there), continues in /christmas/make, and checks that no screen says "birthday".
  *
  * --gacheck: for a server started with GA4_MEASUREMENT_ID set. Google's tag is replaced by a stub,
  * and every analytics call made during the run is checked for names, the letter, the PIN and the
@@ -26,7 +30,9 @@ const MOBILE = args.mobile === 'true';
 const OUT = args.out || new URL('./output/e2e', import.meta.url).pathname;
 const SAMPLES = new URL('../public/dev/samples', import.meta.url).pathname;
 fs.mkdirSync(OUT, { recursive: true });
-const tag = `${MOBILE ? 'm' : 'd'}-${LANG}`;
+const tag = `${args.occasion === 'christmas' ? 'x' : ''}${MOBILE ? 'm' : 'd'}-${LANG}`;
+const XMAS = args.occasion === 'christmas';
+const ORDER_KEY = XMAS ? 'bd.order.xmas.v1' : 'bd.order.v1';
 const GACHECK = args.gacheck === 'true';
 const gaCalls = [];
 
@@ -58,7 +64,13 @@ page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) logs.pu
 page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let n = 0;
-const shot = async (name, p = page) => { const f = path.join(OUT, `${tag}-${String(++n).padStart(2, '0')}-${name}.png`); await p.screenshot({ path: f }); console.log('shot', f); };
+/** On the Christmas journey, no screen may mention a birthday. */
+const birthdayWords = async (name, p) => {
+  if (!XMAS) return;
+  const hit = await p.evaluate(() => (`${document.title}\n${document.body.innerText}`.match(/.{0,30}(?:birthday|जन्मदिन|बर्थडे|🎂|🎈).{0,30}/i) || [])[0]);
+  if (hit) logs.push(`[fail] "${name}" mentions a birthday: ${hit}`);
+};
+const shot = async (name, p = page) => { if (!(XMAS && name.startsWith('landing'))) await birthdayWords(name, p); const f = path.join(OUT, `${tag}-${String(++n).padStart(2, '0')}-${name}.png`); await p.screenshot({ path: f }); console.log('shot', f); };
 const step = async (label, fn) => {
   const t0 = Date.now();
   try { await fn(); console.log(`ok   ${label} (${Date.now() - t0}ms)`); }
@@ -68,10 +80,39 @@ const step = async (label, fn) => {
 // page.click() treats as disabled, so press it with the mouse.
 const cta = async () => { await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur()); await sleep(250); const b = await (await page.waitForSelector('.es-cta')).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
 
-await page.goto(`${BASE}/birthday?lang=${LANG}`, { waitUntil: 'load' });
+await page.goto(`${BASE}${XMAS ? '/christmas' : '/birthday'}?lang=${LANG}`, { waitUntil: 'load' });
 const names = LANG === 'hi' ? ['अनन्या शर्मा', 'राहुल'] : ['Ananya Sharma', 'Rahul'];
 
-await step('step1', async () => {
+if (XMAS) await step('landing', async () => {
+  await page.waitForSelector('#stage .xt-star', { timeout: 10000 });
+  await sleep(1500);
+  await shot('landing');
+  await page.fill('#f-to', names[0]);
+  await page.fill('#f-from', names[1]);
+  await page.click('input[name="look"][value="rose"]', { force: true });
+  await sleep(1800);
+  await shot('landing-filled');
+  await page.click('#make button[type=submit]');
+  await page.waitForURL((u) => u.pathname === '/christmas/make', { timeout: 10000 });
+  if (/ananya|rahul|%E0/i.test(page.url())) throw new Error(`a name is in the address: ${page.url()}`);
+  // Names and tree are done: it opens on the words. Going back shows what was picked.
+  await page.waitForSelector('.reason-row');
+  for (const sel of ['.cake-card.is-selected[data-tree="rose"]', '.es-step .field']) {
+    const back = MOBILE ? '.es-pb' : '.es-foot .btn-secondary';
+    await page.click(back);
+    await page.waitForSelector(sel);
+    await sleep(400);
+    await shot(sel.startsWith('.cake') ? 's2' : 's1');
+  }
+  if (await page.$('.age-field')) throw new Error('the Christmas builder asks for an age');
+  const kept = await page.evaluate(() => [...document.querySelectorAll('.es-step .field-input')].map((e) => e.value));
+  if (kept[0] !== names[0] || kept[1] !== names[1]) throw new Error(`names were lost: ${kept.join(', ')}`);
+  await cta();
+  await page.waitForSelector('.cake-card');
+  await cta();
+  await page.waitForSelector('.reason-row');
+});
+if (!XMAS) await step('step1', async () => {
   await shot('s1-empty');
   await page.fill('.es-step .field:nth-of-type(1) input', names[0]);
   await page.fill('.es-step .field:nth-of-type(2) input', names[1]);
@@ -80,7 +121,7 @@ await step('step1', async () => {
   await cta();
   await page.waitForSelector('.cake-card');
 });
-await step('step2', async () => {
+if (!XMAS) await step('step2', async () => {
   await page.click('.cake-card[data-cake="strawberry"]');
   await shot('s2');
   await cta();
@@ -162,7 +203,7 @@ await step('checkout (demo)', async () => {
 });
 let giftUrl = '';
 await step('read link', async () => {
-  giftUrl = await page.evaluate(() => JSON.parse(localStorage.getItem('bd.order.v1')).url);
+  giftUrl = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).url, ORDER_KEY);
   console.log('gift url', giftUrl);
   // Conversion URL for Meta ads; only the small thank-you popup is open, with this gift's link and PIN.
   if (!page.url().includes('/thank-you')) throw new Error(`expected /thank-you after paying, got ${page.url()}`);

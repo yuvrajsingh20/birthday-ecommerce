@@ -13,6 +13,22 @@ Everything works with touch, mouse and keyboard, on phones and desktops, with or
 and with reduced motion. Every screen has an EN | हिंदी switch, and each gift remembers the
 language it was made in.
 
+## Christmas surprise
+
+The same product for Christmas: its page is `/christmas`, and `/christmas/make` is the same builder.
+The film: launch the star to the top of the tree → tap the ornaments (each switches on a string of
+lights and shows one reason) → plum cake → photos on coloured bulbs → the letter in a red envelope →
+finale. Price, payment, PIN, links and deletion work exactly as for a birthday.
+
+- A Christmas gift stores `occasion: 'christmas'` and its `tree` (`server/occasion.js`). A gift
+  without an occasion is a birthday gift.
+- Wording lives in `public/js/i18n/christmas.js` (film) and `christmas-builder.js` (builder, checkout,
+  sharing). On Christmas pages a string named `"<key>@christmas"` replaces `"<key>"`.
+- The page's own text is `content/pages/christmas.html`. **When the season is over, add
+  `"status": "draft"` to the block at its top:** the page and every link to it go away, while gifts
+  already sent, and the pages buyers come back to, keep working.
+- `/dev/film.html?occasion=christmas&tree=classic|rose|snow` plays the film while developing.
+
 ## Quick start
 
 ```bash
@@ -109,6 +125,16 @@ candle strike, blowing, sparkles) are synthesised live with Web Audio.
 starts when the arrow hits the heart, fades out under the birthday video and back in after it, and
 keeps playing through the finale. Commercial songs need a licence that covers streaming them inside
 your product. A track copied from another website is not licensed.
+
+**Christmas song.** The song that plays when the Christmas tree lights up is chosen in the database,
+not in env: the row `christmas.song` in the `Setting` table holds the path of an MP3 in
+`public/audio`, such as `/audio/we-wish-you-a-merry-christmas.mp3`. Edit that value (for example in
+Supabase's Table Editor) and the site uses it within about a minute, with no redeploy. A new MP3 does
+have to be deployed first. With no row, or when the database can't be reached, the film plays its own
+`jingle-bells.mp3`. Running locally without Postgres, the same setting lives in
+`DATA_DIR/settings.json`: `{ "christmas.song": "/audio/<file>.mp3" }`.
+
+One-time setup on Postgres: `npm run prisma:migrate` creates the table and adds the song.
 
 **Birthday video.** The scene between the letter and the finale plays `public/video/birthday-wish.mp4`
 (or `VIDEO_URL`). Use a short (10–20 s) vertical 9:16 MP4 with H.264 video and AAC audio, saved with

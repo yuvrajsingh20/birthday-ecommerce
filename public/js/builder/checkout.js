@@ -24,9 +24,15 @@ import { priceFor } from '../core/pricing.js';
 import { normalizeCouponCode, isCouponCode } from '../core/coupon-link.js';
 import { staleOrderAction } from '../core/pending-order.js';
 import { trackMeta, setMetaUser } from '../core/analytics.js';
+import { isChristmas } from '../core/occasion.js';
 import { cakeThumb } from '../art/cakes.js';
+import { treeThumb } from '../art/trees.js';
 
-/** Customer DM screenshots shown in the checkout trust carousel. */
+/** The gift's picture and its name in the bill and the exit nudge: the chosen cake, or the tree. */
+const giftThumb = (draft) => (isChristmas() ? treeThumb(draft.tree) : cakeThumb(draft.cake));
+const giftPick = (draft) => (isChristmas() ? t(`tree.${draft.tree || 'classic'}`) : t(`cake.${draft.cake}`));
+
+/** Customer DM screenshots shown in the checkout trust carousel (birthday gifts only: they are about those). */
 const TRUST_SHOTS = Object.freeze([
   '/img/trust/t1.png',
   '/img/trust/t2.png',
@@ -156,6 +162,9 @@ export function buildPayload(draft, photos) {
     hint: draft.hint.trim(),
     lang: draft.lang,
     clientRef: draft.id,
+    // Only on a Christmas gift: a birthday order's fingerprint (snapshot) must stay what it was, so
+    // a payment waiting to be confirmed still matches.
+    ...(draft.occasion === 'christmas' ? { occasion: 'christmas', tree: draft.tree } : {}),
   };
 }
 
@@ -364,12 +373,12 @@ function paywall({ draft, photos, config }) {
     const heading = h('h2', { class: 'pay-heading', text: name ? t('pay.heading', { name }) : t('pay.headingAnon'), attrs: { tabindex: '-1', autofocus: true } });
     const left = h('div', { class: 'pay-left' },
       h('div', { class: 'pay-head' },
-        h('span', { class: 'pay-icon' }, icon('cake')),
+        h('span', { class: 'pay-icon' }, icon(isChristmas() ? 'gift' : 'cake')),
         h('div', {}, h('p', { class: 'pay-eyebrow', text: t('pay.eyebrow') }), heading)),
       h('ul', { class: 'pay-feats' }, feats),
       h('div', { class: 'pay-preview' },
-        h('span', { class: 'cake-thumb' }, fromHTML(cakeThumb(draft.cake))),
-        h('p', {}, h('strong', { text: t(`cake.${draft.cake}`) }), h('span', { text: [draft.letter.trim().slice(0, 70), draft.letter.trim().length > 70 ? '…' : ''].join('') }))));
+        h('span', { class: 'cake-thumb' }, fromHTML(giftThumb(draft))),
+        h('p', {}, h('strong', { text: giftPick(draft) }), h('span', { text: [draft.letter.trim().slice(0, 70), draft.letter.trim().length > 70 ? '…' : ''].join('') }))));
 
     /* ---------- right column: bill + coupon + contact + pay */
     const billWas = h('div', { class: 'pay-bill-row pay-bill-was' });
@@ -473,7 +482,7 @@ function paywall({ draft, photos, config }) {
         pointerleave: holdOff,
       },
     }, trustRail);
-    const customers = h('section', { class: 'pay-customers' },
+    const customers = isChristmas() ? null : h('section', { class: 'pay-customers' },
       h('h4', { class: 'pay-customers-title' }, icon('chat'), h('span', { text: t('pay.customers') })),
       trustTrack);
 
@@ -738,8 +747,8 @@ function paywall({ draft, photos, config }) {
         h('p', { class: 'nudge-eyebrow', text: t('nudge.eyebrow') }),
         h('h3', { class: 'nudge-title', text: name ? t('nudge.title', { name }) : t('nudge.titleAnon') }),
         h('div', { class: 'nudge-row' },
-          h('span', { class: 'cake-thumb' }, fromHTML(cakeThumb(draft.cake))),
-          h('div', {}, h('strong', { text: name ? t('pay.heading', { name }) : t('pay.headingAnon') }), h('span', { text: t(`cake.${draft.cake}`) })),
+          h('span', { class: 'cake-thumb' }, fromHTML(giftThumb(draft))),
+          h('div', {}, h('strong', { text: name ? t('pay.heading', { name }) : t('pay.headingAnon') }), h('span', { text: giftPick(draft) })),
           h('div', { class: 'nudge-price' },
             struck ? h('s', { text: `₹${struck}` }) : null,
             free ? t('pay.free') : `₹${price}`)),
@@ -881,9 +890,11 @@ function paywall({ draft, photos, config }) {
         const razorpayReady = (!demo && provider === 'razorpay' && q.amountInr > 0)
           ? Promise.all([loadRazorpay(), logoUrl()])
           : Promise.resolve([true, null]);
-        let payment = base && base.snap === snap && base.status === 'pending' ? base.payment : null;
-        if (payment && Number(payment.amount) !== Math.round(q.amountInr * 100)) {
-          // Made at another price (the price or the comeback offer changed since): Razorpay would
+        // An order already made for this same gift, whatever its price, offer or coupon was then.
+        const sameGift = base && base.status === 'pending' && (base.snapCore ? base.snapCore === snapCore : base.snap === snap);
+        let payment = sameGift ? base.payment : null;
+        if (payment && (base.snap !== snap || Number(payment.amount) !== Math.round(q.amountInr * 100))) {
+          // Made at another price (the price, coupon or comeback offer changed since): Razorpay would
           // charge the old amount. Ask the server first (it checks with Razorpay): a payment that did
           // go through is finished, never charged twice; a new order is made only once the old one
           // is known to be unpaid.

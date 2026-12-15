@@ -152,6 +152,8 @@ export function purgeContent(gift, now = Date.now()) {
   // Meta Conversions API context (IP address, user agent, browser ids): personal data. Keep only
   // the stamp that the purchase was reported.
   if (gift.meta) gift.meta = gift.meta.purchaseSentAt ? { purchaseSentAt: gift.meta.purchaseSentAt } : null;
+  // The receipt's address too (server/mail.js): keep only that it was sent.
+  if (gift.mail) gift.mail = gift.mail.purchaseSentAt ? { purchaseSentAt: gift.mail.purchaseSentAt } : null;
   gift.purgedAt = now;
   return gift;
 }
@@ -320,4 +322,11 @@ export function claimFreeCouponUse(code, now = Date.now()) {
 /** Count a paid use: always (the buyer has paid). A deleted coupon is simply not counted. */
 export function recordCouponUse(code) {
   return couponCall(async (p) => (await p.coupon.updateMany({ where: { code }, data: { usedCount: { increment: 1 } } })).count > 0);
+}
+
+/* ------------------------------------------------------------------ settings */
+/** A shop setting (Setting table), or null when it isn't set. */
+export async function getSetting(key) {
+  const row = await prisma().setting.findUnique({ where: { key } });
+  return row ? row.value : null;
 }

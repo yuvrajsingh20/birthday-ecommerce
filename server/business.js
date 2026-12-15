@@ -51,7 +51,7 @@ export const policy = Object.freeze({
   /** A paid gift that nobody has opened yet can be cancelled for a full refund within this many hours. */
   cancellationWindowHours: Math.max(0, int(env.CANCELLATION_WINDOW_HOURS, 24)),
   /** 'Last updated' date printed on the policy pages (YYYY-MM-DD). */
-  lastUpdated: /^\d{4}-\d{2}-\d{2}$/.test(str(env.POLICY_LAST_UPDATED)) ? str(env.POLICY_LAST_UPDATED) : '2026-12-12',
+  lastUpdated: /^\d{4}-\d{2}-\d{2}$/.test(str(env.POLICY_LAST_UPDATED)) ? str(env.POLICY_LAST_UPDATED) : '2026-12-15',
 });
 
 /** How long data lives when nobody pays for it. Paid gifts follow config.linkExpiryDays. */

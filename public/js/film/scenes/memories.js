@@ -77,6 +77,14 @@ const BULBS = [
   ['#fff3e6', '#ffbb8c', '#eb8d5c', 'rgba(255, 176, 132, 0.58)'],
 ];
 
+const CHRISTMAS_BULBS = [
+  ['#fff2f2', '#ff7b86', '#d9304a', 'rgba(255, 96, 112, 0.62)'],
+  ['#fffbe9', '#ffd47e', '#e9a23f', 'rgba(255, 205, 120, 0.62)'],
+  ['#f0fff6', '#7fe0a8', '#2f9e62', 'rgba(92, 214, 146, 0.58)'],
+  ['#eef8ff', '#86c9ff', '#3b86d6', 'rgba(104, 184, 255, 0.58)'],
+  ['#fff0fa', '#ff9fd6', '#d8559f', 'rgba(255, 140, 206, 0.58)'],
+];
+
 /** Seeded 0..1 noise, so tilts, sways and bulbs look the same on every visit. */
 function rnd(k) {
   const s = Math.sin(k * 127.1 + 311.7) * 43758.5453;
@@ -403,7 +411,8 @@ export default {
       if (bulbs.length !== count) {
         bulbLayer.replaceChildren();
         bulbs = Array.from({ length: count }, (_, k) => {
-          const [core, edge, rim, glow] = BULBS[k % BULBS.length];
+          const tints = ctx.gift.occasion === 'christmas' ? CHRISTMAS_BULBS : BULBS;
+          const [core, edge, rim, glow] = tints[k % tints.length];
           const el = h('span', { class: ['mm-bulb', lit && 'is-on'] },
             h('span', { class: 'mm-bulb__glow' }),
             h('span', { class: 'mm-bulb__cap' }),

@@ -13,6 +13,7 @@ import * as i18n from '../core/i18n.js';
 import * as audio from '../core/audio.js';
 import { icon } from '../core/ui.js';
 import { getConfig } from '../core/api.js';
+import { isChristmas } from '../core/occasion.js';
 
 const footSep = () => h('span', { class: 'svc-foot__sep', text: '·', attrs: { 'aria-hidden': 'true' } });
 
@@ -70,6 +71,13 @@ const ENVELOPE = `
   </g>
 </svg>`;
 
+/** Christmas: the same envelope in red paper with a gold seal, like the letter inside the film. */
+const RED_ENVELOPE = [
+  ['stop-color="#ffffff"', 'stop-color="#e4475f"'], ['stop-color="#fff6ef"', 'stop-color="#c02a45"'],
+  ['stroke="#efd4c3"', 'stroke="#a31c36"'], ['stroke="#efd4c3"', 'stroke="#a31c36"'], ['stroke="#f5e3d7"', 'stroke="#ad2440"'],
+  ['stop-color="#e2603a"', 'stop-color="#f7cd62"'], ['stop-color="#b8361a"', 'stop-color="#c98a26"'],
+].reduce((svg, [from, to]) => svg.replace(from, to), ENVELOPE);
+
 export function showLock({ names, pinLength = 4, hint = '', preview = false, verify, onBackToEdit, onChangePin, mount = document.body }) {
   const n = pinLength === 6 ? 6 : 4;
   const cells = Array.from({ length: n }, (_, i) => h('span', { class: 'lock__cell', attrs: { 'aria-hidden': 'true' }, dataset: { i: String(i) } }));
@@ -95,7 +103,7 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
     tag,
     langHost,
     h('div', { class: 'lock__inner' },
-      h('div', { class: 'lock__art' }, fromHTML(ENVELOPE)),
+      h('div', { class: 'lock__art' }, fromHTML(isChristmas() ? RED_ENVELOPE : ENVELOPE)),
       eyebrow,
       title,
       sub,
@@ -274,7 +282,7 @@ export function showGate({ names, mount = document.body }) {
   const sound = h('p', { class: 'gate__sound' }, icon('soundOn'));
   const soundText = h('span');
   sound.appendChild(soundText);
-  const floats = ['🎈', '✨', '💛', '🎀', '🎂'].map((e, i) => h('span', {
+  const floats = (isChristmas() ? ['🎄', '✨', '❤️', '🎁', '⭐'] : ['🎈', '✨', '💛', '🎀', '🎂']).map((e, i) => h('span', {
     class: 'gate__float',
     text: e,
     attrs: { 'aria-hidden': 'true' },

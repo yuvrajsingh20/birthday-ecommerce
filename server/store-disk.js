@@ -361,6 +361,8 @@ export function purgeContent(gift, now = Date.now()) {
   // Meta Conversions API context (IP address, user agent, browser ids): personal data. Keep only
   // the stamp that the purchase was reported.
   if (gift.meta) gift.meta = gift.meta.purchaseSentAt ? { purchaseSentAt: gift.meta.purchaseSentAt } : null;
+  // The receipt's address too (server/mail.js): keep only that it was sent.
+  if (gift.mail) gift.mail = gift.mail.purchaseSentAt ? { purchaseSentAt: gift.mail.purchaseSentAt } : null;
   gift.purgedAt = now;
   return gift;
 }
@@ -561,4 +563,14 @@ export function recordCouponUse(code) {
     c.updatedAt = Date.now();
     return { save: true, value: true };
   });
+}
+
+/* ------------------------------------------------------------------ settings */
+// DATA_DIR/settings.json = { "<key>": "<value>", ... }: the local stand-in for the Setting table.
+const SETTINGS_FILE = path.join(/* turbopackIgnore: true */ dataRoot, 'settings.json');
+
+/** A shop setting, or null when it isn't set. */
+export async function getSetting(key) {
+  const all = await readJsonFile(SETTINGS_FILE);
+  return all && Object.hasOwn(all, key) ? all[key] : null;
 }

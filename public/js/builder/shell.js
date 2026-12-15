@@ -12,6 +12,7 @@ import { h, fromHTML } from '../core/dom.js';
 import { t, mountLangSwitch } from '../core/i18n.js';
 import { mountMuteButton } from '../core/audio.js';
 import { icon } from '../core/ui.js';
+import { isChristmas } from '../core/occasion.js';
 import { POLICY_PATHS } from './checkout.js';
 
 const STROKE = 'fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
@@ -22,8 +23,13 @@ const DOODLES = {
   cake: (c) => `<svg viewBox="0 0 32 32" ${STROKE} stroke="${c}"><path d="M5 27h22"/><path d="M7 27v-9a2 2 0 012-2h14a2 2 0 012 2v9"/><path d="M7 20.5c1.6 0 1.6 1.4 3.2 1.4s1.6-1.4 3.2-1.4 1.6 1.4 3.2 1.4 1.6-1.4 3.2-1.4 1.6 1.4 3.2 1.4"/><path d="M16 16v-4"/><path d="M16 6.5c1.2 1.3 1.6 2.4 1.2 3.2a1.3 1.3 0 01-2.4 0c-.4-.8 0-1.9 1.2-3.2z"/></svg>`,
   popper: (c) => `<svg viewBox="0 0 32 32" ${STROKE} stroke="${c}"><path d="M6 27l5.5-14.5 9 9z"/><path d="M15 9l1-4M20 12l4-2M21 6l1.5-1.5M24 16l3 .5"/><circle cx="25.5" cy="7.5" r="1"/></svg>`,
   heart: (c) => `<svg viewBox="0 0 32 32" ${STROKE} stroke="${c}"><path d="M16 26s-10-6.2-10-13.4A5.6 5.6 0 0116 9.3a5.6 5.6 0 0110 3.3C26 19.8 16 26 16 26z"/></svg>`,
+  tree: (c) => `<svg viewBox="0 0 32 32" ${STROKE} stroke="${c}"><path d="M16 3.5l6 7.5h-3l5 6.5h-3.5L26 25H6l5.5-7.5H8l5-6.5h-3z"/><path d="M14 25v4h4v-4"/></svg>`,
+  bauble: (c) => `<svg viewBox="0 0 32 32" ${STROKE} stroke="${c}"><circle cx="16" cy="19" r="9"/><path d="M13.5 10V7.5h5V10M16 7.5V4"/><path d="M7.5 17c4 2.6 13 2.6 17 0"/></svg>`,
+  flake: (c) => `<svg viewBox="0 0 32 32" ${STROKE} stroke="${c}"><path d="M16 4v24M5.6 10l20.8 12M26.4 10L5.6 22"/><path d="M13 6.5l3 2.5 3-2.5M13 25.5l3-2.5 3 2.5"/></svg>`,
 };
-const COLORS = ['#ff6f52', '#e39a2e', '#c0431c'];
+const COLORS = isChristmas() ? ['#ffc95c', '#ff9fb0', '#8fe0b4'] : ['#ff6f52', '#e39a2e', '#c0431c'];
+/** What stands in for each birthday doodle on the Christmas builder. */
+const CHRISTMAS_DOODLES = { balloon: 'bauble', cake: 'tree', popper: 'flake' };
 
 // [name, x%, y%, rotation, scale] — desktop panel (empty areas around the text)
 const LAYOUT_DESKTOP = [
@@ -37,7 +43,8 @@ function renderDoodles(host, mobile) {
   host.replaceChildren();
   const layout = mobile ? LAYOUT_MOBILE : LAYOUT_DESKTOP;
   layout.forEach(([name, x, y, rot, scale], i) => {
-    const svg = fromHTML(DOODLES[name](COLORS[i % COLORS.length]));
+    const drawing = DOODLES[(isChristmas() && CHRISTMAS_DOODLES[name]) || name];
+    const svg = fromHTML(drawing(COLORS[i % COLORS.length]));
     svg.setAttribute('aria-hidden', 'true');
     svg.style.left = `${x}%`;
     svg.style.top = `${y}%`;
@@ -71,7 +78,7 @@ export function createShell(root, { onBack, onCta }) {
     attrs: { src: '/img/brand/wishora-mark-128.png', alt: '', width: '22', height: '22', decoding: 'async' },
   });
   const brandName = h('span', { class: 'es-brand__name' });
-  const brand = h('a', { class: 'es-brand', attrs: { href: '/' } }, brandMark, brandName);
+  const brand = h('a', { class: 'es-brand', attrs: { href: isChristmas() ? '/christmas' : '/' } }, brandMark, brandName);
   const big = h('span', { class: 'es-big' });
   const of = h('span', { class: 'es-of' });
   const title = h('h1', { class: 'es-title' });

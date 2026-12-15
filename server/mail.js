@@ -7,6 +7,7 @@ import nodemailer from 'nodemailer';
 import { config } from './config.js';
 import { esc } from './site/html.js';
 import * as ledger from './ledger.js';
+import { detailsFor, shortName } from './occasion.js';
 
 function mailConfigured() {
   return Boolean(config.mail.host && config.mail.user && config.mail.pass);
@@ -28,8 +29,8 @@ function formatWhen(ms) {
 
 function buildPurchaseEmail(gift) {
   const brand = config.brandName || 'Wishora';
-  const recipient = (gift.content && gift.content.recipient) || '';
-  const first = recipient ? String(recipient).trim().split(/\s+/)[0] : '';
+  const first = shortName(gift);
+  const { emoji } = detailsFor(gift);
   const url = giftLink(gift);
   const invoice = gift.invoiceNo || '';
   const until = formatWhen(gift.expiresAt);
@@ -37,8 +38,8 @@ function buildPurchaseEmail(gift) {
   const hi = gift.lang === 'hi';
 
   const subject = hi
-    ? (first ? `${brand}: ${first} के लिए सरप्राइज़ लिंक तैयार है 🎂` : `${brand}: आपका सरप्राइज़ लिंक तैयार है 🎂`)
-    : (first ? `${brand}: your surprise for ${first} is ready 🎂` : `${brand}: your surprise link is ready 🎂`);
+    ? (first ? `${brand}: ${first} के लिए सरप्राइज़ लिंक तैयार है ${emoji}` : `${brand}: आपका सरप्राइज़ लिंक तैयार है ${emoji}`)
+    : (first ? `${brand}: your surprise for ${first} is ready ${emoji}` : `${brand}: your surprise link is ready ${emoji}`);
 
   const heading = hi
     ? (first ? `${first} के लिए सरप्राइज़ तैयार है` : 'आपका सरप्राइज़ तैयार है')

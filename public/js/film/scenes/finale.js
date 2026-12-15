@@ -22,6 +22,7 @@
  */
 import { h, fromHTML, animate, prefersReducedMotion, vibrate, abortError, charLength } from '../../core/dom.js';
 import { register } from '../../core/i18n.js';
+import { paths } from '../../core/occasion.js';
 import strings from '../../i18n/scenes/finale.js';
 
 register(strings);
@@ -50,12 +51,13 @@ const NAME_MIN_PX = 17;
  * They take turns in one spot; finale.css shows one at a time and keeps the cat moving.
  */
 const CATS = ['/img/cats/cat-1.webp', '/img/cats/cat-2.webp', '/img/cats/cat-3.webp', '/img/cats/cat-4.webp'];
+const SANTA_CATS = CATS.map((src) => src.replace('.webp', '-santa.webp'));
 /* the little hearts that float up on a tap (heartArt) */
 const HEART = 'M0 17C-6 12-24 2-24-9C-24-18-17.5-24-10.5-24C-5.5-24-1.6-21 0-16.5C1.6-21 5.5-24 10.5-24C17.5-24 24-18 24-9C24 2 6 12 0 17Z';
 
 /** The mascot: every cat stacked in one box, one slot per cat (CSS turns them over). */
-function catArt() {
-  const slots = CATS.map((src) => h('span', { class: 'fn-slot' },
+function catArt(cats = CATS) {
+  const slots = cats.map((src) => h('span', { class: 'fn-slot' },
     h('img', { class: 'fn-cat', attrs: { src, alt: '', draggable: 'false', decoding: 'async' } })));
   return h('span', { class: 'fn-art' }, slots);
 }
@@ -119,7 +121,7 @@ export default {
   preload(gift, ctx) {
     trackInput(ctx); // ctx is the scene before us; its listeners go when it ends
     // Fetch the cats now, so the first one does not appear half-drawn.
-    for (const src of CATS) { const im = new Image(); im.src = src; }
+    for (const src of gift.occasion === 'christmas' ? SANTA_CATS : CATS) { const im = new Image(); im.src = src; }
     // Warm the display faces so the greeting does not swap fonts as it lands.
     try {
       if (!document.fonts || !document.fonts.load) return;
@@ -163,7 +165,8 @@ export default {
       [1, 2, 3, 4, 5].map((i) => sparkArt(`fn-spark fn-spark--${i}`)));
     const head = h('div', { class: 'fn-head' }, sparks, heading);
 
-    const art = catArt();
+    const xmas = ctx.gift.occasion === 'christmas';
+    const art = catArt(xmas ? SANTA_CATS : CATS);
     const hop = h('span', { class: 'fn-hop' }, art);
     const floaters = h('span', { class: 'fn-floaters', attrs: { 'aria-hidden': 'true' } },
       [1, 2, 3].map((i) => heartArt(`fn-floater fn-floater--${i}`)));
@@ -198,7 +201,7 @@ export default {
     } else {
       againLabel = h('span', { class: 'fn-again__label' });
       againBtn = h('button', { class: 'fn-again', type: 'button' }, replayArt(), againLabel);
-      makeLink = h('a', { class: 'fn-make', attrs: { href: '/birthday', target: '_blank', rel: 'noopener noreferrer' } });
+      makeLink = h('a', { class: 'fn-make', attrs: { href: paths(ctx.gift.occasion).home, target: '_blank', rel: 'noopener noreferrer' } });
       actions = h('div', { class: 'fn-actions is-recipient' }, againBtn, makeLink);
       primary = againBtn;
     }
@@ -264,8 +267,8 @@ export default {
       } else {
         againLabel.textContent = t('finale.replay');
         againBtn.setAttribute('aria-label', t('finale.replayAria'));
-        makeLink.textContent = t('finale.makeOwn');
-        makeLink.setAttribute('aria-label', t('finale.makeOwnAria'));
+        makeLink.textContent = t('finale.makeOwn', { from: fromName });
+        makeLink.setAttribute('aria-label', t('finale.makeOwnAria', { from: fromName }));
       }
     };
     render();
@@ -275,8 +278,8 @@ export default {
     if (!ctx.audio.currentMusic()) ctx.audio.playMusic('theme');
 
     /* ---- entrance ---- */
-    ctx.fx.confettiCannons();
-    ctx.fx.confettiRain({ duration: T.rain });
+    ctx.fx.confettiCannons(xmas ? { colors: ['#ffffff', '#ffd36e', '#f3f0ff', '#e2405a', '#3fae76', '#ffe9b8'] } : {});
+    if (!xmas) ctx.fx.confettiRain({ duration: T.rain });
     ctx.audio.sfx('confetti');
     vibrate([20, 80, 20, 80, 40]); // dom.js skips it until the page has had a gesture
 

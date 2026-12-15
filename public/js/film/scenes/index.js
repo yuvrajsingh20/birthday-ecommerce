@@ -5,8 +5,9 @@
  * The birthday video plays between the letter and the finale when one is configured (VIDEO_URL,
  * or public/video/birthday-wish.mp4). Without a video, the fireworks scene takes its place.
  */
-import { getConfig } from '../../core/api.js';
+import { getChristmasSong, getConfig } from '../../core/api.js';
 import * as audio from '../../core/audio.js';
+import { isChristmas } from '../../core/occasion.js';
 
 /** Built-in soundtracks (see scripts/make-music.mjs and public/audio/manifest.json). */
 const THEMES = {
@@ -14,24 +15,44 @@ const THEMES = {
   musicbox: { themeUrl: '/audio/theme.mp3', themeLoopSeconds: 96 },
 };
 
-/** Point the audio engine at the configured music: a licensed track, or one of the built-in themes. */
+/**
+ * Point the audio engine at the right music: the configured track, or one of the built-in themes.
+ * A Christmas gift always plays our own music box theme, whatever the shop has set for birthdays.
+ */
+export function useConfiguredMusic(cfg) {
+  const music = (cfg && cfg.music) || {};
+  // Built-in theme: drop any hardcoded custom track so the seamless loop plays.
+  if (isChristmas()) audio.configure({ musicUrl: '', ...THEMES.musicbox });
+  else if (music.url) audio.configure({ musicUrl: music.url });
+  else if (THEMES[music.theme]) audio.configure({ musicUrl: '', ...THEMES[music.theme] });
+}
+
+/**
+ * The song for the lit tree is chosen in the database (server/music.js). Asked for in the background:
+ * there is time before the tree is lit, and without an answer the built-in one plays.
+ */
+let song = null;
+function askForSong() {
+  if (!song) song = getChristmasSong().then((carolUrl) => { audio.configure({ carolUrl }); }, () => { song = null; });
+}
+
 async function applyMusicConfig() {
-  try {
-    const cfg = await getConfig();
-    const music = (cfg && cfg.music) || {};
-    if (music.url) audio.configure({ musicUrl: music.url });
-    else if (THEMES[music.theme]) {
-      // Built-in theme: drop any hardcoded custom track so the seamless loop plays.
-      audio.configure({ musicUrl: '', ...THEMES[music.theme] });
-    }
-  } catch { /* keep the defaults */ }
+  // Christmas needs nothing else from the server, so its film doesn't wait for an answer.
+  if (isChristmas()) { useConfiguredMusic(null); askForSong(); return; }
+  let cfg = null;
+  try { cfg = await getConfig(); } catch { /* keep the defaults */ }
+  useConfiguredMusic(cfg);
 }
 
 export const SCENE_IDS = ['archery', 'tree', 'cake', 'balloons', 'memories', 'letter', 'video', 'fireworks', 'finale'];
+/** The Christmas film: the tree (which also shows the reasons) opens it, and no birthday clip plays. */
+export const CHRISTMAS_IDS = ['xtree', 'cake', 'memories', 'letter', 'finale'];
 
 const cssLoads = new Map();
 
 export function loadSceneCss(id) {
+  // /christmas has the tree's stylesheet in its <head> already.
+  if (document.querySelector(`head > link[rel="stylesheet"][href^="/css/scenes/${id}.css?"]`)) return Promise.resolve(true);
   if (!cssLoads.has(id)) {
     cssLoads.set(id, new Promise((resolve) => {
       const link = document.createElement('link');
@@ -56,7 +77,7 @@ export async function videoUrl() {
 }
 
 export async function loadScenes(ids = SCENE_IDS) {
-  await applyMusicConfig();
+  const music = applyMusicConfig(); // alongside the scenes, not before them: it asks the server
   let list = ids;
   if (list.includes('video') || list.includes('fireworks')) {
     const video = await videoUrl();
@@ -79,5 +100,6 @@ export async function loadScenes(ids = SCENE_IDS) {
     }
     return null;
   }));
+  await music;
   return mods.filter(Boolean);
 }

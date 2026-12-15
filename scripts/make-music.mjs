@@ -9,7 +9,7 @@
  *   public/audio/happy-birthday.mp3  A music-box arrangement of "Happy Birthday to You".
  *                                     The melody (Mildred & Patty Hill, 1893) is in the public domain.
  *
- * Usage:  node scripts/make-music.mjs [--only theme|acoustic|birthday]   (needs ffmpeg + libmp3lame)
+ * Usage:  node scripts/make-music.mjs [--only theme|acoustic|birthday|jingle]   (needs ffmpeg + libmp3lame)
  *
  * To use a licensed track instead, set MUSIC_URL in .env; nothing here needs to change.
  */
@@ -603,6 +603,54 @@ function renderHappyBirthday() {
   return track;
 }
 
+/* ------------------------------------------------------------------ Jingle Bells (J. L. Pierpont, 1857: public domain) */
+
+function renderJingleBells() {
+  const Q = 60 / 116;
+  const END = 4 + 64;
+  const sec = (b) => (b <= END - 8 ? b * Q : (END - 8) * Q + (b - (END - 8)) * Q * (1 + 0.16 * Math.min(1, (b - (END - 8)) / 8)));
+  // the chorus, [note, beats] bar by bar, in F
+  const A = [
+    ['A5', 1], ['A5', 1], ['A5', 2],
+    ['A5', 1], ['A5', 1], ['A5', 2],
+    ['A5', 1], ['C6', 1], ['F5', 1.5], ['G5', 0.5],
+    ['A5', 4],
+    ['Bb5', 1], ['Bb5', 1], ['Bb5', 1.5], ['Bb5', 0.5],
+    ['Bb5', 1], ['A5', 1], ['A5', 1], ['A5', 0.5], ['A5', 0.5],
+  ];
+  const TUNE = [...A, ['A5', 1], ['G5', 1], ['G5', 1], ['A5', 1], ['G5', 2], ['C6', 2],
+    ...A, ['C6', 1], ['C6', 1], ['Bb5', 1], ['G5', 1], ['F5', 4]];
+  const CH = {
+    F: { root: 'F2', arp: ['F3', 'C4', 'A3', 'C4'], pad: ['F3', 'A3', 'C4'] },
+    Bb: { root: 'Bb2', arp: ['Bb3', 'D4', 'F4', 'D4'], pad: ['Bb3', 'D4', 'F4'] },
+    G7: { root: 'G2', arp: ['G3', 'B3', 'F4', 'B3'], pad: ['G3', 'B3', 'F4'] },
+    C7: { root: 'C3', arp: ['C4', 'E4', 'Bb3', 'E4'], pad: ['C4', 'E4', 'Bb3'] },
+  };
+  const BARS = ['F', 'F', 'F', 'F', 'Bb', 'F', 'G7', 'C7', 'F', 'F', 'F', 'F', 'Bb', 'F', 'C7', 'F'];
+  const track = new Track(sec(END) + 5);
+  // sleigh bells: four quick bright ticks to set the pace
+  for (let i = 0; i < 8; i++) musicBox(track, sec(i * 0.5), i % 2 ? 'C7' : 'F7', 0.1);
+  let b = 4;
+  for (const [note, beats] of TUNE) { musicBox(track, sec(b), note, 0.68); b += beats; }
+  if (b !== END) throw new Error(`Jingle Bells adds up to ${b} beats, not ${END}`);
+  BARS.forEach((name, i) => {
+    const t = 4 + i * 4;
+    const ch = CH[name];
+    bass(track, sec(t), ch.root, 0.1, sec(t + 4) - sec(t) - 0.05);
+    pad(track, sec(t), sec(t + 4) - sec(t), ch.pad, 0.026);
+    for (let k = 0; k < 8; k++) {
+      musicBox(track, sec(t + k * 0.5), ch.arp[k % 4], i < 8 ? 0.12 : 0.17);
+      musicBox(track, sec(t + k * 0.5), k % 2 ? 'C7' : 'F7', 0.035);
+    }
+  });
+  ['F4', 'A4', 'C5', 'F5', 'A5', 'C6', 'F6'].forEach((n, i) => musicBox(track, sec(END - 4) + 0.1 * (i + 1), n, 0.3 - i * 0.02));
+  reverb(track, { room: 0.84, damp: 0.3, wet: 0.3 });
+  tone(track);
+  normalise(track, -1);
+  fade(track, 0.01, 2.5);
+  return track;
+}
+
 /* ------------------------------------------------------------------ main */
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
@@ -635,6 +683,13 @@ try {
     const b = encodeMp3(path.join(tmp, 'hb.wav'), path.join(OUT_DIR, 'happy-birthday.mp3'), -18);
     manifest.happyBirthday = { file: 'happy-birthday.mp3', seconds: +(hb.L.length / SR).toFixed(2), title: 'Happy Birthday to You (public domain melody), music-box arrangement' };
     console.log(`happy-birthday: ${manifest.happyBirthday.seconds}s, measured ${b.measured} LUFS, gain ${b.gainDb.toFixed(1)} dB, now ${b.after} LUFS`);
+  }
+  if (want('jingle')) {
+    const jb = renderJingleBells();
+    writeWav(path.join(tmp, 'jb.wav'), jb.L, jb.R);
+    const j = encodeMp3(path.join(tmp, 'jb.wav'), path.join(OUT_DIR, 'jingle-bells.mp3'), -18);
+    manifest.jingleBells = { file: 'jingle-bells.mp3', seconds: +(jb.L.length / SR).toFixed(2), title: 'Jingle Bells (J. L. Pierpont, 1857, public domain), music-box arrangement' };
+    console.log(`jingle-bells: ${manifest.jingleBells.seconds}s, measured ${j.measured} LUFS, now ${j.after} LUFS`);
   }
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
   console.log(`done in ${((Date.now() - t0) / 1000).toFixed(1)}s -> ${OUT_DIR}`);

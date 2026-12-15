@@ -4,6 +4,7 @@
  * node tests/film-walk.mjs --url "http://localhost:3000/dev/film.html?autostart=1&lang=en&preview=1" --out <dir> [--mobile] [--reduced] [--prefix p-]
  *
  * Works on the dev harness. Prints per-scene timings, the scene order, and console errors.
+ * For the Christmas film add &occasion=christmas (and &tree=classic|rose|snow) to the url.
  */
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
@@ -79,6 +80,33 @@ const actions = {
     await sleep(2600);
     await shot('archery-title');
   },
+  /** Christmas: launch the star, then tap every ornament. */
+  async xtree() {
+    await waitVisible('.xt-star', 8000);
+    await sleep(1600);
+    await shot('xtree-wait');
+    const star = await visible('.xt-star');
+    if (star) {
+      const c = { x: star.x + star.width / 2, y: star.y + star.height / 2 };
+      await page.mouse.move(c.x, c.y);
+      await page.mouse.down();
+      for (let i = 1; i <= 15; i++) { await page.mouse.move(c.x + i, c.y + 10 * i); await sleep(20); }
+      await shot('xtree-pull');
+      await page.mouse.up();
+    }
+    await sleep(3200);
+    await shot('xtree-landed');
+    const n = await page.locator('.xt-ball').count();
+    for (let i = 0; i < n; i++) {
+      await page.locator('.xt-ball').nth(i).dispatchEvent('pointerdown', { button: 0, pointerType: 'touch', isPrimary: true });
+      await sleep(1100);
+      if (i === 0) await shot('xtree-reason');
+    }
+    await sleep(2600);
+    await shot('xtree-lit');
+    await waitVisible('.film-cta', 9000);
+    await advanceGeneric();
+  },
   async tree() {
     await sleep(4500);
     await shot('tree-bloom');
@@ -88,12 +116,18 @@ const actions = {
   async cake() {
     await sleep(2200);
     await shot('cake-built');
-    const candles = await page.$$('.ck-candle');
-    for (const c of candles) { const b = await c.boundingBox(); if (b) { await clickBox(b); await sleep(450); } }
+    // A tap before the cake is ready does nothing: go round again for any candle still unlit.
+    for (let round = 0; round < 4; round++) {
+      const candles = await page.$$('.ck-candle:not(.is-lit)');
+      if (!candles.length) break;
+      for (const c of candles) { const b = await c.boundingBox(); if (b) { await clickBox(b); await sleep(450); } }
+    }
     await sleep(600);
     await shot('cake-lit');
     await sleep(2800);
-    const hit = await visible('.ck-hit');
+    // The Christmas cake keeps its candles lit: there is no wish, only the first slice to cut.
+    const christmas = await page.evaluate(() => document.querySelector('.film').dataset.occasion === 'christmas');
+    const hit = christmas ? null : await visible('.ck-hit');
     if (hit) {
       await page.mouse.move(hit.x + hit.width / 2, hit.y + hit.height / 2);
       await page.mouse.down();
@@ -102,8 +136,10 @@ const actions = {
       await sleep(900);
       await page.mouse.up();
     }
-    await sleep(2200);
-    await shot('cake-blown');
+    if (!christmas) {
+      await sleep(2200);
+      await shot('cake-blown');
+    }
     const hit2 = await visible('.ck-hit');
     if (hit2) await clickBox(hit2);
     await sleep(2500);

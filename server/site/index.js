@@ -5,6 +5,8 @@
  *   /blog                     generated article list
  *   /birthday                 the builder app (public/birthday.html) with SEO head tags added
  *   /thank-you                post-payment thank-you (same shell; Meta ads conversion URL)
+ *   /christmas                the Christmas surprise's page (content/pages/christmas.html)
+ *   /christmas/make           the same builder, for a Christmas surprise
  *   /demo                     a sample surprise anyone can watch (public/demo.html)
  *   /sitemap.xml /robots.txt /llms.txt  /<INDEXNOW_KEY>.txt
  *
@@ -17,7 +19,8 @@ import { config, ROOT } from '../config.js';
 import { sendText } from '../http.js';
 import { esc } from './html.js';
 import { getPage } from './content.js';
-import { renderPage, renderBlogIndex, renderNotFound, asset, CREATE_PATH, THANKS_PATH, fillTokens } from './layout.js';
+import { renderPage, renderBlogIndex, renderNotFound, asset, CREATE_PATH, THANKS_PATH, CHRISTMAS_PATH, CHRISTMAS_CREATE_PATH, christmasIsOn, fillTokens } from './layout.js';
+import { renderChristmas } from './christmas.js';
 import { siteOrigin, absUrl, robotsFor, isIndexable, sitemapEntries, sitemapFiles, sitemapXml, robotsTxt, llmsTxt, OG_IMAGE, analyticsMetaTags } from './seo.js';
 
 const PUBLIC = path.join(ROOT, 'public');
@@ -145,13 +148,26 @@ function serveBuilder(req, res, origin) {
   sendText(req, res, 200, html, { cache: SHELL_CACHE, headers: { ...noindexHeaders(), ...cacheHeaders(SHELL_CDN_CACHE) }, memo: memo('builder') });
 }
 
+/** The builder again, for a Christmas surprise: the page's address tells the app (core/occasion.js). */
+function serveChristmasBuilder(req, res, origin) {
+  const html = shellHead(readShell('birthday.html'), {
+    origin,
+    pathName: CHRISTMAS_CREATE_PATH,
+    title: `Create a Christmas surprise | ${config.brandName}`,
+    description: 'A tree that lights up with your words, a plum cake, photos on coloured bulbs and a letter, made into a little film. Build it in a few minutes, in English or Hindi, and share a private link.',
+    image: { path: '/img/og-christmas.jpg', width: 1200, height: 630 },
+  }).replace('make a birthday surprise.', 'make a Christmas surprise.');
+  sendText(req, res, 200, html, { cache: SHELL_CACHE, headers: { ...noindexHeaders(), ...cacheHeaders(SHELL_CDN_CACHE) }, memo: memo('christmas-builder') });
+}
+
 /** Same builder shell at /thank-you so Meta can track the conversion URL after payment. */
 function serveThanks(req, res, origin) {
   const html = shellHead(readShell('birthday.html'), {
     origin,
     pathName: THANKS_PATH,
     title: `Thank you for your order | ${config.brandName}`,
-    description: 'Your birthday surprise is ready. Copy the link, note the PIN, and send it.',
+    // Birthday and Christmas orders both land here.
+    description: 'Your surprise is ready. Copy the link, note the PIN, and send it.',
   });
   sendText(req, res, 200, html, { cache: SHELL_CACHE, headers: { ...noindexHeaders(), ...cacheHeaders(SHELL_CDN_CACHE) }, memo: memo('thanks') });
 }
@@ -202,6 +218,13 @@ export function handleSite(req, res, url) {
   }
   if (p !== p.toLowerCase() && (getPage(p.toLowerCase()) || p.toLowerCase() === '/blog')) { redirect(res, 301, `${p.toLowerCase()}${url.search}`); return true; }
 
+  // The address as it was first shared, with its spelling, and the ways people are likely to type it.
+  if (/^\/(?:crismistmas|christmas|xmas)(?:[-_]day)?\/?$/i.test(p) && p !== CHRISTMAS_PATH) { redirect(res, 301, `${CHRISTMAS_PATH}${url.search}`); return true; }
+  // Out of season (the page is a draft), the link at the end of gifts already sent leads home.
+  if (p === CHRISTMAS_PATH && !christmasIsOn()) { redirect(res, 302, `/${url.search}`); return true; }
+  if (p === `${CHRISTMAS_CREATE_PATH}/`) { redirect(res, 301, `${CHRISTMAS_CREATE_PATH}${url.search}`); return true; }
+  if (p === CHRISTMAS_CREATE_PATH) { serveChristmasBuilder(req, res, origin); return true; }
+
   if (p === CREATE_PATH) { serveBuilder(req, res, origin); return true; }
   if (p === `${THANKS_PATH}/` || p === `${THANKS_PATH}/index.html`) { redirect(res, 301, `${THANKS_PATH}${url.search}`); return true; }
   if (p === THANKS_PATH) { serveThanks(req, res, origin); return true; }
@@ -244,7 +267,7 @@ export function handleSite(req, res, url) {
 
   const page = getPage(p);
   if (!page) return false;
-  const html = renderPage(page, { origin });
+  const html = page.template === 'christmas' ? renderChristmas(page, { origin }) : renderPage(page, { origin });
   const indexable = isIndexable(page) && config.indexing;
   const headers = { ...(indexable ? {} : noindexHeaders()), ...(page.status === 'draft' ? {} : cacheHeaders(PAGE_CDN_CACHE)) };
   sendText(req, res, 200, html, { cache: page.status === 'draft' ? 'no-store' : PAGE_CACHE, headers, memo: memo(p) });

@@ -15,6 +15,15 @@ const PUBLIC = path.join(ROOT, 'public');
 export const CREATE_PATH = '/birthday';
 /** Post-payment thank-you URL (Meta ads conversion / URL rules). */
 export const THANKS_PATH = '/thank-you';
+/**
+ * The Christmas surprise: its page (content/pages/christmas.html, drawn by site/christmas.js) and its
+ * builder. Set that file's "status" to "draft" when the season is over: the page and every link to it
+ * go away. Gifts already sent keep working, and the builder still answers at its address, because
+ * that is where buyers come back to for their gift's link, PIN and invoice.
+ */
+export const CHRISTMAS_PATH = '/christmas';
+export const CHRISTMAS_CREATE_PATH = '/christmas/make';
+export const christmasIsOn = () => Boolean(getPage(CHRISTMAS_PATH));
 
 /* ------------------------------------------------------------------ assets */
 const hashes = new Map();
@@ -146,6 +155,7 @@ const RELATIONSHIP_PREFIX = '/birthday-surprise-for-';
 
 function navLinks() {
   return [
+    ...(christmasIsOn() ? [{ href: CHRISTMAS_PATH, label: 'Christmas' }] : []),
     { href: '/#how-it-works', label: 'How it works' },
     { href: '/demo', label: 'See an example' },
     { href: '/blog', label: 'Ideas' },
@@ -159,13 +169,13 @@ function footerGroups() {
   const byPath = (a, b) => a.path.localeCompare(b.path);
   const COMPANY = ['/about', '/contact', '/pricing'];
   const relation = pages.filter((p) => p.path.startsWith(RELATIONSHIP_PREFIX)).sort(byPath);
-  const guides = pages.filter((p) => p.type === 'page' && p.path !== '/' && !p.path.startsWith(RELATIONSHIP_PREFIX) && !COMPANY.includes(p.path)).sort(byPath);
+  const guides = pages.filter((p) => p.type === 'page' && p.path !== '/' && p.path !== CHRISTMAS_PATH && !p.path.startsWith(RELATIONSHIP_PREFIX) && !COMPANY.includes(p.path)).sort(byPath);
   // Business and policy pages are always linked from every page (payment providers check for
   // them), even if a page asks to stay out of search results.
   const company = [...COMPANY.map((p) => published.find((x) => x.path === p)), ...published.filter((p) => p.type === 'legal').sort(byPath)].filter(Boolean);
   const label = (p) => p.navLabel || p.breadcrumb || p.h1;
   return [
-    { title: 'Make one', links: [{ href: CREATE_PATH, label: 'Create a birthday surprise' }, { href: '/demo', label: 'See an example' }, { href: getPage('/pricing') ? '/pricing' : '/#pricing', label: 'Price' }, { href: '/#how-it-works', label: 'How it works' }] },
+    { title: 'Make one', links: [{ href: CREATE_PATH, label: 'Create a birthday surprise' }, ...(christmasIsOn() ? [{ href: CHRISTMAS_PATH, label: 'Create a Christmas surprise' }] : []), { href: '/demo', label: 'See an example' }, { href: getPage('/pricing') ? '/pricing' : '/#pricing', label: 'Price' }, { href: '/#how-it-works', label: 'How it works' }] },
     { title: 'Surprise ideas for', links: relation.map((p) => ({ href: p.path, label: label(p) })) },
     { title: 'Guides', links: [...guides.map((p) => ({ href: p.path, label: label(p) })), { href: '/blog', label: 'All ideas and guides' }] },
     { title: config.brandName, links: company.map((p) => ({ href: p.path, label: label(p) })) },
@@ -175,18 +185,19 @@ function footerGroups() {
 const ctaAttrs = (where) => attrs({ 'data-track': 'cta_click', 'data-cta': where });
 
 /* ------------------------------------------------------------------ chrome */
-function header(currentPath) {
-  const links = navLinks().map((l) => `<a href="${esc(l.href)}"${currentPath === l.href ? ' aria-current="page"' : ''}>${esc(l.label)}</a>`).join('');
+/** nav and cta are for a page with its own menu and button (the Christmas page). */
+export function header(currentPath, { nav = navLinks(), cta = { href: CREATE_PATH, label: 'Create a surprise' } } = {}) {
+  const links = nav.map((l) => `<a href="${esc(l.href)}"${currentPath === l.href ? ' aria-current="page"' : ''}>${esc(l.label)}</a>`).join('');
   return `<header class="site-header">
   <div class="wrap site-header__in">
     <a class="brand" href="/"${currentPath === '/' ? ' aria-current="page"' : ''}><img class="brand__badge" src="/img/brand/wishora-mark-128.png" width="34" height="34" alt="" decoding="async"><span class="brand__name">${esc(config.brandName)}</span></a>
     <nav class="site-nav" aria-label="Main">${links}</nav>
-    <a class="btn btn--primary btn--sm" href="${CREATE_PATH}"${ctaAttrs('header')}>Create a surprise</a>
+    <a class="btn btn--primary btn--sm" href="${esc(cta.href)}"${ctaAttrs('header')}>${esc(cta.label)}</a>
   </div>
 </header>`;
 }
 
-function footer() {
+export function footer() {
   const groups = footerGroups().map((g) => `<div class="site-footer__col"><h2 class="site-footer__title">${esc(g.title)}</h2><ul>${g.links.map((l) => `<li><a href="${esc(l.href)}">${esc(l.label)}</a></li>`).join('')}</ul></div>`).join('');
   return `<footer class="site-footer">
   <div class="wrap">
@@ -216,8 +227,8 @@ function trailFor(page) {
   return trail;
 }
 
-/** The whole document. */
-function documentHtml({ head, body, bodyClass = '' }) {
+/** The whole document. headEnd: extra tags that must come after the site's own CSS and script. */
+export function documentHtml({ head, body, bodyClass = '', headEnd = '' }) {
   return `<!DOCTYPE html>
 <html lang="en-IN">
 <head>
@@ -232,7 +243,7 @@ function documentHtml({ head, body, bodyClass = '' }) {
   <link rel="preload" href="${asset('/fonts/nunito-latin.woff2')}" as="font" type="font/woff2" crossorigin>
   <style>${inlineCss()}</style>
   ${analyticsMetaTags()}
-  <script type="module" src="${asset('/js/site.js')}"></script>
+  <script type="module" src="${asset('/js/site.js')}"></script>${headEnd ? `\n  ${headEnd}` : ''}
 </head>
 <body class="site ${esc(bodyClass)}">
 <a class="skip" href="#main">Skip to content</a>
@@ -320,7 +331,7 @@ const COMPONENTS = {
     const items = [
       ['Locked with a PIN', 'You choose a 4- or 6-digit PIN. Before it is typed, the link shows only their name, your name and your hint. Your reasons, photos and letter are sent only after the right PIN, and repeated wrong guesses are blocked.'],
       ['Kept out of search', `Gift pages tell search engines not to list them${config.ogShowRecipientName ? '' : ', link previews show no names, photos or messages,'} and every link is a long random code that cannot be guessed.`],
-      ['Deleted when it ends', 'After {{days}} days the link closes and its photos, messages and contact details are deleted from our servers.'],
+      ['Deleted when it ends', 'After {{days}} days the link closes, and its photos and messages are deleted from our servers.'],
     ];
     return `<ul class="privacy">${items.map(([t, d]) => `<li>${ICON.lock}<div><h3>${esc(t)}</h3><p>${d}</p></div></li>`).join('')}</ul>`;
   },
@@ -355,9 +366,12 @@ const COMPONENTS = {
   },
 };
 
+/** Lines between <!--christmas--> and <!--/christmas--> are left out when the Christmas page is off. */
+const seasonal = (body) => (christmasIsOn() ? body : body.replace(/<!--christmas-->[\s\S]*?<!--\/christmas-->/g, '')).replace(/<!--\/?christmas-->/g, '');
+
 /** Replace <!--@name {json}--> markers in body HTML with components, then fill {{tokens}}. */
 export function renderBody(body, page) {
-  const out = String(body).replace(/<!--@([a-z]+)(\s+\{[\s\S]*?\})?\s*-->/g, (m, name, json) => {
+  const out = seasonal(String(body)).replace(/<!--@([a-z]+)(\s+\{[\s\S]*?\})?\s*-->/g, (m, name, json) => {
     const fn = COMPONENTS[name];
     if (!fn) return `<!-- unknown component "${esc(name)}" -->`;
     let args = {};
@@ -394,7 +408,7 @@ function titleFor(page) {
   return branded.length <= 65 ? branded : t;
 }
 
-function headFor(page, origin, { indexable }) {
+export function headFor(page, origin, { indexable, shareImage = null }) {
   const image = page.image ? (imageInfo(page.image) || OG_IMAGE) : OG_IMAGE;
   return headTags({
     ...page,
@@ -402,18 +416,25 @@ function headFor(page, origin, { indexable }) {
     description: fillText(page.description),
     robots: robotsFor(indexable),
     ogType: page.type === 'article' ? 'article' : 'website',
-    image: page.ogImage ? (imageInfo(page.ogImage) || OG_IMAGE) : (page.type === 'article' && page.image ? image : OG_IMAGE),
+    image: shareImage || (page.ogImage ? (imageInfo(page.ogImage) || OG_IMAGE) : (page.type === 'article' && page.image ? image : OG_IMAGE)),
     jsonLd: structuredData({ ...page, title: titleFor(page), h1: fillText(page.h1), description: fillText(page.description), faqs: (page.faqs || []).map((f) => ({ q: fillText(f.q), a: fillText(f.a) })), image: page.image ? image : null }, origin),
   }, origin);
 }
 
-function draftBanner(page) {
+export function draftBanner(page) {
   return page.status === 'draft' ? '<div class="draft-banner" role="note">Draft: visible on this machine only. Not served in production, not in the sitemap.</div>' : '';
 }
 
 function heroImage(page, { sizes = '(min-width: 900px) 300px, 64vw', frameClass = 'phone phone--hero' } = {}) {
   if (!page.hero || !page.hero.image) return '';
   return `<div class="hero__media"><div class="${frameClass}">${img(page.hero.image, { alt: page.hero.alt, eager: true, sizes })}</div></div>`;
+}
+
+/** One line under the home page's header while the Christmas page is on. */
+function christmasStrip() {
+  if (!christmasIsOn()) return '';
+  return `
+<a class="xmas-strip" href="${CHRISTMAS_PATH}"${ctaAttrs('christmas-strip')}><span><strong>New for Christmas:</strong> a tree that lights up with your words</span> ${ICON.arrow}</a>`;
 }
 
 /** Home first viewport: brand + headline, product film, short line + CTA. Media sits in-view on phones. */
@@ -464,7 +485,7 @@ function renderLanding(page, ctx) {
     ${heroImage(page)}
   </div>
 </section>`;
-  const body = `${draftBanner(page)}${header(page.path)}
+  const body = `${draftBanner(page)}${header(page.path)}${isHome ? christmasStrip() : ''}
 <main id="main">
 ${isHome ? '' : breadcrumbs(trail)}
 ${hero}
@@ -591,7 +612,7 @@ ${stickyCta()}`;
 
 /** "Ideas by who it's for" on /blog: the relationship and guide pages, with their summaries. */
 function byRelationship() {
-  const pages = allPages().filter((p) => p.status === 'published' && isIndexable(p) && p.type === 'page' && p.path !== '/' && !['/about', '/contact', '/pricing'].includes(p.path));
+  const pages = allPages().filter((p) => p.status === 'published' && isIndexable(p) && p.type === 'page' && !['/', CHRISTMAS_PATH, '/about', '/contact', '/pricing'].includes(p.path));
   if (!pages.length) return '';
   const rel = pages.filter((p) => p.path.startsWith(RELATIONSHIP_PREFIX));
   const other = pages.filter((p) => !p.path.startsWith(RELATIONSHIP_PREFIX));

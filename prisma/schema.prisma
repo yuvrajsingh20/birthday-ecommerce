@@ -74,3 +74,10 @@ model Coupon {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+/// Shop settings kept in the database instead of env variables, e.g. 'christmas.song' (server/music.js).
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @default(now()) @updatedAt
+}

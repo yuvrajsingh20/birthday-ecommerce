@@ -7,6 +7,7 @@
  *   &preview=1                           creator preview chrome (badge + Back) and finale CTA
  *   &reasons=0..5  &photos=0..5  &age=23|none  &cake=chocolate|strawberry|vanilla
  *   &name=...  &from=...  &letter=short|long
+ *   &occasion=christmas                  the Christmas film, with &tree=classic|rose|snow
  *   &autostart=1                         skip the "Start" button (no audio until a tap)
  *
  * Automation: window.__film = { ready, scene, log[], player, gift }. The current scene id is also
@@ -14,11 +15,14 @@
  */
 import * as i18n from '../js/core/i18n.js';
 import * as audio from '../js/core/audio.js';
+import { setOccasion } from '../js/core/occasion.js';
 import { createPlayer, normaliseGift } from '../js/film/player.js';
 import { getConfig } from '../js/core/api.js';
-import { loadScenes, SCENE_IDS } from '../js/film/scenes/index.js';
+import { loadScenes, SCENE_IDS as BIRTHDAY_IDS, CHRISTMAS_IDS } from '../js/film/scenes/index.js';
 
 const q = new URLSearchParams(location.search);
+const xmas = setOccasion(q.get('occasion')) === 'christmas';
+const SCENE_IDS = xmas ? CHRISTMAS_IDS : BIRTHDAY_IDS;
 const num = (k, d) => (q.has(k) ? Math.max(0, Math.min(5, Number(q.get(k)) || 0)) : d);
 if (q.get('lang') === 'hi' || q.get('lang') === 'en') i18n.setLang(q.get('lang'), { persist: false });
 
@@ -42,9 +46,16 @@ const draft = {
   age: q.get('age') === 'none' ? '' : (q.get('age') || '23'),
   cake: q.get('cake') || 'chocolate',
   reasons: REASONS.slice(0, nR),
-  photos: Array.from({ length: nP }, (_, i) => ({ url: `/dev/samples/photo-${i + 1}.jpg`, caption: CAPTIONS[i], w: 800, h: 600 })),
-  letter: q.get('letter') === 'short' ? LETTER_SHORT : LETTER_LONG,
+  photos: Array.from({ length: nP }, (_, i) => (xmas
+    ? { url: `/img/christmas/photo-${(i % 3) + 1}.jpg`, caption: (hi ? ['पार्क स्ट्रीट की रोशनी', 'साल का पहला प्लम केक', 'मनाली, पहली बर्फ़'] : ['Park Street, all lit up', 'First plum cake of the year', 'Our first snow'])[i % 3], w: 900, h: 900 }
+    : { url: `/dev/samples/photo-${i + 1}.jpg`, caption: CAPTIONS[i], w: 800, h: 600 })),
+  letter: xmas ? (hi
+    ? 'क्रिसमस मुबारक! इस साल कुछ दिन मुश्किल थे, पर हर अच्छे दिन में कहीं न कहीं तुम थे। वह बारिश वाली शाम अब भी याद है, जब सब कुछ बंद था और हमने सीढ़ियों पर बैठकर केक खाया था। दुआ है कि ये दिन सुकून से भरे हों। तुम हो तो घर, घर लगता है।'
+    : 'This year had its hard days, and somehow you were in all of the good ones. I still think about that rainy evening when everything was shut and we ate cake on the steps and laughed until the guard came. I hope these days are slow and warm, with good food, long calls and no alarms. Thank you for being the person I come home to.')
+    : q.get('letter') === 'short' ? LETTER_SHORT : LETTER_LONG,
   lang: i18n.getLang(),
+  occasion: xmas ? 'christmas' : 'birthday',
+  tree: q.get('tree') || 'classic',
 };
 const gift = normaliseGift(draft);
 const state = { ready: false, scene: null, log: [], player: null, gift };

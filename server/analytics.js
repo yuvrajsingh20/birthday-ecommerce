@@ -10,6 +10,7 @@
  */
 import { config } from './config.js';
 import { sha256 } from './security.js';
+import { detailsFor } from './occasion.js';
 
 const MP_URL = 'https://www.google-analytics.com/mp/collect';
 const TRAFFIC_TYPES = new Set(['search', 'ai_assistant', 'social', 'referral', 'campaign', 'direct', 'internal']);
@@ -41,6 +42,7 @@ export function purchaseEnabled() {
 /** Build the Measurement Protocol body for a paid gift (exported for tests). */
 export function purchasePayload(gift) {
   const a = gift.analytics || {};
+  const { product } = detailsFor(gift);
   const value = Math.round(Number(gift.payment && gift.payment.amount) || config.priceInr * 100) / 100;
   // Without the browser's GA client id the sale still counts, just without a traffic source.
   const clientId = a.cid || `${Math.floor(Math.random() * 1e9)}.${Math.floor(Date.now() / 1000)}`;
@@ -48,7 +50,7 @@ export function purchasePayload(gift) {
     transaction_id: transactionId(gift),
     value,
     currency: 'INR',
-    items: [{ item_id: 'birthday-surprise', item_name: 'Birthday surprise link', price: value, quantity: 1 }],
+    items: [{ item_id: product.id, item_name: product.name, price: value, quantity: 1 }],
     gift_language: gift.lang === 'hi' ? 'hi' : 'en',
     engagement_time_msec: 1,
   };
