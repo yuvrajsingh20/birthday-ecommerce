@@ -164,20 +164,35 @@ async function postGift(req, res) {
   let id = randomId(10);
   while (await store.giftExists(id)) id = randomId(10);
   const ownerKey = secretToken();
-  // PIN scrypt and photo attach are independent — run together so Pay feels snappier.
-  const [photos, pinHash] = await Promise.all([
+  const offer = price.applied === 'exit' ? 'exit' : null;
+  // The coupon as it was when ordered: the admin can switch it off or delete it later.
+  const usedCoupon = price.applied === 'coupon' ? { code: price.coupon.code, kind: price.coupon.kind, offInr: price.offInr } : null;
+  // Razorpay order needs only gift id + amount: start it with photo copy + PIN hash so Pay waits
+  // for the slowest of the three, not the sum. Unpaid orders expire on Razorpay if photos fail.
+  const orderNotes = { ...(offer ? { offer } : {}), ...(usedCoupon ? { coupon: usedCoupon.code } : {}), ...occasionField(data) };
+  const orderAttempt = free
+    ? Promise.resolve({ ok: true, order: null })
+    : payments.createOrder({ giftId: id, amountPaise: price.amountInr * 100, notes: orderNotes })
+      .then((order) => ({ ok: true, order }))
+      .catch((err) => ({ ok: false, err }));
+  const [photos, pinHash, orderResult] = await Promise.all([
     store.attachPhotos(id, data.photos),
     hashPin(data.pin),
+    orderAttempt,
   ]);
   if (photos.length < data.photos.length) {
     // No gift file will point at them, so cleanup would never find them.
     await store.removeGiftMedia(id).catch((err) => console.error('[gift] media cleanup failed', orders.logId(id), err.message || err));
     throw new HttpError(409, 'photo_missing', { missing: data.photos.length - photos.length });
   }
+  if (!free && !orderResult.ok) {
+    const err = orderResult.err || {};
+    console.error('[pay] order failed', err.detail || err.message);
+    await ledger.record('order_failed', { giftId: id, amount: price.amountInr * 100, currency: 'INR', note: err.detail || err.message });
+    throw new HttpError(err.status || 502, 'order_failed');
+  }
+  const order = orderResult.order;
 
-  const offer = price.applied === 'exit' ? 'exit' : null;
-  // The coupon as it was when ordered: the admin can switch it off or delete it later.
-  const usedCoupon = price.applied === 'coupon' ? { code: price.coupon.code, kind: price.coupon.kind, offInr: price.offInr } : null;
   const gift = {
     id,
     v: 1,
@@ -195,6 +210,7 @@ async function postGift(req, res) {
       provider: free ? 'free' : payments.provider(),
       amount: price.amountInr * 100,
       currency: 'INR',
+      ...(order ? { orderId: order.orderId } : {}),
       ...(offer ? { offer } : {}),
       ...(usedCoupon ? { coupon: usedCoupon } : {}),
     },
@@ -208,13 +224,15 @@ async function postGift(req, res) {
     // (evidence for disputes, which can be raised up to 120 days later).
     consent: { policiesVersion: policy.lastUpdated, at: Date.now() },
   };
-  await store.saveGift(gift);
 
   const notes = `policies ${policy.lastUpdated}${offer ? `; offer ${offer}` : ''}${usedCoupon ? `; coupon ${usedCoupon.code}` : ''}${isChristmas(gift) ? '; christmas' : ''}`;
   if (free) {
     // No order, no order index, no Meta event: confirmation activates the gift and takes the
     // coupon's use then (refused if the coupon ended meanwhile).
-    await ledger.record('order_created', { giftId: id, amount: 0, currency: 'INR', via: 'free', note: notes });
+    await Promise.all([
+      store.saveGift(gift),
+      ledger.record('order_created', { giftId: id, amount: 0, currency: 'INR', via: 'free', note: notes }),
+    ]);
     sendJson(res, 201, {
       giftId: id,
       ownerKey,
@@ -232,28 +250,19 @@ async function postGift(req, res) {
     return;
   }
 
-  let order;
-  try {
-    // The amount is the server's price (never a raw figure from the browser). The order carries only the
-    // gift id (and the offer or coupon code, and "christmas"): no names or messages go to Razorpay.
-    const orderNotes = { ...(offer ? { offer } : {}), ...(usedCoupon ? { coupon: usedCoupon.code } : {}), ...occasionField(gift) };
-    order = await payments.createOrder({ giftId: id, amountPaise: gift.payment.amount, notes: orderNotes });
-  } catch (err) {
-    console.error('[pay] order failed', err.detail || err.message);
-    await ledger.record('order_failed', { giftId: id, amount: gift.payment.amount, currency: 'INR', note: err.detail || err.message });
-    throw new HttpError(err.status || 502, 'order_failed');
-  }
-  gift.payment.orderId = order.orderId;
-  await store.saveGift(gift);
-  await store.saveOrderIndex(order.orderId, id);
-  await ledger.record('order_created', {
-    giftId: id,
-    orderId: order.orderId,
-    amount: order.amount,
-    currency: order.currency,
-    via: order.provider,
-    note: notes,
-  });
+  // One gift write (order id already set) in parallel with the order index and ledger.
+  await Promise.all([
+    store.saveGift(gift),
+    store.saveOrderIndex(order.orderId, id),
+    ledger.record('order_created', {
+      giftId: id,
+      orderId: order.orderId,
+      amount: order.amount,
+      currency: order.currency,
+      via: order.provider,
+      note: notes,
+    }),
+  ]);
 
   // The buyer pressed Pay: tell Meta from the server too (the browser sends the same event id).
   runAfterResponse(() => meta.sendAddPaymentInfo(gift), 'meta AddPaymentInfo');

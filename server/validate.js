@@ -65,11 +65,15 @@ export function validateGiftPayload(body) {
   const photosIn = Array.isArray(body.photos) ? body.photos.slice(0, L.photos) : [];
   const photos = photosIn.map((p, i) => {
     if (!p || !isId(p.uploadId, 12, 32)) throw new ValidationError(`photos.${i}`, 'id');
+    // Optional ext from the upload URL: speeds Pay (one Storage lookup instead of probing three).
+    const rawExt = typeof p.ext === 'string' ? p.ext.toLowerCase().replace(/^jpeg$/, 'jpg') : '';
+    const ext = rawExt === 'webp' || rawExt === 'jpg' || rawExt === 'png' ? rawExt : undefined;
     return {
       uploadId: p.uploadId,
       caption: text(p.caption, `photos.${i}.caption`, { max: L.captionMax }),
       w: Number.isFinite(p.w) ? Math.round(p.w) : 0,
       h: Number.isFinite(p.h) ? Math.round(p.h) : 0,
+      ...(ext ? { ext } : {}),
     };
   });
 

@@ -138,14 +138,28 @@ const NOT_PAID = new Set(['payment_not_captured', 'payment_mismatch', 'payment_n
 function snapshot(payload, { core = false } = {}) {
   const { contact, offer, coupon, ...rest } = payload;
   void contact;
+  // Photos may carry optional `ext` (a Pay speed hint). Fingerprint without it so pending orders
+  // from before that field still match the same gift.
+  const photos = Array.isArray(rest.photos)
+    ? rest.photos.map(({ uploadId, caption, w, h }) => ({ uploadId, caption, w, h }))
+    : rest.photos;
+  const body = { ...rest, photos };
   // Same keys in the same order as before coupons existed, so orders saved then still match.
-  const s = JSON.stringify(core ? rest : { ...rest, offer, coupon });
+  const s = JSON.stringify(core ? body : { ...body, offer, coupon });
   let hsh = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     hsh ^= s.charCodeAt(i);
     hsh = Math.imul(hsh, 0x01000193) >>> 0;
   }
   return hsh.toString(16);
+}
+
+/** File extension from an upload URL (`/u/<id>.webp`), for a single Storage lookup on Pay. */
+function photoExt(url) {
+  const m = typeof url === 'string' && /\.(webp|jpe?g|png)(?:\?|#|$)/i.exec(url);
+  if (!m) return undefined;
+  const e = m[1].toLowerCase();
+  return e === 'jpeg' ? 'jpg' : e;
 }
 
 export function buildPayload(draft, photos) {
@@ -155,7 +169,10 @@ export function buildPayload(draft, photos) {
     age: draft.age ? Number(draft.age) : '',
     cake: draft.cake,
     reasons: draft.reasons.map((r) => r.trim()).filter(Boolean),
-    photos: photos.map((p) => ({ uploadId: p.id, caption: p.caption || '', w: p.w || 0, h: p.h || 0 })),
+    photos: photos.map((p) => {
+      const ext = photoExt(p.url);
+      return { uploadId: p.id, caption: p.caption || '', w: p.w || 0, h: p.h || 0, ...(ext ? { ext } : {}) };
+    }),
     letter: draft.letter.trim(),
     pinLength: draft.pinLength,
     pin: draft.pin,
@@ -210,7 +227,8 @@ let logoCheck = null;
 function logoUrl() {
   if (!logoCheck) {
     const url = `${location.origin}/img/site/logo-512.png`;
-    logoCheck = fetch(url, { method: 'HEAD', cache: 'no-store' }).then((r) => (r.ok ? url : null), () => null);
+    // Allow the browser cache: this only checks that the logo file exists for the Razorpay modal.
+    logoCheck = fetch(url, { method: 'HEAD', cache: 'force-cache' }).then((r) => (r.ok ? url : null), () => null);
   }
   return logoCheck;
 }

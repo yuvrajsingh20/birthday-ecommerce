@@ -103,8 +103,10 @@ export async function objectExists(objectPath) {
   if (!supabaseEnabled) return false;
   const res = await api(`/storage/v1/object/${conf.bucket}/${objectPath}`, { method: 'HEAD' });
   if (res.ok) return true;
-  // Some gateways reject HEAD; fall back to a tiny download attempt via info endpoint.
-  if (res.status === 404 || res.status === 400) {
+  // Missing is final — don't add a second round trip on every wrong extension probe.
+  if (res.status === 404) return false;
+  // Some gateways reject HEAD (405/501) or answer ambiguously (400): try the info endpoint once.
+  if (res.status === 400 || res.status === 405 || res.status === 501) {
     const info = await api(`/storage/v1/object/info/${conf.bucket}/${objectPath}`);
     return info.ok;
   }

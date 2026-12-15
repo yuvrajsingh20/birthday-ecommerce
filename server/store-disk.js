@@ -88,15 +88,27 @@ export async function saveUpload(id, ext, buffer) {
 }
 
 /** Find an upload by id; returns { file|objectPath, ext, via: 'supabase'|'disk' } or null. */
-export async function findUpload(id) {
+const UPLOAD_EXTS = ['webp', 'jpg', 'png'];
+
+/** Prefer `preferExt` when known (from the upload URL) so Pay hits storage once, not three times. */
+export async function findUpload(id, preferExt) {
   if (!isId(id, 12, 32)) return null;
+  const preferred = UPLOAD_EXTS.includes(preferExt) ? preferExt : null;
   if (sb.supabaseEnabled) {
-    for (const ext of ['webp', 'jpg', 'png']) {
-      const objectPath = sb.uploadPath(id, ext);
-      if (await sb.objectExists(objectPath)) return { objectPath, ext, via: 'supabase' };
+    if (preferred) {
+      const objectPath = sb.uploadPath(id, preferred);
+      if (await sb.objectExists(objectPath)) return { objectPath, ext: preferred, via: 'supabase' };
     }
+    const rest = preferred ? UPLOAD_EXTS.filter((e) => e !== preferred) : UPLOAD_EXTS;
+    const hits = await Promise.all(rest.map(async (ext) => {
+      const objectPath = sb.uploadPath(id, ext);
+      return (await sb.objectExists(objectPath)) ? { objectPath, ext, via: 'supabase' } : null;
+    }));
+    const hit = hits.find(Boolean);
+    if (hit) return hit;
   }
-  for (const ext of ['webp', 'jpg', 'png']) {
+  const diskOrder = preferred ? [preferred, ...UPLOAD_EXTS.filter((e) => e !== preferred)] : UPLOAD_EXTS;
+  for (const ext of diskOrder) {
     const file = path.join(DIRS.uploads, `${id}.${ext}`);
     try {
       await fsp.access(file);
@@ -372,12 +384,12 @@ export function purgeContent(gift, now = Date.now()) {
  * On Supabase this copies objects; on disk it hard-links (or copies).
  */
 export async function attachPhotos(giftId, photos) {
-  const out = [];
-  if (sb.supabaseEnabled) {
-    for (const p of photos) {
-      const found = await findUpload(p.uploadId);
-      if (!found) continue;
-      const name = `${p.uploadId}.${found.ext}`;
+  // Copy every photo in parallel: sequential Storage/disk round trips were the main Pay delay.
+  const attachOne = async (p) => {
+    const found = await findUpload(p.uploadId, p.ext);
+    if (!found) return null;
+    const name = `${p.uploadId}.${found.ext}`;
+    if (sb.supabaseEnabled) {
       const dest = sb.mediaPath(giftId, name);
       try {
         if (found.via === 'supabase') {
@@ -387,29 +399,23 @@ export async function attachPhotos(giftId, photos) {
           await sb.uploadObject(dest, buf, sb.contentTypeFor(found.ext));
         }
       } catch (err) {
-        if (/not.?found|404|ENOENT/i.test(String(err.message || err.code))) continue;
+        if (/not.?found|404|ENOENT/i.test(String(err.message || err.code))) return null;
         throw err;
       }
-      out.push({ file: name, caption: p.caption, w: p.w || 0, h: p.h || 0 });
+      return { file: name, caption: p.caption, w: p.w || 0, h: p.h || 0 };
     }
-    return out;
-  }
-
-  const dir = path.join(DIRS.media, giftId);
-  await fsp.mkdir(dir, { recursive: true, mode: 0o700 });
-  for (const p of photos) {
-    const found = await findUpload(p.uploadId);
-    if (!found) continue;
-    const name = `${p.uploadId}.${found.ext}`;
+    const dir = path.join(DIRS.media, giftId);
+    await fsp.mkdir(dir, { recursive: true, mode: 0o700 });
     try {
       await linkOrCopy(found.file, path.join(dir, name));
     } catch (err) {
-      if (err.code === 'ENOENT') continue; // the upload expired just now
+      if (err.code === 'ENOENT') return null; // the upload expired just now
       throw err;
     }
-    out.push({ file: name, caption: p.caption, w: p.w || 0, h: p.h || 0 });
-  }
-  return out;
+    return { file: name, caption: p.caption, w: p.w || 0, h: p.h || 0 };
+  };
+  const results = await Promise.all((photos || []).map(attachOne));
+  return results.filter(Boolean);
 }
 
 async function linkOrCopy(src, dest) {

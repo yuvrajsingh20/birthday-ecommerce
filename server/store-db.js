@@ -35,14 +35,23 @@ export async function saveUpload(id, ext, buffer) {
   return sb.uploadPath(id, ext);
 }
 
-export async function findUpload(id) {
+const UPLOAD_EXTS = ['webp', 'jpg', 'png'];
+
+/** Prefer `preferExt` when known (from the upload URL) so Pay hits storage once, not three times. */
+export async function findUpload(id, preferExt) {
   if (!isId(id, 12, 32)) return null;
   if (!sb.supabaseEnabled) return null;
-  for (const ext of ['webp', 'jpg', 'png']) {
-    const objectPath = sb.uploadPath(id, ext);
-    if (await sb.objectExists(objectPath)) return { objectPath, ext, via: 'supabase' };
+  const preferred = UPLOAD_EXTS.includes(preferExt) ? preferExt : null;
+  if (preferred) {
+    const objectPath = sb.uploadPath(id, preferred);
+    if (await sb.objectExists(objectPath)) return { objectPath, ext: preferred, via: 'supabase' };
   }
-  return null;
+  const rest = preferred ? UPLOAD_EXTS.filter((e) => e !== preferred) : UPLOAD_EXTS;
+  const hits = await Promise.all(rest.map(async (ext) => {
+    const objectPath = sb.uploadPath(id, ext);
+    return (await sb.objectExists(objectPath)) ? { objectPath, ext, via: 'supabase' } : null;
+  }));
+  return hits.find(Boolean) || null;
 }
 
 export async function readUpload(id, ext) {
@@ -160,10 +169,10 @@ export function purgeContent(gift, now = Date.now()) {
 
 export async function attachPhotos(giftId, photos) {
   if (!sb.supabaseEnabled) throw new Error('Supabase Storage is required when using the Postgres store');
-  const out = [];
-  for (const p of photos) {
-    const found = await findUpload(p.uploadId);
-    if (!found) continue;
+  // Copy every photo in parallel: sequential Storage round trips were the main Pay delay.
+  const results = await Promise.all((photos || []).map(async (p) => {
+    const found = await findUpload(p.uploadId, p.ext);
+    if (!found) return null;
     const name = `${p.uploadId}.${found.ext}`;
     const dest = sb.mediaPath(giftId, name);
     try {
@@ -174,12 +183,12 @@ export async function attachPhotos(giftId, photos) {
         await sb.uploadObject(dest, buf, sb.contentTypeFor(found.ext));
       }
     } catch (err) {
-      if (/not.?found|404|ENOENT/i.test(String(err.message || err.code))) continue;
+      if (/not.?found|404|ENOENT/i.test(String(err.message || err.code))) return null;
       throw err;
     }
-    out.push({ file: name, caption: p.caption, w: p.w || 0, h: p.h || 0 });
-  }
-  return out;
+    return { file: name, caption: p.caption, w: p.w || 0, h: p.h || 0 };
+  }));
+  return results.filter(Boolean);
 }
 
 export async function removeGiftMedia(giftId, files = []) {

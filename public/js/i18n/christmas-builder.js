@@ -16,8 +16,8 @@ export default {
     'list.2@christmas': 'The tree',
     'list.3@christmas': 'The lights',
 
-    's1.title@christmas': 'Who is the tree for?',
-    's1.sub@christmas': 'Someone who made this year better. Two names work too, like “Maa and Papa”.',
+    's1.title@christmas': 'Who’s the Christmas star?',
+    's1.sub@christmas': 'You’re about to make someone’s Christmas unforgettable. Two names work too, like “Maa and Papa”.',
 
     's2.title@christmas': 'Pick their tree',
     's2.sub@christmas': '{name} will launch the star to the top, then switch on the lights.',
@@ -78,8 +78,8 @@ export default {
     'list.2@christmas': 'पेड़',
     'list.3@christmas': 'रोशनी',
 
-    's1.title@christmas': 'यह पेड़ किसके लिए है?',
-    's1.sub@christmas': 'जिनके साथ से यह साल बेहतर बना। दो नाम भी लिखे जा सकते हैं, जैसे “माँ और पापा”।',
+    's1.title@christmas': 'इस क्रिसमस का स्टार कौन है?',
+    's1.sub@christmas': 'किसी का क्रिसमस यादगार बनाने की तैयारी शुरू! दो नाम भी लिखे जा सकते हैं, जैसे “माँ और पापा”।',
 
     's2.title@christmas': 'उनके लिए पेड़ चुनें',
     's2.sub@christmas': '{name} के हाथों सितारा चोटी तक पहुँचेगा, फिर रोशनी जलेगी।',
