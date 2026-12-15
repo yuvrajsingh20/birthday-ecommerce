@@ -46,7 +46,7 @@ async function applyMusicConfig() {
 }
 
 export const SCENE_IDS = ['archery', 'tree', 'cake', 'balloons', 'memories', 'letter', 'video', 'fireworks', 'finale'];
-/** The Christmas film: the tree (which also shows the reasons) opens it. To drop its clip, take 'video' out. */
+/** The Christmas film: the tree opens it; reasons arrive with Santa at the cake. To drop its clip, take 'video' out. */
 export const CHRISTMAS_IDS = ['xtree', 'cake', 'memories', 'letter', 'video', 'finale'];
 /** The clip in the Christmas film. VIDEO_URL is the birthday one and never changes this. */
 const CHRISTMAS_CLIP = '/video/christmas-wish.mp4';

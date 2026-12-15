@@ -80,7 +80,7 @@ const actions = {
     await sleep(2600);
     await shot('archery-title');
   },
-  /** Christmas: launch the star, then open every ornament. Every reason must still be there at the end. */
+  /** Christmas: launch the star, watch the Merry Christmas card, then the tree lights. */
   async xtree() {
     await waitVisible('.xt-star', 8000);
     await sleep(1600);
@@ -94,19 +94,14 @@ const actions = {
       await shot('xtree-pull');
       await page.mouse.up();
     }
-    await sleep(3200);
+    await sleep(1200);
     await shot('xtree-landed');
-    const n = await page.locator('.xt-ball').count();
-    for (let i = 0; i < n; i++) {
-      await page.locator('.xt-ball').nth(i).dispatchEvent('pointerdown', { button: 0, pointerType: 'touch', isPrimary: true });
-      await sleep(1100);
-      if (i === 0) await shot('xtree-reason');
-    }
-    await waitVisible('.film-cta', 9000);
+    await waitVisible('.xt-title.is-on', 6000);
+    await sleep(2800);
+    await shot('xtree-title');
+    await waitVisible('.film-cta', 12000);
     await sleep(900);
     await shot('xtree-lit');
-    const tags = await page.locator('.xt-tag').count();
-    if (n && tags !== n + 1) logs.push(`[walk] ${n} ornaments opened but ${tags} tags at the end (one each, and the closing line)`);
     await advanceGeneric();
   },
   async tree() {
@@ -115,7 +110,7 @@ const actions = {
     await waitVisible('.film-tap', 9000);
     await advanceGeneric();
   },
-  /** Christmas: hold to pour the icing, slide across the candles, slide the knife down. */
+  /** Christmas: pour icing, light candles, open Santa’s gifts, then cut. */
   async plumCake() {
     if (!await waitVisible('.ck-stage.is-holdable', 9000)) return;
     const hit = await visible('.ck-hit');
@@ -135,7 +130,16 @@ const actions = {
     await page.mouse.up();
     await sleep(600);
     await shot('cake-lit');
-    if (!await waitVisible('.ck-knife', 9000)) return;
+    await waitVisible('.ck-santa__sled, .ck-santa__gift', 9000);
+    await sleep(1800);
+    await shot('cake-santa');
+    const gifts = await page.locator('.ck-santa__gift').count();
+    for (let i = 0; i < gifts; i++) {
+      await page.locator('.ck-santa__gift').nth(i).click({ force: true });
+      await sleep(700);
+      if (i === 0) await shot('cake-santa-gift');
+    }
+    if (!await waitVisible('.ck-knife', 12000)) return;
     await sleep(400);
     await page.mouse.move(c.x, c.y - 50);
     await page.mouse.down();

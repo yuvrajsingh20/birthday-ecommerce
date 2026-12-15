@@ -14,14 +14,14 @@ export default {
 
     'list.1@christmas': 'Who it’s for',
     'list.2@christmas': 'The tree',
-    'list.3@christmas': 'The lights',
+    'list.3@christmas': 'The gifts',
 
     's1.title@christmas': 'Who’s the Christmas star?',
     's1.sub@christmas': 'You’re about to make someone’s Christmas unforgettable. Two names work too, like “Maa and Papa”.',
 
     's2.title@christmas': 'Pick their tree',
-    's2.sub@christmas': '{name} will launch the star to the top, then switch on the lights.',
-    's2.subAnon@christmas': 'They’ll launch the star to the top, then switch on the lights.',
+    's2.sub@christmas': '{name} will launch the star to the top, then the whole tree lights up.',
+    's2.subAnon@christmas': 'They’ll launch the star to the top, then the whole tree lights up.',
     's2.err@christmas': 'Pick a tree to continue 🎄',
     'tree.classic': 'Evergreen',
     'tree.classic.d': 'Deep green, with warm gold lights',
@@ -30,9 +30,9 @@ export default {
     'tree.snow': 'White',
     'tree.snow.d': 'Snowy white, with red and gold lights',
 
-    's3.title@christmas': 'Write the lights',
-    's3.sub@christmas': 'Each line switches on one string of lights. What made this year better with them?',
-    's3.subFilled@christmas': '{n} of 5 written. {name} will switch them on one by one ✨',
+    's3.title@christmas': 'Write the gifts',
+    's3.sub@christmas': 'Santa will bring each line as a gift after the cake. What made this year better with them?',
+    's3.subFilled@christmas': '{n} of 5 written. {name} will open them from Santa’s sleigh ✨',
     's3.ph1@christmas': 'e.g. You picked up every single call',
     's3.ph2@christmas': 'e.g. You make Mondays feel like Fridays',
     's3.ph3@christmas': 'e.g. You remembered my big interview',
@@ -44,8 +44,8 @@ export default {
     's3.chip4@christmas': 'Home feels like home because of you',
     's3.chip5@christmas': 'Every plan was better with you in it',
     's3.chip6@christmas': 'You picked up every time I called',
-    's3.full@christmas': 'All 5 strings are written ✨ Edit one to swap it.',
-    's3.skip@christmas': 'The lights are the best part ✨ Tap Continue again to skip them.',
+    's3.full@christmas': 'All 5 gifts are written ✨ Edit one to swap it.',
+    's3.skip@christmas': 'The gifts are the best part ✨ Tap Continue again to skip them.',
 
     's5.title@christmas': 'Write your Christmas letter',
     's5.starter1@christmas': 'I don’t say it often enough, so here it is: thank you for this year. For every late-night call, every terrible joke, every time you showed up without being asked. I hope these days are slow and warm, and that the new year is as kind to you as you are to everyone else…',
@@ -54,7 +54,7 @@ export default {
 
     'craft.tree': 'Decorating the {tree} tree 🎄',
     'craft.star': 'Polishing the star ⭐',
-    'craft.lights': (v) => (v.n === 1 ? 'Threading 1 string of lights with your words ✨' : `Threading ${v.n} strings of lights with your words ✨`),
+    'craft.lights': (v) => (v.n === 1 ? 'Wrapping 1 gift with your words ✨' : `Wrapping ${v.n} gifts with your words ✨`),
     'craft.plum': 'Baking the plum cake 🍰',
     'craft.letter@christmas': 'Sealing your letter in a red envelope 💌',
 
@@ -76,14 +76,14 @@ export default {
 
     'list.1@christmas': 'किसके लिए',
     'list.2@christmas': 'पेड़',
-    'list.3@christmas': 'रोशनी',
+    'list.3@christmas': 'तोहफ़े',
 
     's1.title@christmas': 'इस क्रिसमस का स्टार कौन है?',
     's1.sub@christmas': 'किसी का क्रिसमस यादगार बनाने की तैयारी शुरू! दो नाम भी लिखे जा सकते हैं, जैसे “माँ और पापा”।',
 
     's2.title@christmas': 'उनके लिए पेड़ चुनें',
-    's2.sub@christmas': '{name} के हाथों सितारा चोटी तक पहुँचेगा, फिर रोशनी जलेगी।',
-    's2.subAnon@christmas': 'उनके हाथों सितारा चोटी तक पहुँचेगा, फिर रोशनी जलेगी।',
+    's2.sub@christmas': '{name} के हाथों सितारा चोटी तक पहुँचेगा, फिर पूरा पेड़ जल उठेगा।',
+    's2.subAnon@christmas': 'उनके हाथों सितारा चोटी तक पहुँचेगा, फिर पूरा पेड़ जल उठेगा।',
     's2.err@christmas': 'आगे बढ़ने के लिए एक पेड़ चुनें 🎄',
     'tree.classic': 'सदाबहार',
     'tree.classic.d': 'गहरा हरा, सुनहरी रोशनी के साथ',
@@ -92,9 +92,9 @@ export default {
     'tree.snow': 'सफ़ेद',
     'tree.snow.d': 'बर्फ़ जैसा, लाल और सुनहरी रोशनी के साथ',
 
-    's3.title@christmas': 'रोशनी में अपनी बातें भरें',
-    's3.sub@christmas': 'हर बात से पेड़ की एक लड़ी जलेगी। उनके साथ से यह साल कैसे बेहतर बना?',
-    's3.subFilled@christmas': '5 में से {n} तैयार। हर लड़ी {name} के हाथों जलेगी ✨',
+    's3.title@christmas': 'तोहफ़ों में अपनी बातें भरें',
+    's3.sub@christmas': 'केक के बाद सांता हर बात एक तोहफ़े में लाएगा। उनके साथ से यह साल कैसे बेहतर बना?',
+    's3.subFilled@christmas': '5 में से {n} तैयार। {name} उन्हें सांता की स्लेज से खोलेगा ✨',
     's3.ph1@christmas': 'जैसे, मेरा हर फ़ोन तुमने उठाया',
     's3.ph2@christmas': 'जैसे, तुम्हारे साथ सोमवार भी छुट्टी लगता है',
     's3.ph3@christmas': 'जैसे, तुम्हें मेरा इंटरव्यू तक याद रहा',
@@ -106,8 +106,8 @@ export default {
     's3.chip4@christmas': 'तुमसे ही घर, घर जैसा लगता है',
     's3.chip5@christmas': 'तुम्हारे साथ हर प्लान मज़ेदार बन गया',
     's3.chip6@christmas': 'मेरा हर फ़ोन तुमने उठाया',
-    's3.full@christmas': 'पाँचों लड़ियाँ तैयार हैं ✨ बदलने के लिए किसी एक को एडिट करें।',
-    's3.skip@christmas': 'रोशनी सबसे प्यारा हिस्सा है ✨ छोड़ना हो तो “आगे बढ़ें” फिर से दबाएँ।',
+    's3.full@christmas': 'पाँचों तोहफ़े तैयार हैं ✨ बदलने के लिए किसी एक को एडिट करें।',
+    's3.skip@christmas': 'तोहफ़े सबसे प्यारा हिस्सा हैं ✨ छोड़ना हो तो “आगे बढ़ें” फिर से दबाएँ।',
 
     's5.title@christmas': 'क्रिसमस की चिट्ठी लिखिए',
     's5.starter1@christmas': 'आज ये कहना ज़रूरी है: शुक्रिया, इस साल के लिए। हर देर रात की बात के लिए, हर बेतुके चुटकुले के लिए, हर उस पल के लिए जब बिना कहे तुम्हारा साथ मिला। दुआ है कि ये दिन सुकून से भरे हों, और नया साल तुम पर उतना ही मेहरबान रहे, जितना तुम्हारा दिल सब पर रहता है…',
@@ -116,7 +116,7 @@ export default {
 
     'craft.tree': '{tree} पेड़ सज रहा है 🎄',
     'craft.star': 'सितारा चमकाया जा रहा है ⭐',
-    'craft.lights': (v) => (v.n === 1 ? 'आपकी बातों से 1 लड़ी पिरोई जा रही है ✨' : `आपकी बातों से ${v.n} लड़ियाँ पिरोई जा रही हैं ✨`),
+    'craft.lights': (v) => (v.n === 1 ? 'आपकी बात से 1 तोहफ़ा लपेटा जा रहा है ✨' : `आपकी बातों से ${v.n} तोहफ़े लपेटे जा रहे हैं ✨`),
     'craft.plum': 'प्लम केक बेक हो रहा है 🍰',
     'craft.letter@christmas': 'आपकी चिट्ठी लाल लिफ़ाफ़े में बंद हो रही है 💌',
 

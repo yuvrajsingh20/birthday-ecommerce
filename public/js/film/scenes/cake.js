@@ -9,9 +9,10 @@
  *   6. "Happy Birthday, {name}" writes itself under the cake.
  *   7. Tap anywhere: the slice flies up at the viewer, like a bite being offered, then the film moves on.
  *
- * At Christmas it is a plum cake, finished by the viewer: hold to pour the icing, slide across the candles
- * (they stay lit: there is no wish to make), slide the knife down. The first slice has a lucky coin in it,
- * an old custom with Christmas cakes. Every one of these also works with plain taps, or Enter / Space.
+ * At Christmas it is a plum cake: hold to pour the icing, slide across the candles (they stay lit),
+ * then Santa flies in with a reindeer sleigh and delivers the reasons as gifts to tap open. After
+ * that, slide the knife down — the first slice has a lucky coin in it. Every one of these also works
+ * with plain taps, or Enter / Space.
  *
  * All art is inline SVG drawn here (no image files). The cake lives in one SVG whose user units
  * are the "stage units" below; the moving slice is a second SVG with the same viewBox on top (so it
@@ -618,6 +619,63 @@ function tween(signal, ms, fn) {
     raf = requestAnimationFrame(step);
   });
 }
+
+/** Santa, two reindeer and a gift-laden sleigh — one continuous SVG for the Christmas fly-by. */
+function santaSleighMarkup(id) {
+  return `<svg class="ck-santa__art" viewBox="0 0 420 140" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="${id}-wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b4518"/><stop offset="1" stop-color="#5a2d0c"/></linearGradient>
+    <linearGradient id="${id}-red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e23b4a"/><stop offset="1" stop-color="#9c1524"/></linearGradient>
+    <linearGradient id="${id}-gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffe7a6"/><stop offset="1" stop-color="#f4a63a"/></linearGradient>
+  </defs>
+  <!-- harness -->
+  <path d="M248 78H168M168 78C150 72 132 70 112 74M112 74C94 70 76 72 58 78" fill="none" stroke="#5a2d0c" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- lead reindeer -->
+  <g transform="translate(18 48)">
+    <ellipse cx="36" cy="42" rx="28" ry="16" fill="#8b5a2b"/>
+    <ellipse cx="58" cy="28" rx="12" ry="10" fill="#8b5a2b"/>
+    <circle cx="64" cy="26" r="2.2" fill="#2a1408"/>
+    <path d="M52 18l-4-14M52 18l6-12M60 16l2-12" stroke="#5a3a1a" stroke-width="2" stroke-linecap="round" fill="none"/>
+    <path d="M18 48l-8 18M40 50l4 18M28 50l-2 20" stroke="#6b4420" stroke-width="3.2" stroke-linecap="round"/>
+    <ellipse cx="8" cy="22" rx="5" ry="3" fill="#c47840" transform="rotate(-20 8 22)"/>
+  </g>
+  <!-- second reindeer -->
+  <g transform="translate(88 52)">
+    <ellipse cx="36" cy="42" rx="26" ry="15" fill="#7a4e26"/>
+    <ellipse cx="56" cy="28" rx="11" ry="9" fill="#7a4e26"/>
+    <circle cx="62" cy="26" r="2" fill="#2a1408"/>
+    <path d="M50 18l-3-12M50 18l5-11M57 16l2-10" stroke="#5a3a1a" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+    <path d="M16 48l-7 16M38 50l3 16M26 50l-2 18" stroke="#6b4420" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <!-- sleigh -->
+  <g transform="translate(240 55)">
+    <path d="M8 48C8 48 4 62 18 64H118C132 64 138 52 132 44L118 28H28C12 28 8 40 8 48Z" fill="url(#${id}-red)"/>
+    <path d="M28 28h90l8 12H22z" fill="#fff6ea" opacity="0.35"/>
+    <path d="M12 64C4 72 0 78 8 82H128c10 0 14-8 6-14" fill="none" stroke="url(#${id}-gold)" stroke-width="3.5" stroke-linecap="round"/>
+    <rect x="22" y="34" width="22" height="18" rx="3" fill="#2f6b4f"/>
+    <rect x="48" y="30" width="20" height="22" rx="3" fill="#c41e3a"/>
+    <rect x="72" y="36" width="18" height="16" rx="3" fill="#f4a63a"/>
+    <circle cx="33" cy="40" r="3" fill="#ffe7a6"/>
+    <circle cx="58" cy="38" r="3" fill="#ffe7a6"/>
+    <circle cx="81" cy="42" r="2.5" fill="#fff"/>
+  </g>
+  <!-- Santa -->
+  <g transform="translate(300 28)">
+    <circle cx="28" cy="22" r="14" fill="#f3c7a6"/>
+    <path d="M14 18c2-16 26-16 28 0" fill="url(#${id}-red)"/>
+    <path d="M14 18h28" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="42" cy="8" r="4" fill="#fff"/>
+    <ellipse cx="28" cy="34" rx="16" ry="10" fill="#fff"/>
+    <path d="M12 40c4 18 28 18 32 0" fill="url(#${id}-red)"/>
+    <circle cx="22" cy="22" r="1.6" fill="#2a1408"/><circle cx="34" cy="22" r="1.6" fill="#2a1408"/>
+    <path d="M24 28c2 2 6 2 8 0" fill="none" stroke="#c45a40" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M40 48l18-6" stroke="#f3c7a6" stroke-width="5" stroke-linecap="round"/>
+  </g>
+</svg>`;
+}
+
+const SANTA_PAPER = ['#ffc4dd', '#aeeadd', '#d9cdff', '#ffc9b3', '#fbe3a2'];
+const SANTA_WRAP = ['#c41e3a', '#2f6b4f', '#f4a63a', '#4a6fd0', '#9b4dca'];
 
 /* ------------------------------------------------------------------ scene */
 export default {
@@ -1386,6 +1444,109 @@ export default {
       slice.classList.remove('is-out', 'is-moving', 'is-feeding');
     }
 
+    /* ---------- Christmas: Santa delivers the reasons as gifts ---------- */
+    async function playSanta() {
+      phase = 'santa';
+      renderAria();
+      const reasons = (ctx.gift.reasons || []).map((r) => String(r || '').trim()).filter(Boolean).slice(0, 5);
+      setPrompt(reasons.length ? 'cake.santa' : 'cake.santaEmpty');
+      const layer = h('div', { class: 'ck-santa', attrs: { 'aria-live': 'polite' } });
+      const sled = h('div', { class: 'ck-santa__sled', attrs: { 'aria-hidden': 'true' } }, fromHTML(santaSleighMarkup(id)));
+      const gifts = h('ul', { class: 'ck-santa__gifts', attrs: { role: 'list' } });
+      layer.append(sled, gifts);
+      stage.append(layer);
+      ctx.cleanup(() => layer.remove());
+
+      ctx.audio.sfx('jingle', { pitch: 0.9 });
+      setTimeout(() => { if (!ctx.signal.aborted) ctx.audio.sfx('whoosh'); }, 180);
+      if (reduced) {
+        sled.style.transform = 'translateX(0)';
+        sled.classList.add('is-in');
+        await ctx.sleep(400);
+      } else {
+        await animate(sled, [
+          { transform: 'translateX(110%) translateY(8px)' },
+          { transform: 'translateX(-8%) translateY(0)', offset: 0.72 },
+          { transform: 'translateX(-18%) translateY(2px)' },
+        ], { duration: 2200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' });
+      }
+      sled.classList.add('is-parked');
+
+      if (!reasons.length) {
+        await ctx.sleep(reduced ? 600 : 1400);
+        await animate(layer, [{ opacity: 1 }, { opacity: 0 }], { duration: 420, fill: 'both' });
+        layer.remove();
+        return;
+      }
+
+      setPrompt('cake.santaGifts');
+      let opened = 0;
+      let resolveAll;
+      const allOpen = new Promise((r) => { resolveAll = r; });
+      const items = reasons.map((text, i) => {
+        const label = h('span', { class: 'ck-santa__note' });
+        const btn = h('button', {
+          class: 'ck-santa__gift',
+          type: 'button',
+          style: { '--wrap': SANTA_WRAP[i % SANTA_WRAP.length], '--paper': SANTA_PAPER[i % SANTA_PAPER.length] },
+        }, h('span', { class: 'ck-santa__box', attrs: { 'aria-hidden': 'true' } }), label);
+        btn.setAttribute('aria-label', ctx.t('cake.santaGiftAria', { n: i + 1 }));
+        gifts.append(btn);
+        return { text, btn, label, open: false };
+      });
+
+      for (const [i, item] of items.entries()) {
+        await ctx.sleep(reduced ? 40 : 120 + i * 90);
+        item.btn.classList.add('is-in');
+        ctx.audio.sfx('thud');
+      }
+
+      const openGift = (item) => {
+        if (item.open) return;
+        item.open = true;
+        opened++;
+        item.btn.classList.add('is-open');
+        item.label.textContent = item.text;
+        item.btn.setAttribute('aria-label', item.text);
+        ctx.audio.sfx('pop', { pitch: 1.05 + opened * 0.04 });
+        ctx.audio.sfx('paper');
+        vibrate(10);
+        const r = item.btn.getBoundingClientRect();
+        ctx.fx.confetti({
+          x: r.left + r.width / 2,
+          y: r.top + r.height / 2,
+          count: 16,
+          power: 280,
+          spread: 300,
+          angle: -90,
+          gravity: 760,
+          shapes: ['circle', 'rect'],
+          colors: [SANTA_WRAP[opened % SANTA_WRAP.length], SANTA_PAPER[opened % SANTA_PAPER.length], '#ffdf8e'],
+        });
+        if (opened === items.length) resolveAll();
+      };
+
+      for (const item of items) {
+        ctx.listen(item.btn, 'click', () => openGift(item));
+      }
+      ctx.listen(document, 'keydown', (e) => {
+        if ((e.key !== 'Enter' && e.key !== ' ') || e.repeat) return;
+        if (e.target instanceof Element && e.target.closest('button, a, input, textarea, select')) return;
+        const next = items.find((x) => !x.open);
+        if (!next) return;
+        e.preventDefault();
+        openGift(next);
+      });
+
+      showHint(items[0].btn, 'tap', 900);
+      await guard(allOpen);
+      clearHint();
+      setPrompt('cake.santaDone');
+      await ctx.sleep(reduced ? 500 : 1100);
+      await animate(layer, [{ opacity: 1 }, { opacity: 0 }], { duration: 480, fill: 'both' });
+      layer.remove();
+    }
+
     /* ================================================================ run */
     hideForBuild();
     await buildIn();
@@ -1410,8 +1571,10 @@ export default {
     candlesWrap.setAttribute('aria-hidden', 'true');
     setPrompt('cake.allLit', { total }, { twinkle: !xmas });
 
-    if (xmas) await ctx.sleep(1000);
-    else {
+    if (xmas) {
+      await ctx.sleep(reduced ? 400 : 700);
+      await playSanta();
+    } else {
     // 3. all lit: song, dim the room, make a wish — wait for birthday to start so it lands on the cue
     await ctx.sleep(reduced ? 150 : 380);
     await ctx.audio.playMusic('birthday', { fade: 0.35, then: 'theme' });

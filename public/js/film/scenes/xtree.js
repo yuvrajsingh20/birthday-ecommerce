@@ -1,22 +1,18 @@
 /**
- * Scene "xtree": the Christmas opening. One continuous shot that stands in for archery, tree and
- * balloons in the birthday film.
+ * Scene "xtree": the Christmas opening. One continuous shot that stands in for archery + tree in
+ * the birthday film (reasons arrive later, with Santa at the cake).
  *
  *   1. A dark tree made of little hearts stands in the snow. Its star waits below in a candy-cane
  *      sling: pull it back, let go, and it flies to the top (same gesture as the birthday bow).
- *   2. The star lands, the first string of lights comes on and the greeting appears.
- *   3. One ornament per reason hangs on the tree, and each is the kind that opens. Tapped, it parts in
- *      a burst of glitter, switches on its own string of lights, and a paper gift tag in its colour
- *      flies out with the reason written on it. The tags stay: they gather under the tree on phones
- *      (the tree makes room for them) and beside it on wide screens.
- *   4. The last one lights the whole tree, with every reason still there to read.
+ *   2. The star lands, a letterboxed "Merry Christmas" title card blooms (same layout as the
+ *      birthday archery card), then the whole tree lights up.
  *
  * Input: drag the star, tap it, or Enter / Space. Nobody gets stuck: it launches by itself after a
  * while. Reduced motion: no flight, no twinkle, the same story told with fades.
  *
  * Rendering: the tree is drawn once into two bitmaps (unlit, lit) that cross-fade, the lights are
- * small additive sprites, and the star, the ornaments and the cards are DOM. User text only ever
- * goes in through textContent.
+ * small additive sprites, and the star and cards are DOM. User text only ever goes in through
+ * textContent.
  */
 import { h, fromHTML, clamp, lerp, easeOutCubic, easeInOutCubic, animate, vibrate, prefersReducedMotion, charLength, abortError } from '../../core/dom.js';
 import { register } from '../../core/i18n.js';
@@ -25,7 +21,6 @@ import strings from '../../i18n/scenes/xtree.js';
 register(strings);
 
 const TAU = Math.PI * 2;
-const DEVANAGARI = /[ऀ-ॿ]/;
 
 /* ------------------------------------------------------------------ looks the sender can pick */
 export const TREES = {
@@ -38,15 +33,7 @@ export const LIGHTS = {
   multi: ['#ff5d6c', '#ffc94f', '#4fd08a', '#59b7ff', '#ff8fd0'],
   berry: ['#ff5565', '#ffd37a', '#ff5565', '#fff0cf'],
 };
-/** pink, teal, lilac, coral, gold: the balloon colours of the birthday film */
-const BALLS = ['#f472b6', '#2dd4bf', '#a78bfa', '#fb7a5a', '#f6c65b'];
-/** The same colours as card: each reason is written on a tag that matches the ornament it was in. */
-const PAPER = ['#ffc4dd', '#aeeadd', '#d9cdff', '#ffc9b3', '#fbe3a2'];
-/** How each tag happens to lie (degrees, px), in the order they arrive. The last is the closing line's. */
-const LIE = [[-1.2, 3], [0.8, 10], [-0.6, 0], [1.1, 12], [-0.8, 4], [0.6, 8]];
-/** Each ornament rings one step higher than the one before. */
-const STEPS = [1, 1.122, 1.26, 1.498, 1.682];
-/** The tree never gets smaller than this to make room for the tags. */
+/** The tree never gets smaller than this under the greeting. */
 const TREE_MIN = 150;
 /** Clear space around the tree in its bitmaps (tree height = 1). */
 const PAD = 0.07;
@@ -73,10 +60,6 @@ const STRINGS = [
   { y: 0.755, w: 0.315, tilt: 0.03 },
   { y: 0.925, w: 0.384, tilt: -0.03 },
 ];
-/** One ornament per string but the first: where its hook sits (x, y), clear of the hem and of each other. */
-const HOOKS = [[0.036, 0.318], [-0.098, 0.452], [0.122, 0.566], [-0.172, 0.706], [0.098, 0.812]];
-const hangU = (slot) => clamp(HOOKS[slot - 1][0] / STRINGS[slot].w, -1, 1);
-
 const tierHalf = (t, v) => t.w * (0.1 + 0.9 * Math.pow(clamp(v, 0, 1), 0.92));
 const stringAt = (s, u) => ({ x: s.w * u, y: s.y + s.tilt * u + 0.04 * (1 - u * u) * (0.6 + s.w) });
 
@@ -250,39 +233,20 @@ function caneArt(id, flip) {
   </svg>`);
 }
 
-/** A glass ball in two halves, like the ones people hide a note in. The seam shows that it opens. */
-function ballArt(id, base) {
-  const half = (which) => `<g clip-path="url(#${id}-${which})">
-      <circle cx="32" cy="46" r="29.500" fill="url(#${id}-b)"/>
-      <circle class="xt-ball__lit" cx="32" cy="46" r="29.500" fill="url(#${id}-l)"/>
-      ${which === 'u' ? '<ellipse cx="21.500" cy="33" rx="7" ry="4.600" transform="rotate(-38 21.500 33)" fill="#fff" opacity="0.82"/>' : '<path d="M55 55a25 25 0 01-15 15" fill="none" stroke="#fff" stroke-opacity="0.3" stroke-width="2.600" stroke-linecap="round"/>'}
-    </g>`;
-  return fromHTML(`<svg class="xt-ball__art" viewBox="0 0 64 78" aria-hidden="true" focusable="false">
-    <defs>
-      <radialGradient id="${id}-b" cx="0.36" cy="0.3" r="0.82"><stop offset="0" stop-color="${mix(base, '#ffffff', 0.72)}"/><stop offset="0.28" stop-color="${mix(base, '#ffffff', 0.2)}"/><stop offset="0.62" stop-color="${base}"/><stop offset="1" stop-color="${mix(base, '#2a0a26', 0.55)}"/></radialGradient>
-      <radialGradient id="${id}-l" cx="0.5" cy="0.55" r="0.62"><stop offset="0" stop-color="#fffdf2"/><stop offset="0.42" stop-color="${mix(base, '#fff3c4', 0.55)}"/><stop offset="1" stop-color="${base}"/></radialGradient>
-      <linearGradient id="${id}-g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b9781d"/><stop offset="0.45" stop-color="#ffe6a3"/><stop offset="1" stop-color="#b9781d"/></linearGradient>
-      <clipPath id="${id}-u"><path d="M0 14H64V46Q32 53 0 46z"/></clipPath>
-      <clipPath id="${id}-d"><path d="M0 45.500Q32 52.500 64 45.500V78H0z"/></clipPath>
-    </defs>
-    <g class="xt-ball__low">
-      <ellipse class="xt-ball__inside" cx="32" cy="46.500" rx="29" ry="6.500" fill="#fff6d2"/>
-      ${half('d')}
-    </g>
-    <g class="xt-ball__up">
-      <path d="M32 1.500a5 5 0 015 5c0 2.600-2.200 4.200-5 4.200" fill="none" stroke="#f3c766" stroke-width="2"/>
-      <rect x="24.500" y="9.500" width="15" height="8" rx="2" fill="url(#${id}-g)"/>
-      ${half('u')}
-      <path d="M2.600 46Q32 53 61.400 46" fill="none" stroke="${mix(base, '#2a0a26', 0.5)}" stroke-opacity="0.55" stroke-width="1.500"/>
-    </g>
-    <path class="xt-ball__heart" d="M32 62C27 58 17 51 17 42.500 17 36.500 21.300 33 25.800 33c2.800 0 5 1.500 6.200 4 1.200-2.500 3.400-4 6.200-4 4.500 0 8.800 3.500 8.800 9.500C47 51 37 58 32 62z"/>
-  </svg>`);
-}
-
-/** Red and white baker's twine, knotted through the hole of a tag. */
-function twineArt() {
-  const d = 'M34 13C27 6 15 1 7 5 1 8 3 17 10 18 19 19.500 28 17 34 13';
-  return fromHTML(`<svg class="xt-tag__twine" viewBox="0 0 38 24" aria-hidden="true" focusable="false"><path d="${d}" stroke="#fff6ea"/><path d="${d}" stroke="#c62f43" stroke-dasharray="3.200 3"/></svg>`);
+/** Gold underline with a snowflake knot in the middle (same beat as the birthday heart swash). */
+function snowSwashMarkup(id) {
+  return `<svg class="xt-swash" viewBox="0 0 442 70" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="${id}-sw" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffe7a6"/><stop offset="0.5" stop-color="#ffcb52"/><stop offset="1" stop-color="#f4a63a"/>
+    </linearGradient>
+  </defs>
+  <path class="xt-swash-path" d="M14 46C72 40 150 44 200 50M242 50C284 45 366 40 428 36" pathLength="1" fill="none" stroke="url(#${id}-sw)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <g class="xt-swash-flake" transform="translate(221 38)" fill="none" stroke="url(#${id}-sw)" stroke-width="3.2" stroke-linecap="round">
+    <path d="M0-14V14M-12.1-7L12.1 7M-12.1 7L12.1-7"/>
+    <path d="M0-7.5l2.4 2.4M0-7.5l-2.4 2.4M0 7.5l2.4-2.4M0 7.5l-2.4-2.4M-6.5-3.8l3.2.2M-6.5 3.8l3.2-.2M6.5-3.8l-3.2.2M6.5 3.8l-3.2-.2"/>
+  </g>
+</svg>`;
 }
 
 function untilAbort(p, signal) {
@@ -294,7 +258,10 @@ function untilAbort(p, signal) {
   });
 }
 
-const T = { idleHint: 4200, auto: 4800, flight: 780, settle: 420, sub: 2300, tag: 170, fly: 660, rattle: 1700, outro: 1900, cta: 3300, rehint: 6500 };
+const T = {
+  idleHint: 4200, auto: 4800, flight: 780, settle: 420,
+  card: 380, wish: 720, merry: 900, stagger: 220, swash: 1280, sub: 1680, hold: 2400, bloom: 2800, bloomDur: 720,
+};
 const PULL = { max: 96, fire: 0.32 };
 
 /* ------------------------------------------------------------------ the scene */
@@ -317,8 +284,6 @@ export default {
     const uid = `xt${Math.random().toString(36).slice(2, 8)}`;
     const look = TREES[ctx.gift.tree] || TREES.classic;
     const lightSet = LIGHTS[ctx.gift.lights] || LIGHTS.warm;
-    const reasons = ctx.gift.reasons.slice(0, BALLS.length);
-    const total = reasons.length;
 
     const timers = new Set();
     const later = (fn, ms) => {
@@ -363,37 +328,35 @@ export default {
     const cardTitle = h('h2', { class: 'xt-card__title' }, greet, nameEl);
     const cardSub = h('p', { class: 'xt-card__sub' });
     const card = h('div', { class: 'xt-card' }, cardEyebrow, cardTitle, cardSub);
-    const tags = h('ul', { class: 'xt-tags', attrs: { role: 'list' } });
-    const panel = h('div', { class: 'xt-panel', attrs: { 'aria-live': 'polite' } }, card, tags);
+    const panel = h('div', { class: 'xt-panel', attrs: { 'aria-live': 'polite' } }, card);
 
-    const balls = reasons.map((text, i) => {
-      const art = ballArt(`${uid}-${i}`, BALLS[i]);
-      const btn = h('button', { class: 'xt-ball', type: 'button' }, h('span', { class: 'xt-ball__halo' }), h('span', { class: 'xt-ball__swing' }, art));
-      btn.style.setProperty('--c', BALLS[i]);
-      btn.style.setProperty('--dl', `${-i * 0.7}s`);
-      btn.inert = true;
-      return { i, text, btn, art, open: false, tag: null, pitch: 1, pressed: 0 };
-    });
-    // With fewer than five reasons the ornaments spread out and share the strings between them.
-    const slots = { 1: [3], 2: [2, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5] }[total] || [];
-    balls.forEach((b, i) => { b.slot = slots[i]; });
-    const ownerOf = (si) => {
-      let best = -1;
-      let d = Infinity;
-      balls.forEach((b, i) => { const dd = Math.abs(b.slot - si); if (dd < d) { d = dd; best = i; } });
-      return best;
-    };
-    const firstStrings = total ? [0] : [0, 1, 2, 3, 4, 5];
+    const wish = h('p', { class: 'xt-title__wish' });
+    const word1 = h('span', { class: 'xt-title__word' });
+    const word2 = h('span', { class: 'xt-title__word' });
+    const titleEl = h('h2', { class: 'xt-title__title' },
+      h('span', { class: 'xt-title__line' }, word1),
+      h('span', { class: 'xt-title__line' }, word2));
+    const swash = fromHTML(snowSwashMarkup(`${uid}w`));
+    const swashPath = swash.querySelector('.xt-swash-path');
+    const swashFlake = swash.querySelector('.xt-swash-flake');
+    const titleSub = h('p', { class: 'xt-title__sub' });
+    const titleBg = h('div', { class: 'xt-title__bg', attrs: { 'aria-hidden': 'true' } },
+      h('div', { class: 'xt-title__grid' }),
+      h('div', { class: 'xt-title__blob is-a' }),
+      h('div', { class: 'xt-title__blob is-b' }));
+    const titleContent = h('div', { class: 'xt-title__content' }, wish, titleEl, swash, titleSub);
+    const titleCard = h('div', { class: 'xt-title' }, titleBg, titleContent);
+    const titleBarTop = h('div', { class: 'xt-title__bar is-top', attrs: { 'aria-hidden': 'true' } });
+    const titleBarBottom = h('div', { class: 'xt-title__bar is-bottom', attrs: { 'aria-hidden': 'true' } });
+    const titleBloom = h('div', { class: 'xt-title__bloom', attrs: { 'aria-hidden': 'true' } });
 
-    stage.append(halo, pines, hills, pool, rays, canvas, sling, band, ...balls.map((b) => b.btn), star, intro, hint, panel);
+    stage.append(halo, pines, hills, pool, rays, canvas, sling, band, star, intro, hint, panel, titleCard, titleBarTop, titleBarBottom, titleBloom);
 
     /* ---------------------------------------------------------------- text */
     const name = ctx.names.toFirst;
     const len = charLength(name);
     cardTitle.dataset.len = !name ? 'm' : len <= 9 ? 's' : len <= 16 ? 'm' : 'l';
     let hintKey = 'xtree.hint';
-    let outroEl = null;
-    let opened = 0;
     const render = () => {
       eyebrow.textContent = t('xtree.eyebrow');
       wait.textContent = t('xtree.wait');
@@ -409,10 +372,12 @@ export default {
         greet.textContent = '';
         nameEl.textContent = t('xtree.titleNoName');
       }
-      cardSub.textContent = total ? t('xtree.sub', { n: total, from: ctx.names.fromFirst }) : t('xtree.subNone');
+      cardSub.textContent = t('xtree.litSub', { from: ctx.names.fromFirst });
+      wish.textContent = t('xtree.wish');
+      word1.textContent = t('xtree.merry');
+      word2.textContent = t('xtree.christmas');
+      titleSub.textContent = t('xtree.sub');
       canvas.setAttribute('aria-label', t('xtree.art'));
-      for (const b of balls) b.btn.setAttribute('aria-label', t(b.open ? 'xtree.ballOpenAria' : 'xtree.ballAria', { n: b.i + 1 }));
-      if (outroEl) outroEl.textContent = t('xtree.outro', { n: total });
     };
     render();
 
@@ -422,7 +387,6 @@ export default {
     let baked = null;
     let sprites = null;
     let spriteKey = '';
-    let given = 0;                  // tags hung so far
     let withButton = false;         // the continue button is on screen, or about to be
 
     function bake() {
@@ -490,18 +454,10 @@ export default {
 
     const set = (k, v) => stage.style.setProperty(k, `${v.toFixed(1)}px`);
 
-    /** Height the greeting and the tags need. They get smaller, then scroll, before the tree gets tiny. */
+    /** Height the greeting needs under the tree. */
     function panelRoom() {
-      panel.classList.remove('is-dense', 'is-scroll');
-      if (!given && !withButton) return 0;                // only the greeting: the usual room is enough
+      if (!withButton && !card.classList.contains('is-in')) return 0;
       const foot = (parseFloat(getComputedStyle(hint).bottom) || 22) + (withButton && !g.side ? 64 : 0);
-      const max = g.side ? g.H - 124 : g.H - g.topY - TREE_MIN * 1.095 - 8 - foot;
-      if (panel.offsetHeight > max) panel.classList.add('is-dense');
-      if (panel.offsetHeight > max) {
-        panel.classList.add('is-scroll');
-        panel.style.setProperty('--xt-panel-max', `${Math.max(90, Math.floor(max))}px`);
-        panel.scrollTop = panel.scrollHeight;
-      }
       return g.side ? 0 : panel.offsetHeight + 8 + foot;
     }
 
@@ -524,18 +480,9 @@ export default {
       set('--xt-k', k);
       set('--xt-ground', g.ground);
       set('--xt-star', clamp(k * 0.15, 40, 78));
-      set('--xt-ball', clamp(k * 0.105, 30, 58));
-      for (const b of balls) {
-        const [hx, hy] = HOOKS[b.slot - 1];
-        b.x = ox + hx * k;
-        b.y = oy + hy * k;
-        b.btn.style.left = `${b.x.toFixed(1)}px`;
-        b.btn.style.top = `${b.y.toFixed(1)}px`;
-      }
       placeStar();
     }
 
-    /** The tags have grown: the tree eases a little smaller, as the bouquet does in the birthday film. */
     let fits = 0;
     function makeRoom() {
       const run = ++fits;
@@ -799,8 +746,7 @@ export default {
 
     function startMusic(ms = 0) {
       later(() => ctx.audio.playMusic('theme'), ms);
-      // The carol is a two-minute file: fetch it while the ornaments are opened, so it starts on cue.
-      later(() => ctx.audio.preload('carol'), ms + 1240);
+      later(() => ctx.audio.preload('carol'), ms + 800);
     }
 
     async function launch() {
@@ -887,9 +833,7 @@ export default {
       if ((e.key !== 'Enter' && e.key !== ' ') || e.repeat || e.defaultPrevented) return;
       if (e.target instanceof Element && e.target.closest('button, a, input, textarea, select')) return;
       if (bare()) return; // a page around it: Space scrolls that
-      if (state === 'idle') { e.preventDefault(); autoLaunch(); return; }
-      const next = balls.find((b) => !b.open && !b.btn.inert);
-      if (state === 'landed' && next) { e.preventDefault(); open(next, 'key'); }
+      if (state === 'idle') { e.preventDefault(); autoLaunch(); }
     });
 
     /* ---------------------------------------------------------------- lit: the finished tree, at once */
@@ -902,11 +846,8 @@ export default {
       stage.style.setProperty('--xt-lit', '1');
       level = reduced ? 1 : 0.45;
       levelTo = 1;
-      for (const b of balls) { b.open = true; b.btn.classList.add('is-ready', 'is-open'); }
       for (const b of m.bulbs) b.at = reduced ? 0 : clock + b.si * 0.07 + Math.abs(b.u) * 0.25;
       card.classList.add('is-in');
-      cardSub.textContent = t('xtree.litSub', { from: ctx.names.fromFirst });
-      ctx.onLang(() => { cardSub.textContent = t('xtree.litSub', { from: ctx.names.fromFirst }); });
       await untilAbort(new Promise(() => {}), signal);
       return;
     }
@@ -929,179 +870,99 @@ export default {
       const spin = star.querySelector('.xt-star__spin');
       animate(spin, [{ transform: 'scale(1.5)' }, { transform: 'scale(0.86)', offset: 0.4 }, { transform: 'scale(1.08)', offset: 0.7 }, { transform: 'none' }], { duration: 560, easing: 'ease-out' });
     }
-    levelTo = total ? 0.26 : 1;
-    stage.style.setProperty('--xt-lit', total ? '0.26' : '1');
-    later(() => lightStrings(firstStrings, 0), reduced ? 0 : 160);
     await ctx.sleep(reduced ? 200 : T.settle);
-    card.classList.add('is-in');
-    for (const b of balls) { b.btn.inert = false; b.btn.classList.add('is-ready'); }
 
-    if (!total) {
-      // No reasons were written: the star alone lights the whole tree, so this is the song's moment.
-      ctx.audio.playMusic('carol', { fade: 0.4, then: 'theme' });
-      await ctx.sleep(2200);
-      withButton = true;
-      makeRoom();
-      await ctx.continueButton({ label: () => t('xtree.next') });
-      return;
-    }
-
-    /* ---------------------------------------------------------------- one ornament: one tag, one string of lights */
-    let resolveAll;
-    const allOpen = new Promise((r) => { resolveAll = r; });
-    let hintTimer = 0;
-    const armTapHint = (ms) => {
-      cancel(hintTimer);
-      hintTimer = later(() => {
-        const b = balls.find((x) => !x.open);
-        if (b && !ringOff) ringOff = ctx.gestureHint(b.btn, 'tap');
-      }, ms);
+    /* ---------------------------------------------------------------- letterboxed Merry Christmas */
+    const fitTitle = () => {
+      titleEl.style.setProperty('--xt-fit', '1');
+      const availW = titleContent.clientWidth - 44;
+      const widest = Math.max(word1.offsetWidth, word2.offsetWidth);
+      let fit = widest > availW ? Math.max(0.55, availW / widest) : 1;
+      titleEl.style.setProperty('--xt-fit', fit.toFixed(3));
+      const room = titleContent.clientHeight - 48;
+      const used = titleSub.offsetTop + titleSub.offsetHeight - wish.offsetTop;
+      if (used > room && titleEl.offsetHeight > 0) {
+        fit *= Math.max(0.55, 1 - (used - room) / titleEl.offsetHeight);
+        titleEl.style.setProperty('--xt-fit', fit.toFixed(3));
+      }
     };
-    armTapHint(T.sub + 1400);
-
-    /** Until the last one is open, they take turns to rattle: there is something inside. */
-    let turn = 0;
-    const rattle = () => {
-      const shut = balls.filter((b) => !b.open);
-      if (!shut.length || reduced) return;
-      shake(shut[turn++ % shut.length], 1);
-      later(rattle, T.rattle);
+    const fadeUp = (el, duration = 560) => animate(el, [
+      { opacity: 0, transform: 'translateY(14px)' },
+      { opacity: 1, transform: 'none' },
+    ], { duration, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' });
+    const wordIn = (el) => animate(el, [
+      { opacity: 0, transform: 'translateY(18px) scale(0.92)' },
+      { opacity: 1, transform: 'none' },
+    ], { duration: 620, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' });
+    const barsIn = () => {
+      for (const bar of [titleBarTop, titleBarBottom]) {
+        bar.style.visibility = 'visible';
+        animate(bar, [{ transform: bar.classList.contains('is-top') ? 'translateY(-101%)' : 'translateY(101%)' }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' });
+      }
     };
-    later(rattle, 1300);
-
-    function shake(b, size) {
-      const r = (deg) => ({ transform: `rotate(${deg * size}deg)` });
-      animate(b.art, [r(0), r(-13), r(11), r(-9), r(6), r(-3), r(0)], { duration: 520, easing: 'ease-in-out', fill: 'none' });
-    }
-
-    /** The two halves part, light spills out, and they close again. */
-    function part(b) {
-      const [up, low, inside] = ['up', 'low', 'inside'].map((k) => b.art.querySelector(`.xt-ball__${k}`));
-      const opts = { duration: 700, easing: 'cubic-bezier(0.3, 0.8, 0.4, 1)', fill: 'none' };
-      const hold = (transform) => [{ transform: 'none' }, { transform, offset: 0.18 }, { transform, offset: 0.6, easing: 'cubic-bezier(0.5, 0, 0.9, 0.5)' }, { transform: 'none', offset: 0.86 }, { transform: 'none' }];
-      animate(up, hold('translate(-3px, -5px) rotate(-16deg)'), opts);
-      animate(low, hold('translate(2px, 15px) rotate(11deg)'), opts);
-      animate(inside, [{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.7 }, { opacity: 0, offset: 0.86 }, { opacity: 0 }], opts);
-    }
-
-    function open(b, via) {
-      if (b.btn.inert) return;
-      if (b.open) { ringAgain(b); return; }
-      b.open = true;
-      if (quiet) { quiet = false; warm(); startMusic(); }
-      const n = ++opened;
-      cancel(hintTimer);
-      clearRing();
-      if (n < total) armTapHint(T.rehint);
-      b.btn.classList.add('is-open');
-      b.btn.setAttribute('aria-label', t('xtree.ballOpenAria', { n: b.i + 1 }));
-      b.btn.setAttribute('aria-pressed', 'true');
-      b.pitch = STEPS[n - 1];
-      const sr = stage.getBoundingClientRect();
-      const at = { x: sr.left + b.x, y: sr.top + b.y + g.k * 0.06 };
-      ctx.fx.confetti({ x: at.x, y: at.y, count: 26, power: 340, spread: 330, angle: -90, gravity: 780, shapes: ['circle', 'rect', 'circle'], colors: [BALLS[b.i], PAPER[b.i], '#ffdf8e'] });
-      ctx.audio.sfx('pop', { pitch: 1.1 * b.pitch });
-      ctx.audio.sfx('jingle', { pitch: b.pitch });
-      vibrate(14);
-      if (!reduced) part(b);
-      lightStrings(STRINGS.map((_, si) => si).filter((si) => si > 0 && ownerOf(si) === b.i), hangU(b.slot));
-      // the last third of the glow is kept for the moment the whole tree comes on
-      levelTo = 0.26 + 0.36 * (n / total);
-      stage.style.setProperty('--xt-lit', (0.26 + 0.3 * (n / total)).toFixed(2));
-      // the instruction has done its job: the greeting moves up and leaves the room to the tags
-      if (n === 1) animate(card, [{ opacity: 1 }, { opacity: 0 }], { duration: 90, easing: 'linear' });
-      later(() => {
-        const tag = addTag(b.text, PAPER[b.i]);
-        b.tag = tag;
-        flyIn(tag, b.x, b.y + g.k * 0.06);
-      }, reduced ? 0 : T.tag);
-      if (via === 'key') {
-        const next = balls.find((x) => !x.open);
-        if (next) next.btn.focus({ preventScroll: true });
+    const barsOut = () => {
+      for (const bar of [titleBarTop, titleBarBottom]) {
+        animate(bar, [{ transform: 'none' }, { transform: bar.classList.contains('is-top') ? 'translateY(-101%)' : 'translateY(101%)' }], { duration: 420, easing: 'ease-in', fill: 'both' });
       }
-      if (n === total) resolveAll();
+    };
+    const bloomScale = () => {
+      const r = stage.getBoundingClientRect();
+      return Math.max(r.width, r.height) / 100;
+    };
+
+    fitTitle();
+    titleCard.classList.add('is-on');
+    titleCard.style.visibility = 'visible';
+    if (reduced) {
+      animate(titleCard, [{ opacity: 0 }, { opacity: 1 }], { duration: 480, essential: true, fill: 'both' });
+      ctx.setChrome('dark');
+      for (const bar of [titleBarTop, titleBarBottom]) { bar.style.transform = 'none'; bar.style.visibility = 'visible'; }
+      wish.style.opacity = word1.style.opacity = word2.style.opacity = titleSub.style.opacity = '1';
+      swashPath.style.strokeDashoffset = '0';
+      swashPath.style.opacity = '1';
+      if (swashFlake) swashFlake.style.opacity = '1';
+      await ctx.sleep(900);
+      barsOut();
+      animate(titleBloom, [{ opacity: 0.35, transform: 'scale(0.05)' }, { opacity: 1, transform: `scale(${bloomScale().toFixed(2)})` }], { duration: T.bloomDur, easing: 'cubic-bezier(0.42, 0.02, 0.7, 0.4)', fill: 'both' });
+      await ctx.sleep(200);
+      ctx.setChrome('light');
+      await ctx.sleep(T.bloomDur);
+    } else {
+      const t0 = performance.now();
+      const at = (ms) => ctx.sleep(Math.max(0, t0 + ms - performance.now()));
+      ctx.setChrome('dark');
+      barsIn();
+      animate(titleBg, [{ transform: 'scale(1)' }, { transform: 'scale(1.06) translate(-0.8%, -0.6%)' }], { duration: 4200, easing: 'linear' });
+      await at(T.wish);
+      fadeUp(wish, 560);
+      await at(T.merry);
+      wordIn(word1);
+      await at(T.merry + T.stagger);
+      wordIn(word2);
+      await at(T.swash);
+      swashPath.style.opacity = '1';
+      animate(swashPath, [{ strokeDashoffset: '1' }, { strokeDashoffset: '0' }], { duration: 700, easing: 'cubic-bezier(0.55, 0.05, 0.3, 1)' });
+      if (swashFlake) animate(swashFlake, [{ opacity: 0 }, { opacity: 1 }], { duration: 480, delay: 280, fill: 'both' });
+      await at(T.sub);
+      fadeUp(titleSub, 640);
+      await at(T.hold);
+      barsOut();
+      animate(titleBloom, [{ opacity: 0.35, transform: 'scale(0.05)' }, { opacity: 1, transform: `scale(${bloomScale().toFixed(2)})` }], { duration: T.bloomDur, easing: 'cubic-bezier(0.42, 0.02, 0.7, 0.4)', fill: 'both' });
+      await at(T.bloom + 200);
+      ctx.setChrome('light');
+      await at(T.bloom + T.bloomDur);
     }
+    titleCard.style.visibility = 'hidden';
+    titleCard.classList.remove('is-on');
+    for (const bar of [titleBarTop, titleBarBottom]) bar.style.visibility = 'hidden';
+    titleBloom.style.opacity = '0';
+    ctx.setChrome('dark');
 
-    /** An open ornament rings again and lifts its tag, so any of the words can be found a second time. */
-    function ringAgain(b) {
-      ctx.audio.sfx('jingle', { pitch: b.pitch });
-      vibrate(8);
-      if (reduced || !b.tag) return;
-      shake(b, 0.8);
-      animate(b.tag, [{ transform: `rotate(${b.tag.lie}deg)` }, { transform: 'translateY(-5px) rotate(0deg) scale(1.05)', offset: 0.35 }, { transform: `rotate(${b.tag.lie}deg)` }], { duration: 480, fill: 'none' });
-    }
-
-    /** Add a tag at the end of the others. It is in its final place at once; flyIn() brings it there. */
-    function addTag(text, paper, cls = '') {
-      const [lie, dx] = LIE[given % LIE.length];
-      const label = h('span', { class: ['xt-tag__text', DEVANAGARI.test(text) && 'is-deva'], text });
-      const tag = h('li', { class: ['xt-tag', cls] }, h('span', { class: 'xt-tag__card' }, label), twineArt());
-      tag.lie = lie;
-      tag.style.setProperty('--lie', `${lie}deg`);
-      tag.style.setProperty('--dx', `${dx}px`);
-      if (paper) tag.style.setProperty('--paper', paper);
-      const was = panel.offsetHeight;
-      if (!given) {
-        for (const a of card.getAnimations()) a.cancel();
-        card.style.cssText = 'opacity: 1; transition: none';
-        card.classList.add('is-small');
-        animate(card, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, fill: 'none' });
-      }
-      given++;
-      tags.append(tag);
-      makeRoom();
-      // beside the tree the pile stays centred: it glides up instead of jumping
-      if (g.side && !reduced) animate(panel, [{ transform: `translateY(calc(-50% + ${((panel.offsetHeight - was) / 2).toFixed(1)}px))` }, { transform: 'translateY(-50%)' }], { duration: 520, fill: 'none' });
-      return tag;
-    }
-
-    /** Bring a tag from (x, y) on the stage to its place: up and over, growing, then a small wobble. */
-    function flyIn(tag, x, y) {
-      if (reduced || panel.classList.contains('is-scroll')) {
-        animate(tag, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, essential: true, fill: 'none' });
-        return;
-      }
-      const sr = stage.getBoundingClientRect();
-      const r = tag.getBoundingClientRect();
-      const dx = sr.left + x - (r.left + r.width / 2);
-      const dy = sr.top + y - (r.top + r.height / 2);
-      const N = 22;
-      const LAND = 0.72;
-      const frames = Array.from({ length: N + 1 }, (_, i) => {
-        const p = i / N;
-        const e = easeInOutCubic(Math.min(1, p / LAND));
-        const left = 1 - e;
-        const after = Math.max(0, (p - LAND) / (1 - LAND));
-        const wobble = after ? Math.sin(after * Math.PI * 2) * 2.4 * (1 - after) : 0;
-        const size = lerp(0.1, 1, e) + 0.07 * Math.sin(Math.PI * e);
-        return {
-          opacity: Math.min(1, p * 9),
-          transform: `translate(${(dx * left).toFixed(1)}px, ${(dy * left - 46 * Math.sin(Math.PI * e)).toFixed(1)}px) rotate(${(tag.lie + left * (dx > 0 ? 30 : -30) + wobble).toFixed(2)}deg) scale(${size.toFixed(3)})`,
-        };
-      });
-      animate(tag, frames, { duration: T.fly, easing: 'linear', fill: 'none' });
-      later(() => ctx.audio.sfx('paper'), T.fly * LAND - 60);
-    }
-
-    for (const b of balls) {
-      // Open on press for mouse and touch (it feels instant); click covers keyboards and screen readers.
-      ctx.listen(b.btn, 'pointerdown', (e) => {
-        if (e.pointerType === 'mouse' && e.button !== 0) return;
-        e.preventDefault();
-        b.pressed = performance.now();
-        open(b, 'pointer');
-      });
-      ctx.listen(b.btn, 'click', (e) => { if (performance.now() - b.pressed > 800) open(b, e.detail === 0 ? 'key' : 'pointer'); });
-    }
-
-    await untilAbort(allOpen, signal);
-    cancel(hintTimer);
-    await ctx.sleep(T.outro);
-
-    /* ---------------------------------------------------------------- the whole tree */
+    /* ---------------------------------------------------------------- the whole tree lights */
     stage.classList.add('is-blazing');
     levelTo = 1;
     stage.style.setProperty('--xt-lit', '1');
+    lightStrings([0, 1, 2, 3, 4, 5], 0);
     ctx.audio.sfx('success');
     ctx.audio.playMusic('carol', { fade: 0.4, then: 'theme' });
     if (!reduced) {
@@ -1109,11 +970,10 @@ export default {
       const sr = stage.getBoundingClientRect();
       ctx.fx.sparkles({ x: sr.left + g.ox, y: sr.top + g.oy + g.k * 0.45, count: 30, radius: g.k * 0.42 });
     }
+    card.classList.add('is-in');
     withButton = true;
-    const closing = addTag(t('xtree.outro', { n: total }), null, 'is-last');
-    outroEl = closing.querySelector('.xt-tag__text');
-    flyIn(closing, g.top.x, g.top.y);
-    await ctx.sleep(T.cta - T.outro);
+    makeRoom();
+    await ctx.sleep(reduced ? 400 : 1200);
     await ctx.continueButton({ label: () => t('xtree.next') });
   },
 };

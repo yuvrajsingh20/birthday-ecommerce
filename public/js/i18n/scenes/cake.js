@@ -38,6 +38,12 @@ export default {
     'cake.candle': 'Light candle {i} of {n}',
     'cake.candleDigit': 'Light the number {d} candle ({i} of {n})',
     'cake.candleLit': (v) => (v.d != null ? `The number ${v.d} candle is lit` : `Candle ${v.i} of ${v.n} is lit`),
+
+    'cake.santa': 'Look who’s coming… 🦌',
+    'cake.santaEmpty': 'Ho ho ho — Merry Christmas! 🦌',
+    'cake.santaGifts': 'Tap each gift to open it 🎁',
+    'cake.santaDone': 'Every gift was for you 💛',
+    'cake.santaGiftAria': 'Open gift {n}',
   },
   hi: {
     'cake.title': 'पहले केक, बाकी सब बाद में 🎂',
@@ -70,5 +76,11 @@ export default {
     'cake.candle': 'मोमबत्ती {i} जलाइए ({n} में से)',
     'cake.candleDigit': 'अंक {d} वाली मोमबत्ती जलाइए ({n} में से {i})',
     'cake.candleLit': (v) => (v.d != null ? `अंक ${v.d} वाली मोमबत्ती जल रही है` : `मोमबत्ती ${v.i} जल रही है (${v.n} में से)`),
+
+    'cake.santa': 'देखिए कौन आ रहा है… 🦌',
+    'cake.santaEmpty': 'हो हो हो — क्रिसमस मुबारक! 🦌',
+    'cake.santaGifts': 'हर तोहफ़े पर टैप करके खोलिए 🎁',
+    'cake.santaDone': 'हर तोहफ़ा आपके लिए था 💛',
+    'cake.santaGiftAria': 'तोहफ़ा {n} खोलें',
   },
 };
