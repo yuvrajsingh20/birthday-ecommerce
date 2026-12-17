@@ -244,10 +244,21 @@ function couponTag(code) {
   return h('span', { class: 'admin-tag' }, 'Coupon ', h('code', { text: code }));
 }
 
+/** True when the buyer started checkout on a different calendar day than they paid. */
+function paidOnLaterDay(p) {
+  if (!p.paidAt || !p.createdAt || p.free) return false;
+  try {
+    return dayKey(new Date(p.paidAt)) !== dayKey(new Date(p.createdAt));
+  } catch {
+    return false;
+  }
+}
+
 function orderCard(p) {
   const phone = phoneLabel(p.phone);
-  const ref = p.paymentId || p.orderId || '';
+  const refs = [p.paymentId, p.orderId].filter(Boolean);
   const foot = [p.invoiceNo, p.method || p.provider].filter(Boolean).join(' · ');
+  const latePay = paidOnLaterDay(p);
   return h('li', { class: 'admin-order' },
     h('div', { class: 'admin-order__head' },
       h('div', { class: 'admin-order__title' },
@@ -257,6 +268,10 @@ function orderCard(p) {
         p.occasion === 'christmas' ? h('span', { class: 'admin-tag', text: 'Christmas' }) : null,
         p.coupon && p.coupon.code ? couponTag(p.coupon.code) : null),
       h('span', { class: 'admin-order__when', text: when(p.paidAt || p.createdAt) })),
+    latePay ? h('p', {
+      class: 'admin-order__note',
+      text: `Checkout started ${when(p.createdAt)} — in Razorpay this order sits under that day, not under the paid day. Match with Payments (${p.paymentId || 'pay_…'}).`,
+    }) : null,
     h('dl', { class: 'admin-order__rows' },
       cardRow('Gift link', ...linkValue(p)),
       cardRow('PIN', ...pinValue(p)),
@@ -266,9 +281,9 @@ function orderCard(p) {
       cardRow('Email', p.email
         ? h('a', { class: 'admin-order__email', href: `mailto:${p.email}`, text: p.email })
         : dash())),
-    (foot || ref) ? h('p', { class: 'admin-order__foot' },
+    (foot || refs.length) ? h('p', { class: 'admin-order__foot' },
       foot ? h('span', { text: foot }) : null,
-      ref ? h('code', { text: ref }) : null) : null);
+      ...refs.map((id) => h('code', { text: id }))) : null);
 }
 
 /* ------------------------------------------------------------------ date filter */
@@ -455,6 +470,7 @@ function ordersView(rows) {
   return [
     h('div', { class: 'admin-panel__intro' },
       summary,
+      h('p', { class: 'admin-note', text: 'Days here are by payment time. In Razorpay, reconcile with Payments (pay_… ids) — Orders filtered by created date can miss a checkout started the day before.' }),
       h('p', { class: 'admin-note', text: 'Don’t type a customer’s PIN on their link yourself: that counts as opening the gift, and an opened gift can’t be cancelled for a refund.' })),
     h('div', { class: 'admin-filter', attrs: { role: 'group', 'aria-label': 'Filter orders by date' } },
       ...quickBtns,
