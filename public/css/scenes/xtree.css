@@ -32,7 +32,7 @@
   object-fit: cover;
   object-position: 50% 50%;
   opacity: 0;
-  transition: opacity 0.45s ease;
+  transition: opacity 0.55s linear;
   user-select: none;
   -webkit-user-drag: none;
   pointer-events: none;
