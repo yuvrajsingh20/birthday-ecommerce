@@ -1,19 +1,21 @@
 /**
  * Scene "xtree": the Christmas opening, following the approved lighting sequence.
  *
- *   1. A dark evergreen stands in the snow under a purple night sky, with the golden star on its tip.
- *   2. The star detaches and rises toward the upper right, trailing gold.
+ *   1. A dark evergreen stands in the snow under a purple night sky. Its star waits below
+ *      in a candy-cane sling: pull it back, let go, and it flies to the top of the tree.
+ *   2. The star lands, then detaches and rises toward the upper right, trailing gold.
  *   3. The tree lights section by section, from the top to the bottom.
  *   4. The fully lit tree glows, then the film continues to the Merry Christmas greeting.
  *
  * Two plates per tree (the dark opening and the fully lit tree, sharing one sky) plus a small star
  * sprite. The star flies on a continuous path; the lights come on under a top-to-bottom mask.
- * The sequence starts by itself. A tap on the star starts it at once.
+ * Input: drag the star, tap it, or Enter / Space. Nobody gets stuck: it launches by itself after a
+ * while. The lighting sequence starts only after the star has landed.
  * On the /christmas landing hero, the finished tree stays on screen. The already-lit hero
  * (gift.lit) shows the finished tree immediately.
- * Reduced motion: the same sequence plays faster.
+ * Reduced motion: the throw and the lighting sequence both play faster.
  */
-import { h, prefersReducedMotion, abortError } from '../../core/dom.js';
+import { h, fromHTML, clamp, lerp, easeInOutCubic, vibrate, prefersReducedMotion, abortError } from '../../core/dom.js';
 import { register } from '../../core/i18n.js';
 import strings from '../../i18n/scenes/xtree.js';
 
@@ -35,6 +37,11 @@ const ART_W = 2400;
 const ART_H = 1240;
 const STAR_SIZE = 176;
 const STAR_SRC = '/img/christmas/tree/wide/star.webp';
+const TIP = { x: 1214, y: 356 };
+const TREE_BASE_Y = 848;
+const SLING_ART_Y = 1010;
+const PULL = { max: 96, fire: 0.32 };
+const THROW = { hint: 3200, auto: 4200, flight: 780 };
 const frameSrc = (i, look = 'classic') => `/img/christmas/tree/wide/${look}/frame-${String(i + 1).padStart(2, '0')}.jpg`;
 const baseSrc = (look) => `/img/christmas/tree/wide/${look}/base.webp`;
 const litSrc = (look) => `/img/christmas/tree/wide/${look}/lit.webp`;
@@ -120,9 +127,53 @@ function clamp01(t) {
   return Math.min(1, Math.max(0, t));
 }
 
-function easeInOutCubic(t) {
-  const x = clamp01(t);
-  return x < 0.5 ? 4 * x * x * x : 1 - ((-2 * x + 2) ** 3) / 2;
+function coverCss(cssW, cssH) {
+  const scale = Math.max(cssW / ART_W, cssH / ART_H);
+  return {
+    scale,
+    dx: (cssW - ART_W * scale) / 2,
+    dy: (cssH - ART_H * scale) / 2,
+    cssW,
+    cssH,
+  };
+}
+
+function artToCss(box, x, y) {
+  return { x: box.dx + x * box.scale, y: box.dy + y * box.scale };
+}
+
+/** A candy cane planted in the snow, hook towards the middle. */
+function caneArt(id, flip) {
+  const d = 'M12 104V30c0-12 7-20 16.500-20S45 17 45 27v4';
+  return fromHTML(`<svg class="xt-cane${flip ? ' is-right' : ''}" viewBox="0 0 58 104" aria-hidden="true" focusable="false">
+    <defs><mask id="${id}"><path d="${d}" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round"/></mask></defs>
+    <path d="${d}" fill="none" stroke="#fff8f4" stroke-width="13" stroke-linecap="round"/>
+    <g mask="url(#${id})" stroke="#e23b54" stroke-width="7.500"><path d="M-8 104L34 78M-8 82L34 56M-8 60L34 34M-6 40L30 14M10 22L30-4M26 26L46-2M34 40L64 16"/></g>
+    <path d="M8.600 102V30c0-9.500 4.500-16 11-18.600" fill="none" stroke="#fff" stroke-opacity="0.75" stroke-width="2.200" stroke-linecap="round"/>
+  </svg>`);
+}
+
+function tween(ms, fn, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) { reject(abortError()); return; }
+    const t0 = performance.now();
+    let raf = 0;
+    const onAbort = () => {
+      if (raf) cancelAnimationFrame(raf);
+      reject(abortError());
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    const tick = (now) => {
+      const p = Math.min(1, (now - t0) / Math.max(1, ms));
+      fn(p);
+      if (p < 1) raf = requestAnimationFrame(tick);
+      else {
+        signal.removeEventListener('abort', onAbort);
+        resolve();
+      }
+    };
+    raf = requestAnimationFrame(tick);
+  });
 }
 
 function easeOutQuad(t) {
@@ -316,7 +367,7 @@ function createRenderer(canvas, assets) {
     return revealY;
   };
 
-  const draw = (ms) => {
+  const draw = (ms, opts = {}) => {
     resize();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
@@ -340,7 +391,7 @@ function createRenderer(canvas, assets) {
       if (progress > 0 && progress < 1) drawTwinkles(box, revealY, bandHeight);
     }
 
-    const starCovered = assets.lit && ms >= LIGHTING_AT && revealY > box.dy + 280 * box.scale;
+    const starCovered = opts.hideStar || (assets.lit && ms >= LIGHTING_AT && revealY > box.dy + 280 * box.scale);
     if (!starCovered) {
       drawTrail(box, ms);
       drawStar(box, Math.min(ms, END_AT));
@@ -358,7 +409,7 @@ export default {
 
   preload(gift) {
     const look = TREES[gift?.tree] ? gift.tree : 'classic';
-    for (const src of [baseSrc(look), litSrc(look), STAR_SRC, gift?.lit ? litSrc(look) : frameSrc(0, look)]) {
+    for (const src of [baseSrc(look), litSrc(look), STAR_SRC, gift?.lit ? litSrc(look) : baseSrc(look)]) {
       const img = new Image();
       img.src = src;
     }
@@ -383,7 +434,7 @@ export default {
         height: '1240',
       },
     });
-    const poster = makeLayer('xt-frame xt-poster', lit ? litSrc(look) : frameSrc(0, look), true);
+    const poster = makeLayer('xt-frame xt-poster', lit ? litSrc(look) : baseSrc(look), true);
     const canvas = h('canvas', {
       class: 'xt-frame xt-canvas',
       attrs: { 'aria-hidden': 'true', width: String(ART_W), height: String(ART_H) },
@@ -398,17 +449,37 @@ export default {
       class: ['xt-picture', `is-${look}`],
       attrs: { role: 'img', 'aria-label': ctx.t('xtree.art') },
     }, art);
+    const uid = `xt${Math.random().toString(36).slice(2, 8)}`;
+    const caneL = caneArt(`${uid}-l`, false);
+    const caneR = caneArt(`${uid}-r`, true);
+    const sling = h('div', { class: 'xt-sling', attrs: { 'aria-hidden': 'true' } }, caneL, caneR);
+    const bandPath = fromHTML('<path class="xt-band__back" d=""/>');
+    const band = fromHTML('<svg class="xt-band" aria-hidden="true" focusable="false"></svg>');
+    band.append(bandPath);
     const star = h('button', {
-      class: 'xt-star xt-star--hit',
+      class: 'xt-star',
       type: 'button',
       attrs: { 'aria-label': ctx.t('xtree.starAria') },
-    });
+    }, h('span', { class: 'xt-star__glow' }), h('img', {
+      class: 'xt-star__art',
+      attrs: { src: STAR_SRC, alt: '', draggable: 'false', decoding: 'async' },
+    }));
+    const wait = h('h2', { class: 'xt-wait' });
+    const hint = h('p', { class: 'xt-hint' });
+    const anchor = h('span', { class: 'xt-anchor', attrs: { 'aria-hidden': 'true' } });
     stage.classList.add('xt-rise', 'xt-frames');
-    stage.append(picture, star);
-    ctx.onLang(() => {
+    if (lit) stage.append(picture);
+    else stage.append(picture, sling, band, star, wait, hint, anchor);
+
+    let hintKey = 'xtree.hint';
+    const paintCopy = () => {
       picture.setAttribute('aria-label', ctx.t('xtree.art'));
       star.setAttribute('aria-label', ctx.t('xtree.starAria'));
-    });
+      wait.textContent = ctx.t('xtree.wait');
+      hint.textContent = ctx.t(hintKey);
+    };
+    paintCopy();
+    ctx.onLang(paintCopy);
 
     let raf = 0;
     ctx.cleanup(() => {
@@ -417,7 +488,6 @@ export default {
     });
 
     if (lit) {
-      star.disabled = true;
       stage.dataset.frame = String(FRAME_COUNT);
       stage.classList.add('is-lit');
       await untilAbort(new Promise(() => {}), signal);
@@ -431,11 +501,13 @@ export default {
     const litReady = loadBitmap(litSrc(look)).then((img) => { assets.lit = img; return img; });
     let preview = null;
     let idleRaf = 0;
+    let begun = false;
+    let landed = false;
     const paintIdle = () => {
       if (!assets.base || begun) { idleRaf = 0; return; }
       if (!preview) preview = createRenderer(canvas, assets);
       if (!preview) { idleRaf = 0; return; }
-      preview.draw(0);
+      preview.draw(0, { hideStar: !landed });
       if (canvas.clientWidth > 8 && canvas.clientHeight > 8) {
         stage.classList.add('is-canvas');
         canvas.classList.add('is-on');
@@ -450,23 +522,209 @@ export default {
     baseReady.then(() => { if (!idleRaf && !begun) paintIdle(); });
     starReady.then(() => { if (!idleRaf && !begun) paintIdle(); });
 
+    const geo = { rest: { x: 0, y: 0 }, top: { x: 0, y: 0 }, postL: { x: 0, y: 0 }, postR: { x: 0, y: 0 }, star: 64, H: 1 };
+    const off = { x: 0, y: 0 };
+    let state = 'idle';
+    let drag = null;
+
+    const placeStar = (x, y, rot = 0, scale = 1) => {
+      if (state === 'landed') { x = geo.top.x; y = geo.top.y; }
+      else if (x === undefined) { x = geo.rest.x + off.x; y = geo.rest.y + off.y; }
+      star.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${rot.toFixed(3)}rad) scale(${scale.toFixed(3)})`;
+    };
+    const drawBand = () => {
+      const x = geo.rest.x + off.x;
+      const y = geo.rest.y + off.y + 4;
+      const live = state === 'idle' || state === 'pulling' || state === 'auto';
+      bandPath.setAttribute('d', live
+        ? `M${geo.postL.x} ${geo.postL.y}Q${(geo.postL.x + x) / 2 - 4} ${(geo.postL.y + y) / 2 + 7} ${x - 11} ${y + 8}Q${x} ${y + 17} ${x + 11} ${y + 8}Q${(geo.postR.x + x) / 2 + 4} ${(geo.postR.y + y) / 2 + 7} ${geo.postR.x} ${geo.postR.y}`
+        : `M${geo.postL.x} ${geo.postL.y}Q${geo.rest.x} ${geo.rest.y + 8} ${geo.postR.x} ${geo.postR.y}`);
+    };
+    const layoutThrow = () => {
+      const cssW = Math.max(1, canvas.clientWidth || stage.clientWidth);
+      const cssH = Math.max(1, canvas.clientHeight || stage.clientHeight);
+      const box = coverCss(cssW, cssH);
+      geo.H = cssH;
+      geo.top = artToCss(box, TIP.x, TIP.y);
+      const ground = artToCss(box, TIP.x, TREE_BASE_Y);
+      geo.star = clamp(STAR_SIZE * box.scale, 46, 86);
+      const pullRoom = Math.max(88, geo.star + 36);
+      let restY = Math.min(artToCss(box, TIP.x, SLING_ART_Y).y, cssH - pullRoom);
+      restY = Math.max(restY, ground.y + geo.star * 0.72);
+      if (restY > cssH - 64) restY = cssH - 64;
+      geo.rest = { x: geo.top.x, y: restY };
+      const gap = clamp(cssW * 0.15, 50, 74);
+      geo.postL = { x: geo.rest.x - gap, y: restY - 20 };
+      geo.postR = { x: geo.rest.x + gap, y: restY - 20 };
+      const set = (k, v) => stage.style.setProperty(k, `${v.toFixed(1)}px`);
+      set('--xt-x', geo.rest.x);
+      set('--xt-sling', restY);
+      set('--xt-gap', gap);
+      set('--xt-star', geo.star);
+      stage.classList.toggle('is-short', cssH < 640 || bare());
+      placeStar();
+      drawBand();
+    };
+    layoutThrow();
+    const ro = new ResizeObserver(() => { if (state !== 'flying') layoutThrow(); });
+    ro.observe(stage);
+    ctx.cleanup(() => ro.disconnect());
+
     let startResolve;
     const started = new Promise((r) => { startResolve = r; });
-    let begun = false;
-    const begin = () => {
-      if (begun) return;
-      begun = true;
-      try { ctx.audio.unlock(); } catch { /* sound can stay locked until a gesture */ }
-      startResolve();
+    const warm = () => { try { ctx.audio.unlock(); } catch { /* sound can stay locked until a gesture */ } };
+    let ringOff = null;
+    let idleTimer = 0;
+    const later = (fn, ms) => {
+      const id = setTimeout(fn, ms);
+      ctx.cleanup(() => clearTimeout(id));
+      return id;
     };
-    ctx.listen(star, 'click', begin);
-    const autoTimer = setTimeout(begin, reduced ? 300 : 1100);
-    ctx.cleanup(() => clearTimeout(autoTimer));
+    const clearRing = () => { if (ringOff) { ringOff(); ringOff = null; } };
+    ctx.cleanup(clearRing);
+    const armIdle = (ms = THROW.hint) => {
+      clearTimeout(idleTimer);
+      idleTimer = later(() => {
+        if (state !== 'idle') return;
+        if (!ringOff) ringOff = ctx.gestureHint(anchor, 'drag');
+        idleTimer = later(() => { if (state === 'idle') autoLaunch({ byItself: true }); }, THROW.auto);
+      }, ms);
+    };
+    const swapHint = (key) => {
+      hintKey = key;
+      hint.textContent = ctx.t(key);
+    };
+
+    function springBack() {
+      const a = { x: off.x, y: off.y };
+      tween(reduced ? 160 : 620, (p) => {
+        if (state !== 'idle') return;
+        const e = reduced ? p : p >= 1 ? 1 : 1 - Math.exp(-6 * p) * Math.cos(17 * p);
+        off.x = a.x * (1 - e);
+        off.y = a.y * (1 - e);
+        placeStar();
+        drawBand();
+      }, signal).catch(() => {});
+    }
+
+    async function autoLaunch({ byItself = false } = {}) {
+      if (state !== 'idle') return;
+      state = 'auto';
+      if (!byItself) warm();
+      clearTimeout(idleTimer);
+      clearRing();
+      if (!reduced) {
+        const a = { x: off.x, y: off.y };
+        await tween(520, (p) => {
+          const e = easeInOutCubic(p);
+          off.x = a.x * (1 - e);
+          off.y = lerp(a.y, PULL.max * 0.86, e);
+          placeStar();
+          drawBand();
+        }, signal);
+        if (signal.aborted) return;
+        await ctx.sleep(120);
+      }
+      await launch();
+    }
+
+    async function launch() {
+      if (state === 'flying' || state === 'landed') return;
+      state = 'flying';
+      clearTimeout(idleTimer);
+      clearRing();
+      stage.classList.remove('is-pulling');
+      stage.classList.add('is-launched');
+      const from = { x: geo.rest.x + off.x, y: geo.rest.y + off.y };
+      const side = -off.x;
+      try { ctx.audio.sfx('twang'); } catch { /* optional */ }
+      vibrate(12);
+      drawBand();
+      if (!reduced) {
+        let sparkAt = 0;
+        await tween(THROW.flight, (p) => {
+          const e = 0.35 * p + 0.65 * p * p * (3 - 2 * p);
+          const cx = geo.top.x + side * 1.6;
+          const cy = lerp(from.y, geo.top.y, 0.72);
+          const x = (1 - e) * (1 - e) * from.x + 2 * (1 - e) * e * cx + e * e * geo.top.x;
+          const y = (1 - e) * (1 - e) * from.y + 2 * (1 - e) * e * cy + e * e * geo.top.y;
+          placeStar(x, y, p * Math.PI * 2, 1 + 0.28 * Math.sin(Math.PI * p));
+          if (p - sparkAt > 0.085) {
+            sparkAt = p;
+            const sr = stage.getBoundingClientRect();
+            try { ctx.fx.sparkles({ x: sr.left + x, y: sr.top + y, count: 4, radius: 18 }); } catch { /* optional */ }
+          }
+        }, signal);
+        if (signal.aborted) return;
+      }
+      state = 'landed';
+      landed = true;
+      placeStar();
+      star.tabIndex = -1;
+      star.blur();
+      star.setAttribute('aria-hidden', 'true');
+      if (preview) preview.draw(0);
+      star.style.opacity = '0';
+      startResolve();
+    }
+
+    ctx.listen(star, 'pointerdown', (e) => {
+      if (state !== 'idle' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      e.preventDefault();
+      warm();
+      try { star.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+      clearTimeout(idleTimer);
+      clearRing();
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
+      state = 'pulling';
+      stage.classList.add('is-pulling');
+    });
+    ctx.listen(star, 'pointermove', (e) => {
+      if (state !== 'pulling' || !drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
+      const d = Math.hypot(dx, dy) || 1;
+      const max = Math.min(PULL.max, geo.H - geo.rest.y - 34);
+      const soft = max * (1 - Math.exp(-d / (max * 0.72)));
+      const was = Math.hypot(off.x, off.y);
+      off.x = clamp((dx / d) * soft, -max * 0.7, max * 0.7);
+      off.y = clamp((dy / d) * soft, -10, max);
+      if (was < max * 0.8 && Math.hypot(off.x, off.y) >= max * 0.8) vibrate(8);
+      placeStar();
+      drawBand();
+    });
+    const end = (e, cancelled) => {
+      if (state !== 'pulling' || !drag || e.pointerId !== drag.id) return;
+      const tapped = drag.moved < 7;
+      drag = null;
+      warm();
+      stage.classList.remove('is-pulling');
+      state = 'idle';
+      if (!cancelled && tapped) { autoLaunch(); return; }
+      if (!cancelled && off.y >= Math.max(20, Math.min(PULL.max, geo.H - geo.rest.y - 34) * PULL.fire)) { launch(); return; }
+      springBack();
+      if (!cancelled) swapHint('xtree.further');
+      armIdle();
+    };
+    ctx.listen(star, 'pointerup', (e) => end(e, false));
+    ctx.listen(star, 'pointercancel', (e) => end(e, true));
+    ctx.listen(star, 'contextmenu', (e) => e.preventDefault());
+    ctx.listen(star, 'click', (e) => { if (e.detail === 0) autoLaunch(); });
+    ctx.listen(document, 'keydown', (e) => {
+      if ((e.key !== 'Enter' && e.key !== ' ') || e.repeat || e.defaultPrevented) return;
+      if (e.target instanceof Element && e.target.closest('button, a, input, textarea, select')) return;
+      if (bare()) return;
+      if (state === 'idle') { e.preventDefault(); autoLaunch(); }
+    });
+    armIdle(reduced ? 900 : THROW.hint);
 
     await untilAbort(Promise.all([started, posterReady]), signal);
+    await ctx.sleep(reduced ? 80 : 220);
 
     const base = await untilAbort(baseReady, signal);
     await untilAbort(starReady, signal);
+    begun = true;
     star.disabled = true;
     stage.classList.add('is-rising');
 

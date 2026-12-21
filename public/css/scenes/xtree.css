@@ -1,4 +1,4 @@
-/* Scene "xtree": the approved star-rising and top-to-bottom lighting sequence. */
+/* Scene "xtree": throw the star to the tree, then the star-rising and top-to-bottom lighting sequence. */
 
 .scene--xtree.xt-rise {
   padding: 0;
@@ -45,31 +45,161 @@
   image-rendering: auto;
 }
 
-.scene--xtree .xt-star--hit {
+.scene--xtree .xt-star,
+.scene--xtree .xt-sling,
+.scene--xtree .xt-band,
+.scene--xtree .xt-wait,
+.scene--xtree .xt-hint,
+.scene--xtree .xt-anchor {
   position: absolute;
-  z-index: 3;
-  left: 50%;
-  top: 29%;
-  width: 96px;
-  height: 96px;
-  margin: -48px 0 0 -48px;
+}
+
+.scene--xtree .xt-star {
+  z-index: 4;
+  left: calc(var(--xt-star, 64px) * -0.5);
+  top: calc(var(--xt-star, 64px) * -0.5);
+  width: var(--xt-star, 64px);
+  height: var(--xt-star, 64px);
   padding: 0;
   border: 0;
-  border-radius: 50%;
   background: transparent;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
   -webkit-tap-highlight-color: transparent;
+  will-change: transform;
+  transition: opacity 0.18s linear;
 }
-.scene--xtree .xt-star--hit:disabled { cursor: default; pointer-events: none; }
-.scene--xtree .xt-star--hit:focus-visible {
+.scene--xtree .xt-star::after { content: ''; position: absolute; inset: -20px; border-radius: 50%; }
+.scene--xtree.is-pulling .xt-star { cursor: grabbing; }
+.scene--xtree.is-launched .xt-star { pointer-events: none; }
+.scene--xtree .xt-star:disabled { cursor: default; pointer-events: none; }
+.scene--xtree .xt-star:focus-visible {
   outline: 2px dashed #ffe9b8;
-  outline-offset: 4px;
+  outline-offset: 10px;
+  border-radius: 50%;
 }
+.scene--xtree .xt-star__art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 8px rgba(255, 196, 90, 0.45));
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.scene--xtree .xt-star__glow {
+  position: absolute;
+  inset: -90%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 226, 138, 0.85), rgba(255, 190, 90, 0.26) 42%, rgba(255, 190, 90, 0));
+  animation: xtree-breathe 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes xtree-breathe {
+  0%, 100% { transform: scale(0.86); opacity: 0.75; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+.scene--xtree .xt-sling {
+  left: var(--xt-x, 50%);
+  top: var(--xt-sling, 78%);
+  width: 0;
+  height: 0;
+  z-index: 3;
+  transition: opacity 0.5s ease, transform 0.7s var(--ease-in-out, ease);
+}
+.scene--xtree .xt-cane {
+  position: absolute;
+  width: 34px;
+  height: 61px;
+  max-width: none;
+  left: calc(var(--xt-gap, 62px) * -1 - 26px);
+  top: -36px;
+  overflow: visible;
+}
+.scene--xtree .xt-sling::before,
+.scene--xtree .xt-sling::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 14px;
+  width: 46px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #efe4f7 0%, #d6c4e6 62%, rgba(200, 180, 222, 0) 100%);
+}
+.scene--xtree .xt-sling::before { left: calc(var(--xt-gap, 62px) * -1 - 42px); }
+.scene--xtree .xt-sling::after { left: calc(var(--xt-gap, 62px) - 4px); }
+.scene--xtree .xt-cane.is-right { left: calc(var(--xt-gap, 62px) - 8px); transform: scaleX(-1); }
+.scene--xtree .xt-band {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  z-index: 3;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+.scene--xtree .xt-band__back {
+  fill: none;
+  stroke: #d8364f;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.scene--xtree.is-launched .xt-sling { opacity: 0; transform: translateY(46px); transition-delay: 0.25s; }
+.scene--xtree.is-launched .xt-band { opacity: 0; transition-delay: 0.2s; }
+.scene--xtree .xt-anchor {
+  left: var(--xt-x, 50%);
+  top: var(--xt-sling, 78%);
+  width: 2px;
+  height: 2px;
+  pointer-events: none;
+}
+
+.scene--xtree .xt-wait {
+  left: 16px;
+  right: 16px;
+  top: calc(var(--xt-sling, 78%) - 92px);
+  z-index: 4;
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-hand, inherit);
+  font-weight: 600;
+  font-size: clamp(1.15rem, 4.6vw, 1.55rem);
+  line-height: 1.2;
+  color: #ffe9b8;
+  text-shadow: 0 2px 12px rgba(20, 8, 36, 0.7);
+  pointer-events: none;
+  text-wrap: balance;
+}
+.scene--xtree .xt-hint {
+  left: 16px;
+  right: 16px;
+  bottom: calc(16px + var(--safe-bottom, 0px));
+  z-index: 4;
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-ui, inherit);
+  font-weight: 800;
+  font-size: 0.94rem;
+  letter-spacing: 0.03em;
+  color: #fff4e4;
+  text-shadow: 0 1px 6px rgba(50, 20, 70, 0.75);
+  pointer-events: none;
+}
+html[lang='hi'] .scene--xtree .xt-hint { letter-spacing: 0; }
+.scene--xtree.is-short .xt-wait { display: none; }
+.scene--xtree.is-pulling .xt-hint,
+.scene--xtree.is-launched .xt-wait,
+.scene--xtree.is-launched .xt-hint { opacity: 0; }
 
 .film[data-bare='1'] .scene--xtree .film-cta-wrap { z-index: 4; }
 
 @media (prefers-reduced-motion: reduce) {
   .scene--xtree .xt-frame { transition-duration: 0.15s; }
+  .scene--xtree .xt-star__glow { animation: none; }
 }
 
 @media (min-aspect-ratio: 1/1) {

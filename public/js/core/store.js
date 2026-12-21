@@ -102,7 +102,7 @@ export function getDraft() {
 
 /**
  * Read the saved draft again. For a page that may have been standing still while the gift was written
- * elsewhere: /christmas, when the phone's Back button brings it back as it was, or in another tab.
+ * elsewhere: /christmas/make, when the phone's Back button brings it back as it was, or in another tab.
  */
 export function reloadDraft() {
   draft = load();

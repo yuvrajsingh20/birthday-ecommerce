@@ -2,121 +2,159 @@
 {
   "path": "/christmas",
   "template": "christmas",
-  "title": "Personalised Christmas Surprise: A Tree Lit by Your Words",
-  "description": "Make a Christmas tree that lights up with your words, photos and letter. A private gift link to send on WhatsApp for ₹{{price}}. Nothing to ship, free to preview.",
-  "h1": "A Christmas tree that lights up with your words",
+  "title": "Merry Christmas from Wishora: Santa, deer and gifts",
+  "description": "A quiet Christmas page with Santa, a little deer, wrapped gifts and small thoughts for the people who made this year warmer. ₹{{price}} if you want to send a surprise.",
+  "h1": "Merry Christmas, from a quiet little night",
   "breadcrumb": "Christmas surprise",
   "navLabel": "Christmas surprise",
-  "updated": "2026-12-15",
-  "keywords": { "primary": "personalised christmas gift online", "secondary": ["christmas surprise link", "last minute christmas gift", "online christmas gift india", "digital christmas gift", "christmas gift for long distance"] },
-  "faqs": [
-    { "q": "Can I send it at midnight?", "a": "<p>Yes. The link is ready as soon as you have paid, and you send it yourself whenever you like. There is no scheduled sending, so make it earlier and keep the link ready for the night of the 24th.</p>" },
-    { "q": "Who can I make a tree for?", "a": "<p>Anyone who made your year better: a partner, a friend, your parents, a teacher, your team. You can write two names, like “Maa and Papa”, and the tree lights up for both of them.</p>" },
-    { "q": "What do they need to open it?", "a": "<p>Any phone or computer with a web browser, the link, and the PIN you choose. There is no app to install and no account to make. It works in English and Hindi.</p>" },
-    { "q": "Can I see it before I pay?", "a": "<p>Yes. You can build the whole thing and watch it from start to end for free. You pay ₹{{price}} once, only to create the private link.</p>" },
-    { "q": "How long does it stay open?", "a": "<p>{{days}} days from the day you pay, with unlimited views. After that the link closes, and the photos and messages are deleted.</p>" }
-  ]
+  "updated": "2026-12-21",
+  "keywords": { "primary": "personalised christmas gift online", "secondary": ["christmas surprise link", "last minute christmas gift", "online christmas gift india", "digital christmas gift", "christmas gift for long distance"] }
 }
 -->
-<section class="xh" aria-labelledby="xh-title">
-  <div class="xh__in">
-    <div class="xh__copy">
-      <h1 id="xh-title">A Christmas tree that lights up with your words</h1>
-      <p class="xh__what">A private gift you send on WhatsApp. ₹{{price}} once, nothing to ship.</p>
+<section class="xi" aria-labelledby="xi-title">
+  <div class="xi__snow" aria-hidden="true"></div>
+  <div class="xi__in">
+    <div class="xi__copy">
+      <p class="xi__hello">Ho ho ho</p>
+      <h1 id="xi-title">Merry Christmas, from a quiet little night</h1>
+      <p class="xi__lead">Santa is here with a deer and a few wrapped gifts. A small hello, and a few thoughts for the people you love.</p>
     </div>
-
-    <div class="xh__stage" id="stage" role="group" aria-label="Try it: the Christmas tree they will open"></div>
-
-    <p class="xh__intro">The star rises from the tree, and the lights come on from top to bottom. Then come Merry Christmas, the cake and its two candles, and Santa with your reasons as gifts.</p>
-
-    <!-- The two names have no name attribute on purpose: they must never end up in an address. -->
-    <form class="xh__make" id="make" action="/christmas/make" autocomplete="off">
-      <p class="xh__ready" id="ready" hidden></p>
-      <div class="xh__names">
-        <label for="f-to">Who is it for?<input id="f-to" type="text" maxlength="120" placeholder="Ananya" autocapitalize="words" spellcheck="false" enterkeyhint="next"></label>
-        <label for="f-from">From<input id="f-from" type="text" maxlength="120" placeholder="Rahul" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
-      </div>
-      <fieldset><legend>Pick their tree</legend>
-        <div class="swatches">
-          <label class="sw sw--classic"><input type="radio" name="look" value="classic" checked><span>Evergreen<small>warm gold</small></span></label>
-          <label class="sw sw--rose"><input type="radio" name="look" value="rose"><span>Rose<small>every colour</small></span></label>
-          <label class="sw sw--snow"><input type="radio" name="look" value="snow"><span>White<small>red and gold</small></span></label>
-        </div>
-      </fieldset>
-      <div class="xh__go">
-        <div class="xh__btns">
-          <button class="btn btn--primary btn--lg" type="submit" data-track="cta_click" data-cta="hero">Add your words</button>
-          <button class="btn btn--lg btn--night" type="button" id="play" data-track="demo_click" data-cta="hero">Play it from the star</button>
-        </div>
-        <p class="xh__note">Free to build and preview. ₹{{price}} once, when you’re happy with it.</p>
-      </div>
-    </form>
+    <div class="xi__scene">
+      <svg class="xi__deer" viewBox="0 0 220 240" aria-hidden="true">
+        <ellipse cx="118" cy="222" rx="62" ry="10" fill="#1a0c16" opacity=".35"/>
+        <path d="M78 78C70 42 52 28 40 18" fill="none" stroke="#c9a06a" stroke-width="7" stroke-linecap="round"/>
+        <path d="M62 48C48 40 40 28 38 16" fill="none" stroke="#c9a06a" stroke-width="6" stroke-linecap="round"/>
+        <path d="M70 58C58 62 46 58 38 48" fill="none" stroke="#c9a06a" stroke-width="6" stroke-linecap="round"/>
+        <path d="M128 76C140 40 160 26 174 16" fill="none" stroke="#c9a06a" stroke-width="7" stroke-linecap="round"/>
+        <path d="M146 46C162 38 172 26 176 14" fill="none" stroke="#c9a06a" stroke-width="6" stroke-linecap="round"/>
+        <path d="M138 56C152 60 164 56 174 46" fill="none" stroke="#c9a06a" stroke-width="6" stroke-linecap="round"/>
+        <ellipse cx="104" cy="108" rx="46" ry="40" fill="#c9844a"/>
+        <ellipse cx="104" cy="118" rx="28" ry="22" fill="#e8b888"/>
+        <ellipse cx="88" cy="104" rx="5" ry="6" fill="#2b1a16"/>
+        <ellipse cx="120" cy="104" rx="5" ry="6" fill="#2b1a16"/>
+        <circle cx="90" cy="102" r="1.5" fill="#fff"/>
+        <circle cx="122" cy="102" r="1.5" fill="#fff"/>
+        <ellipse cx="104" cy="122" rx="8" ry="6" fill="#7a3b2a"/>
+        <ellipse cx="78" cy="86" rx="14" ry="18" fill="#c9844a"/>
+        <ellipse cx="130" cy="86" rx="14" ry="18" fill="#c9844a"/>
+        <ellipse cx="78" cy="88" rx="7" ry="10" fill="#e8b4a0"/>
+        <ellipse cx="130" cy="88" rx="7" ry="10" fill="#e8b4a0"/>
+        <path d="M70 142C62 168 70 198 86 208H122C140 198 148 168 138 142C128 154 116 158 104 158C92 158 80 154 70 142Z" fill="#b56d3a"/>
+        <path d="M86 208V222H98V208Z" fill="#8a4e28"/>
+        <path d="M112 208V222H124V208Z" fill="#8a4e28"/>
+        <circle cx="104" cy="150" r="7" fill="#b51f32"/>
+      </svg>
+      <svg class="xi__santa" viewBox="0 0 360 460" role="img" aria-label="Santa Claus standing with a sack of gifts">
+        <defs>
+          <linearGradient id="xi-red" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e23b48"/><stop offset=".55" stop-color="#B51F32"/><stop offset="1" stop-color="#7d1020"/></linearGradient>
+          <linearGradient id="xi-sack" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9904c"/><stop offset=".6" stop-color="#94602c"/><stop offset="1" stop-color="#5e3818"/></linearGradient>
+          <radialGradient id="xi-skin" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#ffe0c8"/><stop offset="1" stop-color="#f0b48e"/></radialGradient>
+          <linearGradient id="xi-fur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e4dcd4"/></linearGradient>
+        </defs>
+        <ellipse cx="180" cy="444" rx="150" ry="14" fill="#260611" opacity=".45"/>
+        <g>
+          <path d="M236 250C250 214 330 206 344 246C356 300 352 390 330 424C300 442 250 440 232 420C218 380 220 300 236 250Z" fill="url(#xi-sack)"/>
+          <path d="M250 270C270 250 320 250 334 276" fill="none" stroke="#e2b57a" stroke-width="5" opacity=".45" stroke-linecap="round"/>
+          <path d="M244 246C252 226 270 220 282 232C292 214 316 214 326 232C334 224 342 232 342 246Z" fill="#7a4a20"/>
+          <path d="M276 226C272 206 292 198 300 214" fill="none" stroke="#E8B85B" stroke-width="6" stroke-linecap="round"/>
+          <rect x="286" y="300" width="34" height="34" rx="4" fill="#B51F32" transform="rotate(12 303 317)"/>
+          <rect x="300" y="300" width="6" height="34" fill="#E8B85B" transform="rotate(12 303 317)"/>
+          <rect x="250" y="350" width="30" height="28" rx="4" fill="#174B35" transform="rotate(-10 265 364)"/>
+        </g>
+        <path d="M112 350H160V414H112Z" fill="url(#xi-red)"/>
+        <path d="M178 350H226V414H178Z" fill="url(#xi-red)"/>
+        <path d="M104 430V410C104 400 112 396 124 396H160C166 396 168 402 168 410V432C168 440 160 442 150 442H112C104 442 104 438 104 430Z" fill="#1d1214"/>
+        <path d="M172 430V410C172 400 180 396 192 396H228C240 396 246 404 246 416V432C246 440 238 442 228 442H180C174 442 172 438 172 430Z" fill="#1d1214"/>
+        <path d="M112 404H160M178 404H228" stroke="#3a2a2c" stroke-width="3"/>
+        <path d="M92 190C110 160 140 150 170 150C204 150 232 162 246 192C258 240 256 310 246 362H94C82 310 80 238 92 190Z" fill="url(#xi-red)"/>
+        <path d="M160 160H180V360H160Z" fill="url(#xi-fur)"/>
+        <path d="M92 344H248V370H92Z" fill="url(#xi-fur)"/>
+        <rect x="96" y="286" width="146" height="24" rx="3" fill="#171012"/>
+        <rect x="154" y="281" width="32" height="34" rx="5" fill="none" stroke="#E8B85B" stroke-width="5"/>
+        <circle cx="170" cy="200" r="4" fill="#E8B85B"/>
+        <circle cx="170" cy="230" r="4" fill="#E8B85B"/>
+        <circle cx="170" cy="260" r="4" fill="#E8B85B"/>
+        <path d="M98 196C70 220 58 262 66 300C70 316 92 316 96 300C98 270 106 244 120 226Z" fill="url(#xi-red)"/>
+        <path d="M240 196C262 214 276 236 282 262C286 278 266 288 258 274C250 252 240 236 226 224Z" fill="url(#xi-red)"/>
+        <ellipse cx="80" cy="306" rx="17" ry="13" fill="url(#xi-fur)"/>
+        <ellipse cx="270" cy="276" rx="16" ry="13" fill="url(#xi-fur)"/>
+        <circle cx="80" cy="318" r="12" fill="#2a1c1c"/>
+        <circle cx="272" cy="286" r="12" fill="#2a1c1c"/>
+        <circle cx="170" cy="112" r="48" fill="url(#xi-skin)"/>
+        <ellipse cx="152" cy="108" rx="5" ry="6" fill="#2b1a16"/>
+        <ellipse cx="188" cy="108" rx="5" ry="6" fill="#2b1a16"/>
+        <circle cx="154" cy="106" r="1.6" fill="#fff"/>
+        <circle cx="190" cy="106" r="1.6" fill="#fff"/>
+        <ellipse cx="140" cy="126" rx="10" ry="6" fill="#f29a8e" opacity=".45"/>
+        <ellipse cx="200" cy="126" rx="10" ry="6" fill="#f29a8e" opacity=".45"/>
+        <ellipse cx="170" cy="124" rx="11" ry="9" fill="#ef9b86"/>
+        <path d="M124 128C122 170 132 214 170 226C208 214 218 170 216 128C204 146 190 150 170 146C150 150 136 146 124 128Z" fill="url(#xi-fur)"/>
+        <path d="M138 132C150 124 162 130 170 136C178 130 190 124 202 132C194 144 182 144 170 140C158 144 146 144 138 132Z" fill="#fff"/>
+        <path d="M140 166Q170 184 200 166M146 190Q170 204 194 190" fill="none" stroke="#d9d0c8" stroke-width="3" stroke-linecap="round"/>
+        <path d="M116 92C120 48 146 22 178 24C214 26 236 48 244 70C226 62 210 66 204 78C186 70 150 72 116 92Z" fill="url(#xi-red)"/>
+        <path d="M236 62C258 66 270 86 262 104" fill="none" stroke="url(#xi-red)" stroke-width="22" stroke-linecap="round"/>
+        <path d="M110 84C140 70 196 70 228 86L226 106C194 92 142 92 112 106Z" fill="url(#xi-fur)"/>
+        <circle cx="264" cy="108" r="15" fill="#fffaf2"/>
+      </svg>
+      <svg class="xi__gifts" viewBox="0 0 180 120" aria-hidden="true">
+        <rect x="18" y="48" width="58" height="52" rx="6" fill="#b51f32"/>
+        <rect x="42" y="48" width="10" height="52" fill="#e8b85b"/>
+        <rect x="18" y="68" width="58" height="10" fill="#e8b85b"/>
+        <path d="M47 48C40 34 28 36 32 48C38 42 44 44 47 48C50 44 56 42 62 48C66 36 54 34 47 48Z" fill="#e8b85b"/>
+        <rect x="86" y="34" width="70" height="66" rx="6" fill="#174b35"/>
+        <rect x="116" y="34" width="10" height="66" fill="#f0d48a"/>
+        <rect x="86" y="60" width="70" height="10" fill="#f0d48a"/>
+        <path d="M121 34C114 20 102 22 106 34C112 28 118 30 121 34C124 30 130 28 136 34C140 22 128 20 121 34Z" fill="#f0d48a"/>
+      </svg>
+    </div>
   </div>
 </section>
 
-<section class="band" id="see">
+<section class="band xi-band">
   <div class="wrap">
-    <h2>What they’ll see</h2>
-    <p class="lead">A short film they play on their phone, in their own time, with your words, photos and letter in it.</p>
-    <ul class="shots">
-      <li><figure class="shot"><div class="phone"><img src="/img/christmas/shot-wait.webp" width="390" height="844" loading="lazy" decoding="async" alt="A dark Christmas tree in the snow, with a glowing golden star on its top"></div><figcaption><strong>A star rises</strong> The golden star lifts off the top of the tree and rises into the sky.</figcaption></figure></li>
-      <li><figure class="shot"><div class="phone"><img src="/img/christmas/shot-lights.webp" width="390" height="844" loading="lazy" decoding="async" alt="The Christmas tree fully lit in the snow after the star lands"></div><figcaption><strong>The tree lights up</strong> The lights come on from the top of the tree to the bottom, and then Merry Christmas fills the screen.</figcaption></figure></li>
-      <li><figure class="shot"><div class="phone"><img src="/img/christmas/shot-cake.webp" width="390" height="844" loading="lazy" decoding="async" alt="A chocolate Christmas cake with white icing and two candles, with one slice cut and served"></div><figcaption><strong>Cake, then Santa</strong> They light the two candles, blow them out and a slice is cut. Santa then arrives with gifts, and each one holds a reason you wrote.</figcaption></figure></li>
-      <li><figure class="shot"><div class="phone"><img src="/img/christmas/shot-photos.webp" width="390" height="844" loading="lazy" decoding="async" alt="Photos pegged on a string of coloured bulbs"></div><figcaption><strong>Your photos</strong> Up to {{photos}}, pegged on a string of coloured bulbs, with your captions.</figcaption></figure></li>
-      <li><figure class="shot"><div class="phone"><img src="/img/christmas/shot-letter.webp" width="390" height="844" loading="lazy" decoding="async" alt="An ivory Christmas envelope with a gold seal"></div><figcaption><strong>Your letter</strong> In an ivory Christmas envelope, sealed with a gold Christmas tree.</figcaption></figure></li>
-      <li><figure class="shot"><div class="phone"><img src="/img/christmas/shot-finale.webp" width="390" height="844" loading="lazy" decoding="async" alt="Merry Christmas, with a dancing cat in a Santa hat"></div><figcaption><strong>Merry Christmas, from you</strong> And a link to make one back for you.</figcaption></figure></li>
+    <h2>Small thoughts for Christmas</h2>
+    <p class="lead">A few quiet lines, the kind you might say if the room went still for a moment.</p>
+    <ul class="xi-thoughts">
+      <li>
+        <h3>Stay a little longer</h3>
+        <p>Christmas does not need a long speech. Sit with the people you love, share something warm, and let the evening be slow.</p>
+      </li>
+      <li>
+        <h3>For the ones far away</h3>
+        <p>If someone you love is in another city, a kind message still counts. Distance is real. So is remembering them tonight.</p>
+      </li>
+      <li>
+        <h3>The deer waits in the snow</h3>
+        <p>Santa’s deer stands quietly beside the gifts. Some of the best Christmas moments are the small ones: a laugh, a light, a name said softly.</p>
+      </li>
+      <li>
+        <h3>A gift can be a thought</h3>
+        <p>Not every present needs wrapping paper. Sometimes the gift is showing up, calling back, or telling someone they made this year gentler.</p>
+      </li>
+      <li>
+        <h3>Keep one light on</h3>
+        <p>Leave a little warmth for whoever comes home late. Christmas is kinder when there is still a place at the table.</p>
+      </li>
+      <li>
+        <h3>Thank you for this year</h3>
+        <p>To a partner, a friend, Maa and Papa, or the people who came for cake: thank you. You made ordinary days feel like a small celebration.</p>
+      </li>
+      <li>
+        <h3>A little rest</h3>
+        <p>If this year asked a lot of you, Christmas can be a pause. Eat something you like, sleep if you can, and be gentle with yourself tonight.</p>
+      </li>
+      <li>
+        <h3>Share the warmth</h3>
+        <p>A smile at the door, a second helping, a song left playing in the kitchen. Small kindnesses are how a house starts to feel like Christmas.</p>
+      </li>
     </ul>
-    <p class="center"><button class="btn btn--ghost btn--lg" type="button" id="rest" data-track="demo_click" data-cta="inline">Play from the plum cake to the end</button></p>
   </div>
 </section>
 
-<section class="band late">
-  <div class="wrap late__in">
-    <div>
-      <h2>The courier may be late. This won’t be.</h2>
-      <p class="lead">There is nothing to ship. You make it on your phone, pay, and the link is yours to send. Make it today and send it at midnight on the 24th, or make it on Christmas morning. The link stays open for {{days}} days.</p>
-    </div>
-    <ul class="late__list">
-      <li><strong>Someone in another city</strong><span>It opens on any phone, with no app and no account.</span></li>
-      <li><strong>The friend who comes for the cake</strong><span>For anyone who made this year better, whatever they celebrate.</span></li>
-      <li><strong>Maa and Papa</strong><span>Write both names, and the tree lights up for both of them.</span></li>
-    </ul>
-  </div>
-</section>
-
-<section class="band band--soft" id="how">
+<section class="band band--soft xi-band xi-close">
   <div class="wrap">
-    <h2>How it works</h2>
-    <ol class="steps">
-      <li class="step"><span class="step__n" aria-hidden="true">01</span><h3>Pick their tree</h3><p>Their name, and one of three trees with its own lights.</p></li>
-      <li class="step"><span class="step__n" aria-hidden="true">02</span><h3>Write the gifts</h3><p>Up to {{reasons}} things that made this year better with them. Santa brings each one as a gift after the cake.</p></li>
-      <li class="step"><span class="step__n" aria-hidden="true">03</span><h3>Add photos and a letter</h3><p>Up to {{photos}} photos on coloured bulbs, and a letter in an ivory Christmas envelope.</p></li>
-      <li class="step"><span class="step__n" aria-hidden="true">04</span><h3>Lock it and send it</h3><p>Choose a PIN, watch the whole thing free, pay once and share the link on WhatsApp.</p></li>
-    </ol>
-  </div>
-</section>
-
-<section class="band" id="price">
-  <div class="wrap price2">
-    <div>
-      <h2>One price. Everything in it.</h2>
-      <p class="lead">No add-ons at checkout and no subscription. If you don’t love the preview, close the tab and you’ve paid nothing.</p>
-    </div>
-    <div class="price-card">
-      <p class="price"><span class="price__amount">₹{{price}}</span><span class="price__per">per tree, paid once</span></p>
-      <ul class="ticks2">
-        <li>The tree, the plum cake, your photos, your letter and the music</li>
-        <li>A private link locked with your PIN, open for {{days}} days</li>
-        <li>English and Hindi</li>
-        <li>UPI, cards and other methods through Razorpay</li>
-      </ul>
-      <a class="btn btn--primary btn--block" href="#make" data-track="cta_click" data-cta="pricing">Make a tree</a>
-    </div>
-  </div>
-</section>
-
-<section class="band band--soft">
-  <div class="wrap narrow">
-<!--@faq {"title":"Good to know"}-->
+    <h2>If you want to send a surprise</h2>
+    <p class="lead">Making one happens on its own page, where you write the names and the words. ₹{{price}} once, free to preview, nothing to ship.</p>
+    <p class="center"><a class="btn btn--primary btn--lg" href="/christmas/make" data-track="cta_click" data-cta="inline">Make a Christmas surprise</a></p>
   </div>
 </section>

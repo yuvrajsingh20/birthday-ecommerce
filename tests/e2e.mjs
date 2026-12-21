@@ -5,8 +5,8 @@
  * node tests/e2e.mjs --base http://localhost:3000 --lang en|hi [--mobile] --out <dir> [--skipfilm] [--gacheck]
  *                    [--occasion christmas]
  *
- * --occasion christmas: the same journey for a Christmas surprise. It starts on /christmas (names and
- * a tree picked there), continues in /christmas/make, and checks that no screen says "birthday".
+ * --occasion christmas: the same journey for a Christmas surprise. It starts on /christmas/make
+ * (names and a tree picked there), and checks that no screen says "birthday".
  *
  * --gacheck: for a server started with GA4_MEASUREMENT_ID set. Google's tag is replaced by a stub,
  * and every analytics call made during the run is checked for names, the letter, the PIN and the
@@ -80,35 +80,19 @@ const step = async (label, fn) => {
 // page.click() treats as disabled, so press it with the mouse.
 const cta = async () => { await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur()); await sleep(250); const b = await (await page.waitForSelector('.es-cta')).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
 
-await page.goto(`${BASE}${XMAS ? '/christmas' : '/birthday'}?lang=${LANG}`, { waitUntil: 'load' });
+await page.goto(`${BASE}${XMAS ? '/christmas/make' : '/birthday'}?lang=${LANG}`, { waitUntil: 'load' });
 const names = LANG === 'hi' ? ['अनन्या शर्मा', 'राहुल'] : ['Ananya Sharma', 'Rahul'];
 
-if (XMAS) await step('landing', async () => {
-  await page.waitForSelector('#stage .xt-star', { timeout: 10000 });
-  await sleep(1500);
-  await shot('landing');
-  await page.fill('#f-to', names[0]);
-  await page.fill('#f-from', names[1]);
-  await page.click('input[name="look"][value="rose"]', { force: true });
-  await sleep(1800);
-  await shot('landing-filled');
-  await page.click('#make button[type=submit]');
-  await page.waitForURL((u) => u.pathname === '/christmas/make', { timeout: 10000 });
-  if (/ananya|rahul|%E0/i.test(page.url())) throw new Error(`a name is in the address: ${page.url()}`);
-  // Names and tree are done: it opens on the words. Going back shows what was picked.
-  await page.waitForSelector('.reason-row');
-  for (const sel of ['.cake-card.is-selected[data-tree="rose"]', '.es-step .field']) {
-    const back = MOBILE ? '.es-pb' : '.es-foot .btn-secondary';
-    await page.click(back);
-    await page.waitForSelector(sel);
-    await sleep(400);
-    await shot(sel.startsWith('.cake') ? 's2' : 's1');
-  }
+if (XMAS) await step('step1', async () => {
+  await page.waitForSelector('.es-step .field-input', { timeout: 10000 });
+  await shot('s1-empty');
+  await page.fill('.es-step .field:nth-of-type(1) input', names[0]);
+  await page.fill('.es-step .field:nth-of-type(2) input', names[1]);
   if (await page.$('.age-field')) throw new Error('the Christmas builder asks for an age');
-  const kept = await page.evaluate(() => [...document.querySelectorAll('.es-step .field-input')].map((e) => e.value));
-  if (kept[0] !== names[0] || kept[1] !== names[1]) throw new Error(`names were lost: ${kept.join(', ')}`);
   await cta();
   await page.waitForSelector('.cake-card');
+  await page.click('.cake-card[data-tree="rose"]');
+  await shot('s2');
   await cta();
   await page.waitForSelector('.reason-row');
 });

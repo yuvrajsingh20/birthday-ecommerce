@@ -5,7 +5,7 @@
  *   /blog                     generated article list
  *   /birthday                 the builder app (public/birthday.html) with SEO head tags added
  *   /thank-you                post-payment thank-you (same shell; Meta ads conversion URL)
- *   /christmas                the Christmas surprise's page (content/pages/christmas.html)
+ *   /christmas                a quiet Christmas page (content/pages/christmas.html)
  *   /christmas/make           the same builder, for a Christmas surprise
  *   /demo                     a sample surprise anyone can watch (public/demo.html)
  *   /sitemap.xml /robots.txt /llms.txt  /<INDEXNOW_KEY>.txt
@@ -19,7 +19,7 @@ import { config, ROOT } from '../config.js';
 import { sendText } from '../http.js';
 import { esc } from './html.js';
 import { getPage } from './content.js';
-import { renderPage, renderBlogIndex, renderNotFound, asset, CREATE_PATH, THANKS_PATH, CHRISTMAS_PATH, CHRISTMAS_CREATE_PATH, christmasIsOn, fillTokens } from './layout.js';
+import { renderPage, renderBlogIndex, renderNotFound, asset, CREATE_PATH, THANKS_PATH, CHRISTMAS_PATH, CHRISTMAS_MAKER_PATH, CHRISTMAS_CREATE_PATH, christmasIsOn, fillTokens } from './layout.js';
 import { renderChristmas } from './christmas.js';
 import { siteOrigin, absUrl, robotsFor, isIndexable, sitemapEntries, sitemapFiles, sitemapXml, robotsTxt, llmsTxt, OG_IMAGE, analyticsMetaTags } from './seo.js';
 
@@ -222,6 +222,7 @@ export function handleSite(req, res, url) {
   if (/^\/(?:crismistmas|christmas|xmas)(?:[-_]day)?\/?$/i.test(p) && p !== CHRISTMAS_PATH) { redirect(res, 301, `${CHRISTMAS_PATH}${url.search}`); return true; }
   // Out of season (the page is a draft), the link at the end of gifts already sent leads home.
   if (p === CHRISTMAS_PATH && !christmasIsOn()) { redirect(res, 302, `/${url.search}`); return true; }
+  if (p === CHRISTMAS_MAKER_PATH || p === `${CHRISTMAS_MAKER_PATH}/`) { redirect(res, 301, `${CHRISTMAS_CREATE_PATH}${url.search}`); return true; }
   if (p === `${CHRISTMAS_CREATE_PATH}/`) { redirect(res, 301, `${CHRISTMAS_CREATE_PATH}${url.search}`); return true; }
   if (p === CHRISTMAS_CREATE_PATH) { serveChristmasBuilder(req, res, origin); return true; }
 

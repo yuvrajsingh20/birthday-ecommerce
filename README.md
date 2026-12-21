@@ -15,7 +15,7 @@ language it was made in.
 
 ## Christmas surprise
 
-The same product for Christmas: its page is `/christmas`, and `/christmas/make` is the same builder.
+The same product for Christmas: `/christmas` is a quiet Santa page, and `/christmas/make` is the same builder. Ads land on `/christmas/make`.
 The film: launch the star to the top of the tree, and the whole tree lights up → plum cake (hold to pour
 the icing, slide across the candles) → Santa flies in and tosses down one gift per reason; each opens into
 a note that stays (`public/js/film/santa.js`) → slide the knife down, find the lucky coin → photos on

@@ -1,5 +1,5 @@
 /**
- * The /christmas page: one live tree in the hero (the film's real opening scene), the pickers that
+ * The /maker page: one live tree in the hero (the film's real opening scene), the pickers that
  * change it, and the rest of the film full screen. "Add your words" puts the names and the tree in
  * the Christmas draft (core/store.js) and opens the builder. Names are only ever set as text, and
  * never go into an address: the Meta pixel and analytics see page URLs.
@@ -22,6 +22,9 @@ const NAME_MAX = 30; // as in the builder (builder/steps.js LIMITS)
 // Only the film changes language, and its Hindi styles follow <html lang> (core/i18n.js sets it). The
 // words of this page are English: say so, for screen readers and translators.
 for (const el of document.querySelectorAll('.skip, .site-header, .xh__copy, .xh__intro, #make, .band, .site-footer')) el.lang = 'en-IN';
+if (form && stage && to && from) startMaker();
+
+function startMaker() {
 
 /* ---------------------------------------------------------------- the sample film */
 const SAMPLE = {
@@ -222,7 +225,7 @@ $('#play').addEventListener('click', () => {
   const r = stage.getBoundingClientRect();
   if (r.top < 60 || r.bottom > innerHeight) stage.scrollIntoView({ behavior: 'smooth', block: innerWidth < 1000 ? 'start' : 'center' });
 });
-$('#rest').addEventListener('click', () => { audio.unlock(); watch('cake'); });
+$('#rest')?.addEventListener('click', () => { audio.unlock(); watch('cake'); });
 i18n.onLangChange(() => { if (hero && hero.lit) showTree(true); });
 
 showTree(false);
@@ -234,3 +237,4 @@ new IntersectionObserver(([e]) => {
   if (!now) dropTree();
   else if (!hero) showTree(true);
 }, { rootMargin: '200px' }).observe(stage);
+}

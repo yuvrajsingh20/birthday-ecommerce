@@ -387,7 +387,7 @@ function startOver() {
   resetDraft();
   if (XMAS) {
     // Trees are often made one after another: keep the sender, and the next person if they were
-    // already named on /christmas.
+    // already named in the builder.
     const next = recipient && (!last || recipient !== last.recipient);
     // Straight to the words only when both names are there: nothing after step 1 asks for them.
     updateDraft(next ? { sender, recipient, tree, step: sender ? 3 : 1 } : { sender });
@@ -467,7 +467,7 @@ async function boot() {
     onToast: (key, vars) => toast(t(key, vars), { ms: 3400 }),
   });
   if (draft.photos.length) state.photos.restore(draft.photos);
-  // "Welcome back" is for a draft from an earlier visit, not for names just typed on /christmas.
+  // "Welcome back" is for a draft from an earlier visit, not for names just typed in this builder.
   const justStarted = XMAS && Date.now() - Number(draft.updatedAt) < 20000;
   if (draftHasContent(draft) && !justStarted) setTimeout(() => toast(t('restore.welcome')), 700);
 

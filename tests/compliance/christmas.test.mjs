@@ -136,14 +136,14 @@ test('when a Christmas gift ends, its tree and words are deleted and the page st
   assert.match((await app.invoice(gift)).body.invoice.item.description, /Christmas/);
 });
 
-test('/christmas shows the checkout price and leads to its builder; the first shared address still works', T, async () => {
+test('/christmas is a quiet page; making a surprise happens only at /christmas/make', T, async () => {
   const page = await app.get('/christmas');
   assert.equal(page.status, 200);
   assert.ok(page.text.includes(`₹${PRICE_PAISE / 100}`), 'the price comes from the settings');
   assert.ok(!/\{\{\w+\}\}/.test(page.text), 'every {{token}} is filled in');
-  assert.match(page.text, /action="\/christmas\/make"/);
-  // Names typed here must never reach an address (analytics and the ad pixel see page addresses).
-  for (const id of ['f-to', 'f-from']) assert.ok(!/ name=/.test(new RegExp(`<input id="${id}"[^>]*>`).exec(page.text)[0]), `${id} has no name`);
+  assert.match(page.text, /href="\/christmas\/make"/);
+  assert.ok(!page.text.includes('id="f-to"'), 'the Christmas page does not ask for names');
+  assert.ok(!page.text.includes('id="make"'), 'the Christmas page has no details form');
   for (const p of ['/terms-and-conditions', '/privacy-policy', '/contact']) assert.ok(page.text.includes(`href="${p}"`), p);
 
   const builder = await app.get('/christmas/make');
@@ -156,6 +156,11 @@ test('/christmas shows the checkout price and leads to its builder; the first sh
     const r = await fetch(`${app.base}${p}?utm_source=x`, { redirect: 'manual' });
     assert.equal(r.status, 301, p);
     assert.equal(r.headers.get('location'), '/christmas?utm_source=x', p);
+  }
+  for (const p of ['/maker', '/maker/']) {
+    const r = await fetch(`${app.base}${p}?utm_source=x`, { redirect: 'manual' });
+    assert.equal(r.status, 301, p);
+    assert.equal(r.headers.get('location'), '/christmas/make?utm_source=x', p);
   }
   for (const p of ['/christmas-market', '/christmas/make/extra', '/xmassy']) assert.equal((await app.get(p)).status, 404, p);
 });

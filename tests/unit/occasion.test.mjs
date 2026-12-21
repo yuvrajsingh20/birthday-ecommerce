@@ -123,8 +123,8 @@ test('a birthday gift and a Christmas gift can be in progress in the same browse
   assert.deepEqual(found, [{ giftId: 'bbbbbbbb', ownerKey: 'k' }, { giftId: 'aaaaaaaa' }, null]);
 });
 
-test('a /christmas page brought back by the Back button never overwrites words written since', () => {
-  const after = onPage('/christmas', `
+test('a /christmas/make page brought back by the Back button never overwrites words written since', () => {
+  const after = onPage('/christmas/make', `
     const s = await load('core/store.js');            // the page opens: no words yet
     s.updateDraft({ recipient: 'Asha', tree: 'rose' }); s.saveNow();
     const written = { ...JSON.parse(kept.get('bd.draft.xmas.v1')), letter: 'Written in the builder', pin: '4821', step: 6 };

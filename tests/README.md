@@ -12,7 +12,7 @@ node tests/e2e.mjs --lang hi --mobile     # same, Hindi, phone viewport
 node tests/film-walk.mjs --url "http://localhost:3000/dev/film.html?autostart=1&lang=en&preview=1"
 node tests/film-walk.mjs --mobile --url "http://localhost:3000/dev/film.html?autostart=1&lang=hi"
 
-# the Christmas surprise: /christmas → its builder → … → recipient, and its film
+# the Christmas surprise: /christmas/make → … → recipient, and its film
 node tests/e2e.mjs --occasion christmas --lang en --mobile
 node tests/film-walk.mjs --url "http://localhost:3000/dev/film.html?autostart=1&occasion=christmas&tree=rose"
 ```

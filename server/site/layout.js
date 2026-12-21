@@ -22,6 +22,7 @@ export const THANKS_PATH = '/thank-you';
  * that is where buyers come back to for their gift's link, PIN and invoice.
  */
 export const CHRISTMAS_PATH = '/christmas';
+export const CHRISTMAS_MAKER_PATH = '/maker';
 export const CHRISTMAS_CREATE_PATH = '/christmas/make';
 export const christmasIsOn = () => Boolean(getPage(CHRISTMAS_PATH));
 
