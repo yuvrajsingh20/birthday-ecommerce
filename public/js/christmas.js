@@ -81,7 +81,7 @@ async function showTree(lit) {
     gift: sampleGift({ lit }),
     scenes: [treeScene],
     mountInto: stage,
-    onScene: (id) => { if (id === 'ended' && hero === player) watch('cake'); },
+    onScene: (id) => { if (id === 'ended' && hero === player) watch('xgreet'); },
   });
   hero = player;
   player.lit = lit;

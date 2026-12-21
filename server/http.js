@@ -129,7 +129,7 @@ export function securityHeaders(res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   if (config.baseUrl.startsWith('https://')) res.setHeader('Strict-Transport-Security', 'max-age=15552000');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=(), payment=(self "https://checkout.razorpay.com" "https://api.razorpay.com")');
+  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=(self), payment=(self "https://checkout.razorpay.com" "https://api.razorpay.com")');
   // No Cross-Origin-Opener-Policy: Meta's Event Setup Tool opens the site in a popup and talks to it
   // through window.opener, which any COOP value other than unsafe-none cuts.
 }

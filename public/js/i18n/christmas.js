@@ -30,6 +30,8 @@ export default {
 
     'memories.title@christmas': 'This year, in lights',
 
+    'letter.sub@christmas': 'We wrote you a letter.',
+    'letter.subAnon@christmas': 'We wrote you a letter.',
     'letter.fallback@christmas': 'Merry Christmas, {name}! I hope these days are slow and warm, with good food, long calls and no alarms. Thank you for being you. Sending you so much love 💛',
     'letter.fallbackAnon@christmas': 'Merry Christmas! I hope these days are slow and warm, with good food, long calls and no alarms. Thank you for being you. Sending you so much love 💛',
 
@@ -65,6 +67,8 @@ export default {
 
     'memories.title@christmas': 'यह साल, रोशनी में',
 
+    'letter.sub@christmas': 'हमने आपके लिए एक चिट्ठी लिखी है।',
+    'letter.subAnon@christmas': 'हमने आपके लिए एक चिट्ठी लिखी है।',
     'letter.fallback@christmas': 'क्रिसमस मुबारक हो, {name}! दुआ है कि ये दिन सुकून और गर्माहट से भरे हों, अच्छा खाना हो, लंबी बातें हों और कोई अलार्म न हो। आपको बहुत सारा प्यार 💛',
     'letter.fallbackAnon@christmas': 'क्रिसमस मुबारक हो! दुआ है कि ये दिन सुकून और गर्माहट से भरे हों, अच्छा खाना हो, लंबी बातें हों और कोई अलार्म न हो। आपको बहुत सारा प्यार 💛',
 

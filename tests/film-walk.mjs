@@ -83,25 +83,36 @@ const actions = {
   /** Christmas: launch the star, watch the Merry Christmas card, then the tree lights. */
   async xtree() {
     await waitVisible('.xt-star', 8000);
-    await sleep(1600);
+    await sleep(500);
     await shot('xtree-wait');
     const star = await visible('.xt-star');
-    if (star) {
-      const c = { x: star.x + star.width / 2, y: star.y + star.height / 2 };
-      await page.mouse.move(c.x, c.y);
-      await page.mouse.down();
-      for (let i = 1; i <= 15; i++) { await page.mouse.move(c.x + i, c.y + 10 * i); await sleep(20); }
-      await shot('xtree-pull');
-      await page.mouse.up();
-    }
-    await sleep(1200);
-    await shot('xtree-landed');
-    await waitVisible('.xt-title.is-on', 6000);
-    await sleep(2800);
-    await shot('xtree-title');
-    await waitVisible('.film-cta', 12000);
-    await sleep(900);
+    if (star) await clickBox(star);
+    await sleep(1800);
+    await shot('xtree-rise');
+    await sleep(2600);
+    await shot('xtree-lighting');
+    await sleep(4500);
     await shot('xtree-lit');
+    if (await visible('.film-cta')) await advanceGeneric();
+  },
+  async xgreet() {
+    await sleep(1800);
+    await shot('xgreet');
+    await waitVisible('.film-cta', 9000);
+    await advanceGeneric();
+  },
+  async xsanta() {
+    await sleep(1800);
+    await shot('xsanta');
+    for (let i = 0; i < 8; i++) {
+      const gifts = page.locator('.xs-cell:not(.is-open) .xs-gift-btn:not(:disabled)');
+      if (!(await gifts.count())) break;
+      await gifts.first().click({ force: true }).catch(() => {});
+      await sleep(450);
+      if (i === 0) await shot('xsanta-gift');
+    }
+    await waitVisible('.film-cta', 9000);
+    await shot('xsanta-notes');
     await advanceGeneric();
   },
   async tree() {
@@ -112,6 +123,26 @@ const actions = {
   },
   /** Christmas: pour icing, light candles, open Santa’s gifts, then cut. */
   async plumCake() {
+    if (await waitVisible('.xc-candle', 4000)) {
+      await sleep(900);
+      await shot('cake-unlit');
+      const candles = page.locator('.xc-candle');
+      await candles.nth(0).click();
+      await sleep(400);
+      const lit = await page.locator('.xc-candle.is-lit').count();
+      if (lit !== 1) logs.push(`[walk] first candle tap lit ${lit} candles`);
+      await shot('cake-one-lit');
+      await candles.nth(1).click();
+      await sleep(500);
+      await shot('cake-lit');
+      await waitVisible('.xc-action--tap', 6000);
+      await page.locator('.xc-action--tap').click();
+      await sleep(900);
+      await shot('cake-blown');
+      await sleep(2600);
+      await shot('cake-served');
+      return;
+    }
     if (!await waitVisible('.ck-stage.is-holdable', 9000)) return;
     const hit = await visible('.ck-hit');
     const c = { x: hit.x + hit.width / 2, y: hit.y + hit.height * 0.7 };

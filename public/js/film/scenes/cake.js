@@ -632,6 +632,10 @@ export default {
   },
 
   async play(stage, ctx) {
+    if (ctx.gift.occasion === 'christmas') {
+      const { playChristmasCake } = await import('./xcake.js');
+      return playChristmasCake(stage, ctx);
+    }
     const reduced = prefersReducedMotion();
     const id = `ck${Math.random().toString(36).slice(2, 8)}`;
     const flavour = ctx.gift.occasion === 'christmas' ? FLAVOURS.plum : FLAVOURS[ctx.gift.cake] || FLAVOURS.chocolate;

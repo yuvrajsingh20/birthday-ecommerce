@@ -524,3 +524,238 @@ html[lang='hi'] .scene--cake .ck-wish { line-height: 1.45; }
 @keyframes cake-sn-arm { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(14deg); } }
 @keyframes cake-sn-hand { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
 @keyframes cake-sn-hat { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+
+/* ---------------------------------------------------------------- Christmas cake: approved artwork, two candles */
+.scene--cake.is-xcake {
+  padding: calc(64px + var(--safe-top)) 12px calc(20px + var(--safe-bottom));
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 52%, rgba(110, 24, 48, 0.7), rgba(57, 8, 20, 0) 72%),
+    radial-gradient(ellipse 120% 100% at 50% 45%, #510D20, #390814 60%, #260611);
+  justify-content: center;
+}
+.scene--cake .xc-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.scene--cake .xc-prompt {
+  margin: 0;
+  min-height: 1.5em;
+  color: #FFF0D9;
+  font-weight: 700;
+  font-size: clamp(1rem, 4.4vw, 1.25rem);
+  text-align: center;
+  text-shadow: 0 2px 8px rgba(38, 6, 17, 0.7);
+  z-index: 2;
+}
+.scene--cake .xc-cake {
+  position: relative;
+  width: min(94vw, calc((100dvh - 230px) * 0.8906), 560px);
+  aspect-ratio: 912 / 1024;
+  flex: none;
+}
+.scene--cake .xc-cake-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+  -webkit-mask-image:
+    linear-gradient(to right, transparent 0%, #000 14%, #000 86%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  mask-image:
+    linear-gradient(to right, transparent 0%, #000 14%, #000 86%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+.scene--cake .xc-candle {
+  position: absolute;
+  z-index: 3;
+  top: 27%;
+  width: 16%;
+  min-width: 48px;
+  height: 23%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.scene--cake .xc-candle.is-left { left: 26%; }
+.scene--cake .xc-candle.is-right { left: 58%; }
+.scene--cake .xc-candle:focus-visible {
+  outline: 2px dashed #E8B85B;
+  outline-offset: 2px;
+  border-radius: 14px;
+}
+.scene--cake .xc-candle:disabled { cursor: default; }
+.scene--cake .xc-flame {
+  position: absolute;
+  left: 50%;
+  top: -2%;
+  width: 24%;
+  height: 22%;
+  transform: translateX(-50%) scale(0);
+  transform-origin: 50% 100%;
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: radial-gradient(ellipse at 50% 70%, #fff7c2 0%, #ffd35c 38%, #ff9a2e 70%, rgba(255, 120, 30, 0) 100%);
+  box-shadow: 0 0 14px 6px rgba(255, 184, 70, 0.55), 0 0 34px 14px rgba(255, 150, 50, 0.25);
+  opacity: 0;
+  transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.25s;
+}
+.scene--cake .xc-flame__core {
+  position: absolute;
+  left: 30%;
+  right: 30%;
+  bottom: 8%;
+  height: 45%;
+  border-radius: 50%;
+  background: #fffbe8;
+}
+.scene--cake .xc-candle.is-lit .xc-flame {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+  animation: xc-flicker 0.9s ease-in-out infinite alternate;
+}
+.scene--cake.is-blown .xc-candle .xc-flame {
+  animation: xc-flame-out 0.45s ease-in forwards;
+}
+.scene--cake .xc-smoke {
+  position: absolute;
+  left: 50%;
+  top: -8%;
+  width: 14%;
+  height: 34%;
+  border-left: 2px solid rgba(235, 225, 220, 0.7);
+  border-radius: 50%;
+  opacity: 0;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.scene--cake .xc-candle.is-out .xc-smoke { animation: xc-smoke 1.6s ease-out forwards; }
+@keyframes xc-flicker {
+  from { transform: translateX(-50%) scale(1) rotate(-3deg); }
+  to { transform: translateX(-52%) scale(1.08, 0.96) rotate(3deg); }
+}
+@keyframes xc-flame-out {
+  0% { opacity: 1; transform: translateX(-50%) scale(1) rotate(0); }
+  40% { opacity: 1; transform: translateX(-20%) scale(0.8) rotate(24deg); }
+  100% { opacity: 0; transform: translateX(10%) scale(0.1) rotate(30deg); }
+}
+@keyframes xc-smoke {
+  0% { opacity: 0; transform: translate(-50%, 10%) scale(0.7); }
+  25% { opacity: 0.8; }
+  100% { opacity: 0; transform: translate(-20%, -70%) scale(1.4); }
+}
+
+.scene--cake .xc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  z-index: 4;
+  min-height: 48px;
+}
+.scene--cake .xc-actions[hidden] { display: none; }
+.scene--cake .xc-action {
+  min-height: 46px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(232, 184, 91, 0.75);
+  background: rgba(38, 6, 17, 0.72);
+  color: #FFF0D9;
+  font: 700 0.95rem/1.2 inherit;
+  cursor: pointer;
+}
+.scene--cake .xc-action--tap {
+  background: linear-gradient(135deg, #E8B85B, #c8923a);
+  color: #3a1208;
+  border-color: #f3d48e;
+}
+.scene--cake .xc-action:focus-visible { outline: 3px solid #FFF0D9; outline-offset: 2px; }
+.scene--cake .xc-action:disabled { opacity: 0.6; }
+
+.scene--cake .xc-knife {
+  position: absolute;
+  z-index: 5;
+  left: 46.5%;
+  top: 51%;
+  width: 7%;
+  height: 16%;
+  height: auto;
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.35));
+}
+.scene--cake.is-cutting .xc-knife { animation: xc-knife 0.9s cubic-bezier(0.5, 0, 0.4, 1) forwards; }
+.scene--cake.is-cut .xc-knife { opacity: 0; }
+.scene--cake.is-xcake.is-cut .xc-cake-img,
+.scene--cake.is-xcake.is-cutting .xc-cake-img {
+  -webkit-mask-image:
+    linear-gradient(to right, transparent 0%, #000 14%, #000 86%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 912 1024' preserveAspectRatio='none'%3E%3Cpath fill='white' fill-rule='evenodd' d='M0 0H912V1024H0Z M456 604L398 626L438 756Q456 764 474 756L514 626Z'/%3E%3C/svg%3E");
+  mask-image:
+    linear-gradient(to right, transparent 0%, #000 14%, #000 86%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 912 1024' preserveAspectRatio='none'%3E%3Cpath fill='white' fill-rule='evenodd' d='M0 0H912V1024H0Z M456 604L398 626L438 756Q456 764 474 756L514 626Z'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+.scene--cake .xc-notch {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+  overflow: visible;
+  filter: drop-shadow(0 1px 2px rgba(20, 5, 2, 0.35));
+}
+.scene--cake.is-cut .xc-notch,
+.scene--cake.is-cutting .xc-notch { opacity: 1; transition: opacity 0.3s ease 0.2s; }
+.scene--cake .xc-slice {
+  position: absolute;
+  z-index: 4;
+  left: 74%;
+  top: 66%;
+  width: 25%;
+  height: auto;
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 8px rgba(20, 0, 6, 0.45));
+}
+.scene--cake.is-cut .xc-slice { animation: xc-serve 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+@keyframes xc-knife {
+  0% { opacity: 0; transform: translateY(-18%) rotate(-6deg); }
+  15% { opacity: 1; transform: translateY(-12%) rotate(-3deg); }
+  65% { opacity: 1; transform: translateY(22%) rotate(0); }
+  100% { opacity: 0; transform: translate(90%, 15%) rotate(35deg); }
+}
+@keyframes xc-serve {
+  0% { opacity: 0; transform: translate(-90%, -30%) scale(0.55) rotate(-12deg); }
+  25% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene--cake .xc-candle.is-lit .xc-flame { animation: none; }
+  .scene--cake.is-cutting .xc-knife { animation: none; }
+  .scene--cake.is-cut .xc-slice { animation: none; opacity: 1; }
+}
+@media (max-height: 560px) {
+  .scene--cake .xc-cake { width: min(70vw, calc((100dvh - 150px) * 0.8906)); }
+  .scene--cake .xc-prompt { font-size: 0.9rem; }
+}

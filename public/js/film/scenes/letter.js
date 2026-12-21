@@ -199,6 +199,95 @@ function envelopeArt(id) {
   return { back, front, flapOut, flapIn };
 }
 
+/** Christmas wax seal: champagne gold, with room for the embossed tree. */
+function christmasSeal(id) {
+  return fromHTML(`<svg class="lt-seal__art" viewBox="-50 -50 100 100" aria-hidden="true" focusable="false">
+    <defs>
+      <radialGradient id="${id}-gold" gradientUnits="userSpaceOnUse" cx="-16" cy="-18" r="76">
+        <stop offset="0" stop-color="#fff0b0"/>
+        <stop offset="0.35" stop-color="#E8B85B"/>
+        <stop offset="0.75" stop-color="#c8923a"/>
+        <stop offset="1" stop-color="#8e611c"/>
+      </radialGradient>
+    </defs>
+    <path d="${BLOB}" fill="url(#${id}-gold)"/>
+    <circle r="34" fill="none" stroke="#8e611c" stroke-opacity="0.55" stroke-width="2.5"/>
+    <circle r="29" fill="none" stroke="#fff1b8" stroke-opacity="0.55" stroke-width="1.4"/>
+    <ellipse cx="-22" cy="-27" rx="10" ry="4.5" transform="rotate(-38 -22 -27)" fill="#fff" opacity="0.4"/>
+  </svg>`);
+}
+
+/** Candy-cane border, fold lines, snowflakes and little trees on the Christmas envelope. */
+function christmasEnvelopeDecor(id) {
+  const flakes = (x, y) => `<g transform="translate(${x} ${y})" fill="none" stroke="#c9a98a" stroke-width="1.3" stroke-linecap="round" opacity="0.45">
+    <path d="M0-13V13M-11.3-6.5L11.3 6.5M-11.3 6.5L11.3-6.5"/>
+    <path d="M0-8l-3-3M0-8l3-3M0 8l-3 3M0 8l3 3"/>
+  </g>`;
+  const trees = Array.from({ length: 9 }, (_, i) => {
+    const x = 28 + i * 30;
+    const s = 12 + (i % 3) * 4;
+    return `<path d="M${x} ${176 - s}l${s * 0.42} ${s}h-${s * 0.84}z" fill="#c9a184" opacity="0.38"/>`;
+  }).join('');
+  return `<svg class="lt-svg lt-x-decor" viewBox="0 0 300 190" aria-hidden="true" focusable="false">
+    <defs>
+      <pattern id="${id}-cane" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="14" height="14" fill="#FFF0D9"/>
+        <rect width="7" height="14" fill="#B51F32"/>
+      </pattern>
+      <clipPath id="${id}-edge"><path d="M10 0H290A10 10 0 0 1 300 10V180A10 10 0 0 1 290 190H10A10 10 0 0 1 0 180V10A10 10 0 0 1 10 0Z M10 8A2 2 0 0 0 8 10V180A2 2 0 0 0 10 182H290A2 2 0 0 0 292 180V10A2 2 0 0 0 290 8Z" fill-rule="evenodd"/></clipPath>
+    </defs>
+    <rect width="300" height="190" fill="url(#${id}-cane)" clip-path="url(#${id}-edge)"/>
+    <path d="M8 4L150 112L292 4" fill="none" stroke="#d9bda0" stroke-width="1.3" opacity="0.8"/>
+    <path d="M4 186L122 104M296 186L178 104" fill="none" stroke="#d9bda0" stroke-width="1.1" opacity="0.65"/>
+    ${flakes(52, 128)}
+    ${flakes(248, 128)}
+    ${trees}
+  </svg>`;
+}
+
+/** Branches, snowy hills, pines, a lit tree and a cottage around the Christmas envelope. */
+function christmasScenery(id) {
+  const branch = (flip) => `<g ${flip ? 'transform="translate(400 0) scale(-1 1)"' : ''}>
+    <path d="M0 10C60 18 120 34 190 60" fill="none" stroke="#3b2418" stroke-width="4"/>
+    ${Array.from({ length: 10 }, (_, i) => {
+      const x = 10 + i * 18;
+      const y = 14 + i * 4.5;
+      return `<ellipse cx="${x}" cy="${y - 8}" rx="15" ry="5" transform="rotate(-30 ${x} ${y - 8})" fill="#174B35"/>
+        <ellipse cx="${x + 3}" cy="${y + 8}" rx="14" ry="5" transform="rotate(26 ${x + 3} ${y + 8})" fill="#1f6242"/>`;
+    }).join('')}
+    <circle cx="52" cy="34" r="5" fill="#B51F32"/><circle cx="62" cy="31" r="5" fill="#B51F32"/><circle cx="57" cy="41" r="5" fill="#c4263a"/>
+    <circle cx="40" cy="22" r="2.6" fill="#ffd36a"/><circle cx="96" cy="40" r="2.6" fill="#ffd36a"/><circle cx="140" cy="48" r="2.6" fill="#ffd36a"/>
+  </g>`;
+  return `<div class="lt-x-scenery" aria-hidden="true">
+    <svg class="lt-x-branches" viewBox="0 0 400 110" preserveAspectRatio="none" focusable="false">
+      ${branch(false)}${branch(true)}
+    </svg>
+    <svg class="lt-x-bottom" viewBox="0 0 400 150" preserveAspectRatio="none" focusable="false">
+      <defs>
+        <linearGradient id="${id}-snow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3d9d4"/><stop offset="1" stop-color="#d9aeb0"/></linearGradient>
+      </defs>
+      <path d="M20 110L34 62L48 110Z" fill="#2a0712"/><path d="M52 112L70 48L88 112Z" fill="#230610"/>
+      <path d="M300 112L318 54L336 112Z" fill="#230610"/>
+      <path d="M0 112C70 92 140 104 210 108S340 94 400 104V150H0Z" fill="url(#${id}-snow)"/>
+      <g transform="translate(236 58)">
+        <path d="M22 58L4 58L14 40H8L18 24H13L22 6L31 24H26L36 40H30L40 58Z" fill="#174B35"/>
+        <circle cx="22" cy="20" r="1.8" fill="#ffd36a"/><circle cx="16" cy="34" r="1.8" fill="#ffd36a"/><circle cx="28" cy="36" r="1.8" fill="#ff8fa0"/>
+        <circle cx="14" cy="50" r="1.8" fill="#ffd36a"/><circle cx="30" cy="50" r="1.8" fill="#7cc8ff"/><circle cx="22" cy="44" r="1.8" fill="#ffd36a"/>
+        <circle cx="22" cy="36" r="7" fill="#ffd36a" opacity=".18"/>
+      </g>
+      <g transform="translate(286 50)">
+        <path d="M8 30L36 8L64 30V66H8Z" fill="#7a3b2a"/>
+        <path d="M4 32L36 6L68 32L64 36L36 13L8 36Z" fill="#fff4ec"/>
+        <rect x="30" y="44" width="13" height="22" fill="#3b1a12"/>
+        <rect x="14" y="38" width="11" height="11" fill="#ffcf6a"/>
+        <rect x="48" y="38" width="11" height="11" fill="#ffcf6a"/>
+        <rect x="52" y="8" width="7" height="14" fill="#5a2a1e"/>
+        <path d="M55 6C58 -2 50 -4 54 -12C60 -8 56 -2 60 2" fill="none" stroke="#e8d6d0" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+      </g>
+    </svg>
+  </div>`;
+}
+
 /* ------------------------------------------------------------------ helpers */
 
 /** Resolve with `p`, or reject with an AbortError as soon as the scene is torn down. */
@@ -334,7 +423,9 @@ export default {
     const head = h('header', { class: 'lt-head' }, title, sub);
 
     const red = ctx.gift.occasion === 'christmas';
-    const tint = red ? recolour : (svg) => svg;
+    if (red) stage.classList.add('is-christmas');
+    // The Christmas envelope is warm ivory, like the approved design, so it keeps the ivory paper.
+    const tint = (svg) => svg;
     const art = Object.fromEntries(Object.entries(envelopeArt(uid)).map(([k, svg]) => [k, tint(svg)]));
     const peek = h('span', { class: 'lt-peek' });
     const card = h('span', { class: 'lt-env__card' },
@@ -347,15 +438,37 @@ export default {
       h('span', { class: 'lt-flap__face lt-flap__face--in' }, art.flapIn));
     const front = h('span', { class: 'lt-env__front' }, art.front);
     const initial = initialOf(fromName);
-    const seal = h('span', { class: 'lt-seal' }, tint(sealArt(`${uid}-s`)),
-      initial ? h('span', { class: ['lt-seal__mark', DEVANAGARI.test(initial) && 'is-deva'], text: initial }) : heartArt('lt-seal__heart'));
-    const env = h('button', { class: 'lt-env', type: 'button' }, back, flap, card, front, seal);
+    const sealMark = red
+      ? fromHTML(`<svg class="lt-seal__tree" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+          <path d="M20 4l7 10h-4l6 9h-5l7 10H9l7-10h-5l6-9h-4z" fill="#8a5a16"/>
+          <rect x="18" y="32" width="4" height="5" fill="#8a5a16"/>
+        </svg>`)
+      : initial ? h('span', { class: ['lt-seal__mark', DEVANAGARI.test(initial) && 'is-deva'], text: initial }) : heartArt('lt-seal__heart');
+    const seal = h('span', { class: 'lt-seal' }, red ? christmasSeal(`${uid}-s`) : tint(sealArt(`${uid}-s`)), sealMark);
+    const ribbon = red ? h('span', { class: 'lt-x-ribbon', attrs: { 'aria-hidden': 'true' } }) : null;
+    const holly = red ? fromHTML(`<svg class="lt-x-holly" viewBox="0 0 120 60" aria-hidden="true" focusable="false">
+      <path d="M58 34C40 12 18 12 6 24C18 26 20 34 14 42C30 44 44 42 58 34Z" fill="#174B35"/>
+      <path d="M62 34C80 12 102 12 114 24C102 26 100 34 106 42C90 44 76 42 62 34Z" fill="#1f6242"/>
+      <path d="M58 34C44 26 28 24 12 26M62 34C76 26 92 24 108 26" fill="none" stroke="#2f7d52" stroke-width="1.5"/>
+      <circle cx="52" cy="30" r="7" fill="#B51F32"/><circle cx="68" cy="30" r="7" fill="#c4263a"/><circle cx="60" cy="20" r="7" fill="#d3323f"/>
+      <circle cx="50" cy="28" r="2" fill="#ff8a94"/><circle cx="66" cy="28" r="2" fill="#ff8a94"/><circle cx="58" cy="18" r="2" fill="#ff8a94"/>
+    </svg>`) : null;
+    const envDecor = red ? fromHTML(christmasEnvelopeDecor(uid)) : null;
+    const env = h('button', { class: 'lt-env', type: 'button' }, back, flap, card, front, envDecor, ribbon, seal, holly);
     const glow = h('span', { class: 'lt-glow', attrs: { 'aria-hidden': 'true' } });
     const floater = h('div', { class: 'lt-float' }, env);
     const envWrap = h('div', { class: 'lt-envwrap' }, glow, floater);
     const hintText = h('span');
     const hint = h('p', { class: 'lt-hint', attrs: { 'aria-hidden': 'true' } }, sparkArt(), hintText);
+    const divider = red ? fromHTML(`<svg class="lt-x-divider" viewBox="0 0 240 24" aria-hidden="true" focusable="false">
+      <path d="M4 12H98M142 12H236" stroke="#E8B85B" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M98 12l6-4 6 4-6 4zM130 12l6-4 6 4-6 4z" fill="#E8B85B"/>
+      <path d="M120 2l6 8h-3l5 7h-4l5 6h-18l5-6h-4l5-7h-3z" fill="#E8B85B"/>
+    </svg>`) : null;
+    if (divider) head.append(divider);
+    const scenery = red ? fromHTML(christmasScenery(uid)) : null;
     const intro = h('div', { class: 'lt-intro' }, head, envWrap, hint);
+    if (scenery) intro.prepend(scenery);
 
     /* ---- the letter (laid out hidden; shown once the envelope is open) ---- */
     const greet = h('p', { class: 'lt-greet' });
@@ -403,7 +516,7 @@ export default {
     };
     const render = () => {
       title.textContent = toName ? t('letter.title', { name: toName }) : t('letter.titleAnon');
-      sub.textContent = fromName ? t('letter.sub', { from: fromName }) : t('letter.subAnon');
+      sub.textContent = red ? t('letter.sub') : fromName ? t('letter.sub', { from: fromName }) : t('letter.subAnon');
       hintText.textContent = t('letter.hint');
       env.setAttribute('aria-label', t('letter.openAria'));
       peek.textContent = greeting();
@@ -620,6 +733,20 @@ export default {
         const r = seal.getBoundingClientRect();
         const x = r.left + r.width / 2;
         const y = r.top + r.height / 2;
+        if (red) {
+          seal.classList.add('is-glowing');
+          if (ribbon) animate(ribbon, [{ opacity: 1 }, { opacity: 0 }], { duration: 500, delay: 200 });
+          if (holly) animate(holly, [{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: 150 });
+          animate(seal, [
+            { transform: 'scale(1)', opacity: 1, filter: 'drop-shadow(0 0 0 rgba(255, 220, 130, 0))' },
+            { transform: 'scale(1.16)', opacity: 1, filter: 'drop-shadow(0 0 18px rgba(255, 220, 130, 0.95))', offset: 0.4 },
+            { transform: 'scale(1.3)', opacity: 0, filter: 'drop-shadow(0 0 26px rgba(255, 220, 130, 0.4))' },
+          ], { duration: 700, easing: 'cubic-bezier(0.3, 0.6, 0.4, 1)' });
+          later(() => {
+            ctx.fx.sparkles({ x, y, count: 22, radius: 80, colors: ['#fff1b8', '#E8B85B', '#f6d27a', '#ffffff'] });
+            ctx.fx.shards({ x, y, color: '#E8B85B', count: 8 });
+          }, 320);
+        } else {
         animate(seal, [
           { transform: 'scale(1) rotate(0deg)', opacity: 1 },
           { transform: 'scale(1.18) rotate(-8deg)', opacity: 1, offset: 0.28 },
@@ -628,6 +755,7 @@ export default {
         ctx.fx.shards({ x, y, color: '#c6304f', count: 8 });
         ctx.fx.shards({ x, y, color: '#ea6c88', count: 6 });
         ctx.fx.sparkles({ x, y, count: 10, radius: 60, colors: ['#ffe3a3', '#ffd0dc', '#ffffff'] });
+        }
       }
       await ctx.sleep(T.flap);
 
@@ -641,7 +769,8 @@ export default {
       animate(card, [{ transform: 'translateY(0)' }, { transform: 'translateY(-104%)' }], { duration: T.cardDur, easing: 'cubic-bezier(0.25, 0.75, 0.3, 1)' });
       later(() => {
         const r = card.getBoundingClientRect();
-        ctx.fx.hearts({ x: r.left + r.width / 2, y: r.top - 8, count: 7 });
+        if (red) ctx.fx.sparkles({ x: r.left + r.width / 2, y: r.top - 8, count: 10, radius: 50, colors: ['#fff1b8', '#E8B85B', '#ffffff'] });
+        else ctx.fx.hearts({ x: r.left + r.width / 2, y: r.top - 8, count: 7 });
       }, 320);
       later(() => animate(card.firstChild, [{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-in' }), T.peekOut - T.card);
       await ctx.sleep(T.drop - T.card);
