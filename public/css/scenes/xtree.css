@@ -39,7 +39,7 @@
 }
 .scene--xtree .xt-frame.is-on { opacity: 1; }
 
-.scene--xtree .xt-video {
+.scene--xtree .xt-canvas {
   transition: opacity 0.2s linear;
   background: transparent;
 }
