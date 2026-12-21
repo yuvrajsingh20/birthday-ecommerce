@@ -7,10 +7,12 @@
  *   4. The fully lit tree glows, then the film continues to the Merry Christmas greeting.
  *
  * The twelve frames are crops of the approved storyboard.
+ * The sequence plays as a 60 fps video built from those frames, so the star moves
+ * continuously along its path and the lights brighten gradually.
  * The sequence starts by itself. A tap on the star starts it at once.
  * On the /christmas landing hero, the finished tree stays on screen. The already-lit hero
  * (gift.lit) shows the finished tree immediately.
- * Reduced motion: the frames change without long crossfades.
+ * Reduced motion: the same sequence plays faster.
  */
 import { h, prefersReducedMotion, abortError } from '../../core/dom.js';
 import { register } from '../../core/i18n.js';
@@ -33,6 +35,7 @@ const FRAME_COUNT = 12;
 // Full-screen frames, prepared ahead of time from the storyboard crops so playback
 // does not spend time extending the artwork while the animation is running.
 const frameSrc = (i, look = 'classic') => `/img/christmas/tree/wide/${look}/frame-${String(i + 1).padStart(2, '0')}.jpg`;
+const videoSrc = (look = 'classic') => `/img/christmas/tree/wide/${look}/opening.mp4`;
 
 /** When each frame appears, in milliseconds after the sequence starts. */
 const TIMELINE = [
@@ -49,6 +52,10 @@ const TIMELINE = [
   [10, 6500],
   [11, 7200],
 ];
+
+const LIGHTING_AT = 2900;
+const END_AT = 7200;
+const HOLD = 1400;
 
 function untilAbort(p, signal) {
   return new Promise((resolve, reject) => {
@@ -68,6 +75,31 @@ function decodeFrame(img) {
   });
 }
 
+function videoReady(video) {
+  if (video.readyState >= 3) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const done = (ok) => {
+      video.removeEventListener('canplay', onReady);
+      video.removeEventListener('error', onError);
+      clearTimeout(timer);
+      resolve(ok);
+    };
+    const onReady = () => done(true);
+    const onError = () => done(false);
+    const timer = setTimeout(() => done(video.readyState >= 2), 6000);
+    video.addEventListener('canplay', onReady, { once: true });
+    video.addEventListener('error', onError, { once: true });
+  });
+}
+
+function frameIndexAt(ms) {
+  let index = 0;
+  for (const [i, at] of TIMELINE) {
+    if (ms >= at) index = i;
+  }
+  return index;
+}
+
 export default {
   id: 'xtree',
   backdrop: 'none',
@@ -75,10 +107,16 @@ export default {
 
   preload(gift) {
     const look = TREES[gift?.tree] ? gift.tree : 'classic';
-    for (let i = 0; i < FRAME_COUNT; i++) {
-      const img = new Image();
-      img.src = frameSrc(i, look);
-    }
+    const img = new Image();
+    img.src = frameSrc(0, look);
+    const last = new Image();
+    last.src = frameSrc(FRAME_COUNT - 1, look);
+    if (gift?.lit) return;
+    const link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = 'video';
+    link.href = videoSrc(look);
+    document.head.append(link);
   },
 
   async play(stage, ctx) {
@@ -86,9 +124,10 @@ export default {
     const reduced = prefersReducedMotion();
     const look = TREES[ctx.gift.tree] ? ctx.gift.tree : 'classic';
     const bare = () => stage.closest('.film')?.dataset.bare === '1';
+    const lit = Boolean(ctx.gift.lit);
 
     const makeLayer = (className, i) => h('img', {
-      class: [className, i === 0 && 'is-on'],
+      class: [className, (i === 0 && !lit) || (lit && i === FRAME_COUNT - 1) ? 'is-on' : ''],
       attrs: {
         'aria-hidden': 'true',
         src: frameSrc(i, look),
@@ -99,13 +138,38 @@ export default {
         height: '1240',
       },
     });
-    const frames = Array.from({ length: FRAME_COUNT }, (_, i) => makeLayer('xt-frame', i));
-    const art = h('div', { class: 'xt-art' }, ...frames);
+    const poster = makeLayer('xt-frame xt-poster', lit ? FRAME_COUNT - 1 : 0);
+    const video = h('video', {
+      class: 'xt-frame xt-video',
+      attrs: {
+        'aria-hidden': 'true',
+        src: videoSrc(look),
+        poster: frameSrc(lit ? FRAME_COUNT - 1 : 0, look),
+        preload: 'auto',
+        muted: '',
+        playsinline: '',
+        'webkit-playsinline': '',
+        disablepictureinpicture: '',
+        width: '2400',
+        height: '1240',
+      },
+    });
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
+
+    // The still frames are only used if the video cannot play.
+    const fallbackFrames = lit ? [] : Array.from({ length: FRAME_COUNT }, (_, i) => makeLayer('xt-frame xt-fallback', i));
+    for (const frame of fallbackFrames) frame.removeAttribute('src');
+    const finalFrame = lit ? poster : makeLayer('xt-frame xt-final', FRAME_COUNT - 1);
+    const layers = lit ? [poster] : [poster, ...fallbackFrames, video, finalFrame];
+    const art = h('div', { class: 'xt-art' }, ...layers);
     const picture = h('div', {
       class: ['xt-picture', `is-${look}`],
       attrs: { role: 'img', 'aria-label': ctx.t('xtree.art') },
     }, art);
-    const framesReady = Promise.all(frames.map((frame) => decodeFrame(frame)));
     const star = h('button', {
       class: 'xt-star xt-star--hit',
       type: 'button',
@@ -117,23 +181,20 @@ export default {
       picture.setAttribute('aria-label', ctx.t('xtree.art'));
       star.setAttribute('aria-label', ctx.t('xtree.starAria'));
     });
+    ctx.cleanup(() => {
+      video.pause();
+    });
 
-    const show = (index) => {
-      // Keep earlier frames underneath while the next one fades in on top.
-      // Fading the outgoing frame out at the same time lets the background show
-      // through and makes the change flicker.
-      frames.forEach((frame, i) => frame.classList.toggle('is-on', i === index || i === index - 1));
-      stage.dataset.frame = String(index + 1);
-      if (index > 0) star.disabled = true;
-    };
-
-    if (ctx.gift.lit) {
-      show(FRAME_COUNT - 1);
+    if (lit) {
       star.disabled = true;
+      stage.dataset.frame = String(FRAME_COUNT);
       stage.classList.add('is-lit');
       await untilAbort(new Promise(() => {}), signal);
       return;
     }
+
+    const posterReady = decodeFrame(poster);
+    const canPlayVideo = videoReady(video);
 
     let startResolve;
     const started = new Promise((r) => { startResolve = r; });
@@ -148,7 +209,8 @@ export default {
     const autoTimer = setTimeout(begin, reduced ? 300 : 1100);
     ctx.cleanup(() => clearTimeout(autoTimer));
 
-    await untilAbort(Promise.all([started, framesReady]), signal);
+    await untilAbort(Promise.all([started, posterReady]), signal);
+    const useVideo = await untilAbort(canPlayVideo, signal);
     star.disabled = true;
     stage.classList.add('is-rising');
 
@@ -156,27 +218,88 @@ export default {
       try { ctx.audio.sfx('whoosh', { duration: 1.2 }); } catch { /* optional */ }
     }
 
+    const scale = reduced ? 0.45 : 1;
     const timers = [];
     ctx.cleanup(() => timers.forEach(clearTimeout));
-    const scale = reduced ? 0.45 : 1;
+    let musicStarted = false;
+    const startMusic = () => {
+      if (musicStarted) return;
+      musicStarted = true;
+      stage.classList.add('is-lighting');
+      try {
+        if (ctx.audio.isUnlocked()) ctx.audio.playMusic('carol', { fade: 0.85, then: 'theme', level: 1 });
+      } catch { /* music is optional */ }
+    };
+
+    const showStill = (index) => {
+      fallbackFrames.forEach((frame, i) => frame.classList.toggle('is-on', i === index || i === index - 1));
+      if (index > 0) poster.classList.remove('is-on');
+      stage.dataset.frame = String(index + 1);
+    };
+
+    if (useVideo) {
+      video.playbackRate = 1 / scale;
+      video.currentTime = 0;
+      let playing = false;
+      try {
+        await video.play();
+        playing = true;
+      } catch {
+        playing = false;
+      }
+      if (playing) {
+        stage.classList.add('is-video');
+        video.classList.add('is-on');
+        const onTime = () => {
+          const ms = video.currentTime * 1000;
+          stage.dataset.frame = String(frameIndexAt(ms) + 1);
+          if (ms >= LIGHTING_AT) startMusic();
+        };
+        video.addEventListener('timeupdate', onTime);
+        ctx.cleanup(() => video.removeEventListener('timeupdate', onTime));
+
+        await untilAbort(new Promise((resolve) => {
+          const finish = () => resolve();
+          video.addEventListener('ended', finish, { once: true });
+          const check = () => {
+            if (video.ended || video.currentTime * 1000 >= END_AT + HOLD - 40) {
+              resolve();
+              return;
+            }
+            timers.push(setTimeout(check, 100));
+          };
+          timers.push(setTimeout(check, 100));
+          timers.push(setTimeout(finish, (END_AT + HOLD) * scale + 1500));
+        }), signal);
+        startMusic();
+        finalFrame.classList.add('is-on');
+        stage.dataset.frame = String(FRAME_COUNT);
+        stage.classList.add('is-lit');
+        try { ctx.audio.sfx('light'); } catch { /* optional */ }
+        if (bare()) {
+          await ctx.continueButton({ label: () => ctx.t('xtree.next') });
+        }
+        return;
+      }
+    }
+
+    // Fallback: show the approved frames one after another.
+    fallbackFrames.forEach((frame, i) => { frame.src = frameSrc(i, look); });
+    const fallbackReady = Promise.all(fallbackFrames.map((frame) => decodeFrame(frame)));
+    await untilAbort(fallbackReady, signal);
     for (const [index, at] of TIMELINE) {
       if (index === 0) continue;
       timers.push(setTimeout(() => {
-        show(index);
-        if (index === 4) {
-          stage.classList.add('is-lighting');
-          try {
-            if (ctx.audio.isUnlocked()) ctx.audio.playMusic('carol', { fade: 0.85, then: 'theme', level: 1 });
-          } catch { /* music is optional */ }
-        }
+        showStill(index);
+        if (index === 4) startMusic();
       }, at * scale));
     }
 
-    await ctx.sleep(TIMELINE[TIMELINE.length - 1][1] * scale + 250);
-    show(FRAME_COUNT - 1);
+    await ctx.sleep(END_AT * scale + 250);
+    showStill(FRAME_COUNT - 1);
     stage.classList.add('is-lit');
     try { ctx.audio.sfx('light'); } catch { /* optional */ }
-    await ctx.sleep(reduced ? 500 : 1400);
+    await ctx.sleep(reduced ? 500 : HOLD);
 
     if (bare()) {
       // The landing-page hero keeps the finished tree. Continue opens the rest of the film.

@@ -39,6 +39,11 @@
 }
 .scene--xtree .xt-frame.is-on { opacity: 1; }
 
+.scene--xtree .xt-video {
+  transition: opacity 0.2s linear;
+  background: transparent;
+}
+
 .scene--xtree .xt-star--hit {
   position: absolute;
   z-index: 3;
