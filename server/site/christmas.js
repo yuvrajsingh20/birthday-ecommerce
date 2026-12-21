@@ -52,7 +52,11 @@ function filmHead() {
     built = {
       fonts: filmFonts(),
       // Plain addresses: an import inside a module can't carry a ?v=.
-      preloads: modulesFrom(['js/christmas.js', 'js/film/scenes/xtree.js']).filter((f) => f !== 'js/christmas.js').map((f) => `<link rel="modulepreload" href="/${f}">`).join('\n  '),
+      preloads: [
+      `<link rel="preload" href="${asset('/img/christmas/tree/wide/classic/base.webp')}" as="image" type="image/webp" fetchpriority="high">`,
+      `<link rel="preload" href="${asset('/img/christmas/tree/wide/star.webp')}" as="image" type="image/webp">`,
+      ...modulesFrom(['js/christmas.js', 'js/film/scenes/xtree.js']).filter((f) => f !== 'js/christmas.js').map((f) => `<link rel="modulepreload" href="/${f}">`),
+    ].join('\n  '),
     };
   }
   return built;

@@ -42,6 +42,7 @@
 .scene--xtree .xt-canvas {
   transition: opacity 0.2s linear;
   background: transparent;
+  image-rendering: auto;
 }
 
 .scene--xtree .xt-star--hit {
