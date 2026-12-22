@@ -754,6 +754,10 @@ export default {
           lightingStarted = true;
           stage.classList.add('is-lighting');
           litLayer.classList.add('is-on');
+          // Snowman plays as the tree lights, then the music-box theme returns.
+          try {
+            if (ctx.audio.isUnlocked()) ctx.audio.playMusic('carol', { fade: 0.85, then: 'theme', level: 1 });
+          } catch { /* music is optional */ }
         }
         if (ms >= LIGHTING_AT && !litDone) {
           const front = lightingAt(ms, reduced);

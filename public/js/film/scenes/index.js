@@ -8,7 +8,6 @@
  */
 import { getConfig } from '../../core/api.js';
 import * as audio from '../../core/audio.js';
-import { CHRISTMAS_SONG } from '../../core/audio.js';
 import { isChristmas } from '../../core/occasion.js';
 
 /** Built-in soundtracks (see scripts/make-music.mjs and public/audio/manifest.json). */
@@ -17,27 +16,32 @@ const THEMES = {
   musicbox: { themeUrl: '/audio/theme.mp3', themeLoopSeconds: 96 },
 };
 
+/** Christmas tree-lighting song: Snowman, the song used before it was replaced. */
+export const CHRISTMAS_CAROL = '/audio/snowman.mp3';
+
 /**
- * The Christmas film has one soundtrack, CHRISTMAS_SONG (public/audio/christmas-main.mp3), from the
- * first tap to the finale: no carol, no birthday theme, no song from the server. Call this as soon as
- * a Christmas page's code runs: the song starts buffering at once, so the tap that starts the film
- * ("Unwrap it", the preview, the harness's Start) plays it without a wait. Its sound effects are kept
- * under it (softSfx). Safe to call again.
+ * Christmas music as it was before: the music-box theme, and Snowman when the tree lights up.
+ * The birthday soundtrack is not used here.
  */
 export function useChristmasMusic() {
-  audio.configure({ songUrl: CHRISTMAS_SONG, softSfx: true });
-  audio.preload('theme');
+  audio.configure({
+    songUrl: null,
+    softSfx: false,
+    musicUrl: '',
+    ...THEMES.musicbox,
+    carolUrl: CHRISTMAS_CAROL,
+  });
+  audio.preload('carol');
 }
 
 /**
- * Point the audio engine at the right music: the Christmas song, or for a birthday the configured
- * track or one of the built-in themes.
+ * Point the audio engine at the right music: the Christmas music-box theme and Snowman, or for a
+ * birthday the configured track (Blue) or one of the built-in themes.
  */
 export function useConfiguredMusic(cfg) {
   if (isChristmas()) { useChristmasMusic(); return; }
   const music = (cfg && cfg.music) || {};
-  audio.configure({ songUrl: null, softSfx: false }); // nothing to undo on a birthday page
-  // Built-in theme: drop any hardcoded custom track so the seamless loop plays.
+  audio.configure({ songUrl: null, softSfx: false });
   if (music.url) audio.configure({ musicUrl: music.url });
   else if (THEMES[music.theme]) audio.configure({ musicUrl: '', ...THEMES[music.theme] });
 }

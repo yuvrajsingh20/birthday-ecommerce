@@ -61,9 +61,12 @@ const state = {
     // "Blue Hour" (original fingerpicked guitar). MUSIC_THEME=musicbox switches to theme.mp3 (96 s).
     theme: { url: '/audio/theme-acoustic.mp3', loop: true, loopSeconds: 82.1053, buffer: null, loading: null },
     birthday: { url: '/audio/happy-birthday.mp3', loop: false, buffer: null, loading: null },
+    // Christmas tree-lighting song: Snowman, as before the soundtrack change.
+    carol: { url: '/audio/snowman.mp3', loop: false, buffer: null, loading: null },
   },
-  // A track that replaces the built-in theme (/api/config music.url, i.e. MUSIC_URL). null = the theme.
-  customMusicUrl: null,
+  // Birthday soundtrack: Blue (Yung Kai), the track used before it was removed.
+  // MUSIC_URL=off clears this through /api/config.
+  customMusicUrl: '/audio/blue-yung-kai.mp3',
   customEl: null,
   softSfx: false,
   listeners: new Set(),
@@ -92,13 +95,14 @@ const IOS = (() => {
  * then is the theme: CHRISTMAS_SONG for the Christmas film, null for none) and the quieter effects
  * that go with it (softSfx).
  */
-export function configure({ themeUrl, themeLoopSeconds, birthdayUrl, musicUrl, songUrl, softSfx } = {}) {
+export function configure({ themeUrl, themeLoopSeconds, birthdayUrl, carolUrl, musicUrl, songUrl, softSfx } = {}) {
   if (themeUrl && themeUrl !== state.tracks.theme.url) {
     // a different built-in theme: forget anything already fetched for the old one
     Object.assign(state.tracks.theme, { url: themeUrl, buffer: null, loading: null });
   }
   if (themeLoopSeconds) state.tracks.theme.loopSeconds = themeLoopSeconds;
   if (birthdayUrl) state.tracks.birthday.url = birthdayUrl;
+  if (carolUrl && carolUrl !== state.tracks.carol.url) Object.assign(state.tracks.carol, { url: carolUrl, buffer: null, loading: null });
   if (musicUrl !== undefined) state.customMusicUrl = musicUrl || null;
   if (songUrl !== undefined) setSong(songUrl || null);
   if (softSfx !== undefined && Boolean(softSfx) !== state.softSfx) {
@@ -246,8 +250,8 @@ export async function playMusic(name = 'theme', { fade = 1.6, then = null, level
   src.onended = () => {
     if (state.current === entry) {
       state.current = null;
-      // Soft return after a one-shot birthday cue.
-      if (then && state.wantMusic === name) playMusic(then, { fade: 2 });
+      // Soft return after a one-shot carol / birthday cue.
+      if (then && state.wantMusic === name) playMusic(then, { fade: name === 'carol' ? 2.4 : 2 });
     }
   };
 }
