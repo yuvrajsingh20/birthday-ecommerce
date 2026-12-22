@@ -227,8 +227,9 @@ export default {
     if (!reduced) {
       const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
       animate(ground, [{ opacity: 0, transform: 'translate3d(-50%, 18px, 0)' }, { opacity: 1, transform: 'translate3d(-50%, 0, 0)' }], { duration: 1200, easing: ease, fill: 'both' });
-      animate(cornerL, [{ opacity: 0, transform: 'translate3d(-10px, -16px, 0)' }, { opacity: 1, transform: 'none' }], { duration: 1200, delay: 120, easing: ease, fill: 'both' });
-      animate(cornerR, [{ opacity: 0, transform: 'translate3d(10px, -16px, 0)' }, { opacity: 1, transform: 'none' }], { duration: 1200, delay: 200, easing: ease, fill: 'both' });
+      // Sideways only: the clusters hang just below the top controls and never pass under them.
+      animate(cornerL, [{ opacity: 0, transform: 'translate3d(-18px, 0, 0)' }, { opacity: 1, transform: 'none' }], { duration: 1200, delay: 120, easing: ease, fill: 'both' });
+      animate(cornerR, [{ opacity: 0, transform: 'translate3d(18px, 0, 0)' }, { opacity: 1, transform: 'none' }], { duration: 1200, delay: 200, easing: ease, fill: 'both' });
       animate(content, [
         { opacity: 0, transform: 'translate3d(-50%, -50%, 0) translateY(14px) scale(0.94)' },
         { opacity: 1, transform: 'translate3d(-50%, -50%, 0)' },

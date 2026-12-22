@@ -13,45 +13,56 @@
 
 .scene--xgreet {
   --s: min(calc(100vw / 1024), calc(100vh / 576));
-  --cu: var(--s);
+  /* Corners at the artwork's scale, but small enough that the baubles (which hang to the bottom of
+     the 241 px cluster) end above the lit trees: the full-width ground puts their tops 21.6vw up. */
+  --cu: clamp(calc(var(--s) * 0.5), calc((100vh - 21.6vw - var(--corner-top) - 12px) / 241), var(--s));
   --tw: calc(580 * var(--s));
   --ty: 47.5%;
   --gw: 100vw;
-  --corner-top: calc(14px + var(--safe-top, 0px));
+  /* The corner clusters hang from just below the film's top controls (Back, badge, language,
+     mute end at y = 56 here, 48 on narrow phones), never underneath them. */
+  --corner-top: calc(62px + var(--safe-top, 0px));
   padding: 0;
   width: 100%;
   max-width: 100%;
   overflow: hidden;
-  background-color: #3e0814;
+  /* Burgundy radial (#510D20 at the heart, #260611 at the edges = the soft vignette), the warm
+     glow behind the words, and the artwork's red horizon glow behind the pines. */
+  background-color: #260611;
   background-image:
-    radial-gradient(ellipse 70% 32% at 50% 45%, rgba(124, 22, 46, 0.5) 0%, rgba(124, 22, 46, 0) 72%),
     radial-gradient(ellipse 95% 22% at 50% 86%, rgba(176, 28, 52, 0.62) 0%, rgba(150, 22, 46, 0.26) 48%, rgba(150, 22, 46, 0) 78%),
-    radial-gradient(ellipse 125% 92% at 50% 46%, rgba(38, 6, 17, 0) 46%, rgba(24, 3, 9, 0.72) 100%),
-    linear-gradient(180deg, #2c050e 0%, #430818 20%, #510b1d 45%, #590c20 64%, #6a0f25 80%, #7e142b 100%);
+    radial-gradient(ellipse 70% 32% at 50% 45%, rgba(124, 22, 46, 0.42) 0%, rgba(124, 22, 46, 0) 72%),
+    radial-gradient(ellipse 78% 88% at 50% 50%, #510d20 0%, #4b0c1e 34%, #3a0918 62%, #260611 100%);
 }
 @supports (height: 100dvh) {
-  .scene--xgreet { --s: min(calc(100vw / 1024), calc(100dvh / 576)); }
+  .scene--xgreet {
+    --s: min(calc(100vw / 1024), calc(100dvh / 576));
+    --cu: clamp(calc(var(--s) * 0.5), calc((100dvh - 21.6vw - var(--corner-top) - 12px) / 241), var(--s));
+  }
+}
+@media (max-width: 480px) {
+  .scene--xgreet { --corner-top: calc(54px + var(--safe-top, 0px)); }
 }
 
 @media (max-aspect-ratio: 3/4) {
   .scene--xgreet {
     --cu: min(calc(66vw / 303), calc(26vh / 241));
     --tw: min(94vw, 560px);
-    --ty: 46.5%;
+    /* Centre the greeting in the sky between the baubles (bottom of the corners) and the lit
+       trees' tops (49.5vw above the bottom with the 112vw ground), nudged up a little. */
+    --ty: calc((var(--corner-top) + 241 * var(--cu) + 100% - 49.5vw) / 2 - 8px);
     --gw: 112vw;
     --div-gap: 2.5%;
-    --corner-top: calc(34px + var(--safe-top, 0px));
     background-image:
-      radial-gradient(ellipse 80% 24% at 50% 43%, rgba(124, 22, 46, 0.55) 0%, rgba(124, 22, 46, 0) 72%),
       radial-gradient(ellipse 120% 17% at 50% 85%, rgba(178, 28, 52, 0.66) 0%, rgba(150, 22, 46, 0.28) 50%, rgba(150, 22, 46, 0) 80%),
-      radial-gradient(ellipse 150% 80% at 50% 50%, rgba(38, 6, 17, 0) 42%, rgba(24, 3, 9, 0.7) 100%),
-      linear-gradient(180deg, #2a050e 0%, #3f0817 18%, #4d0a1c 40%, #560c1f 60%, #650e23 76%, #7a1329 90%, #84162d 100%);
+      radial-gradient(ellipse 80% 24% at 50% 45%, rgba(124, 22, 46, 0.45) 0%, rgba(124, 22, 46, 0) 72%),
+      radial-gradient(ellipse 105% 72% at 50% 50%, #510d20 0%, #4b0c1e 36%, #3a0918 66%, #260611 100%);
   }
 }
 
 /* Engines without min(): custom properties can't fall back per declaration, so give plain values. */
 @supports not (width: min(1px, 2px)) {
-  .scene--xgreet { --s: 0.0977vw; --tw: 60vw; }
+  .scene--xgreet { --s: 0.0977vw; --cu: 0.06vw; --tw: 60vw; }
   @media (max-aspect-ratio: 3/4) {
     .scene--xgreet { --cu: 0.211vw; --tw: 94vw; }
   }

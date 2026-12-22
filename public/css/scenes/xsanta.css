@@ -14,8 +14,50 @@
   bottom: 0;
   left: 0;
   background:
-    radial-gradient(ellipse 70% 42% at 50% 46%, rgba(150, 38, 62, 0.5), rgba(81, 13, 32, 0) 72%),
+    radial-gradient(ellipse 80% 46% at 50% 45%, rgba(190, 84, 62, 0.46), rgba(150, 38, 62, 0.24) 46%, rgba(81, 13, 32, 0) 76%),
     radial-gradient(ellipse 120% 100% at 50% 40%, var(--xmas-burgundy-light, #510D20), var(--xmas-burgundy-dark, #390814) 60%, var(--xmas-wine, #260611));
+}
+
+/* ---------------------------------------------------------------- a gentle snowfall behind him */
+.scene--xsanta .xs-fall {
+  position: absolute;
+  /* starts under the top controls, so no flake drifts beneath them */
+  top: calc(58px + var(--safe-top, 0px));
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.scene--xsanta .xs-flake {
+  position: absolute;
+  top: -12px;
+  display: block;
+  width: var(--r, 2px);
+  height: var(--r, 2px);
+  animation: xs-fall 14s linear infinite;
+}
+.scene--xsanta .xs-flake::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffdf8 0 46%, rgba(255, 246, 236, 0) 100%);
+  opacity: var(--a, 0.6);
+  animation: xs-sway 3.8s ease-in-out infinite alternate;
+}
+@keyframes xs-fall {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  5% { opacity: 1; }
+  100% { transform: translate3d(0, 106vh, 0); opacity: 1; }
+}
+@keyframes xs-sway {
+  from { transform: translateX(calc(var(--sway, 8px) * -1)); }
+  to { transform: translateX(var(--sway, 8px)); }
 }
 
 /* ---------------------------------------------------------------- the snow: soft drifts, lit where he stands */
@@ -67,6 +109,18 @@
     radial-gradient(closest-side, rgba(255, 216, 172, 0.34), rgba(255, 216, 172, 0)) 50% -130px / 88% 260px no-repeat,
     linear-gradient(180deg, #f2d8da 0, #c899a6 26px, #94566a 30%, #5e1d31 64%, #360a18 100%);
   box-shadow: inset 0 1.5px 0 rgba(255, 250, 244, 0.85), inset 0 8px 10px -6px rgba(255, 240, 230, 0.6);
+}
+/* a nearer drift rolling across the foreground, so the snow reads as hills and not one flat slab */
+.scene--xsanta .xs-drift.is-front {
+  /* both ends stay off screen, so only the long, low crest shows */
+  left: -14%;
+  right: -66%;
+  top: 52%;
+  border-radius: 50% 50% 0 0 / 64px 64px 0 0;
+  background:
+    radial-gradient(closest-side, rgba(255, 228, 196, 0.32), rgba(255, 228, 196, 0)) 62% -44px / 60% 120px no-repeat,
+    linear-gradient(180deg, #d2a6b1 0, #a46d7f 14px, #7c3d52 34%, #551a2f 70%, #3a0c1c 100%);
+  box-shadow: inset 0 1.5px 0 rgba(255, 238, 230, 0.7), inset 0 8px 10px -6px rgba(255, 232, 222, 0.45);
 }
 
 /* ---------------------------------------------------------------- heading */
@@ -124,7 +178,19 @@ html[lang='hi'] .scene--xsanta .xs-title { font-family: Mukta, Georgia, serif; l
   top: 46%;
   width: 210%;
   height: 150%;
-  background: radial-gradient(closest-side, rgba(255, 212, 138, 0.44), rgba(255, 182, 110, 0.2) 40%, rgba(232, 112, 92, 0.07) 68%, rgba(232, 112, 92, 0));
+  background: radial-gradient(closest-side, rgba(255, 216, 146, 0.56), rgba(255, 190, 110, 0.3) 34%, rgba(238, 134, 86, 0.1) 62%, rgba(232, 112, 92, 0));
+}
+/* a warm golden key light round his head and shoulders */
+.scene--xsanta .xs-halo::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  width: 100%;
+  height: 66%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(255, 232, 176, 0.42), rgba(255, 206, 128, 0.16) 55%, rgba(255, 206, 128, 0));
 }
 .scene--xsanta .xs-pool {
   top: 96.5%;
@@ -191,14 +257,15 @@ html[lang='hi'] .scene--xsanta .xs-title { font-family: Mukta, Georgia, serif; l
   position: absolute;
   z-index: 2;
 }
-.scene--xsanta .xs-santa__fig,
-.scene--xsanta .xs-santa__arm {
+.scene--xsanta .xs-santa__fig {
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
   left: 0;
 }
+/* the waving arm's own small box over his shoulder (JS sets it from the art) */
+.scene--xsanta .xs-santa__arm { position: absolute; }
 .scene--xsanta .xs-santa__fig { transform-origin: 50% 96%; }
 .scene--xsanta .xs-santa__layer {
   position: absolute;
@@ -315,7 +382,7 @@ html[lang='hi'] .scene--xsanta .xs-title { font-family: Mukta, Georgia, serif; l
   animation: xs-note-in 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both;
 }
 .scene--xsanta .xs-note.is-on { display: block; }
-.scene--xsanta .xs-note:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: 50%; width: calc(50% - 4px); }
+.scene--xsanta:not(.is-wide) .xs-note.is-solo { grid-column: 1 / -1; justify-self: center; width: 50%; width: calc(50% - 4px); }
 .scene--xsanta .xs-note__sheet {
   display: flex;
   align-items: center;
@@ -363,7 +430,6 @@ html[lang='hi'] .scene--xsanta .xs-title { font-family: Mukta, Georgia, serif; l
 .scene--xsanta.is-wide .xs-note__text { font-size: clamp(0.85rem, 1.3vw, 1.1rem); }
 .scene--xsanta.is-wide .xs-note:nth-child(odd) { grid-column: 1; }
 .scene--xsanta.is-wide .xs-note:nth-child(even) { grid-column: 3; }
-.scene--xsanta.is-wide .xs-note:last-child:nth-child(odd) { grid-column: 1; justify-self: stretch; width: auto; }
 
 /* ---------------------------------------------------------------- continue */
 .scene--xsanta .film-cta-wrap { z-index: 6; }
@@ -397,4 +463,7 @@ html[lang='hi'] .scene--xsanta .xs-title { font-family: Mukta, Georgia, serif; l
   .scene--xsanta .xs-spark::after { opacity: 0.4; }
   .scene--xsanta .xs-cell { transition: none; }
   .scene--xsanta .xs-note { animation: none; }
+  /* the snow holds still, spread over the sky */
+  .scene--xsanta .xs-flake { top: var(--y, 50%); animation: none; }
+  .scene--xsanta .xs-flake::before { animation: none; }
 }

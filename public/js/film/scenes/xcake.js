@@ -77,6 +77,8 @@ const ART = {
 };
 const DECODE_WAIT = 1500;
 const ART_WAIT = 10000;
+const ART_RETRY_WAIT = 6000;
+const ART_FADE = 600; // .xc-art fades in over 0.5 s once decoded
 
 const warmed = new Map();
 /** Fetch and decode the cake art ahead of time (cake.js preload calls this while the greeting plays). */
@@ -116,12 +118,24 @@ function untilAbort(promise, signal) {
 }
 
 /** Resolves once the picture is decoded and can paint (or has failed: never blocks the film). */
-function decoded(img, ctx) {
-  if (img.decode) return img.decode().catch(() => {});
-  if (img.complete) return Promise.resolve();
+function decoded(img, ctx, loading = img.complete ? Promise.resolve() : settled(img, ctx)) {
+  // The load event is the source of truth: some engines reject decode() early (or spuriously), or never
+  // settle it, while the picture loads fine, so decode() only smooths the first paint of a loaded picture.
+  return loading.then(() => {
+    if (!img.decode || !img.naturalWidth) return undefined;
+    return new Promise((resolve) => {
+      const id = setTimeout(resolve, 600);
+      ctx.cleanup(() => clearTimeout(id));
+      img.decode().catch(() => {}).then(resolve);
+    });
+  });
+}
+
+/** The next load or error of the picture. */
+function settled(img, ctx) {
   return new Promise((resolve) => {
-    ctx.listen(img, 'load', resolve);
-    ctx.listen(img, 'error', resolve);
+    ctx.listen(img, 'load', resolve, { once: true });
+    ctx.listen(img, 'error', resolve, { once: true });
   });
 }
 
@@ -207,7 +221,14 @@ export async function playChristmasCake(stage, ctx) {
   ctx.onLang(render);
 
   /* ---------- the pictures are decoded before anything appears; the candles wait for the cake itself */
-  const artReady = decoded(art, ctx).then(() => { cake.classList.add('has-art'); });
+  let artShownAt = 0;
+  // Only a picture that really decoded is shown: a failed request must never leave candles on an empty stage.
+  const showArt = () => {
+    if (!art.naturalWidth || artShownAt) return;
+    artShownAt = performance.now();
+    cake.classList.add('has-art');
+  };
+  const artReady = decoded(art, ctx).then(showArt);
   const waits = [artReady, ...Array.from(cake.querySelectorAll('img')).filter((img) => img !== art).map((img) => decoded(img, ctx))];
   await decodedOrTimeout(waits, ctx);
   wrap.classList.remove('is-loading');
@@ -216,6 +237,18 @@ export async function playChristmasCake(stage, ctx) {
   // On a very slow line the cap above can win: no candle can be lit before the cake is on screen
   // (a request that never settles still cannot hold the film for more than ART_WAIT).
   await decodedOrTimeout([artReady], ctx, ART_WAIT);
+  if (!artShownAt && art.complete) {
+    // The request failed: ask once more after a moment, bypassing a bad cached copy.
+    await ctx.sleep(800);
+    const again = settled(art, ctx);
+    art.src = `${ART_DIR}${ART.cake[0]}?retry=1`;
+    await decodedOrTimeout([decoded(art, ctx, again).then(showArt)], ctx, ART_RETRY_WAIT);
+  }
+  // Still no cake: move on to Santa rather than offer candles that would float over an empty stage.
+  if (!artShownAt) return;
+  // A late picture is still fading in: the candles wait until the whole cake is visible.
+  const fading = (reduced ? 300 : ART_FADE) - (performance.now() - artShownAt);
+  if (fading > 0) await ctx.sleep(fading);
   phase = 'light';
   wrap.classList.add('is-ready', 'is-lighting');
   for (const c of candles) c.btn.disabled = false;
@@ -393,5 +426,6 @@ export async function playChristmasCake(stage, ctx) {
     const r = stage.querySelector('.xc-served').getBoundingClientRect();
     ctx.fx.sparkles({ x: r.left + r.width * 0.5, y: r.top + r.height * 0.35, count: 8, radius: 30, colors: ['#fff1b8', '#E8B85B', '#ffffff'] });
   }
-  await ctx.sleep(reduced ? 600 : 700);
+  // Let the served slice and "A slice for you" be enjoyed before Santa arrives.
+  await ctx.sleep(reduced ? 1200 : 1600);
 }

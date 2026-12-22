@@ -36,6 +36,8 @@ register({
 const VIEW = { w: 360, h: 460 };
 /** Where his boots meet the snow, as a share of the art's height. */
 const FEET = 445 / 460;
+/** The right edge of his sack, as a share of the art's width (his body is centred at 0.5). */
+const ART_RIGHT = 354 / 360;
 const DEVANAGARI = /[\u0900-\u097F]/;
 
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -121,7 +123,14 @@ function furBall(cx, cy, R, seed) {
 const COAT = 'M158 158C140 160 124 166 112 178C96 194 84 220 78 250C73 274 72 296 74 314C110 326 150 332 180 332C210 332 250 326 286 314C288 296 287 274 282 250C276 220 264 194 248 178C236 166 220 160 202 158Z';
 const SKIRT = 'M80 300C110 312 150 318 180 318C210 318 250 312 280 300C282 322 282 350 278 374C248 388 212 394 180 394C148 394 112 388 82 374C78 350 78 322 80 300Z';
 const SACK = 'M266 296C246 312 234 344 236 382C238 420 262 446 296 446C332 446 354 420 354 384C354 346 340 314 322 296C306 290 282 290 266 296Z';
-const BEARD = smooth([[134, 106], [125, 128], [121, 154], [123, 182], [128, 206], [135, 226], [143, 246], [152, 241], [161, 262], [171, 253], [180, 272], [189, 253], [199, 262], [208, 241], [217, 246], [225, 226], [232, 206], [237, 182], [239, 154], [235, 128], [226, 106], [214, 128], [198, 142], [180, 146], [162, 142], [146, 128]]);
+/* its locks end in soft, rounded curls (three points each), with rounded valleys between them */
+const BEARD = smooth([[134, 106], [125, 128], [121, 154], [123, 182], [128, 206], [134, 226],
+  [139, 239], [144, 246.5], [150, 246], [153, 242],
+  [155.5, 252], [160.5, 260], [166.5, 258.5], [170, 251.5],
+  [173.5, 262.5], [180, 269.5], [186.5, 262.5],
+  [190, 251.5], [193.5, 258.5], [199.5, 260], [204.5, 252],
+  [207, 242], [210, 246], [216, 246.5], [221, 239],
+  [226, 226], [232, 206], [237, 182], [239, 154], [235, 128], [226, 106], [214, 128], [198, 142], [180, 146], [162, 142], [146, 128]]);
 /** Soft grooves between the beard's locks: S-curves rising from each notch of its lower edge. */
 const BEARD_GROOVES = 'M152 241C149 230 152 220 149 208M171 253C167 240 172 228 168 214C166 206 168 198 170 192'
   + 'M189 253C193 240 188 228 192 214C194 206 192 198 190 192M208 241C211 230 208 220 211 208'
@@ -142,6 +151,11 @@ const ARM_R = 'M234 178C256 178 276 196 288 218C296 232 300 248 300 264L268 268C
 const BOOT = 'M127 412H173C177 423 179 435 177 443Q176 448 170 448H104C91 448 85 440 89 430C93 420 109 415 127 415Z';
 /** The waving arm turns about his shoulder (as a share of the art's box, for CSS). */
 export const SHOULDER = { x: 122 / VIEW.w, y: 204 / VIEW.h };
+/**
+ * The waving arm's own layer covers only the arm (in the art's units), so the box that turns while he
+ * waves stays small and never pokes past the screen edge on a narrow phone.
+ */
+const ARM_BOX = { x: 0, y: 96, w: 160, h: 156 };
 /** The top corner of the buckle, where a glint twinkles. */
 export const BUCKLE = { x: 163 / VIEW.w, y: 301 / VIEW.h };
 
@@ -468,7 +482,8 @@ export function santaLayers(id) {
     ...more,
   ].join('');
   const svg = (inner, cls) => `<svg class="xs-santa__layer ${cls}" viewBox="0 0 ${VIEW.w} ${VIEW.h}" aria-hidden="true" focusable="false">${inner}</svg>`;
-  return { body: svg(`<defs>${defs}</defs>${body}`, 'is-body'), arm: svg(arm, 'is-arm'), head: svg(top, 'is-head') };
+  const armSvg = `<svg class="xs-santa__layer is-arm" viewBox="${ARM_BOX.x} ${ARM_BOX.y} ${ARM_BOX.w} ${ARM_BOX.h}" aria-hidden="true" focusable="false">${arm}</svg>`;
+  return { body: svg(`<defs>${defs}</defs>${body}`, 'is-body'), arm: armSvg, head: svg(top, 'is-head') };
 }
 
 /* ================================================================== layout */
@@ -531,10 +546,12 @@ export function arrangeSanta(w, h, n, { reserve = 0, front = true, columns = fal
   }
 
   const H = Math.max(120, h - reserve);
-  const size = clamp(Math.min(w * 0.21, H * 0.15), 44, 100);
+  const size = clamp(Math.min(w * 0.22, H * 0.15), 44, 100);
   const inFront = count === 1 ? 1 : Math.max(0, count - 2);
   const frontRoom = inFront && front ? size + 6 : 0;
-  const santaH = Math.max(60, Math.min((H - frontRoom) * 0.94, w * 1.02, 480));
+  // as tall as the room allows on a tall phone, while his sack (the art's right edge) stays on screen
+  const fitH = ((w / 2 - 8) / (ART_RIGHT - 0.5)) / aspect;
+  const santaH = Math.max(60, Math.min((H - frontRoom) * 0.94, w * 1.2, fitH, 480));
   const santaW = santaH * aspect;
   const groupH = santaH * FEET + frontRoom;
   const santa = { x: (w - santaW) / 2, y: Math.max(0, (H - groupH) / 2 - H * 0.02), w: santaW, h: santaH };
@@ -600,7 +617,14 @@ export default {
     const head = h('header', { class: 'xs-head' }, title, prompt);
 
     const arm = h('div', { class: 'xs-santa__arm' }, fromHTML(art.arm));
-    arm.style.transformOrigin = `${(SHOULDER.x * 100).toFixed(1)}% ${(SHOULDER.y * 100).toFixed(1)}%`;
+    const pct = (v) => `${(v * 100).toFixed(2)}%`;
+    Object.assign(arm.style, {
+      left: pct(ARM_BOX.x / VIEW.w),
+      top: pct(ARM_BOX.y / VIEW.h),
+      width: pct(ARM_BOX.w / VIEW.w),
+      height: pct(ARM_BOX.h / VIEW.h),
+      transformOrigin: `${pct((SHOULDER.x * VIEW.w - ARM_BOX.x) / ARM_BOX.w)} ${pct((SHOULDER.y * VIEW.h - ARM_BOX.y) / ARM_BOX.h)}`,
+    });
     const fig = h('div', { class: 'xs-santa__fig' }, fromHTML(art.body), arm, fromHTML(art.head));
     const glint = h('span', { class: 'xs-glint', attrs: { 'aria-hidden': 'true' } });
     glint.style.left = `${(BUCKLE.x * 100).toFixed(1)}%`;
@@ -624,8 +648,24 @@ export default {
     const notes = h('ul', { class: 'xs-notes', attrs: { role: 'list', 'aria-live': 'polite' } });
     const area = h('div', { class: 'xs-area' }, halo, santa, list, notes);
     const snow = h('div', { class: 'xs-snow', attrs: { 'aria-hidden': 'true' } },
-      h('span', { class: 'xs-drift is-left' }), h('span', { class: 'xs-drift is-right' }), h('span', { class: 'xs-drift is-main' }));
-    stage.append(h('div', { class: 'xs-bg', attrs: { 'aria-hidden': 'true' } }), snow, head, area);
+      h('span', { class: 'xs-drift is-left' }), h('span', { class: 'xs-drift is-right' }), h('span', { class: 'xs-drift is-main' }),
+      h('span', { class: 'xs-drift is-front' }));
+    // a gentle snowfall behind him: the film's shared snow falls behind this scene's own sky, so it brings its own
+    const fall = h('div', { class: 'xs-fall', attrs: { 'aria-hidden': 'true' } });
+    const rnd = prng(1225);
+    for (let i = 0; i < 36; i++) {
+      const flake = h('span', { class: 'xs-flake' });
+      const d = 10 + rnd() * 10;
+      flake.style.left = `${(rnd() * 100).toFixed(1)}%`;
+      flake.style.setProperty('--y', `${(4 + rnd() * 90).toFixed(1)}%`);
+      flake.style.setProperty('--r', `${(2.4 + rnd() * 3.2).toFixed(1)}px`);
+      flake.style.setProperty('--a', (0.5 + rnd() * 0.45).toFixed(2));
+      flake.style.setProperty('--sway', `${Math.round(5 + rnd() * 12)}px`);
+      flake.style.animationDuration = `${d.toFixed(1)}s`;
+      flake.style.animationDelay = `${(-rnd() * d).toFixed(1)}s`;
+      fall.append(flake);
+    }
+    stage.append(h('div', { class: 'xs-bg', attrs: { 'aria-hidden': 'true' } }), fall, snow, head, area);
 
     let allOpened = false;
     const items = Array.from({ length: giftCount }, (_, i) => {
@@ -736,6 +776,9 @@ export default {
           animate(it.body, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(10%) scale(0.86)', opacity: 0 }], { duration: 460, delay: 160, easing: 'ease-in' });
         }
         it.note.classList.add('is-on');
+        // on a phone the odd note out sits centred under the others
+        const on = items.filter((x) => x.note.classList.contains('is-on'));
+        items.forEach((x) => x.note.classList.toggle('is-solo', on.length % 2 === 1 && x === on[on.length - 1]));
         try {
           ctx.audio.sfx('pop', { pitch: 0.92 + opened * 0.07 });
           ctx.audio.sfx('paper');
