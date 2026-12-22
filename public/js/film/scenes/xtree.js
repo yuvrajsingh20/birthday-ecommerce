@@ -76,7 +76,9 @@ const FEATHER = 16;
 
 /** The rendered clip of the classic tree and its first and last frames (all 1280x720). */
 const CLIP = '/video/christmas';
-const PLATE = { src: `${CLIP}/tree.mp4`, start: `${CLIP}/tree-start.webp`, end: `${CLIP}/tree-end.webp`, w: 1280, h: 720 };
+/** Changes when the clip files change, so a browser holding the earlier files for a day fetches these. */
+const CLIP_VERSION = 'v=3';
+const PLATE = { src: `${CLIP}/tree.mp4?${CLIP_VERSION}`, start: `${CLIP}/tree-start.webp?${CLIP_VERSION}`, end: `${CLIP}/tree-end.webp?${CLIP_VERSION}`, w: 1280, h: 720 };
 /** Where the star rests in the clip's first frame, and the size of its tap target, as shares of the frame. */
 const PLATE_STAR = { x: 0.5, y: 0.12, size: 0.14 };
 /**

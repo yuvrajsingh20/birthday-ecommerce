@@ -114,7 +114,9 @@ export function videoPlate({ src, poster = '', end = '', cls = '', fit = 'cover'
     if (failed) return false;
     let attempt;
     try {
-      video.currentTime = 0;
+      // Seeking back to 0 when the clip is already there makes the browser wait on a seek
+      // before the first frames play, which shows as a hitch at the start.
+      if (video.currentTime > 0.01) video.currentTime = 0;
       attempt = video.play();
     } catch {
       return false;

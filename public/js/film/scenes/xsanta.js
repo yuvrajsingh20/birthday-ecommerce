@@ -583,9 +583,10 @@ export function arrangeSanta(w, h, n, { reserve = 0, front = true, columns = fal
 
 /* ================================================================== the rendered clip */
 const CLIP = {
-  src: '/video/christmas/santa.mp4',
-  start: '/video/christmas/santa-start.webp',
-  end: '/video/christmas/santa-end.webp',
+  // The version changes when the clip files change, so a browser holding the earlier files for a day fetches these.
+  src: '/video/christmas/santa.mp4?v=3',
+  start: '/video/christmas/santa-start.webp?v=3',
+  end: '/video/christmas/santa-end.webp?v=3',
 };
 /** How long the clip (or, under reduced motion, its still) may take to be ready before the drawn Santa is used. */
 const CLIP_WAIT = 2500;
