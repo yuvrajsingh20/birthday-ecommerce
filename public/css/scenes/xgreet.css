@@ -280,13 +280,20 @@
    drop shadow onto the burgundy. */
 .scene--xgreet .xg-hi__text {
   display: inline-block;
+  /* 12 close steps (about 1 device px apart on a phone) so the bevel reads as one smooth side. */
   text-shadow:
-    0 0.01em 0 #f7e4c8,
-    0.002em 0.022em 0 #efd1ad,
-    0.004em 0.034em 0 #e4bd93,
-    0.006em 0.046em 0 #d6a77b,
-    0.008em 0.058em 0 #c59166,
-    0.01em 0.07em 0.006em #a9744d,
+    0.001em 0.006em 0 #f7e4c8,
+    0.002em 0.012em 0 #f0dabd,
+    0.003em 0.018em 0 #e9d0b2,
+    0.004em 0.024em 0 #e2c5a6,
+    0.004em 0.03em 0 #dbbb9b,
+    0.005em 0.036em 0 #d4b190,
+    0.006em 0.042em 0 #cca785,
+    0.007em 0.048em 0 #c59d7a,
+    0.008em 0.054em 0 #be936f,
+    0.009em 0.06em 0 #b78863,
+    0.01em 0.066em 0 #b07e58,
+    0.011em 0.072em 0.004em #a9744d,
     0.02em 0.1em 0.06em rgba(60, 10, 22, 0.62),
     0.05em 0.17em 0.24em rgba(24, 3, 9, 0.55);
 }
