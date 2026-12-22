@@ -566,107 +566,177 @@ html[lang='hi'] .scene--letter .lt-signoff { font-style: normal; }
 }
 
 /* ================================================================ Christmas envelope */
+/* The approved 3D envelope, cut into layers (letter.js, "Christmas art"). Positions of its layers
+   are percentages of its 356 x 260 grid. Every rule here is scoped to .is-christmas. */
 .scene--letter.is-christmas {
-  --ew: min(clamp(250px, 84vw, 390px), calc((100dvh - 300px) * 1.5));
+  --x-vh: 1vh;                                    /* 1dvh where supported (below) */
+  --ew: min(90vw, 440px, calc((100 * var(--x-vh) - 430px) * 1.369));
+  --eh: calc(var(--ew) * 0.7303);
+  --x-fh: min(calc(100vw * 0.3065), calc(24 * var(--x-vh)));   /* the village (460 x 141 art) */
+  --x-lw: calc(var(--x-fh) * 1.6477);             /* its left and right pieces (580 / 570 x 352) */
+  --x-rw: calc(var(--x-fh) * 1.6193);
+  --x-bw: min(48vw, 320px);                       /* corner branches (310 x 104 art) */
+  --x-top: calc(56px + var(--safe-top, 0px));     /* just under the top bar */
   background:
-    radial-gradient(ellipse 55% 35% at 50% 48%, rgba(150, 38, 62, 0.55), rgba(57, 8, 20, 0) 72%),
-    radial-gradient(ellipse 120% 100% at 50% 40%, var(--xmas-burgundy-light, #510D20), var(--xmas-burgundy-dark, #390814) 62%, var(--xmas-wine, #260611));
+    radial-gradient(ellipse 72% 30% at 50% 47%, rgba(176, 30, 48, 0.4), rgba(120, 10, 30, 0) 70%),
+    radial-gradient(ellipse 85% 28% at 50% 100%, rgba(116, 8, 30, 0.7), rgba(116, 8, 30, 0) 72%),
+    radial-gradient(ellipse 130% 92% at 50% 44%, #66061a 0%, #4f0414 44%, #39030f 72%, #24020b 100%);
 }
+@supports (height: 100dvh) {
+  .scene--letter.is-christmas { --x-vh: 1dvh; }
+}
+
+/* ---- layout: heading under the branches, the envelope in the middle, the village at the bottom */
+.scene--letter.is-christmas .lt-intro {
+  padding: calc(var(--x-top) + var(--x-bw) * 0.3355 + 6px) 16px calc(var(--x-fh) * 0.6 + 10px + 5 * var(--x-vh) + var(--safe-bottom, 0px));
+}
+.scene--letter.is-christmas .lt-head { position: relative; z-index: 2; max-width: min(30em, 100%); }
 .scene--letter.is-christmas .lt-title {
   color: #FFF0D9;
-  font-family: Nunito, var(--font-ui), sans-serif;
+  font-family: var(--font-ui);
   font-weight: 800;
-  font-size: clamp(1.7rem, 7.4vw, 2.45rem);
+  font-size: clamp(1.65rem, 7.4vw, 2.35rem);
+  line-height: 1.18;
+  text-shadow: 0 2px 12px rgba(40, 0, 8, 0.5);
 }
+html[lang='hi'] .scene--letter.is-christmas .lt-title { font-family: var(--font-display); line-height: 1.32; }
 .scene--letter.is-christmas .lt-sub {
+  margin-top: 6px;
   color: #FFF0D9;
+  font-family: var(--font-ui);
   font-style: italic;
-  font-size: clamp(1.05rem, 4.6vw, 1.35rem);
-  margin-top: 4px;
+  font-weight: 600;
+  font-size: clamp(1.02rem, 4.5vw, 1.3rem);
+  text-shadow: 0 1px 8px rgba(40, 0, 8, 0.5);
 }
+html[lang='hi'] .scene--letter.is-christmas .lt-sub { font-style: normal; font-size: clamp(1rem, 4.3vw, 1.2rem); line-height: 1.5; }
 .scene--letter.is-christmas .lt-x-divider {
   display: block;
-  width: min(62vw, 250px);
+  width: min(64vw, 260px);
   height: auto;
-  margin: 10px auto 0;
+  margin: 12px auto 0;
+  overflow: visible;
+  filter: drop-shadow(0 0 6px rgba(232, 184, 91, 0.35));
+  animation: letter-fade 0.8s ease 0.4s backwards;
 }
-.scene--letter.is-christmas .lt-head { position: relative; z-index: 2; }
-.scene--letter.is-christmas .lt-envwrap { z-index: 2; margin-top: clamp(26px, 5vh, 46px); }
+
+/* ---- the envelope (comes in once its images are decoded) */
+.scene--letter.is-christmas .lt-envwrap { z-index: 2; margin-top: clamp(26px, calc(5.8 * var(--x-vh)), 58px); }
+.scene--letter.is-christmas:not(.is-ready) .lt-envwrap { animation: none; opacity: 0; }
+.scene--letter.is-christmas .lt-glow { inset: -70% -34%; }
 .scene--letter.is-christmas .lt-glow::before {
-  background: radial-gradient(closest-side, rgba(255, 170, 110, 0.42), rgba(232, 120, 90, 0.14) 55%, rgba(232, 120, 90, 0));
+  background: radial-gradient(closest-side, rgba(255, 166, 98, 0.4), rgba(232, 92, 78, 0.13) 58%, rgba(232, 92, 78, 0));
 }
-.scene--letter.is-christmas .lt-env {
-  filter: drop-shadow(0 16px 22px rgba(20, 0, 6, 0.45));
-}
-.scene--letter.is-christmas .lt-x-decor {
+.scene--letter.is-christmas .lt-env { border-radius: 6.2% / 8.5%; perspective: 1250px; }
+.scene--letter.is-christmas .lt-env:focus-visible { outline-offset: 9px; border-radius: 22px; }
+.scene--letter.is-christmas .lt-x-img {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
+  display: block;
   width: 100%;
   height: 100%;
+  max-width: none;
   pointer-events: none;
-  z-index: 3;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
 }
-.scene--letter.is-christmas .lt-x-ribbon {
-  position: absolute;
-  z-index: 4;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 9%;
-  transform: translateX(-50%);
-  background: linear-gradient(90deg, #7d1424, #B51F32 30%, #c9303f 50%, #B51F32 70%, #7d1424);
-  box-shadow: -1px 0 0 #E8B85B, 1px 0 0 #E8B85B;
-  pointer-events: none;
+/* soft shadow under the paper */
+.scene--letter.is-christmas .lt-x-drop {
+  left: 1.5%;
+  right: 1.5%;
+  top: 6%;
+  bottom: 1.4%;
+  z-index: 0;
+  border-radius: 6.2% / 8.5%;
+  box-shadow: 0 22px 38px -12px rgba(14, 0, 4, 0.8), 0 8px 16px -6px rgba(40, 4, 8, 0.5);
 }
+/* stacking: back 0 < open flap 1 < letter 2 < pocket 3 < its flap shadow 3 < closed flap 4 < seal 5 */
+.scene--letter.is-christmas .lt-env__back { inset: 0; border-radius: 0; box-shadow: none; }
+.scene--letter.is-christmas .lt-x-back { height: 70%; }
+.scene--letter.is-christmas .lt-env__flap { top: 4.2308%; height: 63.4615%; }
+.scene--letter.is-christmas .lt-x-flap { top: -6.6667%; height: 106.6667%; }
+.scene--letter.is-christmas .lt-x-flapshadow { inset: 0; z-index: 3; }
+.scene--letter.is-christmas .lt-env__card {
+  left: 9%;
+  top: 9%;
+  width: 82%;
+  height: 80%;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #fffaf2 0%, #f8ecd8 100%);
+  box-shadow: 0 0 0 1px rgba(190, 140, 90, 0.4), 0 -6px 14px -8px rgba(60, 15, 5, 0.4);
+}
+/* the seal span covers the gold disc (the tap ring centres on it); its image also holds the holly */
 .scene--letter.is-christmas .lt-seal {
+  left: 38.353%;
+  top: 33.986%;
+  width: 24.438%;
+  height: 33.462%;
+  margin: 0;
   z-index: 5;
-  width: calc(var(--ew) * 0.2);
-  height: calc(var(--ew) * 0.2);
 }
-.scene--letter.is-christmas .lt-seal__tree {
+.scene--letter.is-christmas .lt-x-seal { left: -24.757%; top: -61.337%; width: 144.828%; height: 177.011%; }
+/* the wax sits on the paper and the ribbon: one soft shadow, cast down */
+.scene--letter.is-christmas .lt-x-seal:not(.lt-x-sealhot) { filter: drop-shadow(0 2px 2.5px rgba(74, 22, 6, 0.38)); }
+.scene--letter.is-christmas .lt-x-sealhot { opacity: 0; filter: brightness(1.28) saturate(1.12) drop-shadow(0 0 7px rgba(255, 196, 80, 0.95)); }
+.scene--letter.is-christmas .lt-x-sealglow {
   position: absolute;
-  inset: 24%;
-  width: 52%;
-  height: 52%;
+  left: -48%;
+  top: -48%;
+  width: 196%;
+  height: 196%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 226, 140, 0.95), rgba(255, 186, 72, 0.62) 42%, rgba(255, 150, 50, 0) 74%);
+  opacity: 0;
+  transform: scale(0.6);
 }
-.scene--letter.is-christmas .lt-x-holly {
-  position: absolute;
-  z-index: 6;
-  left: 50%;
-  top: 50%;
-  width: calc(var(--ew) * 0.3);
-  height: auto;
-  transform: translate(-50%, calc(-50% - var(--ew) * 0.055));
-  pointer-events: none;
-  filter: drop-shadow(0 3px 3px rgba(40, 10, 10, 0.3));
+.scene--letter.is-christmas .lt-seal.is-glowing .lt-x-sealhot { animation: lt-x-hot 0.42s ease-in forwards; }
+.scene--letter.is-christmas .lt-seal.is-glowing .lt-x-sealglow { animation: lt-x-halo 0.5s cubic-bezier(0.3, 0.7, 0.4, 1) forwards; }
+@keyframes lt-x-hot { to { opacity: 1; } }
+@keyframes lt-x-halo { to { opacity: 1; transform: scale(1.15); } }
+@media (hover: hover) {
+  .scene--letter.is-christmas .lt-env:hover .lt-x-seal:not(.lt-x-sealhot) { filter: drop-shadow(0 2px 2.5px rgba(74, 22, 6, 0.38)) brightness(1.06); }
 }
+.scene--letter.is-christmas .film-gesture__ring {
+  border-color: rgba(255, 228, 160, 0.95);
+  box-shadow: 0 0 0 1px rgba(110, 50, 10, 0.35), 0 0 18px rgba(255, 196, 96, 0.6), inset 0 0 10px rgba(255, 196, 96, 0.35);
+}
+
+/* ---- "Tap to open" */
 .scene--letter.is-christmas .lt-hint {
-  color: #FFF0D9;
-  z-index: 2;
   position: relative;
+  z-index: 2;
+  margin-top: clamp(22px, calc(5.2 * var(--x-vh)), 50px);
+  color: #FFF0D9;
+  font-size: var(--fs-16);
+  text-shadow: 0 1px 8px rgba(40, 0, 8, 0.55);
 }
-.scene--letter.is-christmas .lt-hint__spark { fill: #E8B85B; color: #E8B85B; }
+.scene--letter.is-christmas .lt-hint__spark {
+  width: 18px;
+  height: 18px;
+  fill: #f3c55e;
+  filter: drop-shadow(0 0 5px rgba(255, 205, 110, 0.85));
+}
+
+/* ---- scenery: branches, snow dots, the snowy village (behind everything, kept while reading) */
 .scene--letter.is-christmas .lt-x-scenery {
   position: absolute;
   inset: 0;
-  pointer-events: none;
   z-index: 0;
   overflow: hidden;
-}
-.scene--letter.is-christmas .lt-x-branches {
-  position: absolute;
-  top: calc(54px + var(--safe-top, 0px));
-  left: 0;
-  width: 100%;
-  height: auto;
-  max-height: 16%;
-}
-.scene--letter.is-christmas .lt-x-snow {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
   pointer-events: none;
 }
+.scene--letter.is-christmas .lt-x-scenery .lt-x-img { opacity: 0; transition: opacity 0.9s ease; }
+.scene--letter.is-christmas.is-ready .lt-x-scenery .lt-x-img { opacity: 1; }
+.scene--letter.is-christmas .lt-x-branch {
+  top: var(--x-top);
+  width: var(--x-bw);
+  height: auto;
+  aspect-ratio: 310 / 104;
+}
+.scene--letter.is-christmas .lt-x-branch.is-right { left: auto; right: 0; }
+.scene--letter.is-christmas .lt-x-snow { position: absolute; inset: 0; overflow: hidden; }
 .scene--letter.is-christmas .lt-x-flake {
   position: absolute;
   left: var(--x);
@@ -674,37 +744,114 @@ html[lang='hi'] .scene--letter .lt-signoff { font-style: normal; }
   width: var(--s);
   height: var(--s);
   border-radius: 50%;
-  background: rgba(255, 240, 217, 0.7);
-  box-shadow: 0 0 3px rgba(255, 240, 217, 0.35);
+  background: rgba(255, 240, 217, 0.75);
+  box-shadow: 0 0 4px rgba(255, 240, 217, 0.4);
   animation: lt-x-drift var(--d) ease-in-out var(--delay) infinite alternate;
 }
 @keyframes lt-x-drift {
-  from { transform: translate3d(0, 0, 0); opacity: 0.35; }
+  from { transform: translate3d(0, 0, 0); opacity: 0.3; }
   to { transform: translate3d(7px, 20px, 0); opacity: 0.85; }
 }
-.scene--letter.is-christmas .lt-x-bottom {
+.scene--letter.is-christmas .lt-x-foot {
   position: absolute;
   left: 0;
+  right: 0;
   bottom: 0;
-  width: 100%;
-  height: 22%;
+  height: var(--x-fh);
+  transform: translateY(var(--x-sink, 0px));    /* letter.js lowers it under the button if needed */
+  transition: transform 0.9s var(--ease-out), opacity 0.6s ease;
 }
+/* no room at all under the button (short screens): no half-cut cottage, the village bows out */
+.scene--letter.is-christmas .lt-x-foot.is-sunk { opacity: 0; }
+.scene--letter.is-christmas .lt-x-foot .lt-x-img { top: auto; bottom: 0; height: 100%; }
+.scene--letter.is-christmas .lt-x-foot__l { width: var(--x-lw); }
+.scene--letter.is-christmas .lt-x-foot__r { left: auto; right: 0; width: var(--x-rw); }
+/* on wide screens the snow between the two halves stretches; on a phone it is a hair's width */
+.scene--letter.is-christmas .lt-x-foot__m {
+  left: calc(var(--x-lw) - 3px);
+  width: calc(100% - var(--x-lw) - var(--x-rw) + 6px);
+  object-fit: fill;
+}
+/* a little smoke from the cottage chimney */
+.scene--letter.is-christmas .lt-x-smoke {
+  position: absolute;
+  right: calc(var(--x-rw) * 0.224);
+  bottom: calc(var(--x-fh) * 0.8);              /* puffs start right at the chimney top */
+  width: 0;
+  height: 0;
+}
+.scene--letter.is-christmas .lt-x-smoke i {
+  position: absolute;
+  left: calc(var(--x-fh) * -0.09);
+  bottom: calc(var(--x-fh) * -0.07);
+  width: calc(var(--x-fh) * 0.18);
+  height: calc(var(--x-fh) * 0.18);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 240, 234, 0.42), rgba(255, 240, 234, 0.14) 60%, rgba(255, 240, 234, 0));
+  opacity: 0;
+  animation: lt-x-smoke 4.8s linear infinite;
+}
+.scene--letter.is-christmas .lt-x-smoke i:nth-child(2) { animation-delay: -0.96s; }
+.scene--letter.is-christmas .lt-x-smoke i:nth-child(3) { animation-delay: -1.92s; }
+.scene--letter.is-christmas .lt-x-smoke i:nth-child(4) { animation-delay: -2.88s; }
+.scene--letter.is-christmas .lt-x-smoke i:nth-child(5) { animation-delay: -3.84s; }
+@keyframes lt-x-smoke {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.45); }
+  10% { opacity: 1; }
+  55% { opacity: 0.6; }
+  100% { opacity: 0; transform: translate(calc(var(--x-fh) * 0.14), calc(var(--x-fh) * -0.42)) scale(1.9); }
+}
+
+
+/* ---- the letter: candy-cane washi tape, and a sprig of holly as the sticker (no seal: it burst) */
+.scene--letter.is-christmas .lt-tape {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 45%, rgba(90, 10, 20, 0.08)),
+    repeating-linear-gradient(-45deg, rgba(196, 38, 58, 0.9) 0 6px, rgba(255, 243, 226, 0.94) 6px 12px);
+}
+.scene--letter.is-christmas .lt-sticker {
+  right: calc(var(--pad-r) - 14px);
+  bottom: calc(var(--lh) * 0.2);
+  width: calc(var(--lh) * 2.05);
+  height: calc(var(--lh) * 2.05 * 0.5517);       /* holly.webp is 319 x 176 */
+}
+.scene--letter.is-christmas .lt-x-sticker { filter: drop-shadow(0 1.5px 1.5px rgba(70, 30, 10, 0.32)); }
+
+/* ---- once the letter is out: the envelope, heading and hint go (still laid out), the scenery stays */
+.scene--letter.is-christmas .lt-intro.is-gone > :not(.lt-x-scenery) { visibility: hidden; }
 .scene--letter.is-christmas .lt-letter { z-index: 3; }
 .scene--letter.is-christmas .film-cta {
   color: var(--xmas-wine, #260611);
   background: linear-gradient(180deg, #f6d48a 0%, var(--xmas-gold, #E8B85B) 55%, #c9953c 100%);
 }
 
-/* flap carries the candy-cane edge along its diagonal sides */
-.scene--letter.is-christmas .lt-flap__face:first-child .lt-svg path:first-of-type {
-  stroke: #B51F32;
-  stroke-width: 5;
-  stroke-dasharray: 7 6;
+/* ---- short phones */
+@media (max-height: 640px) {
+  .scene--letter.is-christmas .lt-title { font-size: clamp(1.4rem, 6.6vw, 1.8rem); }
+  .scene--letter.is-christmas .lt-x-divider { margin-top: 8px; }
 }
-
-@media (max-height: 620px) {
-  .scene--letter.is-christmas .lt-x-bottom { opacity: 0.75; height: 16%; }
-  .scene--letter.is-christmas .lt-title { font-size: 1.45rem; }
+/* ---- landscape phones: heading on the left, envelope and hint on the right */
+@media (orientation: landscape) and (max-height: 560px) {
+  .scene--letter.is-christmas {
+    --ew: min(48vw, calc((100 * var(--x-vh) - 172px) * 1.369));
+    --x-fh: min(calc(100vw * 0.3065), calc(16 * var(--x-vh)));
+  }
+  .scene--letter.is-christmas .lt-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--ew);
+    grid-template-rows: auto auto;
+    grid-template-areas: 'head env' 'head hint';
+    align-content: center;
+    align-items: center;
+    column-gap: clamp(20px, 5vw, 64px);
+    padding: calc(64px + var(--safe-top, 0px)) max(24px, var(--safe-right, 0px)) calc(var(--x-fh) + 6px + var(--safe-bottom, 0px)) max(24px, var(--safe-left, 0px));
+  }
+  .scene--letter.is-christmas .lt-head { grid-area: head; }
+  .scene--letter.is-christmas .lt-envwrap { grid-area: env; margin-top: 0; }
+  .scene--letter.is-christmas .lt-hint { grid-area: hint; justify-self: center; margin-top: 12px; }
+  .scene--letter.is-christmas .lt-title { font-size: clamp(1.4rem, 3.6vw, 2rem); }
+  /* no room for the garland above the envelope here */
+  .scene--letter.is-christmas .lt-x-branch { visibility: hidden; }
 }
 
 /* ================================================================ reduced motion */
@@ -724,4 +871,8 @@ html[lang='hi'] .scene--letter .lt-signoff { font-style: normal; }
   .scene--letter .lt-paper.is-landed .lt-tape { animation-name: letter-fade; }
   .scene--letter .lt-sticker.is-on { opacity: 1; animation: letter-fade 0.5s ease both; }
   .scene--letter.is-christmas .lt-x-flake { animation: none; }
+  .scene--letter.is-christmas .lt-x-smoke i { animation: none; }
+  .scene--letter.is-christmas .lt-x-smoke i:first-child { opacity: 0.55; transform: translate(10%, -45%) scale(1.1); }
+  .scene--letter.is-christmas .lt-x-divider { animation: none; }
+  .scene--letter.is-christmas .lt-x-foot { transition: none; }
 }

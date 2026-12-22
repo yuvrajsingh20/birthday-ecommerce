@@ -1,4 +1,6 @@
-/* Scene "xsanta": Santa in the centre, with a gift bag and presents holding the reasons. */
+/* Scene "xsanta": Santa in the centre on a snowy rise, with his sack and the presents that hold the reasons.
+   JS sets --xs-foot (the y of the snow line under his boots, in the scene), --xs-side and --xs-mid (on wide
+   screens: the note columns and the middle they flank), and places .xs-santa, .xs-halo and the gift cells. */
 
 .scene--xsanta {
   padding: calc(62px + var(--safe-top)) 12px calc(108px + var(--safe-bottom));
@@ -7,104 +9,229 @@
 }
 .scene--xsanta .xs-bg {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   background:
-    radial-gradient(ellipse 52% 38% at 50% 52%, rgba(232, 184, 91, 0.22), rgba(156, 42, 66, 0.42) 42%, rgba(81, 13, 32, 0) 72%),
+    radial-gradient(ellipse 70% 42% at 50% 46%, rgba(150, 38, 62, 0.5), rgba(81, 13, 32, 0) 72%),
     radial-gradient(ellipse 120% 100% at 50% 40%, var(--xmas-burgundy-light, #510D20), var(--xmas-burgundy-dark, #390814) 60%, var(--xmas-wine, #260611));
 }
-.scene--xsanta .xs-ambient {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 1;
-}
-.scene--xsanta .xs-flake,
-.scene--xsanta .xs-spark {
-  position: absolute;
-  left: var(--x);
-  top: var(--y);
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: rgba(255, 240, 217, 0.62);
-  animation: xs-drift var(--d) ease-in-out var(--delay) infinite alternate;
-}
-.scene--xsanta .xs-spark {
-  width: 5px;
-  height: 5px;
-  background: var(--xmas-gold, #E8B85B);
-  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
-  box-shadow: 0 0 6px rgba(232, 184, 91, 0.75);
-  animation-name: xs-twinkle;
-}
-@keyframes xs-drift {
-  from { transform: translate3d(0, 0, 0); opacity: 0.3; }
-  to { transform: translate3d(6px, 22px, 0); opacity: 0.8; }
-}
-@keyframes xs-twinkle {
-  from { opacity: 0.2; transform: scale(0.65); }
-  to { opacity: 0.9; transform: scale(1.1); }
-}
-.scene--xsanta .xs-ground {
+
+/* ---------------------------------------------------------------- the snow: soft drifts, lit where he stands */
+.scene--xsanta .xs-snow {
   position: absolute;
   left: 0;
+  right: 0;
   bottom: 0;
-  width: 100%;
-  height: 18%;
+  top: 74%;
+  top: var(--xs-foot, 74%);
+  z-index: 1;
   pointer-events: none;
-  opacity: 0.9;
 }
+.scene--xsanta .xs-drift {
+  position: absolute;
+  bottom: 0;
+  display: block;
+}
+.scene--xsanta .xs-drift.is-left {
+  left: -34%;
+  width: 84%;
+  top: -48px;
+  border-radius: 50% 50% 0 0 / 46px 46px 0 0;
+  background: linear-gradient(180deg, #a87482 0, #7c3e52 22px, #4f1529 42%, #2b0713 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 226, 226, 0.4);
+}
+.scene--xsanta .xs-drift.is-right {
+  right: -36%;
+  width: 86%;
+  top: -36px;
+  border-radius: 50% 50% 0 0 / 40px 40px 0 0;
+  background: linear-gradient(180deg, #b07d8a 0, #844659 22px, #551a2e 42%, #2d0814 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 226, 226, 0.42);
+}
+.scene--xsanta .xs-drift.is-main {
+  left: -26%;
+  right: -26%;
+  top: -16px;
+  border-radius: 50% 50% 0 0 / 72px 72px 0 0;
+  /* each layer is sized to its own small area, so the big drift stays cheap to paint */
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.95) 0 0.8px, rgba(255, 255, 255, 0) 1.7px) 21% 10px / 5px 5px no-repeat,
+    radial-gradient(circle, rgba(255, 250, 238, 0.85) 0 0.7px, rgba(255, 255, 255, 0) 1.5px) 33% 5px / 5px 5px no-repeat,
+    radial-gradient(circle, rgba(255, 255, 255, 0.75) 0 0.7px, rgba(255, 255, 255, 0) 1.5px) 43% 19px / 5px 5px no-repeat,
+    radial-gradient(circle, rgba(255, 250, 238, 0.9) 0 0.8px, rgba(255, 255, 255, 0) 1.7px) 62% 8px / 5px 5px no-repeat,
+    radial-gradient(circle, rgba(255, 255, 255, 0.75) 0 0.7px, rgba(255, 255, 255, 0) 1.5px) 72% 16px / 5px 5px no-repeat,
+    radial-gradient(circle, rgba(255, 255, 255, 0.85) 0 0.7px, rgba(255, 255, 255, 0) 1.5px) 80% 6px / 5px 5px no-repeat,
+    radial-gradient(closest-side, rgba(255, 244, 230, 0.95), rgba(255, 230, 214, 0.42) 55%, rgba(255, 230, 214, 0)) 50% -34px / 52% 100px no-repeat,
+    radial-gradient(closest-side, rgba(255, 216, 172, 0.34), rgba(255, 216, 172, 0)) 50% -130px / 88% 260px no-repeat,
+    linear-gradient(180deg, #f2d8da 0, #c899a6 26px, #94566a 30%, #5e1d31 64%, #360a18 100%);
+  box-shadow: inset 0 1.5px 0 rgba(255, 250, 244, 0.85), inset 0 8px 10px -6px rgba(255, 240, 230, 0.6);
+}
+
+/* ---------------------------------------------------------------- heading */
 .scene--xsanta .xs-head {
   position: relative;
   z-index: 3;
   flex: none;
-  text-align: center;
   width: 100%;
+  text-align: center;
 }
 .scene--xsanta .xs-title {
   margin: 0;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: clamp(1.6rem, 7vw, 2.5rem);
-  color: #FFF0D9;
-  text-shadow: 0 2px 0 #b98e6b, 0 6px 14px rgba(38, 6, 17, 0.6);
+  font-weight: 700;
+  font-size: clamp(1.6rem, 7.2vw, 2.5rem);
+  line-height: 1.15;
+  color: var(--xmas-ivory, #FFF0D9);
+  text-shadow:
+    0 1px 0 #f0d6aa, 0 2px 0 #d7b27f, 0 3px 0 #b48855,
+    0 5px 6px rgba(48, 6, 18, 0.55), 0 10px 22px rgba(20, 0, 8, 0.5), 0 0 26px rgba(232, 184, 91, 0.22);
 }
-html[lang='hi'] .scene--xsanta .xs-title { font-family: Mukta, Georgia, serif; }
+html[lang='hi'] .scene--xsanta .xs-title { font-family: Mukta, Georgia, serif; line-height: 1.3; }
 .scene--xsanta .xs-prompt {
-  margin: 4px 0 0;
+  margin: 6px 0 0;
   color: #f3d7b0;
   font-weight: 600;
   font-size: clamp(0.9rem, 3.8vw, 1.05rem);
+  line-height: 1.35;
+  text-shadow: 0 1px 8px rgba(20, 0, 8, 0.5);
 }
+
+/* ---------------------------------------------------------------- the stage area: light, Santa, presents, notes */
 .scene--xsanta .xs-area {
   position: relative;
   z-index: 2;
   flex: 1 1 auto;
   width: 100%;
   min-height: 0;
-  margin-top: 6px;
+  margin-top: 8px;
 }
-.scene--xsanta .xs-glow {
+.scene--xsanta .xs-halo {
   position: absolute;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 206, 120, 0.32), rgba(255, 190, 100, 0.08) 60%, rgba(255, 190, 100, 0));
+  z-index: 1;
   pointer-events: none;
 }
+.scene--xsanta .xs-glow,
+.scene--xsanta .xs-pool {
+  position: absolute;
+  left: 50%;
+  display: block;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.scene--xsanta .xs-glow {
+  top: 46%;
+  width: 210%;
+  height: 150%;
+  background: radial-gradient(closest-side, rgba(255, 212, 138, 0.44), rgba(255, 182, 110, 0.2) 40%, rgba(232, 112, 92, 0.07) 68%, rgba(232, 112, 92, 0));
+}
+.scene--xsanta .xs-pool {
+  top: 96.5%;
+  width: 150%;
+  height: 22%;
+  background: radial-gradient(closest-side, rgba(255, 236, 206, 0.6), rgba(255, 214, 178, 0.22) 52%, rgba(255, 214, 178, 0));
+}
+.scene--xsanta.is-settled .xs-glow { animation: xs-glow 5.5s ease-in-out infinite alternate; }
+@keyframes xs-glow {
+  from { opacity: 0.82; }
+  to { opacity: 1; }
+}
+
+/* restrained golden twinkles */
+.scene--xsanta .xs-spark,
+.scene--xsanta .xs-glint {
+  position: absolute;
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  pointer-events: none;
+}
+.scene--xsanta .xs-spark { transform: scale(var(--s, 1)); }
+.scene--xsanta .xs-spark::before,
+.scene--xsanta .xs-glint::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: radial-gradient(circle, #fffdf0 0 16%, #f8da8c 38%, var(--xmas-gold, #E8B85B) 72%);
+  -webkit-clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%);
+  clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%);
+  opacity: 0;
+  animation: xs-twinkle 3.4s ease-in-out var(--delay, 0s) infinite;
+}
+.scene--xsanta .xs-spark::after,
+.scene--xsanta .xs-glint::after {
+  content: '';
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  bottom: -5px;
+  left: -5px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 218, 150, 0.6), rgba(255, 218, 150, 0) 70%);
+  opacity: 0;
+  animation: xs-twinkle 3.4s ease-in-out var(--delay, 0s) infinite;
+}
+.scene--xsanta .xs-glint { z-index: 1; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; }
+.scene--xsanta .xs-glint::before,
+.scene--xsanta .xs-glint::after { animation-duration: 4.6s; animation-delay: 1.4s; }
+@keyframes xs-twinkle {
+  0%, 100% { opacity: 0; transform: scale(0.35) rotate(0deg); }
+  40% { opacity: 1; transform: scale(1) rotate(22deg); }
+  65% { opacity: 0.5; transform: scale(0.75) rotate(34deg); }
+  80% { opacity: 0; transform: scale(0.4) rotate(45deg); }
+}
+
+/* Santa: three SVG layers over one box; he breathes, and now and then waves */
 .scene--xsanta .xs-santa {
   position: absolute;
   z-index: 2;
 }
-.scene--xsanta .xs-santa__art {
+.scene--xsanta .xs-santa__fig,
+.scene--xsanta .xs-santa__arm {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+.scene--xsanta .xs-santa__fig { transform-origin: 50% 96%; }
+.scene--xsanta .xs-santa__layer {
+  position: absolute;
+  left: 0;
+  top: 0;
   display: block;
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: drop-shadow(0 12px 16px rgba(20, 0, 6, 0.45));
 }
+.scene--xsanta.is-settled .xs-santa__fig { animation: xs-breathe 4.8s ease-in-out infinite; }
+.scene--xsanta.is-settled .xs-santa__arm { animation: xs-wave 7s ease-in-out infinite; }
+@keyframes xs-breathe {
+  0%, 100% { transform: none; }
+  50% { transform: scale(1.006, 1.012); }
+}
+@keyframes xs-wave {
+  0%, 100% { transform: none; }
+  6% { transform: rotate(-9deg); }
+  13% { transform: rotate(4deg); }
+  20% { transform: rotate(-8deg); }
+  27% { transform: rotate(3deg); }
+  34% { transform: none; }
+}
+
+/* ---------------------------------------------------------------- the presents */
 .scene--xsanta .xs-gifts {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -112,12 +239,15 @@ html[lang='hi'] .scene--xsanta .xs-title { font-family: Mukta, Georgia, serif; }
 }
 .scene--xsanta .xs-cell {
   position: absolute;
-  z-index: 3;
-  transition: width 0.35s ease, height 0.35s ease, left 0.35s ease, top 0.35s ease;
+  transition: width 0.45s ease, height 0.45s ease, left 0.45s ease, top 0.45s ease, visibility 0s linear 0.62s;
 }
+.scene--xsanta .xs-cell.is-open { visibility: hidden; }
 .scene--xsanta .xs-gift-btn {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   min-width: 44px;
@@ -128,74 +258,114 @@ html[lang='hi'] .scene--xsanta .xs-title { font-family: Mukta, Georgia, serif; }
   cursor: pointer;
   pointer-events: auto;
   -webkit-tap-highlight-color: transparent;
-  filter: drop-shadow(0 8px 8px rgba(20, 0, 6, 0.4));
 }
 .scene--xsanta .xs-gift-btn:disabled { cursor: default; }
 .scene--xsanta .xs-gift-btn:focus-visible {
-  outline: 2px dashed #E8B85B;
+  outline: 2px dashed var(--xmas-gold, #E8B85B);
   outline-offset: 4px;
   border-radius: 12px;
 }
 .scene--xsanta .xs-gift,
 .scene--xsanta .xs-gift__part {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: block;
 }
-.scene--xsanta .xs-gift__part svg { width: 100%; height: 100%; overflow: visible; }
+.scene--xsanta .xs-gift__part svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.scene--xsanta .xs-gift__part.is-lid { transform-origin: 50% 45%; }
 .scene--xsanta .xs-gift-btn:not(:disabled) .xs-gift { animation: xs-gift-bob 3.2s ease-in-out infinite; }
-.scene--xsanta .xs-cell.is-open .xs-gift-btn {
-  opacity: 0;
-  pointer-events: none;
-  transform: scale(0.7);
-  transition: opacity 0.25s ease, transform 0.25s ease;
+.scene--xsanta .xs-cell:nth-child(2) .xs-gift { animation-delay: -0.8s; }
+.scene--xsanta .xs-cell:nth-child(3) .xs-gift { animation-delay: -1.6s; }
+.scene--xsanta .xs-cell:nth-child(4) .xs-gift { animation-delay: -2.4s; }
+.scene--xsanta .xs-cell:nth-child(5) .xs-gift { animation-delay: -1.2s; }
+@keyframes xs-gift-bob {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-4px) rotate(1.5deg); }
 }
+
+/* ---------------------------------------------------------------- the notes: a cream card on its gift's own paper */
 .scene--xsanta .xs-notes {
   position: absolute;
   z-index: 4;
-  left: 4px;
-  right: 4px;
+  left: 2px;
+  right: 2px;
   bottom: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
   pointer-events: none;
 }
 .scene--xsanta .xs-note {
+  --frame: 5px;
   display: none;
+  min-width: 0;
+  margin: 0;
+  border: var(--frame) solid;
+  border-color: var(--note-folds, rgba(255, 255, 255, 0.2));
+  border-radius: 4px;
+  background: var(--note-paper, #B51F32) var(--note-tile, none) border-box round;
+  background-size: calc(var(--frame) * var(--note-tile-size, 2));
+  box-shadow: 0 8px 18px rgba(20, 0, 6, 0.42);
+  animation: xs-note-in 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+.scene--xsanta .xs-note.is-on { display: block; }
+.scene--xsanta .xs-note:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: 50%; width: calc(50% - 4px); }
+.scene--xsanta .xs-note__sheet {
+  display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
-  margin: 0;
-  padding: 6px 8px;
-  border-radius: 12px;
-  border: 2px solid #E8B85B;
-  background: #FFF0D9;
-  color: #4a1020;
-  font-weight: 700;
-  font-size: clamp(0.72rem, 3.2vw, 0.95rem);
-  line-height: 1.25;
-  text-align: center;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  pointer-events: none;
-  box-shadow: 0 8px 18px rgba(20, 0, 6, 0.35);
-  animation: xs-note-in 0.4s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  min-height: 36px;
+  height: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--note-edge, #b9853a);
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(90deg, rgba(160, 112, 48, 0.06) 0 1px, rgba(160, 112, 48, 0) 1px 3px),
+    linear-gradient(165deg, #fffefa, #fdf5e4 55%, #f8ebd1);
+  box-shadow: 1px 3px 6px rgba(26, 0, 12, 0.45);
 }
-.scene--xsanta .xs-note.is-on { display: flex; }
-.scene--xsanta .xs-note:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: 50%; }
+.scene--xsanta .xs-note__text {
+  min-width: 0;
+  max-width: 100%;
+  font-family: var(--font-hand);
+  font-weight: 600;
+  font-size: clamp(0.8rem, 3.5vw, 1rem);
+  line-height: 1.26;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  color: #3c1540;
+}
+.scene--xsanta .xs-note__text.is-deva { font-family: 'Baloo 2', var(--font-ui); line-height: 1.34; }
 @keyframes xs-note-in {
-  from { opacity: 0; transform: translateY(10px) scale(0.9); }
+  from { opacity: 0; transform: translateY(12px) scale(0.9); }
   to { opacity: 1; transform: none; }
 }
-.scene--xsanta .xs-cell.is-open { visibility: hidden; }
-@keyframes xs-gift-bob {
-  0%, 100% { transform: translateY(0) rotate(0); }
-  50% { transform: translateY(-4px) rotate(1.5deg); }
+/* wide screens: two columns of notes beside the presents, Santa between them */
+.scene--xsanta.is-wide .xs-notes {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  grid-template-columns: 180px 1fr 180px;
+  grid-template-columns: min(var(--xs-side, 180px), 270px) var(--xs-mid, 1fr) min(var(--xs-side, 180px), 270px);
+  grid-auto-flow: row dense;
+  align-content: center;
+  justify-content: center;
+  gap: 10px 0;
 }
+.scene--xsanta.is-wide .xs-note__text { font-size: clamp(0.85rem, 1.3vw, 1.1rem); }
+.scene--xsanta.is-wide .xs-note:nth-child(odd) { grid-column: 1; }
+.scene--xsanta.is-wide .xs-note:nth-child(even) { grid-column: 3; }
+.scene--xsanta.is-wide .xs-note:last-child:nth-child(odd) { grid-column: 1; justify-self: stretch; width: auto; }
+
+/* ---------------------------------------------------------------- continue */
 .scene--xsanta .film-cta-wrap { z-index: 6; }
 .scene--xsanta .film-cta {
   color: var(--xmas-wine, #260611);
@@ -205,16 +375,26 @@ html[lang='hi'] .scene--xsanta .xs-title { font-family: Mukta, Georgia, serif; }
 
 @media (max-height: 560px) and (orientation: landscape) {
   .scene--xsanta {
-    padding: calc(50px + var(--safe-top)) 10px calc(64px + var(--safe-bottom));
+    padding: calc(60px + var(--safe-top)) 10px calc(62px + var(--safe-bottom));
   }
-  .scene--xsanta .xs-title { font-size: clamp(1.25rem, 5vh, 1.7rem); }
-  .scene--xsanta .xs-prompt { font-size: 0.85rem; margin-top: 1px; }
-  .scene--xsanta .xs-ground { height: 12%; }
+  .scene--xsanta .xs-title { font-size: clamp(1.2rem, 5vh, 1.6rem); }
+  .scene--xsanta .xs-prompt { font-size: 0.85rem; margin-top: 2px; }
+  .scene--xsanta .xs-area { margin-top: 4px; }
+  .scene--xsanta .film-cta-wrap { bottom: calc(8px + var(--safe-bottom)); }
+  .scene--xsanta .film-cta { min-height: 46px; font-size: var(--fs-16); }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .scene--xsanta.is-settled .xs-santa__fig,
+  .scene--xsanta.is-settled .xs-santa__arm,
+  .scene--xsanta.is-settled .xs-glow,
   .scene--xsanta .xs-gift-btn:not(:disabled) .xs-gift { animation: none; }
+  .scene--xsanta .xs-spark::before,
+  .scene--xsanta .xs-spark::after,
+  .scene--xsanta .xs-glint::before,
+  .scene--xsanta .xs-glint::after { animation: none; opacity: 0.8; transform: none; }
+  .scene--xsanta .xs-glint::after,
+  .scene--xsanta .xs-spark::after { opacity: 0.4; }
   .scene--xsanta .xs-cell { transition: none; }
-  .scene--xsanta .xs-flake,
-  .scene--xsanta .xs-spark { animation: none; }
+  .scene--xsanta .xs-note { animation: none; }
 }

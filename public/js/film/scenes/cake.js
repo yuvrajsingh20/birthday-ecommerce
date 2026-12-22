@@ -629,6 +629,9 @@ export default {
 
   preload(gift, ctx) {
     if (gift.occasion === 'birthday') try { ctx.audio.preload('birthday'); } catch { /* best effort */ }
+    // Christmas: load the cake module and decode its artwork while the greeting plays, so the cake
+    // never appears as an empty box.
+    if (gift.occasion === 'christmas') import('./xcake.js').then((m) => m.preloadChristmasCake()).catch(() => {});
   },
 
   async play(stage, ctx) {

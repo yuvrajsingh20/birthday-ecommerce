@@ -1,9 +1,22 @@
 /**
- * Scene "xgreet": the approved maroon Merry Christmas greeting.
- * Burgundy background, ivory 3D lettering, a Santa hat, evergreen corners, gold ornaments,
- * small lit trees and snowy hills. A continue button leads to the cake.
+ * Scene "xgreet": the approved maroon Merry Christmas greeting, re-composed for any screen.
+ *
+ * Every decoration is the approved 3D artwork itself (public/img/christmas/greeting-reference.png),
+ * cut into layers with real alpha and kept in public/img/christmas/film/greet/:
+ *   corner-tl / corner-tr   evergreen branches, warm lights, red berries, gold baubles and snowflakes
+ *   title-en                the ivory 3D "Merry Christmas" lettering with the Santa hat and its shadow
+ *   hat                     the Santa hat alone (set on the Hindi lettering)
+ *   divider                 two champagne-gold curves and the small gold tree
+ *   grove-l / grove-r       the small lit trees with the dark pines behind them
+ *   hills / hills-portrait  the snow hills (the portrait band joins the left and right halves of
+ *                           the original at two matching crests, so trees and pines keep their places)
+ * Only the sky (burgundy gradient, glow, vignette), the light twinkles and a little snow are CSS.
+ *
+ * The greeting fades and gently scales in, holds about three seconds, then the gold "Keep going"
+ * button continues to the cake. Hindi shows "क्रिसमस मुबारक हो" as dimensional ivory lettering in
+ * Mukta with the same hat; switching language swaps the lettering at once.
  */
-import { h, fromHTML, animate, prefersReducedMotion } from '../../core/dom.js';
+import { h, animate, prefersReducedMotion } from '../../core/dom.js';
 import { register } from '../../core/i18n.js';
 
 register({
@@ -21,76 +34,90 @@ register({
   },
 });
 
-function branch(side) {
-  const flip = side === 'right' ? 'transform="translate(320 0) scale(-1 1)"' : '';
-  const needles = [];
-  for (let i = 0; i < 16; i++) {
-    const x = 8 + i * 18;
-    const y = 18 + Math.sin(i * 0.7) * 10 + i * 2.2;
-    needles.push(`<ellipse cx="${x}" cy="${y - 12}" rx="16" ry="6" transform="rotate(${-28 + (i % 3) * 8} ${x} ${y - 12})" fill="#1d5a3c"/>`);
-    needles.push(`<ellipse cx="${x + 4}" cy="${y + 10}" rx="15" ry="5.5" transform="rotate(${24 - (i % 2) * 10} ${x + 4} ${y + 10})" fill="#174B35"/>`);
-    needles.push(`<ellipse cx="${x}" cy="${y}" rx="13" ry="4.5" fill="#2c7a50" opacity=".85"/>`);
+const DIR = '/img/christmas/film/greet/';
+/** Layer files and their pixel sizes (width/height attributes keep the layout stable while loading). */
+const ART = {
+  cornerL: { src: 'corner-tl.webp', w: 758, h: 602 },
+  cornerR: { src: 'corner-tr.webp', w: 718, h: 598 },
+  title: { src: 'title-en.webp', w: 1244, h: 552 },
+  hat: { src: 'hat.webp', w: 312, h: 245 },
+  divider: { src: 'divider.webp', w: 934, h: 124 },
+  groveL: { src: 'grove-l.webp', w: 598, h: 515 },
+  groveR: { src: 'grove-r.webp', w: 568, h: 488 },
+  hills: { src: 'hills.webp', w: 2560, h: 230 },
+  hillsTall: { src: 'hills-portrait.webp', w: 1248, h: 230 },
+};
+/** Narrow screens use the portrait hills band (keep in sync with xgreet.css). */
+const PORTRAIT = '(max-aspect-ratio: 3/4)';
+
+/** Light bulbs in each layer (percent of the layer box) that get a soft warm twinkle. */
+const TWINKLES = {
+  cornerL: [[9.2, 36.9], [23.8, 22.8]],
+  cornerR: [[47.4, 22.6], [81.9, 16.7], [76.3, 49.8]],
+  groveL: [[28.2, 41.7], [43.5, 66.5], [9.2, 71.2], [25, 74], [52.4, 90.8]],
+  groveR: [[64.2, 37.7], [58.1, 51.6], [81.7, 44.1], [79.2, 73], [49.8, 83.4]],
+};
+
+const SNOWFLAKES = 14;
+const DECODE_WAIT = 1500;
+
+const url = (name) => DIR + ART[name].src;
+const hillsName = () => (typeof matchMedia === 'function' && matchMedia(PORTRAIT).matches ? 'hillsTall' : 'hills');
+
+/** Images warmed by preload(), kept referenced so the browser keeps them decoded. */
+const warmed = new Map();
+
+function decodeImage(img) {
+  if (img.complete && img.naturalWidth > 0) return img.decode ? img.decode().catch(() => {}) : Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      img.removeEventListener('load', done);
+      img.removeEventListener('error', done);
+      resolve();
+    };
+    img.addEventListener('load', done);
+    img.addEventListener('error', done);
+  }).then(() => (img.decode && img.naturalWidth > 0 ? img.decode().catch(() => {}) : undefined));
+}
+
+function warm(names) {
+  for (const name of names) {
+    if (warmed.has(name)) continue;
+    const img = new Image();
+    img.decoding = 'async';
+    img.fetchPriority = 'low'; // the scene on screen keeps first call on the network
+    img.src = url(name);
+    warmed.set(name, img);
+    if (img.decode) img.decode().catch(() => {});
   }
-  const lights = [[40, 30], [92, 42], [150, 36], [205, 58], [250, 48]].map(([x, y]) =>
-    `<circle cx="${x}" cy="${y}" r="7" fill="#ffd36b" opacity=".28"/><circle cx="${x}" cy="${y}" r="3.2" fill="#ffe29a"/>`).join('');
-  return `<svg class="xg-branch xg-branch--${side}" viewBox="0 0 320 150" aria-hidden="true" focusable="false">
-    <g ${flip}>
-      <path d="M0 8C70 20 150 38 310 92" fill="none" stroke="#3b2418" stroke-width="5" stroke-linecap="round"/>
-      ${needles.join('')}
-      <g fill="#B51F32"><circle cx="70" cy="48" r="6"/><circle cx="82" cy="44" r="6"/><circle cx="76" cy="56" r="6"/></g>
-      <g fill="#c62b3e"><circle cx="210" cy="70" r="5.5"/><circle cx="221" cy="66" r="5.5"/><circle cx="216" cy="77" r="5.5"/></g>
-      ${lights}
-    </g>
-  </svg>`;
 }
 
-function ornament(kind, x) {
-  if (kind === 'bauble') {
-    return `<g class="xg-ornament" style="--x:${x}">
-      <line x1="0" y1="0" x2="0" y2="54" stroke="#E8B85B" stroke-width="1.4"/>
-      <rect x="-5" y="52" width="10" height="7" rx="2" fill="#E8B85B"/>
-      <circle cx="0" cy="78" r="20" fill="url(#xg-gold)"/>
-      <ellipse cx="-7" cy="70" rx="5" ry="8" fill="#fff6d0" opacity=".55"/>
-    </g>`;
-  }
-  return `<g class="xg-ornament" style="--x:${x}">
-    <line x1="0" y1="0" x2="0" y2="48" stroke="#E8B85B" stroke-width="1.4"/>
-    <g transform="translate(0 72)" fill="none" stroke="#E8B85B" stroke-width="2.4" stroke-linecap="round">
-      <path d="M0-22V22M-19-11L19 11M-19 11L19-11"/>
-      <path d="M0-14l-5-4M0-14l5-4M0 14l-5 4M0 14l5 4M-12-7l-1-6M12 7l1 6M-12 7l-6 1M12-7l6-1"/>
-    </g>
-  </g>`;
+/** Resolve when every promise settles or after `ms`, whichever is first; the timer dies with the scene. */
+function settleWithin(promises, ms, ctx) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    ctx.cleanup(() => clearTimeout(timer));
+    Promise.all(promises).then(() => { clearTimeout(timer); resolve(); });
+  });
 }
 
-function smallTree(side, id) {
-  return `<svg class="xg-tree xg-tree--${side}" viewBox="0 0 120 170" aria-hidden="true" focusable="false">
-    <defs>
-      <linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f7d52"/><stop offset="1" stop-color="#123d2a"/></linearGradient>
-    </defs>
-    <path d="M60 150h0v16" stroke="#5a3524" stroke-width="8"/>
-    <path d="M60 18L94 70H78L104 112H86L112 150H8L34 112H16L42 70H26Z" fill="url(#${id})"/>
-    <path d="M28 68Q60 58 92 68M20 110Q60 98 100 110M12 146Q60 134 108 146" fill="none" stroke="#fff1c2" stroke-width="1.2" opacity=".45"/>
-    <g fill="#ffd36a">
-      <circle cx="52" cy="52" r="3"/><circle cx="70" cy="64" r="3"/><circle cx="40" cy="92" r="3.2"/>
-      <circle cx="76" cy="100" r="3"/><circle cx="56" cy="118" r="3.2"/><circle cx="30" cy="132" r="3"/><circle cx="88" cy="134" r="3"/>
-    </g>
-    <path d="M36 66Q60 78 84 64" fill="none" stroke="#ffe7a0" stroke-width="1.6"/>
-    <path d="M24 108Q60 122 96 106" fill="none" stroke="#ffe7a0" stroke-width="1.6"/>
-    <ellipse cx="60" cy="20" rx="18" ry="8" fill="#fff4ec" opacity=".9"/>
-    <path d="M60 4l3 7 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#ffd36a"/>
-  </svg>`;
+function art(name, cls) {
+  const a = ART[name];
+  return h('img', {
+    class: cls,
+    attrs: { src: url(name), alt: '', 'aria-hidden': 'true', draggable: 'false', decoding: 'async', width: String(a.w), height: String(a.h) },
+  });
 }
 
-function hat() {
-  return `<svg class="xg-hat" viewBox="0 0 120 100" aria-hidden="true" focusable="false">
-    <defs>
-      <linearGradient id="xg-hat-red" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e23a48"/><stop offset="1" stop-color="#9e1426"/></linearGradient>
-    </defs>
-    <path d="M22 78C28 40 48 14 78 12C96 11 104 24 98 36C92 48 78 46 74 38C70 52 62 66 58 78Z" fill="url(#xg-hat-red)"/>
-    <path d="M34 62C42 36 58 22 76 20" fill="none" stroke="#ff8a90" stroke-width="4" stroke-linecap="round" opacity=".45"/>
-    <rect x="12" y="70" width="56" height="18" rx="9" fill="#fff6ea"/>
-    <circle cx="100" cy="34" r="11" fill="#fff8ef"/>
-  </svg>`;
+function twinkles(name) {
+  return (TWINKLES[name] || []).map(([x, y], i) => {
+    const s = h('span', { class: 'xg-twinkle', attrs: { 'aria-hidden': 'true' } });
+    s.style.setProperty('--x', `${x}%`);
+    s.style.setProperty('--y', `${y}%`);
+    s.style.setProperty('--tw-delay', `${(-((i * 7 + name.length * 3) % 11) * 0.37).toFixed(2)}s`);
+    s.style.setProperty('--tw-dur', `${(2.6 + ((i * 5 + name.length) % 7) * 0.35).toFixed(2)}s`);
+    return s;
+  });
 }
 
 export default {
@@ -98,92 +125,114 @@ export default {
   backdrop: 'none',
   chrome: 'dark',
 
+  /** Called while the tree scene plays: let its own plates start first, then warm every layer. */
+  preload(gift, ctx) {
+    const go = () => warm(['title', 'cornerL', 'cornerR', 'divider', 'groveL', 'groveR', hillsName(), 'hat']);
+    if (!ctx || typeof ctx.cleanup !== 'function') { go(); return; }
+    const timer = setTimeout(go, 1200);
+    ctx.cleanup(() => clearTimeout(timer));
+  },
+
   async play(stage, ctx) {
     const reduced = prefersReducedMotion();
-    const uid = `xg${Math.random().toString(36).slice(2, 6)}`;
-    const line1 = h('span', { class: 'xg-line xg-line--1' });
-    const line2 = h('span', { class: 'xg-line xg-line--2' });
-    const title = h('h2', { class: 'xg-title' }, h('span', { class: 'xg-line-wrap' }, line1, fromHTML(hat())), line2);
-    const divider = fromHTML(`<svg class="xg-divider" viewBox="0 0 360 40" aria-hidden="true" focusable="false">
-      <path d="M8 24C60 8 110 8 158 22" fill="none" stroke="#E8B85B" stroke-width="3" stroke-linecap="round"/>
-      <path d="M352 24C300 8 250 8 202 22" fill="none" stroke="#E8B85B" stroke-width="3" stroke-linecap="round"/>
-      <path d="M180 4l10 14h-6l9 12h-7l8 10h-28l8-10h-7l9-12h-6z" fill="#E8B85B"/>
-    </svg>`);
-    const ornaments = fromHTML(`<svg class="xg-ornaments" viewBox="0 0 400 130" preserveAspectRatio="xMidYMin meet" aria-hidden="true" focusable="false">
-      <defs>
-        <radialGradient id="xg-gold" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff1b0"/><stop offset=".55" stop-color="#E8B85B"/><stop offset="1" stop-color="#a87422"/></radialGradient>
-      </defs>
-      <g transform="translate(28 0)">${ornament('flake')}</g>
-      <g transform="translate(62 0)">${ornament('bauble')}</g>
-      <g transform="translate(338 0)">${ornament('flake')}</g>
-      <g transform="translate(372 0)">${ornament('bauble')}</g>
-    </svg>`);
-    const hills = fromHTML(`<svg class="xg-hills" viewBox="0 0 800 220" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <path d="M0 90C140 40 260 70 400 92S650 50 800 84V220H0Z" fill="#e7c3c4"/>
-      <path d="M0 140C160 96 300 130 440 138S680 104 800 132V220H0Z" fill="#f3d6d2"/>
-      <path d="M0 180C180 150 340 176 520 172S700 156 800 170V220H0Z" fill="#f8e4df"/>
-    </svg>`);
-    const silhouettes = fromHTML(`<svg class="xg-silhouettes" viewBox="0 0 800 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      ${[[40, 70], [90, 96], [150, 58], [650, 64], [710, 100], [770, 72]].map(([x, s]) => `<path d="M${x} ${120 - s}l${s * 0.28} ${s}h-${s * 0.56}z" fill="#2a0712" opacity=".75"/>`).join('')}
-    </svg>`);
+    stage.classList.toggle('is-reduced', reduced);
 
-    const content = h('div', { class: 'xg-content' }, title, divider);
-    content.setAttribute('role', 'img');
-    const snowfall = h('div', { class: 'xg-snow', attrs: { 'aria-hidden': 'true' } });
-    for (let i = 0; i < 22; i++) {
+    // ---- decorations (all decorative: hidden from assistive technology)
+    const cornerL = h('div', { class: 'xg-corner xg-corner--l', attrs: { 'aria-hidden': 'true' } },
+      h('div', { class: 'xg-corner__sway' }, art('cornerL', 'xg-corner__img'), twinkles('cornerL')));
+    const cornerR = h('div', { class: 'xg-corner xg-corner--r', attrs: { 'aria-hidden': 'true' } },
+      h('div', { class: 'xg-corner__sway' }, art('cornerR', 'xg-corner__img'), twinkles('cornerR')));
+
+    const hillsImg = art('hills', 'xg-hills__img');
+    const hills = h('picture', { class: 'xg-hills' },
+      h('source', { attrs: { media: PORTRAIT, srcset: url('hillsTall'), width: String(ART.hillsTall.w), height: String(ART.hillsTall.h) } }),
+      hillsImg);
+    const ground = h('div', { class: 'xg-ground', attrs: { 'aria-hidden': 'true' } },
+      h('div', { class: 'xg-grove xg-grove--l' }, art('groveL', 'xg-grove__img'), twinkles('groveL')),
+      h('div', { class: 'xg-grove xg-grove--r' }, art('groveR', 'xg-grove__img'), twinkles('groveR')),
+      hills);
+
+    const snow = h('div', { class: 'xg-snow', attrs: { 'aria-hidden': 'true' } });
+    for (let i = 0; i < SNOWFLAKES; i++) {
       const flake = h('span', { class: 'xg-flake' });
-      flake.style.setProperty('--x', `${(i * 47) % 100}%`);
-      flake.style.setProperty('--d', `${(7 + ((i * 13) % 60) / 10).toFixed(1)}s`);
-      flake.style.setProperty('--delay', `${(-((i * 29) % 90) / 10).toFixed(1)}s`);
-      flake.style.setProperty('--s', `${2 + (i % 3)}px`);
-      flake.style.setProperty('--drift', `${((i % 5) - 2) * 10}px`);
-      snowfall.append(flake);
+      flake.style.setProperty('--x', `${(i * 41 + 7) % 100}%`);
+      flake.style.setProperty('--y', `${(i * 23 + 11) % 86}%`);
+      flake.style.setProperty('--d', `${(9 + ((i * 13) % 50) / 10).toFixed(1)}s`);
+      flake.style.setProperty('--delay', `${(-((i * 29) % 110) / 10).toFixed(1)}s`);
+      flake.style.setProperty('--fs', `${(1.6 + (i % 3) * 0.7).toFixed(1)}px`);
+      flake.style.setProperty('--drift', `${((i % 5) - 2) * 9}px`);
+      snow.append(flake);
     }
 
-    stage.append(
-      h('div', { class: 'xg-bg', attrs: { 'aria-hidden': 'true' } }),
-      snowfall,
-      fromHTML(branch('left')),
-      fromHTML(branch('right')),
-      ornaments,
-      silhouettes,
-      hills,
-      fromHTML(smallTree('left', `${uid}l`)),
-      fromHTML(smallTree('right', `${uid}r`)),
-      content,
-    );
+    // ---- the greeting: approved 3D lettering (EN) or dimensional Mukta lettering (HI)
+    const titleEn = art('title', 'xg-title__en');
+    // Each Hindi line: the extruded body, a lit face on top (same words), and on line 1 the hat.
+    const words = [0, 1].map(() => ({ body: h('span', { class: 'xg-hi__text' }), face: h('span', { class: 'xg-hi__face' }) }));
+    const hat = art('hat', 'xg-hi__hat');
+    const hiLine1 = h('span', { class: 'xg-hi__line xg-hi__line--1' }, words[0].body, words[0].face, hat);
+    const hiLine2 = h('span', { class: 'xg-hi__line xg-hi__line--2' }, words[1].body, words[1].face);
+    const titleHi = h('p', { class: 'xg-hi', attrs: { 'aria-hidden': 'true' } }, hiLine1, hiLine2);
+    const title = h('div', { class: 'xg-title' }, titleEn, titleHi);
+    const divider = art('divider', 'xg-divider');
+    const content = h('div', { class: 'xg-content', attrs: { role: 'img' } }, title, divider);
+
+    stage.append(snow, ground, cornerL, cornerR, content);
 
     const render = () => {
-      line1.textContent = ctx.t('xgreet.line1');
-      line2.textContent = ctx.t('xgreet.line2');
+      const hi = ctx.lang() === 'hi';
+      stage.classList.toggle('is-hi', hi);
+      // English uses the artwork's lettering; the Hindi spans stay empty (no font fetched for them).
+      ['xgreet.line1', 'xgreet.line2'].forEach((key, i) => {
+        const text = hi ? ctx.t(key) : '';
+        words[i].body.textContent = text;
+        words[i].face.textContent = text;
+      });
       content.setAttribute('aria-label', ctx.t('xgreet.aria'));
-      title.classList.toggle('is-deva', ctx.lang() === 'hi');
     };
+    // Fit the Hindi lines (and the hat's overhang) inside the lettering box, width and height.
+    // Layout sizes (offsetWidth/Height) ignore the scale-in transform.
     const fit = () => {
-      for (const line of [line1, line2]) {
-        line.style.fontSize = '';
-        const avail = content.clientWidth - 32;
-        const width = line.scrollWidth;
-        if (width > avail && width > 0) {
-          const base = parseFloat(getComputedStyle(line).fontSize);
-          line.style.fontSize = `${Math.floor(base * (avail / width))}px`;
-        }
-      }
+      if (ctx.signal.aborted) return;
+      const boxW = title.offsetWidth;
+      const boxH = title.offsetHeight;
+      if (!boxW || !boxH) return;
+      titleHi.style.removeProperty('--hi-size');
+      const base = parseFloat(getComputedStyle(titleHi).fontSize) || 0;
+      const line1 = Math.max(words[0].body.offsetWidth, hat.offsetLeft + hat.offsetWidth) - Math.min(0, hat.offsetLeft);
+      const widest = Math.max(line1, words[1].body.offsetWidth);
+      const tall = hiLine1.offsetHeight + hiLine2.offsetHeight + Math.max(0, -hat.offsetTop);
+      const ratio = Math.min(1, (boxW * 0.94) / Math.max(1, widest), (boxH * 1.1) / Math.max(1, tall));
+      if (base && ratio < 1) titleHi.style.setProperty('--hi-size', `${Math.floor(base * ratio)}px`);
     };
     render();
     fit();
     ctx.onLang(() => { render(); fit(); });
-    const fitObserver = new ResizeObserver(fit);
-    fitObserver.observe(content);
-    ctx.cleanup(() => fitObserver.disconnect());
-    if (document.fonts) document.fonts.ready.then(() => { if (!signalAborted(ctx)) fit(); }).catch(() => {});
-    function signalAborted(c) { return c.signal.aborted; }
+    if (typeof ResizeObserver === 'function') {
+      const ro = new ResizeObserver(() => fit());
+      ro.observe(title);
+      ctx.cleanup(() => ro.disconnect());
+    } else {
+      ctx.listen(window, 'resize', fit);
+    }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit).catch(() => {});
+    // Mukta's Devanagari face may arrive only after a switch to Hindi: fit again once it lands.
+    if (document.fonts && typeof document.fonts.addEventListener === 'function') ctx.listen(document.fonts, 'loadingdone', fit);
 
+    // ---- reveal once the artwork is decoded (never an empty box), at most DECODE_WAIT later
+    const imgs = [...stage.querySelectorAll('img')];
+    await settleWithin(imgs.map(decodeImage), DECODE_WAIT, ctx);
+    if (ctx.signal.aborted) return;
+
+    stage.classList.add('is-in');
     if (!reduced) {
+      const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
+      animate(ground, [{ opacity: 0, transform: 'translate3d(-50%, 18px, 0)' }, { opacity: 1, transform: 'translate3d(-50%, 0, 0)' }], { duration: 1200, easing: ease, fill: 'both' });
+      animate(cornerL, [{ opacity: 0, transform: 'translate3d(-10px, -16px, 0)' }, { opacity: 1, transform: 'none' }], { duration: 1200, delay: 120, easing: ease, fill: 'both' });
+      animate(cornerR, [{ opacity: 0, transform: 'translate3d(10px, -16px, 0)' }, { opacity: 1, transform: 'none' }], { duration: 1200, delay: 200, easing: ease, fill: 'both' });
       animate(content, [
-        { opacity: 0, transform: 'translateY(16px) scale(0.94)' },
-        { opacity: 1, transform: 'none' },
-      ], { duration: 900, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' });
+        { opacity: 0, transform: 'translate3d(-50%, -50%, 0) translateY(14px) scale(0.94)' },
+        { opacity: 1, transform: 'translate3d(-50%, -50%, 0)' },
+      ], { duration: 1000, delay: 260, easing: ease, fill: 'both' });
     }
 
     await ctx.sleep(reduced ? 1200 : 3000);

@@ -1,11 +1,15 @@
 /**
  * Christmas cake, steps 3 to 5.
- * The approved chocolate cake appears with two unlit striped candles.
- * Each candle lights only when it is tapped.
- * After both are lit, the visitor blows them out with the microphone or a tap.
- * A knife cuts the cake and a slice is served, then the scene ends so Santa can arrive.
+ * The approved 3D cake (a real cut-out of cake-reference.png) rises in with two unlit candy-cane candles.
+ * Each candle lights only when it is tapped. After both are lit, the visitor blows them out with the
+ * microphone (only after choosing it) or a tap. Smoke rises from both wicks, a knife makes two cuts,
+ * the wedge comes out of the cake and is served on a plate, then the scene ends so Santa can arrive.
+ *
+ * Layout: the cake <img> sits in normal flow with width/height attributes, so .xc-cake always takes its
+ * size from the picture (a browser that drops a dvh width falls back to vh/vw widths, never to 0 x 0).
+ * Candles, flames, smoke, knife, cut and slice are placed in % of that picture box.
  */
-import { h, fromHTML, animate, prefersReducedMotion, vibrate, abortError } from '../../core/dom.js';
+import { h, prefersReducedMotion, vibrate, abortError } from '../../core/dom.js';
 import { register } from '../../core/i18n.js';
 
 register({
@@ -41,12 +45,58 @@ register({
   },
 });
 
-function flame() {
-  return fromHTML(`<span class="xc-flame" aria-hidden="true"><span class="xc-flame__glow"></span><span class="xc-flame__outer"></span><span class="xc-flame__mid"></span><span class="xc-flame__core"></span></span><span class="xc-cast" aria-hidden="true"></span>`);
+/*
+ * Raster art in /img/christmas/film/cake/ (WebP with real alpha), all in the same pixel space:
+ *   cake.webp    976 x 1129  cake-reference.png lifted from its background (Vision subject cut-out), trimmed
+ *                            to cake + stand (reference px x 176..734, y 246..891) and upscaled 1.75x.
+ *   cut.webp     291 x 438   the gap left by the slice: both cut faces (sponge, two filling bands, icing cap)
+ *                            and the stand plate under it, rendered from the cake's own colours and bands.
+ *                            Sits at (343, 500) = (35.143%, 44.287%).
+ *   slice.webp   291 x 438   the wedge exactly as it sits in the cake (same rect as cut.webp).
+ *   holly.webp   390 x 150   holly and berries, which stay on the cake; at (306, 428) = (31.352%, 37.910%).
+ *   served.webp, plate.webp  the slice turned to show its layers, and an ivory plate with a gold ring.
+ *   knife.webp, flame.webp, smoke.webp  sprites at the same pixel density.
+ * Measured on cake.webp's pixels (x, y in px, then % of 976 x 1129):
+ *   wick tips       left (245.4, 123) = (25.147%, 10.895%)   right (738.5, 124) = (75.666%, 10.983%)
+ *   candle wax tops y 159 = 14.08%; gold holders y 443..473 = 39.2%..41.9%
+ *   cut lines       x 367.1 / 609.4 = 37.62% / 62.44%, from the top rim y 598 (52.95%) to the stand y 919 (81.37%)
+ * The flame sprite's base is its bottom edge; it is set 5 px below the wick tip so the blue root wraps it.
+ * cake.css holds these numbers as percentages.
+ */
+const ART_DIR = '/img/christmas/film/cake/';
+const ART = {
+  cake: ['cake.webp', 976, 1129],
+  cut: ['cut.webp', 291, 438],
+  piece: ['slice.webp', 291, 438],
+  holly: ['holly.webp', 390, 150],
+  plate: ['plate.webp', 349, 134],
+  served: ['served.webp', 236, 235],
+  knife: ['knife.webp', 96, 540],
+  flame: ['flame.webp', 72, 200],
+  smoke: ['smoke.webp', 90, 300],
+};
+const DECODE_WAIT = 1500;
+const ART_WAIT = 10000;
+
+const warmed = new Map();
+/** Fetch and decode the cake art ahead of time (cake.js preload calls this while the greeting plays). */
+export function preloadChristmasCake() {
+  for (const [file] of Object.values(ART)) {
+    if (warmed.has(file)) continue;
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = ART_DIR + file;
+    warmed.set(file, img); // keep a reference so the decoded picture stays in the memory cache
+    if (img.decode) img.decode().catch(() => {});
+  }
 }
 
-function smoke() {
-  return fromHTML(`<span class="xc-smoke" aria-hidden="true"><i></i><i></i><i></i></span>`);
+function picture(key, cls) {
+  const [file, width, height] = ART[key];
+  return h('img', {
+    class: cls,
+    attrs: { src: ART_DIR + file, width, height, alt: '', draggable: 'false', decoding: 'async' },
+  });
 }
 
 /** Resolve with the promise, or reject when the scene is torn down. */
@@ -65,163 +115,129 @@ function untilAbort(promise, signal) {
   });
 }
 
-function knife() {
-  return fromHTML(`<svg class="xc-knife" viewBox="0 0 60 220" aria-hidden="true" focusable="false">
-    <defs><linearGradient id="xc-blade" x1="0" x2="1"><stop offset="0" stop-color="#f7f7f7"/><stop offset=".5" stop-color="#c9ced6"/><stop offset="1" stop-color="#8e959f"/></linearGradient></defs>
-    <path d="M22 8C22 2 38 2 38 8V78H22Z" fill="#5a2a1c"/>
-    <path d="M20 76H40L38 206Q30 218 22 206Z" fill="url(#xc-blade)"/>
-    <path d="M26 84V196" stroke="#fff" stroke-opacity=".7" stroke-width="2"/>
-  </svg>`);
+/** Resolves once the picture is decoded and can paint (or has failed: never blocks the film). */
+function decoded(img, ctx) {
+  if (img.decode) return img.decode().catch(() => {});
+  if (img.complete) return Promise.resolve();
+  return new Promise((resolve) => {
+    ctx.listen(img, 'load', resolve);
+    ctx.listen(img, 'error', resolve);
+  });
 }
 
-function servedSlice() {
-  return fromHTML(`<svg class="xc-slice" viewBox="0 0 240 190" aria-hidden="true" focusable="false">
-    <defs>
-      <linearGradient id="xc-slice-face" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#4a2314"/>
-        <stop offset=".22" stop-color="#8a4b2c"/>
-        <stop offset=".28" stop-color="#35170c"/>
-        <stop offset=".52" stop-color="#4c2514"/>
-        <stop offset=".58" stop-color="#8a4b2c"/>
-        <stop offset=".64" stop-color="#35170c"/>
-        <stop offset=".86" stop-color="#472214"/>
-        <stop offset="1" stop-color="#2d130a"/>
-      </linearGradient>
-    </defs>
-    <ellipse cx="120" cy="166" rx="112" ry="18" fill="#f8efe3"/>
-    <ellipse cx="120" cy="162" rx="98" ry="13" fill="none" stroke="#E8B85B" stroke-width="2.5"/>
-    <path d="M178 72Q205 86 204 112V137Q199 146 184 146L176 140V84Z" fill="#3a1a0d"/>
-    <path d="M184 84Q198 92 198 112V136" fill="none" stroke="#5a2c18" stroke-width="3" opacity=".7"/>
-    <path d="M48 66L118 104L184 70V82L118 116L48 78Z" fill="#f6e6d4"/>
-    <path d="M48 78L118 116V156Q82 154 48 140Z" fill="url(#xc-slice-face)"/>
-    <path d="M118 116L184 82V140Q151 154 118 156Z" fill="#35170c"/>
-    <path d="M54 96L114 126" stroke="#9a5734" stroke-width="5" stroke-linecap="round" opacity=".85"/>
-    <path d="M54 116L114 144" stroke="#9a5734" stroke-width="5" stroke-linecap="round" opacity=".8"/>
-    <path d="M54 106L114 135" stroke="#f1dcc8" stroke-width="2.5" stroke-linecap="round" opacity=".55"/>
-    <path d="M124 126L178 99" stroke="#7d4226" stroke-width="4" stroke-linecap="round" opacity=".8"/>
-    <path d="M124 143L178 116" stroke="#7d4226" stroke-width="4" stroke-linecap="round" opacity=".75"/>
-    <path d="M48 66L118 104L184 70" fill="none" stroke="#fff8ef" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M48 66Q74 48 118 52Q152 46 184 70L118 104Z" fill="#fff8ef"/>
-    <path d="M184 70Q198 78 200 90Q192 96 188 90Q188 82 184 78Z" fill="#fff1e3"/>
-    <path d="M62 70Q68 84 74 86Q78 78 76 68Z" fill="#fff1e3"/>
-    <path d="M132 76Q136 90 143 91Q147 84 144 72Z" fill="#fff1e3"/>
-    <path d="M84 62L108 54L122 65L98 75Z" fill="#174B35"/>
-    <path d="M112 66L136 56L158 66L134 77Z" fill="#1f6242"/>
-    <circle cx="108" cy="64" r="6" fill="#B51F32"/>
-    <circle cx="120" cy="65" r="6" fill="#c4263a"/>
-    <circle cx="114" cy="56" r="6" fill="#d3323f"/>
-  </svg>`);
+/** Wait until every picture is decoded (so nothing appears as an empty box), at most `ms`. */
+function decodedOrTimeout(waits, ctx, ms = DECODE_WAIT) {
+  const cap = new Promise((resolve) => {
+    const id = setTimeout(resolve, ms);
+    ctx.cleanup(() => clearTimeout(id));
+  });
+  return untilAbort(Promise.race([Promise.all(waits), cap]), ctx.signal);
 }
 
 export async function playChristmasCake(stage, ctx) {
   const { signal } = ctx;
   const reduced = prefersReducedMotion();
+  const sfx = (name) => { try { ctx.audio.sfx(name); } catch { /* optional */ } };
   stage.classList.add('is-xcake');
+  preloadChristmasCake();
 
   const prompt = h('p', { class: 'xc-prompt', attrs: { 'aria-live': 'polite' } });
-  const art = h('img', {
-    class: 'xc-cake-img',
-    attrs: { src: '/img/christmas/cake-reference.png', alt: '', draggable: 'false', decoding: 'async' },
+  const art = picture('cake', 'xc-art');
+  const layers = [
+    h('span', { class: 'xc-cutline xc-cutline--l', attrs: { 'aria-hidden': 'true' } }),
+    h('span', { class: 'xc-cutline xc-cutline--r', attrs: { 'aria-hidden': 'true' } }),
+    picture('cut', 'xc-layer xc-cut'),
+    picture('piece', 'xc-layer xc-piece'),
+    picture('holly', 'xc-layer xc-holly'),
+    picture('plate', 'xc-layer xc-plate'),
+    picture('served', 'xc-layer xc-served'),
+  ];
+  const candles = ['l', 'r'].map((side, i) => {
+    const btn = h('button', { class: ['xc-candle', side === 'l' ? 'is-left' : 'is-right'], type: 'button' });
+    btn.disabled = true; // until the picture is decoded and on screen
+    const wick = h('span', { class: `xc-wick xc-wick--${side}`, attrs: { 'aria-hidden': 'true' } });
+    const fire = h('span', { class: `xc-fire xc-fire--${side}`, attrs: { 'aria-hidden': 'true' } },
+      h('span', { class: 'xc-fire__glow' }), picture('flame', 'xc-flame'));
+    const cast = h('span', { class: `xc-cast xc-cast--${side}`, attrs: { 'aria-hidden': 'true' } });
+    const smoke = picture('smoke', `xc-layer xc-smoke xc-smoke--${side}`);
+    return { btn, wick, fire, cast, smoke, side, i, lit: false };
   });
-  // The removed wedge is cut out of the cake picture. These faces line the two cut edges.
-  const notch = fromHTML(`<svg class="xc-notch" viewBox="0 0 912 1024" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-    <defs>
-      <linearGradient id="xc-cut-left" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0" stop-color="#7a3d22"/>
-        <stop offset="1" stop-color="#4a2314"/>
-      </linearGradient>
-      <linearGradient id="xc-cut-right" x1="1" y1="0" x2="0" y2="0">
-        <stop offset="0" stop-color="#65321c"/>
-        <stop offset="1" stop-color="#3a1b0e"/>
-      </linearGradient>
-    </defs>
-    <path d="M456 604L398 626L456 652Z" fill="#4a2414"/>
-    <path d="M456 604L514 626L456 652Z" fill="#35180c"/>
-    <path d="M398 626L456 652L456 760L438 756Z" fill="url(#xc-cut-left)"/>
-    <path d="M514 626L456 652L456 760L474 756Z" fill="url(#xc-cut-right)"/>
-    <path d="M410 674Q430 680 450 680" stroke="#9a5432" stroke-width="6" stroke-linecap="round" opacity=".85"/>
-    <path d="M418 714Q434 719 450 719" stroke="#8c4a2b" stroke-width="6" stroke-linecap="round" opacity=".8"/>
-    <path d="M428 744Q438 747 450 747" stroke="#9a5432" stroke-width="5" stroke-linecap="round" opacity=".75"/>
-    <path d="M414 694Q432 700 450 700M423 730Q436 734 450 734" stroke="#efd8c2" stroke-width="3" stroke-linecap="round" opacity=".5"/>
-    <path d="M462 680Q482 679 502 672" stroke="#7d4226" stroke-width="5" stroke-linecap="round" opacity=".8"/>
-    <path d="M462 719Q478 718 494 712" stroke="#743c22" stroke-width="5" stroke-linecap="round" opacity=".75"/>
-    <path d="M462 747Q474 746 484 742" stroke="#7d4226" stroke-width="4" stroke-linecap="round" opacity=".7"/>
-    <path d="M462 700Q480 699 498 692M462 734Q476 733 489 728" stroke="#e6ccb4" stroke-width="2.5" stroke-linecap="round" opacity=".45"/>
-    <path d="M456 652L456 760" stroke="#1a0904" stroke-width="3" opacity=".7"/>
-    <path d="M398 626L456 652L514 626" fill="none" stroke="#2a1209" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" opacity=".75"/>
-    <path d="M398 626Q392 642 398 650Q404 652 406 642Q405 634 402 627Z" fill="#fff1e3"/>
-    <path d="M514 626Q520 642 514 650Q508 652 506 642Q507 634 510 627Z" fill="#fff1e3"/>
-  </svg>`);
-  const candles = [0, 1].map((i) => {
-    const btn = h('button', {
-      class: ['xc-candle', i === 0 ? 'is-left' : 'is-right'],
-      type: 'button',
-    }, flame(), smoke());
-    return { btn, lit: false, i, side: i === 0 ? 'left' : 'right' };
-  });
-  const cake = h('div', { class: 'xc-cake' }, art, notch, ...candles.map((c) => c.btn), knife(), servedSlice());
-  cake.setAttribute('role', 'group');
-  art.alt = '';
+  const knife = picture('knife', 'xc-layer xc-knife');
+  const knifeClip = h('span', { class: 'xc-knife-clip', attrs: { 'aria-hidden': 'true' } }, knife);
+  const cake = h('div', { class: 'xc-cake', attrs: { role: 'group' } },
+    art, ...layers,
+    ...candles.map((c) => c.cast), ...candles.map((c) => c.wick), ...candles.map((c) => c.fire), ...candles.map((c) => c.smoke),
+    knifeClip, ...candles.map((c) => c.btn));
 
   const tapBlow = h('button', { class: 'xc-action xc-action--tap', type: 'button' });
   const micBtn = h('button', { class: 'xc-action xc-action--mic', type: 'button' });
   const actions = h('div', { class: 'xc-actions' }, tapBlow, micBtn);
-  actions.hidden = true;
   const ambient = h('div', { class: 'xc-ambient', attrs: { 'aria-hidden': 'true' } });
-  for (let i = 0; i < 14; i++) {
-    const speck = h('span', { class: i % 4 === 0 ? 'xc-spark' : 'xc-flake' });
-    speck.style.setProperty('--x', `${(7 + i * 37) % 96}%`);
-    speck.style.setProperty('--y', `${(9 + i * 23) % 88}%`);
-    speck.style.setProperty('--d', `${(6 + (i % 5) * 1.3).toFixed(1)}s`);
-    speck.style.setProperty('--delay', `${(-(i * 0.7)).toFixed(1)}s`);
+  for (let i = 0; i < 9; i++) {
+    const speck = h('span', { class: i % 3 === 0 ? 'xc-spark' : 'xc-flake' });
+    speck.style.setProperty('--x', `${(6 + i * 41) % 94}%`);
+    speck.style.setProperty('--y', `${(8 + i * 29) % 86}%`);
+    speck.style.setProperty('--d', `${(5.5 + (i % 4) * 1.4).toFixed(1)}s`);
+    speck.style.setProperty('--delay', `${(-(i * 0.9)).toFixed(1)}s`);
     ambient.append(speck);
   }
-  const wrap = h('div', { class: 'xc-wrap' }, prompt, cake, actions);
+  const wrap = h('div', { class: 'xc-wrap is-loading' }, prompt, cake, actions);
   stage.append(ambient, wrap);
 
-  let phase = 'light';
-  let leftLit = false;
-  let rightLit = false;
+  let phase = 'load';
+  let micState = 'idle';
   const render = () => {
     cake.setAttribute('aria-label', ctx.t('xcake.art'));
-    candles.forEach((c) => {
+    for (const c of candles) {
       const key = c.btn.classList.contains('is-out') ? 'xcake.candleOut' : c.lit ? 'xcake.candleLit' : 'xcake.candle';
       c.btn.setAttribute('aria-label', ctx.t(key, { n: c.i + 1 }));
-    });
-    const lit = Number(leftLit) + Number(rightLit);
-    if (phase === 'light') prompt.textContent = ctx.t(lit === 2 ? 'xcake.blow' : lit === 1 ? 'xcake.oneMore' : 'xcake.light');
-    else if (phase === 'blow') prompt.textContent = ctx.t(micState === 'listening' ? 'xcake.listening' : micState === 'unavailable' ? 'xcake.micUnavailable' : 'xcake.blow');
-    else if (phase === 'cut') prompt.textContent = ctx.t('xcake.cutting');
-    else if (phase === 'done') prompt.textContent = ctx.t('xcake.served');
+    }
+    const lit = candles.filter((c) => c.lit).length;
+    let text = '';
+    if (phase === 'load' || phase === 'light') text = ctx.t(lit === 1 ? 'xcake.oneMore' : 'xcake.light');
+    else if (phase === 'lit') text = ctx.t('xcake.blow');
+    else if (phase === 'blow') text = ctx.t(micState === 'listening' ? 'xcake.listening' : micState === 'unavailable' ? 'xcake.micUnavailable' : 'xcake.blow');
+    else if (phase === 'cut') text = ctx.t('xcake.cutting');
+    else if (phase === 'done') text = ctx.t('xcake.served');
+    prompt.textContent = text;
     tapBlow.textContent = ctx.t('xcake.tapBlow');
     micBtn.textContent = ctx.t('xcake.mic');
   };
-  let micState = 'idle';
   render();
   ctx.onLang(render);
 
-  animate(cake, [
-    { opacity: 0, transform: 'translateY(28px) scale(0.94)' },
-    { opacity: 1, transform: 'none' },
-  ], { duration: reduced ? 200 : 800, essential: true });
+  /* ---------- the pictures are decoded before anything appears; the candles wait for the cake itself */
+  const artReady = decoded(art, ctx).then(() => { cake.classList.add('has-art'); });
+  const waits = [artReady, ...Array.from(cake.querySelectorAll('img')).filter((img) => img !== art).map((img) => decoded(img, ctx))];
+  await decodedOrTimeout(waits, ctx);
+  wrap.classList.remove('is-loading');
+  wrap.classList.add('is-in');
+  await ctx.sleep(reduced ? 200 : 700);
+  // On a very slow line the cap above can win: no candle can be lit before the cake is on screen
+  // (a request that never settles still cannot hold the film for more than ART_WAIT).
+  await decodedOrTimeout([artReady], ctx, ART_WAIT);
+  phase = 'light';
+  wrap.classList.add('is-ready', 'is-lighting');
+  for (const c of candles) c.btn.disabled = false;
+  render();
 
-  /* ---------- light each candle independently ---------- */
+  /* ---------- light each candle independently */
   let resolveLit;
   const allLit = new Promise((r) => { resolveLit = r; });
   const light = (c) => {
-    if (phase !== 'light' || signal.aborted) return;
-    if (c.side === 'left' ? leftLit : rightLit) return;
-    if (c.side === 'left') leftLit = true;
-    else rightLit = true;
+    if (phase !== 'light' || signal.aborted || c.lit) return;
     c.lit = true;
     c.btn.classList.add('is-lit');
     c.btn.setAttribute('aria-disabled', 'true');
-    try { ctx.audio.sfx('light'); } catch { /* optional */ }
+    cake.classList.add(`is-lit-${c.side}`);
+    sfx('light');
     vibrate(8);
-    const r = c.btn.getBoundingClientRect();
-    if (!reduced) ctx.fx.sparkles({ x: r.left + r.width / 2, y: r.top + 8, count: 7, radius: 20, colors: ['#fff6c8', '#ffd166', '#ffffff'] });
+    if (!reduced) {
+      const r = c.fire.getBoundingClientRect();
+      ctx.fx.sparkles({ x: r.left + r.width / 2, y: r.bottom - r.height * 0.3, count: 6, radius: 16, colors: ['#fff6c8', '#ffd166', '#ffffff'] });
+    }
     render();
-    if (leftLit && rightLit) resolveLit();
+    if (candles.every((x) => x.lit)) resolveLit();
   };
   for (const c of candles) {
     ctx.listen(c.btn, 'click', (e) => {
@@ -230,11 +246,10 @@ export async function playChristmasCake(stage, ctx) {
     });
   }
   await untilAbort(allLit, signal);
-  if (signal.aborted) throw abortError();
 
-  /* ---------- blow: only once both candles are lit ---------- */
-  if (!(leftLit && rightLit)) return;
-  phase = 'blow';
+  /* ---------- blow: only once both candles are lit */
+  phase = 'lit';
+  wrap.classList.remove('is-lighting');
   render();
   // Let both flames be seen together before the blow controls appear.
   await ctx.sleep(reduced ? 150 : 650);
@@ -242,7 +257,8 @@ export async function playChristmasCake(stage, ctx) {
     c.btn.tabIndex = -1;
     c.btn.disabled = true;
   }
-  actions.hidden = false;
+  phase = 'blow';
+  actions.classList.add('is-shown');
   render();
 
   let stream = null;
@@ -272,11 +288,7 @@ export async function playChristmasCake(stage, ctx) {
     resolveBlow();
   };
   ctx.listen(tapBlow, 'click', blow);
-  ctx.listen(cake, 'click', (e) => {
-    if (phase !== 'blow') return;
-    if (e.target.closest('.xc-candle')) return;
-    blow();
-  });
+  ctx.listen(cake, 'click', () => { if (phase === 'blow') blow(); });
 
   const micSupported = !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext));
   if (!micSupported) micBtn.hidden = true;
@@ -287,11 +299,13 @@ export async function playChristmasCake(stage, ctx) {
     asking = true;
     micBtn.disabled = true;
     try {
+      // Local analysis only: nothing is recorded, stored or sent.
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
       if (signal.aborted || blowDone) { stopMic(); return; }
       const AC = window.AudioContext || window.webkitAudioContext;
       audioCtx = new AC();
       if (audioCtx.state === 'suspended') await audioCtx.resume();
+      if (signal.aborted || blowDone || !audioCtx) { stopMic(); return; }
       const source = audioCtx.createMediaStreamSource(stream);
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 1024;
@@ -320,6 +334,7 @@ export async function playChristmasCake(stage, ctx) {
         }
         const base = samples ? baseline / samples : 0.02;
         const threshold = Math.max(0.08, base * 3.2);
+        // A blow is a sustained sound (about a third of a second), not a click or a word.
         if (elapsed >= 500 && rms > threshold) {
           if (!loudSince) loudSince = performance.now();
           if (performance.now() - loudSince >= 320) {
@@ -343,31 +358,40 @@ export async function playChristmasCake(stage, ctx) {
   });
 
   await untilAbort(blown, signal);
-  if (signal.aborted) throw abortError();
-  actions.hidden = true;
+  actions.classList.remove('is-shown');
   phase = 'out';
-  stage.classList.add('is-blown');
-  try { ctx.audio.sfx('whoosh'); } catch { /* optional */ }
+  wrap.classList.add('is-blown');
+  sfx('whoosh');
   for (const c of candles) {
     c.btn.classList.remove('is-lit');
     c.btn.classList.add('is-out');
   }
   render();
-  await ctx.sleep(reduced ? 300 : 950);
+  await ctx.sleep(reduced ? 350 : 1150);
 
-  /* ---------- cut and serve ---------- */
+  /* ---------- the knife makes two cuts, then the slice comes out and is served */
   phase = 'cut';
   render();
-  stage.classList.add('is-cutting');
-  try { ctx.audio.sfx('slice'); } catch { /* optional */ }
-  await ctx.sleep(reduced ? 250 : 900);
-  stage.classList.add('is-cut');
-  await ctx.sleep(reduced ? 250 : 1300);
-  phase = 'done';
-  render();
-  if (!reduced) {
-    const r = cake.getBoundingClientRect();
-    ctx.fx.sparkles({ x: r.left + r.width * 0.78, y: r.top + r.height * 0.72, count: 10, radius: 36, colors: ['#fff1b8', '#E8B85B', '#ffffff'] });
+  wrap.classList.add('is-cutting');
+  if (reduced) {
+    sfx('slice');
+    await ctx.sleep(900);
+  } else {
+    await ctx.sleep(420);
+    sfx('slice');
+    await ctx.sleep(1010);
+    sfx('slice');
+    await ctx.sleep(820);
   }
-  await ctx.sleep(reduced ? 300 : 700);
+  wrap.classList.add('is-serving');
+  await ctx.sleep(reduced ? 450 : 1650);
+  phase = 'done';
+  wrap.classList.add('is-served');
+  render();
+  sfx('sparkle');
+  if (!reduced) {
+    const r = stage.querySelector('.xc-served').getBoundingClientRect();
+    ctx.fx.sparkles({ x: r.left + r.width * 0.5, y: r.top + r.height * 0.35, count: 8, radius: 30, colors: ['#fff1b8', '#E8B85B', '#ffffff'] });
+  }
+  await ctx.sleep(reduced ? 600 : 700);
 }

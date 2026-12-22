@@ -1,24 +1,86 @@
-/* Scene "xgreet": maroon Merry Christmas greeting. */
+/* Scene "xgreet": the approved maroon Merry Christmas greeting.
+   Every decoration is a raster layer cut from the approved 3D artwork (see xgreet.js);
+   CSS only draws the sky (gradient, glows, vignette), light twinkles and a little snow.
+
+   Geometry is written in pixels of the reference artwork (1024 x 576), scaled by:
+     --cu  CSS px per artwork px for the corner clusters
+     --tw  width of the title artwork (622 artwork px wide)
+     --ty  vertical centre of the lettering + divider
+     --gw  width of the ground (snow hills with the two groves standing in them)
+   Wide screens (landscape) follow the artwork's own layout; narrow screens (phones held upright)
+   re-compose it: bigger corners, bigger lettering, and the portrait hills band. The narrow query
+   below must match PORTRAIT in xgreet.js (it also picks the hills image). */
 
 .scene--xgreet {
+  --s: min(calc(100vw / 1024), calc(100vh / 576));
+  --cu: var(--s);
+  --tw: calc(580 * var(--s));
+  --ty: 47.5%;
+  --gw: 100vw;
+  --corner-top: calc(14px + var(--safe-top, 0px));
   padding: 0;
   width: 100%;
   max-width: 100%;
   overflow: hidden;
-  background: var(--xmas-burgundy-dark, #390814);
+  background-color: #3e0814;
+  background-image:
+    radial-gradient(ellipse 70% 32% at 50% 45%, rgba(124, 22, 46, 0.5) 0%, rgba(124, 22, 46, 0) 72%),
+    radial-gradient(ellipse 95% 22% at 50% 86%, rgba(176, 28, 52, 0.62) 0%, rgba(150, 22, 46, 0.26) 48%, rgba(150, 22, 46, 0) 78%),
+    radial-gradient(ellipse 125% 92% at 50% 46%, rgba(38, 6, 17, 0) 46%, rgba(24, 3, 9, 0.72) 100%),
+    linear-gradient(180deg, #2c050e 0%, #430818 20%, #510b1d 45%, #590c20 64%, #6a0f25 80%, #7e142b 100%);
+}
+@supports (height: 100dvh) {
+  .scene--xgreet { --s: min(calc(100vw / 1024), calc(100dvh / 576)); }
 }
 
-.scene--xgreet .xg-bg {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 58% 40% at 50% 44%, rgba(132, 30, 54, 0.72), rgba(81, 13, 32, 0) 72%),
-    radial-gradient(ellipse 115% 88% at 50% 46%, var(--xmas-burgundy-light, #510D20) 0%, var(--xmas-burgundy-dark, #390814) 56%, var(--xmas-wine, #260611) 100%);
+@media (max-aspect-ratio: 3/4) {
+  .scene--xgreet {
+    --cu: min(calc(66vw / 303), calc(26vh / 241));
+    --tw: min(94vw, 560px);
+    --ty: 46.5%;
+    --gw: 112vw;
+    --div-gap: 2.5%;
+    --corner-top: calc(34px + var(--safe-top, 0px));
+    background-image:
+      radial-gradient(ellipse 80% 24% at 50% 43%, rgba(124, 22, 46, 0.55) 0%, rgba(124, 22, 46, 0) 72%),
+      radial-gradient(ellipse 120% 17% at 50% 85%, rgba(178, 28, 52, 0.66) 0%, rgba(150, 22, 46, 0.28) 50%, rgba(150, 22, 46, 0) 80%),
+      radial-gradient(ellipse 150% 80% at 50% 50%, rgba(38, 6, 17, 0) 42%, rgba(24, 3, 9, 0.7) 100%),
+      linear-gradient(180deg, #2a050e 0%, #3f0817 18%, #4d0a1c 40%, #560c1f 60%, #650e23 76%, #7a1329 90%, #84162d 100%);
+  }
 }
 
+/* Engines without min(): custom properties can't fall back per declaration, so give plain values. */
+@supports not (width: min(1px, 2px)) {
+  .scene--xgreet { --s: 0.0977vw; --tw: 60vw; }
+  @media (max-aspect-ratio: 3/4) {
+    .scene--xgreet { --cu: 0.211vw; --tw: 94vw; }
+  }
+}
+
+/* ---------------------------------------------------------------- reveal */
+.scene--xgreet .xg-corner,
+.scene--xgreet .xg-ground,
+.scene--xgreet .xg-content {
+  opacity: 0;
+}
+.scene--xgreet.is-in .xg-corner,
+.scene--xgreet.is-in .xg-ground,
+.scene--xgreet.is-in .xg-content {
+  opacity: 1;
+}
+.scene--xgreet.is-reduced .xg-corner,
+.scene--xgreet.is-reduced .xg-ground,
+.scene--xgreet.is-reduced .xg-content {
+  transition: opacity 0.45s ease;
+}
+
+/* ---------------------------------------------------------------- a little snow (behind the hills) */
 .scene--xgreet .xg-snow {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 1;
   overflow: hidden;
   pointer-events: none;
@@ -27,154 +89,233 @@
   position: absolute;
   top: -8px;
   left: var(--x);
-  width: var(--s);
-  height: var(--s);
+  width: var(--fs, 2px);
+  height: var(--fs, 2px);
   border-radius: 50%;
-  background: rgba(255, 246, 232, 0.78);
-  box-shadow: 0 0 4px rgba(255, 240, 217, 0.45);
+  background: rgba(255, 244, 232, 0.8);
+  box-shadow: 0 0 4px rgba(255, 236, 214, 0.5);
   animation: xg-fall var(--d) linear var(--delay) infinite;
 }
 @keyframes xg-fall {
   from { transform: translate3d(0, -10px, 0); opacity: 0; }
-  10% { opacity: 0.85; }
-  90% { opacity: 0.7; }
+  10% { opacity: 0.8; }
+  85% { opacity: 0.6; }
   to { transform: translate3d(var(--drift), 105vh, 0); opacity: 0; }
 }
 
-.scene--xgreet .xg-branch {
+/* ---------------------------------------------------------------- evergreen corners */
+.scene--xgreet .xg-corner {
   position: absolute;
-  top: calc(52px + var(--safe-top, 0px));
-  z-index: 2;
-  width: min(48vw, 340px);
-  height: auto;
-  pointer-events: none;
-}
-.scene--xgreet .xg-branch--left { left: -8px; }
-.scene--xgreet .xg-branch--right { right: -8px; }
-
-.scene--xgreet .xg-ornaments {
-  position: absolute;
+  top: var(--corner-top);
   z-index: 3;
-  top: calc(62px + var(--safe-top, 0px));
-  left: 0;
-  width: 100%;
-  height: 150px;
   pointer-events: none;
-  overflow: visible;
 }
-
-.scene--xgreet .xg-content {
+.scene--xgreet .xg-corner--l { left: 0; width: calc(303 * var(--cu)); }
+.scene--xgreet .xg-corner--r { right: 0; width: calc(287 * var(--cu)); }
+.scene--xgreet .xg-corner__sway {
   position: relative;
-  z-index: 4;
-  width: min(100%, 760px);
-  margin: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 0 16px 8vh;
-  text-align: center;
+  transform-origin: 20% 0;
+}
+.scene--xgreet .xg-corner--r .xg-corner__sway { transform-origin: 80% 0; }
+.scene--xgreet .xg-corner__img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.scene--xgreet.is-in .xg-corner__sway { animation: xg-sway 7s ease-in-out -2s infinite alternate; }
+.scene--xgreet.is-in .xg-corner--r .xg-corner__sway { animation-duration: 8s; animation-delay: -5s; }
+@keyframes xg-sway {
+  from { transform: rotate(-0.6deg); }
+  to { transform: rotate(0.6deg); }
 }
 
-.scene--xgreet .xg-title {
+/* ---------------------------------------------------------------- snow hills + lit trees + pines */
+.scene--xgreet .xg-ground {
+  --g-l-w: 23.340%;
+  --g-r-left: 77.832%;
+  --g-r-w: 22.168%;
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  z-index: 2;
+  width: var(--gw);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.scene--xgreet .xg-hills {
+  position: relative;
+  z-index: 0;
+  display: block;
+}
+.scene--xgreet .xg-hills__img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto 2560 / 230;
+}
+/* Groves stand exactly where they stand in the artwork, in front of the hills (which continue
+   behind them), so trees, pines and mounds overlap as in the original. */
+.scene--xgreet .xg-grove {
+  position: absolute;
+  z-index: 1;
+}
+.scene--xgreet .xg-grove--l { left: 0; width: var(--g-l-w); top: -186.957%; }
+.scene--xgreet .xg-grove--r { left: var(--g-r-left); width: var(--g-r-w); top: -176.087%; }
+.scene--xgreet .xg-grove__img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@media (max-aspect-ratio: 3/4) {
+  .scene--xgreet .xg-ground {
+    --g-l-w: 47.896%;
+    --g-r-left: 54.509%;
+    --g-r-w: 45.491%;
+  }
+  .scene--xgreet .xg-hills__img { aspect-ratio: auto 1248 / 230; }
+}
+
+/* ---------------------------------------------------------------- warm light twinkles */
+.scene--xgreet .xg-twinkle {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 238, 190, 0.95) 0%, rgba(255, 200, 110, 0.42) 30%, rgba(255, 170, 80, 0) 70%);
+  opacity: 0;
+  pointer-events: none;
+}
+.scene--xgreet.is-in .xg-twinkle {
+  animation: xg-twinkle var(--tw-dur, 3s) ease-in-out var(--tw-delay, 0s) infinite;
+}
+@keyframes xg-twinkle {
+  0%, 100% { opacity: 0.08; transform: scale(0.7); }
+  50% { opacity: 0.8; transform: scale(1.12); }
+}
+
+/* ---------------------------------------------------------------- the greeting */
+.scene--xgreet .xg-content {
+  position: absolute;
+  left: 50%;
+  top: var(--ty);
+  z-index: 4;
+  width: var(--tw);
   margin: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  font-family: 'Baloo 2', Georgia, 'Times New Roman', serif;
-  font-weight: 800;
-  line-height: 0.9;
-  color: var(--xmas-ivory, #FFF0D9);
-  letter-spacing: -0.02em;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
-.scene--xgreet .xg-title.is-deva {
-  font-family: Mukta, 'Baloo 2', Georgia, serif;
-  line-height: 1.12;
-  letter-spacing: 0;
+.scene--xgreet .xg-title {
+  position: relative;
+  width: 100%;
 }
-.scene--xgreet .xg-line {
+.scene--xgreet .xg-title__en {
   display: block;
-  max-width: 100%;
-  font-size: clamp(3.2rem, 17vw, 8.5rem);
-  text-shadow:
-    0 1px 0 #fffaf0,
-    0 2px 0 #f3dcc0,
-    0 3px 0 #e4c4a2,
-    0 4px 0 #cfa984,
-    0 5px 0 #b98e6b,
-    0 6px 0 #9d7354,
-    0 10px 18px rgba(38, 6, 17, 0.65),
-    0 0 28px rgba(255, 214, 150, 0.25);
+  width: 100%;
+  height: auto;
+  transition: opacity 0.35s ease, visibility 0s linear 0s;
 }
-.scene--xgreet .xg-title.is-deva .xg-line { font-size: clamp(3.2rem, 15vw, 7rem); }
-.scene--xgreet .xg-line-wrap {
+.scene--xgreet .xg-divider {
+  display: block;
+  width: 75.08%;
+  height: auto;
+  margin-top: var(--div-gap, -2.894%);
+}
+
+/* Hindi: dimensional warm-ivory Mukta lettering over the same box, with the artwork's hat. */
+.scene--xgreet .xg-hi {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: Mukta, 'Baloo 2', 'Noto Sans Devanagari', sans-serif;
+  font-weight: 700;
+  font-size: var(--hi-size, calc(var(--tw) * 0.18));
+  line-height: 1.18;
+  letter-spacing: 0;
+  color: #fff0d9;
+  text-align: center;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.35s ease, visibility 0s linear 0.35s;
+}
+.scene--xgreet.is-hi .xg-hi {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.35s ease, visibility 0s linear 0s;
+}
+.scene--xgreet.is-hi .xg-title__en {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.35s ease, visibility 0s linear 0.35s;
+}
+.scene--xgreet .xg-hi__line {
   position: relative;
   display: block;
 }
-.scene--xgreet .xg-line--1 { position: relative; }
-
-.scene--xgreet .xg-hat {
+/* The body: warm extruded sides (stacked shadows, like the artwork's bevelled letters) and a soft
+   drop shadow onto the burgundy. */
+.scene--xgreet .xg-hi__text {
+  display: inline-block;
+  text-shadow:
+    0 0.01em 0 #f7e4c8,
+    0.002em 0.022em 0 #efd1ad,
+    0.004em 0.034em 0 #e4bd93,
+    0.006em 0.046em 0 #d6a77b,
+    0.008em 0.058em 0 #c59166,
+    0.01em 0.07em 0.006em #a9744d,
+    0.02em 0.1em 0.06em rgba(60, 10, 22, 0.62),
+    0.05em 0.17em 0.24em rgba(24, 3, 9, 0.55);
+}
+/* The face: a copy of the word on top, lit from above like the artwork (warm ivory, softer below).
+   Only where text clipping works; elsewhere the copy stays invisible and the ivory body shows. */
+.scene--xgreet .xg-hi__face {
   position: absolute;
-  width: clamp(54px, 13vw, 110px);
-  height: auto;
-  right: -0.18em;
-  top: -0.42em;
-  transform: rotate(18deg);
-  filter: drop-shadow(0 6px 6px rgba(38, 6, 17, 0.45));
+  left: 0;
+  top: 0;
+  display: inline-block;
+  color: transparent;
   pointer-events: none;
 }
-.scene--xgreet .xg-title.is-deva .xg-hat {
-  right: -0.1em;
-  top: -0.35em;
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .scene--xgreet .xg-hi__face {
+    background-image: linear-gradient(180deg, #fffaf1 0%, #fff1dc 38%, #f6dfc0 72%, #ecc99f 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
 }
-
-.scene--xgreet .xg-divider {
-  width: min(78vw, 420px);
-  height: auto;
-  margin-top: clamp(14px, 3vh, 28px);
-  filter: drop-shadow(0 2px 3px rgba(38, 6, 17, 0.5));
-}
-
-.scene--xgreet .xg-silhouettes {
+/* The artwork's Santa hat, set on the last letter's headline with the same jaunty tilt. */
+.scene--xgreet .xg-hi__hat {
   position: absolute;
   z-index: 1;
-  left: 0;
-  right: 0;
-  bottom: 12%;
-  width: 100%;
-  height: 16%;
-  pointer-events: none;
-}
-.scene--xgreet .xg-hills {
-  position: absolute;
-  z-index: 2;
-  left: 0;
-  bottom: 0;
-  width: 100%;
-  height: 24%;
-  pointer-events: none;
-}
-.scene--xgreet .xg-tree {
-  position: absolute;
-  z-index: 3;
-  bottom: 5%;
-  width: clamp(78px, 22vw, 150px);
+  right: -0.3em;
+  top: -0.3em;
+  width: 1.1em;
+  max-width: none; /* base.css caps images at their box; this one overhangs a line that may be empty */
   height: auto;
-  pointer-events: none;
-  filter: drop-shadow(0 8px 10px rgba(38, 6, 17, 0.4));
+  transform: rotate(-3deg);
+  transform-origin: 20% 70%;
+  filter: drop-shadow(0.02em 0.06em 0.05em rgba(38, 6, 17, 0.55));
 }
-.scene--xgreet .xg-tree--left { left: 4%; }
-.scene--xgreet .xg-tree--right { right: 4%; }
 
+/* ---------------------------------------------------------------- continue */
 .scene--xgreet .film-cta-wrap {
   z-index: 6;
   bottom: calc(22px + var(--safe-bottom, 0px));
   width: min(72vw, 260px);
-}
-.scene--xgreet .xg-tree--left { left: 1%; }
-.scene--xgreet .xg-tree--right { right: 1%; }
-.scene--xgreet .xg-tree {
-  bottom: 7%;
-  width: clamp(64px, 17vw, 130px);
 }
 .scene--xgreet .film-cta {
   color: var(--xmas-wine, #260611);
@@ -183,13 +324,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .scene--xgreet .xg-flake { animation: none; opacity: 0.55; transform: none; }
-  .scene--xgreet .xg-flake:nth-child(n) { top: calc((var(--x) * 0.9) + 4%); }
-}
-
-@media (max-height: 560px) {
-  .scene--xgreet .xg-line { font-size: clamp(3rem, 12vh, 5rem); }
-  .scene--xgreet .xg-tree { width: 64px; }
-  .scene--xgreet .xg-content { padding-bottom: 12vh; }
-  .scene--xgreet .xg-ornaments { height: 90px; }
+  .scene--xgreet .xg-flake { animation: none; top: var(--y); opacity: 0.5; }
+  .scene--xgreet .xg-twinkle,
+  .scene--xgreet.is-in .xg-twinkle { animation: none; opacity: 0.3; }
+  .scene--xgreet.is-in .xg-corner__sway { animation: none; }
 }

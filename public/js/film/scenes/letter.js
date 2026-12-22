@@ -15,7 +15,12 @@
  *   4. The sign-off, a tiny wax-seal sticker, then "Continue" right under the letter.
  *
  * The letter, names and initials are user text: they are only ever inserted with textContent.
- * All art is drawn here as inline SVG (no image files).
+ * The birthday art is drawn here as inline SVG (no image files).
+ *
+ * Christmas: the envelope is the approved 3D render, cut into layers (see "Christmas art" below),
+ * on burgundy with corner branches, snow and a snowy village along the bottom. On tap the gold
+ * seal glows and bursts into gold sparkles, the flap swings open in 3D, the letter rises out of
+ * the envelope, and the reading is the same as the birthday one. Continue moves the film on.
  */
 import { h, fromHTML, animate, prefersReducedMotion, vibrate, abortError, clamp } from '../../core/dom.js';
 import { register } from '../../core/i18n.js';
@@ -67,15 +72,6 @@ const SIDE_L = 'M0 0L141 100Q148 106 141 112L0 190Z';
 const SIDE_R = 'M300 0L159 100Q152 106 159 112L300 190Z';
 const BOTTOM = 'M0 190L135 95Q150 85 165 95L300 190Z';
 const BOTTOM_EDGE = 'M0 190L135 95Q150 85 165 95L300 190';
-
-/** Christmas colours for the same envelope: paper, liner and wax, swapped one for one. */
-const RED_PAPER = {
-  '#faf0e1': '#e4475f', '#eedabd': '#c02a45', '#f3e3cb': '#cf344e', '#e3caa6': '#a81e39', '#fdf6ea': '#ee5a70', '#eed9bb': '#c52c47',
-  '#fcf5e9': '#ea4c64', '#efdcc1': '#bb2541', '#f3e2c8': '#a81e39', '#f2e0c4': '#b52540', '#a7774a': '#5c0a1d', '#a17044': '#5c0a1d',
-  '#f6d3da': '#fff5ee', '#e195a9': '#2f9e62',
-  '#f6909f': '#fff0b8', '#df4767': '#f4c352', '#ba2547': '#d0922a', '#84112d': '#8d5a12', '#d33b5b': '#ecb445', '#a71e3d': '#bd8120', '#ffa3b6': '#fff3c9',
-};
-const recolour = (svg) => { let m = svg.outerHTML; for (const [a, b] of Object.entries(RED_PAPER)) m = m.split(a).join(b); return fromHTML(m); };
 
 /** A wavy wax blob of radius r (deterministic, so every seal is the same shape). */
 function blobPath(r) {
@@ -199,116 +195,116 @@ function envelopeArt(id) {
   return { back, front, flapOut, flapIn };
 }
 
-/** Christmas wax seal: champagne gold, with room for the embossed tree. */
-function christmasSeal(id) {
-  return fromHTML(`<svg class="lt-seal__art" viewBox="-50 -50 100 100" aria-hidden="true" focusable="false">
-    <defs>
-      <radialGradient id="${id}-gold" gradientUnits="userSpaceOnUse" cx="-16" cy="-18" r="76">
-        <stop offset="0" stop-color="#fff0b0"/>
-        <stop offset="0.35" stop-color="#E8B85B"/>
-        <stop offset="0.75" stop-color="#c8923a"/>
-        <stop offset="1" stop-color="#8e611c"/>
-      </radialGradient>
-    </defs>
-    <path d="${BLOB}" fill="url(#${id}-gold)"/>
-    <circle r="34" fill="none" stroke="#8e611c" stroke-opacity="0.55" stroke-width="2.5"/>
-    <circle r="29" fill="none" stroke="#fff1b8" stroke-opacity="0.55" stroke-width="1.4"/>
-    <ellipse cx="-22" cy="-27" rx="10" ry="4.5" transform="rotate(-38 -22 -27)" fill="#fff" opacity="0.4"/>
-  </svg>`);
+/* ------------------------------------------------------------------ Christmas art (raster) */
+
+/*
+ * The Christmas envelope and its scenery are cut-outs of the approved 3D render
+ * (docs/christmas-brief/references/08-christmas-envelope.png), layered so the envelope can open:
+ *
+ *   back      the inside of the envelope (only the V under the flap is ever seen)
+ *   flap      outer face (paper, candy-cane edge, snow) / inner face (ivory paper, candy-cane trim)
+ *   pocket    the front with the ribbon, folds, snowflakes and trees; the seal area is inpainted
+ *   shadow    the flap's soft shadow on the pocket (fades as the flap lifts)
+ *   seal      the gold wax seal with the holly, keyed out with its own soft shadow
+ *
+ * All layers share one grid: 356 x 260 units (the files are 3x). Positions in letter.css are
+ * percentages of that grid.
+ */
+const XART = '/img/christmas/film/envelope';
+const XENV = {
+  back: `${XART}/env-back.webp`,
+  flap: `${XART}/env-flap.webp`,
+  flapIn: `${XART}/env-flap-in.webp`,
+  pocket: `${XART}/env-pocket.webp`,
+  shadow: `${XART}/env-shadow.webp`,
+  seal: `${XART}/env-seal.webp`,
+  holly: `${XART}/holly.webp`,       // the letter's sticker: holly only (the seal is gone for good)
+};
+const XSCENE = {
+  branchL: `${XART}/branch-l.webp`,
+  branchR: `${XART}/branch-r.webp`,
+  footL: `${XART}/foot-l.webp`,
+  footM: `${XART}/foot-m.webp`,
+  footR: `${XART}/foot-r.webp`,
+};
+const DECODE_TIMEOUT = 1500;
+
+/** Christmas timings (the birthday envelope keeps T as it is). */
+const XT = {
+  burst: 430,        // tap -> the glowing seal bursts into gold sparkles
+  flap: 600,         // -> the flap starts to swing open
+  flapDur: 780,
+  card: 1060,        // -> the letter rises out of the envelope
+  cardDur: 1040,
+  drop: 1960,
+  dropDur: 560,
+  peekOut: 2000,
+  swap: 2160,
+};
+
+/** Warm the files while the previous scene plays (best effort; play() decodes its own <img>s). */
+function warmChristmas() {
+  for (const src of [...Object.values(XENV), ...Object.values(XSCENE)]) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = src;
+    if (img.decode) img.decode().catch(() => {});
+  }
 }
 
-/** Candy-cane border, fold lines, snowflakes and little trees on the Christmas envelope. */
-function christmasEnvelopeDecor(id) {
-  const flakes = (x, y) => `<g transform="translate(${x} ${y})" fill="none" stroke="#c9a98a" stroke-width="1.3" stroke-linecap="round" opacity="0.45">
-    <path d="M0-13V13M-11.3-6.5L11.3 6.5M-11.3 6.5L11.3-6.5"/>
-    <path d="M0-8l-3-3M0-8l3-3M0 8l-3 3M0 8l3 3"/>
-  </g>`;
-  const trees = Array.from({ length: 9 }, (_, i) => {
-    const x = 28 + i * 30;
-    const s = 12 + (i % 3) * 4;
-    return `<path d="M${x} ${176 - s}l${s * 0.42} ${s}h-${s * 0.84}z" fill="#c9a184" opacity="0.38"/>`;
-  }).join('');
-  return `<svg class="lt-svg lt-x-decor" viewBox="0 0 300 190" aria-hidden="true" focusable="false">
-    <defs>
-      <pattern id="${id}-cane" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <rect width="14" height="14" fill="#FFF0D9"/>
-        <rect width="7" height="14" fill="#B51F32"/>
-      </pattern>
-      <clipPath id="${id}-edge"><path d="M10 0H290A10 10 0 0 1 300 10V180A10 10 0 0 1 290 190H10A10 10 0 0 1 0 180V10A10 10 0 0 1 10 0Z M10 8A2 2 0 0 0 8 10V180A2 2 0 0 0 10 182H290A2 2 0 0 0 292 180V10A2 2 0 0 0 290 8Z" fill-rule="evenodd"/></clipPath>
-    </defs>
-    <rect width="300" height="190" fill="url(#${id}-cane)" clip-path="url(#${id}-edge)"/>
-    <path d="M8 4L150 112L292 4" fill="none" stroke="#d9bda0" stroke-width="1.3" opacity="0.8"/>
-    <path d="M4 186L122 104M296 186L178 104" fill="none" stroke="#d9bda0" stroke-width="1.1" opacity="0.65"/>
-    ${flakes(52, 128)}
-    ${flakes(248, 128)}
-    ${trees}
-  </svg>`;
+function xImg(src, cls) {
+  return h('img', { class: ['lt-x-img', cls], attrs: { src, alt: '', draggable: 'false', decoding: 'async' } });
 }
 
-/** Branches, snowy hills, pines, a lit tree and a cottage around the Christmas envelope. */
-function christmasScenery(id) {
-  const branch = (flip) => `<g ${flip ? 'transform="translate(400 0) scale(-1 1)"' : ''}>
-    <path d="M-4 4C40 16 88 30 142 62" fill="none" stroke="#3b2418" stroke-width="5" stroke-linecap="round"/>
-    <path d="M42 18C52 38 48 54 36 70" fill="none" stroke="#3b2418" stroke-width="3" stroke-linecap="round"/>
-    ${Array.from({ length: 14 }, (_, i) => {
-      const x = 4 + i * 10;
-      const y = 8 + i * 3.8;
-      return `<ellipse cx="${x}" cy="${y - 7}" rx="13" ry="4.6" transform="rotate(${-48 + (i % 3) * 9} ${x} ${y - 7})" fill="#174B35"/>
-        <ellipse cx="${x + 3}" cy="${y + 7}" rx="12" ry="4.4" transform="rotate(${42 - (i % 2) * 12} ${x + 3} ${y + 7})" fill="#1f6242"/>
-        <ellipse cx="${x + 1}" cy="${y}" rx="11" ry="3.6" transform="rotate(-8 ${x + 1} ${y})" fill="#2c7a50" opacity=".9"/>`;
-    }).join('')}
-    ${Array.from({ length: 6 }, (_, i) => {
-      const x = 44 + i * 3;
-      const y = 30 + i * 7;
-      return `<ellipse cx="${x - 7}" cy="${y}" rx="10" ry="3.8" transform="rotate(-70 ${x - 7} ${y})" fill="#174B35"/>
-        <ellipse cx="${x + 7}" cy="${y}" rx="10" ry="3.8" transform="rotate(70 ${x + 7} ${y})" fill="#1f6242"/>`;
-    }).join('')}
-    <circle cx="50" cy="30" r="5.2" fill="#B51F32"/><circle cx="60" cy="27" r="5.2" fill="#B51F32"/><circle cx="55" cy="38" r="5.2" fill="#c4263a"/>
-    <circle cx="48" cy="28" r="1.5" fill="#ff8a94"/><circle cx="58" cy="25" r="1.5" fill="#ff8a94"/>
-    <circle cx="104" cy="48" r="4.4" fill="#B51F32"/><circle cx="112" cy="45" r="4.4" fill="#c4263a"/><circle cx="108" cy="54" r="4.4" fill="#B51F32"/>
-    <circle cx="28" cy="18" r="6" fill="#ffd36a" opacity=".25"/><circle cx="28" cy="18" r="2.8" fill="#ffe29a"/>
-    <circle cx="78" cy="34" r="6" fill="#ffd36a" opacity=".25"/><circle cx="78" cy="34" r="2.8" fill="#ffe29a"/>
-    <circle cx="126" cy="56" r="6" fill="#ffd36a" opacity=".25"/><circle cx="126" cy="56" r="2.8" fill="#ffe29a"/>
-  </g>`;
-  const snow = Array.from({ length: 22 }, (_, i) => {
-    const x = (7 + i * 37) % 97;
-    const y = (6 + i * 23) % 92;
-    const s = 1.2 + (i % 3) * 0.7;
-    return `<span class="lt-x-flake" style="--x:${x}%;--y:${y}%;--s:${s}px;--d:${(8 + (i % 4) * 1.6).toFixed(1)}s;--delay:${(-(i * 0.43)).toFixed(2)}s"></span>`;
-  }).join('');
-  return `<div class="lt-x-scenery" aria-hidden="true">
-    <div class="lt-x-snow">${snow}</div>
-    <svg class="lt-x-branches" viewBox="0 0 400 110" preserveAspectRatio="xMidYMin meet" focusable="false">
-      ${branch(false)}${branch(true)}
-    </svg>
-    <svg class="lt-x-bottom" viewBox="0 0 400 150" preserveAspectRatio="none" focusable="false">
-      <defs>
-        <linearGradient id="${id}-snow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3d9d4"/><stop offset="1" stop-color="#d9aeb0"/></linearGradient>
-      </defs>
-      <path d="M18 112L28 82H22L34 58H28L38 38L48 58H42L54 82H48L58 112Z" fill="#2a0712"/>
-      <path d="M52 114L64 78H57L72 48H65L78 24L91 48H84L99 78H92L104 114Z" fill="#230610"/>
-      <path d="M112 114L122 86H116L130 60L144 86H138L148 114Z" fill="#2a0712"/>
-      <path d="M300 112L310 84H304L318 60H312L324 40L336 60H330L344 84H338L348 112Z" fill="#230610"/>
-      <path d="M0 112C70 92 140 104 210 108S340 94 400 104V150H0Z" fill="url(#${id}-snow)"/>
-      <g transform="translate(236 58)">
-        <path d="M22 58L4 58L14 40H8L18 24H13L22 6L31 24H26L36 40H30L40 58Z" fill="#174B35"/>
-        <circle cx="22" cy="20" r="1.8" fill="#ffd36a"/><circle cx="16" cy="34" r="1.8" fill="#ffd36a"/><circle cx="28" cy="36" r="1.8" fill="#ff8fa0"/>
-        <circle cx="14" cy="50" r="1.8" fill="#ffd36a"/><circle cx="30" cy="50" r="1.8" fill="#7cc8ff"/><circle cx="22" cy="44" r="1.8" fill="#ffd36a"/>
-        <circle cx="22" cy="36" r="7" fill="#ffd36a" opacity=".18"/>
-      </g>
-      <g transform="translate(286 50)">
-        <path d="M8 30L36 8L64 30V66H8Z" fill="#7a3b2a"/>
-        <path d="M8 30L36 8L64 30V36H8Z" fill="#63301f"/>
-        <path d="M4 32L36 6L68 32L64 36L36 13L8 36Z" fill="#fff4ec"/>
-        <path d="M12 30L36 12L60 30" fill="none" stroke="#e7cfc8" stroke-width="2"/>
-        <rect x="30" y="44" width="13" height="22" fill="#3b1a12"/>
-        <rect x="14" y="38" width="11" height="11" fill="#ffcf6a"/>
-        <rect x="48" y="38" width="11" height="11" fill="#ffcf6a"/>
-        <rect x="52" y="8" width="7" height="14" fill="#5a2a1e"/>
-        <path d="M55 6C58 -2 50 -4 54 -12C60 -8 56 -2 60 2" fill="none" stroke="#e8d6d0" stroke-width="3" stroke-linecap="round" opacity=".7"/>
-      </g>
-    </svg>
-  </div>`;
+/** Resolves once every image is decoded (or failed), or after `ms` at the latest. */
+function decodedAll(imgs, later, ms = DECODE_TIMEOUT) {
+  const each = imgs.map((img) => (img.decode
+    ? img.decode().catch(() => {})
+    : new Promise((resolve) => {
+      if (img.complete) { resolve(); return; }
+      img.addEventListener('load', resolve, { once: true });
+      img.addEventListener('error', resolve, { once: true });
+    })));
+  return Promise.race([Promise.all(each), new Promise((resolve) => { later(resolve, ms); })]);
+}
+
+/** The envelope's raster layers, in the same slots as the birthday SVG art. */
+function christmasEnvelope() {
+  return {
+    back: xImg(XENV.back, 'lt-x-back'),
+    flapOut: xImg(XENV.flap, 'lt-x-flap'),
+    flapIn: xImg(XENV.flapIn, 'lt-x-flapin'),
+    front: xImg(XENV.pocket, 'lt-x-pocket'),
+    shadow: h('span', { class: 'lt-x-flapshadow' }, xImg(XENV.shadow, 'lt-x-shadowimg')),
+    seal: [
+      h('span', { class: 'lt-x-sealglow' }),
+      xImg(XENV.seal, 'lt-x-seal'),
+      xImg(XENV.seal, 'lt-x-seal lt-x-sealhot'),
+    ],
+  };
+}
+
+/** Corner branches, a few soft snow dots, and the snowy hills with the pines, tree and cottage. */
+function christmasScenery() {
+  const snow = h('div', { class: 'lt-x-snow' });
+  for (let i = 0; i < 16; i++) {
+    const flake = h('span', { class: 'lt-x-flake' });
+    flake.style.setProperty('--x', `${(7 + i * 37) % 97}%`);
+    flake.style.setProperty('--y', `${(9 + i * 23) % 78}%`);
+    flake.style.setProperty('--s', `${(1.3 + (i % 3) * 0.7).toFixed(1)}px`);
+    flake.style.setProperty('--d', `${(8 + (i % 4) * 1.6).toFixed(1)}s`);
+    flake.style.setProperty('--delay', `${(-(i * 0.43)).toFixed(2)}s`);
+    snow.append(flake);
+  }
+  return h('div', { class: 'lt-x-scenery', attrs: { 'aria-hidden': 'true' } },
+    snow,
+    xImg(XSCENE.branchL, 'lt-x-branch is-left'),
+    xImg(XSCENE.branchR, 'lt-x-branch is-right'),
+    h('div', { class: 'lt-x-foot' },
+      xImg(XSCENE.footM, 'lt-x-foot__m'),
+      xImg(XSCENE.footL, 'lt-x-foot__l'),
+      xImg(XSCENE.footR, 'lt-x-foot__r'),
+      h('span', { class: 'lt-x-smoke' }, [0, 1, 2, 3, 4].map(() => h('i')))));
 }
 
 /* ------------------------------------------------------------------ helpers */
@@ -419,6 +415,7 @@ export default {
 
   preload(gift) {
     warmFonts(gift.letter);
+    if (gift && gift.occasion === 'christmas') warmChristmas();
   },
 
   async play(stage, ctx) {
@@ -447,9 +444,12 @@ export default {
 
     const red = ctx.gift.occasion === 'christmas';
     if (red) stage.classList.add('is-christmas');
-    // The Christmas envelope is warm ivory, like the approved design, so it keeps the ivory paper.
     const tint = (svg) => svg;
-    const art = Object.fromEntries(Object.entries(envelopeArt(uid)).map(([k, svg]) => [k, tint(svg)]));
+    // Christmas: raster layers cut from the approved render; birthday: the inline SVG envelope.
+    const xenv = red ? christmasEnvelope() : null;
+    const art = red ? xenv : envelopeArt(uid);
+    // Openings use the birthday timings unless this is the Christmas envelope.
+    const TO = red ? { ...T, ...XT } : T;
     const peek = h('span', { class: 'lt-peek' });
     const card = h('span', { class: 'lt-env__card' },
       h('span', { class: 'lt-peek__in' }, peek,
@@ -462,34 +462,35 @@ export default {
     const front = h('span', { class: 'lt-env__front' }, art.front);
     const initial = initialOf(fromName);
     const sealMark = red
-      ? fromHTML(`<svg class="lt-seal__tree" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
-          <path d="M20 4l7 10h-4l6 9h-5l7 10H9l7-10h-5l6-9h-4z" fill="#8a5a16"/>
-          <rect x="18" y="32" width="4" height="5" fill="#8a5a16"/>
-        </svg>`)
+      ? null
       : initial ? h('span', { class: ['lt-seal__mark', DEVANAGARI.test(initial) && 'is-deva'], text: initial }) : heartArt('lt-seal__heart');
-    const seal = h('span', { class: 'lt-seal' }, red ? christmasSeal(`${uid}-s`) : tint(sealArt(`${uid}-s`)), sealMark);
-    const ribbon = red ? h('span', { class: 'lt-x-ribbon', attrs: { 'aria-hidden': 'true' } }) : null;
-    const holly = red ? fromHTML(`<svg class="lt-x-holly" viewBox="0 0 120 60" aria-hidden="true" focusable="false">
-      <path d="M58 34C40 12 18 12 6 24C18 26 20 34 14 42C30 44 44 42 58 34Z" fill="#174B35"/>
-      <path d="M62 34C80 12 102 12 114 24C102 26 100 34 106 42C90 44 76 42 62 34Z" fill="#1f6242"/>
-      <path d="M58 34C44 26 28 24 12 26M62 34C76 26 92 24 108 26" fill="none" stroke="#2f7d52" stroke-width="1.5"/>
-      <circle cx="52" cy="30" r="7" fill="#B51F32"/><circle cx="68" cy="30" r="7" fill="#c4263a"/><circle cx="60" cy="20" r="7" fill="#d3323f"/>
-      <circle cx="50" cy="28" r="2" fill="#ff8a94"/><circle cx="66" cy="28" r="2" fill="#ff8a94"/><circle cx="58" cy="18" r="2" fill="#ff8a94"/>
-    </svg>`) : null;
-    const envDecor = red ? fromHTML(christmasEnvelopeDecor(uid)) : null;
-    const env = h('button', { class: 'lt-env', type: 'button' }, back, flap, card, front, envDecor, ribbon, seal, holly);
+    // Christmas: the span sits on the gold disc (the tap ring centres on it); the image inside also
+    // carries the holly above it.
+    const seal = h('span', { class: 'lt-seal' }, red ? xenv.seal : tint(sealArt(`${uid}-s`)), sealMark);
+    const flapShadow = red ? xenv.shadow : null;
+    const dropShadow = red ? h('span', { class: 'lt-x-drop' }) : null;
+    const env = h('button', { class: 'lt-env', type: 'button' }, dropShadow, back, flap, card, front, flapShadow, seal);
     const glow = h('span', { class: 'lt-glow', attrs: { 'aria-hidden': 'true' } });
     const floater = h('div', { class: 'lt-float' }, env);
     const envWrap = h('div', { class: 'lt-envwrap' }, glow, floater);
     const hintText = h('span');
     const hint = h('p', { class: 'lt-hint', attrs: { 'aria-hidden': 'true' } }, sparkArt(), hintText);
-    const divider = red ? fromHTML(`<svg class="lt-x-divider" viewBox="0 0 240 24" aria-hidden="true" focusable="false">
-      <path d="M4 12H98M142 12H236" stroke="#E8B85B" stroke-width="1.6" stroke-linecap="round"/>
-      <path d="M98 12l6-4 6 4-6 4zM130 12l6-4 6 4-6 4z" fill="#E8B85B"/>
-      <path d="M120 2l6 8h-3l5 7h-4l5 6h-18l5-6h-4l5-7h-3z" fill="#E8B85B"/>
+    // Christmas divider: a fine gold rule with diamond ends and a little gold tree (a typographic
+    // ornament, as in the approved design).
+    const divider = red ? fromHTML(`<svg class="lt-x-divider" viewBox="0 0 240 26" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="${uid}-rl" gradientUnits="userSpaceOnUse" x1="6" x2="96" y1="0" y2="0"><stop offset="0" stop-color="#E8B85B" stop-opacity="0"/><stop offset="1" stop-color="#E8B85B"/></linearGradient>
+        <linearGradient id="${uid}-rr" gradientUnits="userSpaceOnUse" x1="234" x2="144" y1="0" y2="0"><stop offset="0" stop-color="#E8B85B" stop-opacity="0"/><stop offset="1" stop-color="#E8B85B"/></linearGradient>
+        <linearGradient id="${uid}-tg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset="0.55" stop-color="#f0c66a"/><stop offset="1" stop-color="#c9922f"/></linearGradient>
+      </defs>
+      <path d="M6 14H96" stroke="url(#${uid}-rl)" stroke-width="1.4" stroke-linecap="round"/>
+      <path d="M144 14H234" stroke="url(#${uid}-rr)" stroke-width="1.4" stroke-linecap="round"/>
+      <path d="M99 14l4-3 4 3-4 3zM133 14l4-3 4 3-4 3z" fill="#E8B85B"/>
+      <path d="M120 1.5l5.6 7.4h-2.6l4.9 6.6h-2.9l5 6.5h-20l5-6.5h-2.9l4.9-6.6h-2.6z" fill="url(#${uid}-tg)"/>
+      <path d="M118.6 22h2.8v2.8h-2.8z" fill="#c9922f"/>
     </svg>`) : null;
     if (divider) head.append(divider);
-    const scenery = red ? fromHTML(christmasScenery(uid)) : null;
+    const scenery = red ? christmasScenery() : null;
     const intro = h('div', { class: 'lt-intro' }, head, envWrap, hint);
     if (scenery) intro.prepend(scenery);
 
@@ -499,7 +500,10 @@ export default {
     const body = h('div', { class: 'lt-body', attrs: { dir: 'auto' } });
     const signoff = h('p', { class: 'lt-signoff' });
     const signature = h('p', { class: 'lt-signature' });
-    const sticker = h('span', { class: 'lt-sticker', attrs: { 'aria-hidden': 'true' } }, tint(sealArt(`${uid}-k`)), heartArt('lt-sticker__heart'));
+    // Christmas: a sprig of holly, not a seal (the seal burst into sparkles and never comes back).
+    const sticker = red
+      ? h('span', { class: 'lt-sticker', attrs: { 'aria-hidden': 'true' } }, xImg(XENV.holly, 'lt-x-sticker'))
+      : h('span', { class: 'lt-sticker', attrs: { 'aria-hidden': 'true' } }, tint(sealArt(`${uid}-k`)), heartArt('lt-sticker__heart'));
     const content = h('div', { class: 'lt-content' }, greet, body, h('div', { class: 'lt-sign' }, signoff, signature), sticker);
     const scroller = h('div', { class: 'lt-scroll', dataset: { fade: 'none' } }, content);
     const tape = h('span', { class: 'lt-tape', attrs: { 'aria-hidden': 'true' } });
@@ -653,6 +657,19 @@ export default {
       const sr = stage.getBoundingClientRect();
       const r = slot.getBoundingClientRect();
       stage.style.setProperty('--lt-cta-y', `${(r.top - sr.top + CTA_GAP).toFixed(1)}px`);
+      if (red) makeRoom(sr, r);
+    }
+    /** Christmas: on a short screen the village sinks a little so the button never sits on it. */
+    function makeRoom(sr, slotRect) {
+      const foot = scenery && scenery.querySelector('.lt-x-foot');
+      if (!foot) return;
+      const fh = foot.offsetHeight;
+      const artTop = sr.bottom - fh * 0.82;            // the cottage roof, the tallest of its art
+      const need = clamp(slotRect.bottom + 8 - artTop, 0, fh * 0.7);
+      // Sunk past half its height only a cut-off rooftop would show: let it go altogether then.
+      const gone = need > fh * 0.45;
+      foot.classList.toggle('is-sunk', gone);
+      foot.style.setProperty('--x-sink', `${(gone ? fh * 0.7 : need).toFixed(1)}px`);
     }
 
     function layoutChanged() {
@@ -678,10 +695,13 @@ export default {
     }
 
     /* ---- input ---- */
+    // The Christmas envelope is a stack of images: it only takes taps once they are decoded and
+    // it is on screen (see "ready" below). The birthday SVG envelope is ready at once.
+    let ready = !red;
     let resolveOpen;
     const opened = new Promise((r) => { resolveOpen = r; });
     const open = () => {
-      if (phase !== 'closed') return;
+      if (phase !== 'closed' || !ready) return;
       phase = 'opening';
       resolveOpen();
     };
@@ -709,11 +729,23 @@ export default {
     let hintOff = null;
     const clearHint = () => { if (hintOff) { hintOff(); hintOff = null; } };
     ctx.cleanup(clearHint);
-    later(() => {
+    const hintLater = () => later(() => {
       if (phase !== 'closed') return;
       hint.classList.add('is-in');
       hintOff = ctx.gestureHint(seal, 'tap');
     }, T.hint);
+    if (red) {
+      // Nothing shows as an empty box: the envelope and the scenery come in once their images are
+      // decoded (or after a moment at most), then the hint follows as usual.
+      decodedAll([...stage.querySelectorAll('.lt-intro img')], later).then(() => {
+        if (signal.aborted) return;
+        ready = true;
+        stage.classList.add('is-ready');
+        hintLater();
+      });
+    } else {
+      hintLater();
+    }
 
     ctx.cleanup(() => { if (ducked) ctx.audio.unduck(); });
 
@@ -731,12 +763,25 @@ export default {
     // Fonts should be in long before this; never wait on them for more than a moment.
     const settleFonts = () => Promise.race([fontsReady, new Promise((r) => { later(r, 900); })]);
 
+    // Christmas keeps the scenery behind the letter: the envelope, heading and hint are hidden
+    // (still laid out), the branches, snow and village stay.
+    const hideIntro = () => {
+      if (red) intro.classList.add('is-gone');
+      else intro.hidden = true;
+    };
+
     /* ================================================================ 2. open it */
     if (reduced) {
-      // No movement: the envelope cross-fades into the letter.
+      // No movement: the envelope cross-fades into the letter (Christmas: the seal fades into a
+      // few gold sparkles first).
+      if (red) {
+        const r = seal.getBoundingClientRect();
+        ctx.fx.sparkles({ x: r.left + r.width / 2, y: r.top + r.height / 2, count: 10, radius: 50, colors: ['#fff1b8', '#E8B85B', '#ffffff'] });
+        await anim(seal, [{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out', essential: true });
+      }
       animate(head, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, essential: true });
       animate(envWrap, [{ opacity: 1 }, { opacity: 0 }], { duration: 420, essential: true });
-      later(() => { intro.hidden = true; }, 460);
+      later(hideIntro, 460);
       await untilAbort(settleFonts(), signal);
       measure();
       measureRules();
@@ -757,18 +802,29 @@ export default {
         const x = r.left + r.width / 2;
         const y = r.top + r.height / 2;
         if (red) {
+          // The gold seal warms and glows (a brighter copy and a halo fade in), swells a touch,
+          // then bursts into gold sparkles with a few wax and holly flecks. Nothing of it stays.
           seal.classList.add('is-glowing');
-          if (ribbon) animate(ribbon, [{ opacity: 1 }, { opacity: 0 }], { duration: 500, delay: 200 });
-          if (holly) animate(holly, [{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: 150 });
           animate(seal, [
-            { transform: 'scale(1)', opacity: 1, filter: 'drop-shadow(0 0 0 rgba(255, 220, 130, 0))' },
-            { transform: 'scale(1.16)', opacity: 1, filter: 'drop-shadow(0 0 18px rgba(255, 220, 130, 0.95))', offset: 0.4 },
-            { transform: 'scale(1.3)', opacity: 0, filter: 'drop-shadow(0 0 26px rgba(255, 220, 130, 0.4))' },
-          ], { duration: 700, easing: 'cubic-bezier(0.3, 0.6, 0.4, 1)' });
+            { transform: 'scale(1)' },
+            { transform: 'scale(1.07)', offset: 0.85 },
+            { transform: 'scale(1.05)' },
+          ], { duration: TO.burst, easing: 'cubic-bezier(0.4, 0, 0.6, 1)' });
           later(() => {
-            ctx.fx.sparkles({ x, y, count: 22, radius: 80, colors: ['#fff1b8', '#E8B85B', '#f6d27a', '#ffffff'] });
-            ctx.fx.shards({ x, y, color: '#E8B85B', count: 8 });
-          }, 320);
+            const b = seal.getBoundingClientRect();
+            const bx = b.left + b.width / 2;
+            const by = b.top + b.height / 2;
+            ctx.fx.sparkles({ x: bx, y: by, count: 30, radius: 96, colors: ['#fff6d2', '#ffe08a', '#E8B85B', '#f6d27a', '#ffffff'] });
+            ctx.fx.shards({ x: bx, y: by, color: '#E8B85B', count: 9 });
+            ctx.fx.shards({ x: bx, y: by - b.height * 0.45, color: '#2d7a3e', count: 4 });
+            ctx.fx.shards({ x: bx, y: by - b.height * 0.4, color: '#c4263a', count: 3 });
+            ctx.audio.sfx('sparkle');
+            animate(seal, [
+              { transform: 'scale(1.05)', opacity: 1 },
+              { transform: 'scale(1.16)', opacity: 0.55, offset: 0.4 },
+              { transform: 'scale(1.3)', opacity: 0 },
+            ], { duration: 240, easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)' });
+          }, TO.burst);
         } else {
         animate(seal, [
           { transform: 'scale(1) rotate(0deg)', opacity: 1 },
@@ -780,35 +836,42 @@ export default {
         ctx.fx.sparkles({ x, y, count: 10, radius: 60, colors: ['#ffe3a3', '#ffd0dc', '#ffffff'] });
         }
       }
-      await ctx.sleep(T.flap);
+      await ctx.sleep(TO.flap);
 
       // The flap swings open towards the viewer; past edge-on it tucks behind the letter.
-      animate(flap, [{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(180deg)' }], { duration: T.flapDur, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' });
-      later(() => flap.classList.add('is-under'), T.flapDur / 2);
-      await ctx.sleep(T.card - T.flap);
+      animate(flap, [{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(180deg)' }], { duration: TO.flapDur, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' });
+      later(() => flap.classList.add('is-under'), TO.flapDur / 2);
+      if (red) {
+        // Light follows the fold: its shadow on the pocket lifts away, the outer face dims as it
+        // turns edge-on and the inside brightens as it opens out.
+        animate(flapShadow, [{ opacity: 1 }, { opacity: 0 }], { duration: TO.flapDur * 0.45, easing: 'ease-out' });
+        animate(art.flapOut, [{ filter: 'brightness(1)' }, { filter: 'brightness(0.86)' }], { duration: TO.flapDur / 2, easing: 'ease-in' });
+        animate(art.flapIn, [{ filter: 'brightness(0.8)' }, { filter: 'brightness(0.8)', offset: 0.5 }, { filter: 'brightness(1)' }], { duration: TO.flapDur, easing: 'ease-out' });
+      }
+      await ctx.sleep(TO.card - TO.flap);
 
       // The letter slides all the way out, the recipient's name on top.
       ctx.audio.sfx('swoosh');
-      animate(card, [{ transform: 'translateY(0)' }, { transform: 'translateY(-104%)' }], { duration: T.cardDur, easing: 'cubic-bezier(0.25, 0.75, 0.3, 1)' });
+      animate(card, [{ transform: 'translateY(0)' }, { transform: 'translateY(-104%)' }], { duration: TO.cardDur, easing: 'cubic-bezier(0.25, 0.75, 0.3, 1)' });
       later(() => {
         const r = card.getBoundingClientRect();
         if (red) ctx.fx.sparkles({ x: r.left + r.width / 2, y: r.top - 8, count: 10, radius: 50, colors: ['#fff1b8', '#E8B85B', '#ffffff'] });
         else ctx.fx.hearts({ x: r.left + r.width / 2, y: r.top - 8, count: 7 });
       }, 320);
-      later(() => animate(card.firstChild, [{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-in' }), T.peekOut - T.card);
-      await ctx.sleep(T.drop - T.card);
+      later(() => animate(card.firstChild, [{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-in' }), TO.peekOut - TO.card);
+      await ctx.sleep(TO.drop - TO.card);
 
       // The envelope sinks away from the letter. It stays opaque until the unfolding letter
       // covers it, so its layers never look see-through.
-      for (const el of [back, flap, front, glow]) {
-        animate(el, [
-          { translate: '0 0', opacity: 1 },
-          { translate: '0 30px', opacity: 1, offset: 0.45 },
-          { translate: '0 90px', opacity: 0 },
-        ], { duration: T.dropDur, easing: 'cubic-bezier(0.45, 0, 0.75, 0.6)' });
+      const sink = red
+        ? [{ translate: '0 0', opacity: 1 }, { translate: '0 24px', opacity: 1, offset: 0.3 }, { translate: '0 120px', opacity: 0 }]
+        : [{ translate: '0 0', opacity: 1 }, { translate: '0 30px', opacity: 1, offset: 0.45 }, { translate: '0 90px', opacity: 0 }];
+      for (const el of [back, flap, front, glow, dropShadow]) {
+        if (!el) continue;
+        animate(el, sink, { duration: TO.dropDur, easing: 'cubic-bezier(0.45, 0, 0.75, 0.6)' });
       }
-      later(() => { intro.hidden = true; }, T.dropDur + 40);
-      await untilAbort(Promise.all([settleFonts(), ctx.sleep(T.swap - T.drop)]), signal);
+      later(hideIntro, TO.dropDur + 40);
+      await untilAbort(Promise.all([settleFonts(), ctx.sleep(TO.swap - TO.drop)]), signal);
 
       // The letter unfolds into the centre (FLIP from the card that came out of the envelope).
       measure();

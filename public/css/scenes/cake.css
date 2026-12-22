@@ -525,19 +525,26 @@ html[lang='hi'] .scene--cake .ck-wish { line-height: 1.45; }
 @keyframes cake-sn-hand { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
 @keyframes cake-sn-hat { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
 
-/* ---------------------------------------------------------------- Christmas cake: approved artwork, two candles */
+/* ---------------------------------------------------------------- Christmas cake (xcake.js): approved 3D artwork
+   The cake is a real cut-out of the approved render (cake.webp, 976 x 1129, real alpha, no CSS mask). The <img>
+   sits in normal flow so .xc-cake always takes its size from it. Every other .xc-* layer is placed in % of that
+   picture box, from coordinates measured on its pixels (listed in xcake.js). Widths that use dvh live in an
+   @supports (height: 100dvh) block at the end; the base rules carry plain vw/vh widths (no var()) for engines
+   without dynamic viewport units, and the in-flow picture sizes the box even if every width were dropped. */
 .scene--cake.is-xcake {
-  padding: calc(64px + var(--safe-top)) 12px calc(20px + var(--safe-bottom));
+  padding: calc(64px + var(--safe-top)) 12px calc(14px + var(--safe-bottom));
   background:
-    radial-gradient(ellipse 60% 45% at 50% 52%, rgba(110, 24, 48, 0.7), rgba(81, 13, 32, 0) 72%),
-    radial-gradient(ellipse 120% 100% at 50% 45%, var(--xmas-burgundy-light, #510D20), var(--xmas-burgundy-dark, #390814) 60%, var(--xmas-wine, #260611));
-  justify-content: center;
+    radial-gradient(ellipse 72% 44% at 50% 50%, rgba(128, 30, 58, 0.5), rgba(81, 13, 32, 0) 72%),
+    radial-gradient(ellipse 130% 95% at 50% 42%, var(--xmas-burgundy-light, #510D20), var(--xmas-burgundy-dark, #390814) 58%, var(--xmas-wine, #260611));
   overflow: hidden;
   max-width: 100%;
 }
 .scene--cake.is-xcake .xc-ambient {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   pointer-events: none;
   overflow: hidden;
   z-index: 0;
@@ -550,307 +557,553 @@ html[lang='hi'] .scene--cake .ck-wish { line-height: 1.45; }
   width: 3px;
   height: 3px;
   border-radius: 50%;
-  background: rgba(255, 240, 217, 0.55);
+  background: rgba(255, 240, 217, 0.45);
   animation: xc-drift var(--d) ease-in-out var(--delay) infinite alternate;
 }
 .scene--cake.is-xcake .xc-spark {
-  width: 4px;
-  height: 4px;
   background: var(--xmas-gold, #E8B85B);
-  box-shadow: 0 0 6px rgba(232, 184, 91, 0.8);
+  box-shadow: 0 0 6px rgba(232, 184, 91, 0.75);
   animation-name: xc-twinkle;
 }
 @keyframes xc-drift {
-  from { transform: translate3d(0, 0, 0); opacity: 0.35; }
-  to { transform: translate3d(8px, 18px, 0); opacity: 0.75; }
+  from { transform: translate3d(0, 0, 0); opacity: 0.3; }
+  to { transform: translate3d(6px, 16px, 0); opacity: 0.7; }
 }
 @keyframes xc-twinkle {
-  from { opacity: 0.2; transform: scale(0.7); }
-  to { opacity: 0.9; transform: scale(1.15); }
+  from { opacity: 0.15; transform: scale(0.7); }
+  to { opacity: 0.85; transform: scale(1.1); }
 }
-.scene--cake .xc-wrap {
+
+/* ---------- layout: prompt above, cake, blow controls below (their room is kept, so nothing jumps) */
+.scene--cake.is-xcake .xc-wrap {
   position: relative;
   z-index: 1;
   width: 100%;
   max-width: 100%;
   height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
 }
-.scene--cake .xc-prompt {
-  margin: 0;
-  min-height: 1.5em;
-  color: #FFF0D9;
+.scene--cake.is-xcake .xc-prompt {
+  margin: 0 0 clamp(4px, 1.2vh, 12px);
+  min-height: 2.6em; /* two lines reserved: the cake never moves when the text changes */
+  max-width: 92vw;
+  max-width: min(92vw, 440px);
+  padding: 0 6px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  color: var(--xmas-ivory, #FFF0D9);
+  font-family: var(--font-cine);
   font-weight: 700;
-  font-size: clamp(1rem, 4.4vw, 1.25rem);
+  font-size: clamp(1rem, 4.5vw, 1.22rem);
+  line-height: 1.3;
   text-align: center;
-  text-shadow: 0 2px 8px rgba(38, 6, 17, 0.7);
-  z-index: 2;
+  text-shadow: 0 2px 12px rgba(38, 6, 17, 0.8);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.6s ease 0.2s, transform 0.6s ease 0.2s;
 }
-.scene--cake .xc-cake {
+.scene--cake.is-xcake .xc-wrap.is-ready .xc-prompt { opacity: 1; transform: none; }
+.scene--cake.is-xcake .xc-cake {
   position: relative;
-  width: min(94vw, calc((100dvh - 230px) * 0.8906), 560px);
-  aspect-ratio: 912 / 1024;
+  z-index: 0;
   flex: none;
+  /* plain fallbacks (no var(): a declaration with var() is kept at parse time and would not fall back);
+     the safe-area-aware dvh width is in the @supports (height: 100dvh) block at the end */
+  width: 90vw;
+  width: min(90vw, 500px);
+  width: min(90vw, calc((100vh - 330px) * 0.8645), 500px);
+  max-width: 100%;
+  aspect-ratio: 976 / 1129;
+  opacity: 0;
+  transform: translateY(26px) scale(0.95);
+  transform-origin: 50% 100%;
+  transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1), transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.scene--cake .xc-cake-img {
+.scene--cake.is-xcake .xc-wrap.is-in .xc-cake { opacity: 1; transform: none; }
+/* a soft warm glow behind the cake, and the stand's shadow on the floor */
+.scene--cake.is-xcake .xc-cake::before {
+  content: '';
   position: absolute;
-  inset: 0;
+  z-index: -1;
+  left: -4%;
+  right: -4%;
+  top: 2%;
+  bottom: -6%;
+  background: radial-gradient(ellipse 58% 50% at 50% 52%, rgba(236, 150, 112, 0.2), rgba(150, 40, 70, 0.12) 52%, rgba(81, 13, 32, 0) 100%);
+  pointer-events: none;
+  transition: opacity 0.8s ease;
+  opacity: 0;
+}
+.scene--cake.is-xcake .xc-cake.has-art::before { opacity: 0.85; }
+.scene--cake.is-xcake .xc-cake.has-art.is-lit-l::before,
+.scene--cake.is-xcake .xc-cake.has-art.is-lit-r::before { opacity: 1; }
+.scene--cake.is-xcake .xc-cake::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 19%;
+  width: 62%;
+  top: 95%;
+  height: 7.5%;
+  background: radial-gradient(closest-side, rgba(14, 2, 6, 0.62), rgba(14, 2, 6, 0.28) 55%, rgba(14, 2, 6, 0));
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+.scene--cake.is-xcake .xc-cake.has-art::after { opacity: 1; }
+.scene--cake.is-xcake .xc-art {
+  display: block;
   width: 100%;
-  height: 100%;
-  object-fit: contain;
+  height: auto;
+  max-width: none;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  -webkit-user-select: none;
   user-select: none;
   -webkit-user-drag: none;
   pointer-events: none;
-  -webkit-mask-image:
-    linear-gradient(to right, transparent 0%, #000 14%, #000 86%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%);
-  mask-image:
-    linear-gradient(to right, transparent 0%, #000 14%, #000 86%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
 }
-.scene--cake .xc-candle {
+/* shown once decoded, so a slow line fades the cake in instead of painting it in pieces */
+.scene--cake.is-xcake .xc-cake.has-art .xc-art { opacity: 1; }
+.scene--cake.is-xcake .xc-layer {
   position: absolute;
-  z-index: 3;
-  top: 26.5%;
-  width: 16%;
+  display: block;
+  max-width: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+/* ---------- candles: one button per candle, centred on it (wick tips at 25.147% / 75.666%) */
+.scene--cake.is-xcake .xc-candle {
+  position: absolute;
+  z-index: 12;
+  top: 0;
+  width: 18%;
+  height: 42%;
   min-width: 56px;
-  height: 23%;
   min-height: 80px;
+  margin: 0;
   padding: 0;
   border: 0;
+  border-radius: 16px;
   background: transparent;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transform: translateX(-50%);
 }
-.scene--cake .xc-candle.is-left { left: 26%; }
-.scene--cake .xc-candle.is-right { left: 58%; }
-.scene--cake .xc-candle:focus-visible {
-  outline: 2px dashed #E8B85B;
+.scene--cake.is-xcake .xc-candle.is-left { left: 25.147%; }
+.scene--cake.is-xcake .xc-candle.is-right { left: 75.666%; }
+.scene--cake.is-xcake .xc-candle[aria-disabled='true'] { cursor: default; }
+/* while disabled (loading, blowing, cutting) a tap goes to the cake: tapping a flame blows it out */
+.scene--cake.is-xcake .xc-candle:disabled { pointer-events: none; }
+.scene--cake.is-xcake .xc-candle:focus-visible {
+  outline: 2px dashed var(--xmas-gold, #E8B85B);
   outline-offset: 2px;
-  border-radius: 14px;
 }
-.scene--cake .xc-candle:disabled { cursor: default; }
-.scene--cake .xc-flame {
+/* a soft golden pulse at each unlit wick invites the tap (26% of the button = the wick tip) */
+.scene--cake.is-xcake .xc-candle::before {
+  content: '';
   position: absolute;
   left: 50%;
-  top: 5%;
-  width: 30%;
-  height: 24%;
-  transform: translateX(-50%) scale(0);
-  transform-origin: 50% 100%;
+  top: 26%;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 216, 140, 0.45), rgba(255, 216, 140, 0));
   opacity: 0;
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s;
   pointer-events: none;
 }
-.scene--cake .xc-flame__glow,
-.scene--cake .xc-flame__outer,
-.scene--cake .xc-flame__mid,
-.scene--cake .xc-flame__core {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  transform: translateX(-50%);
-  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
-}
-.scene--cake .xc-flame__glow {
-  bottom: -30%;
-  width: 260%;
-  height: 150%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 190, 80, 0.42), rgba(255, 150, 50, 0.14) 55%, rgba(255, 150, 50, 0));
-}
-.scene--cake .xc-flame__outer {
-  width: 100%;
-  height: 100%;
-  border-radius: 50% 50% 48% 48% / 78% 78% 22% 22%;
-  background: linear-gradient(180deg, #ffb13b 0%, #ff8a2a 62%, #f06a1c 100%);
-  box-shadow: 0 0 10px 3px rgba(255, 176, 70, 0.55);
-}
-.scene--cake .xc-flame__mid {
-  width: 66%;
-  height: 76%;
-  border-radius: 50% 50% 48% 48% / 78% 78% 22% 22%;
-  background: linear-gradient(180deg, #ffe08a 0%, #ffc94f 70%, #ffab35 100%);
-}
-.scene--cake .xc-flame__core {
-  width: 34%;
-  height: 46%;
-  bottom: 8%;
-  border-radius: 50% 50% 48% 48% / 78% 78% 22% 22%;
-  background: linear-gradient(180deg, #fffdf2 0%, var(--xmas-ivory, #FFF0D9) 70%, #ffe7b0 100%);
-}
-.scene--cake .xc-cast {
-  position: absolute;
-  left: 50%;
-  top: 62%;
-  width: 150%;
-  height: 70%;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 196, 110, 0.38), rgba(255, 180, 90, 0));
-  opacity: 0;
-  transition: opacity 0.4s ease;
-  pointer-events: none;
-}
-.scene--cake .xc-candle.is-lit .xc-cast { opacity: 1; }
-.scene--cake .xc-candle.is-out .xc-cast { opacity: 0; }
-.scene--cake .xc-candle.is-lit .xc-flame {
-  opacity: 1;
-  transform: translateX(-50%) scale(1);
-  animation: xc-flicker 0.9s ease-in-out infinite alternate;
-}
-.scene--cake.is-blown .xc-candle .xc-flame {
-  animation: xc-flame-out 0.45s ease-in forwards;
-}
-.scene--cake .xc-smoke {
-  position: absolute;
-  left: 50%;
-  top: -4%;
-  width: 22%;
-  height: 42%;
-  opacity: 0;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-.scene--cake .xc-smoke i {
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  width: 3px;
-  height: 100%;
-  margin-left: -1.5px;
-  border-radius: 50%;
-  background: linear-gradient(180deg, rgba(235, 225, 220, 0), rgba(235, 225, 220, 0.72) 45%, rgba(235, 225, 220, 0.35));
-  filter: blur(1.2px);
-  transform-origin: 50% 100%;
-}
-.scene--cake .xc-smoke i:nth-child(1) { transform: rotate(-10deg) translateX(-2px); }
-.scene--cake .xc-smoke i:nth-child(2) { height: 82%; transform: rotate(8deg) translateX(3px); opacity: 0.8; }
-.scene--cake .xc-smoke i:nth-child(3) { height: 64%; width: 2px; opacity: 0.6; }
-.scene--cake .xc-candle.is-out .xc-smoke { animation: xc-smoke 0.95s ease-out forwards; }
-@keyframes xc-flicker {
-  from { transform: translateX(-50%) scale(1) rotate(-3deg); }
-  to { transform: translateX(-52%) scale(1.08, 0.96) rotate(3deg); }
-}
-@keyframes xc-flame-out {
-  0% { opacity: 1; transform: translateX(-50%) scale(1) rotate(0); }
-  40% { opacity: 1; transform: translateX(-20%) scale(0.8) rotate(24deg); }
-  100% { opacity: 0; transform: translateX(10%) scale(0.1) rotate(30deg); }
-}
-@keyframes xc-smoke {
-  0% { opacity: 0; transform: translate(-50%, 10%) scale(0.7); }
-  25% { opacity: 0.8; }
-  100% { opacity: 0; transform: translate(-20%, -70%) scale(1.4); }
+.scene--cake.is-xcake .xc-wrap.is-lighting .xc-candle:not(.is-lit)::before { animation: xc-invite 2.2s ease-in-out infinite; }
+.scene--cake.is-xcake .xc-wrap.is-lighting .xc-candle.is-right:not(.is-lit)::before { animation-delay: -1.1s; }
+@keyframes xc-invite {
+  0%, 100% { opacity: 0; transform: scale(0.55); }
+  50% { opacity: 1; transform: scale(1); }
 }
 
-.scene--cake .xc-actions {
+/* wick: charred while it burns, a dying ember once blown out */
+.scene--cake.is-xcake .xc-wick {
+  position: absolute;
+  z-index: 4;
+  top: 10.75%;
+  width: 1.5%;
+  height: 1.7%;
+  margin-left: -0.75%;
+  pointer-events: none;
+}
+.scene--cake.is-xcake .xc-wick--l { left: 25.147%; }
+.scene--cake.is-xcake .xc-wick--r { left: 75.666%; top: 10.84%; }
+.scene--cake.is-xcake .xc-wick::before {
+  content: '';
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  top: 0;
+  bottom: 0;
+  border-radius: 50% 50% 42% 42%;
+  background: radial-gradient(ellipse 60% 70% at 50% 30%, rgba(42, 18, 10, 0.92), rgba(42, 18, 10, 0.55) 60%, rgba(42, 18, 10, 0));
+  opacity: 0;
+  transition: opacity 0.7s ease 0.15s;
+}
+.scene--cake.is-xcake .xc-cake.is-lit-l .xc-wick--l::before,
+.scene--cake.is-xcake .xc-cake.is-lit-r .xc-wick--r::before { opacity: 1; }
+.scene--cake.is-xcake .xc-wick::after {
+  content: '';
+  position: absolute;
+  left: -70%;
+  right: -70%;
+  top: -55%;
+  height: 120%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 160, 70, 0.95), rgba(255, 96, 34, 0.45) 45%, rgba(255, 96, 34, 0));
+  opacity: 0;
+}
+.scene--cake.is-xcake .xc-wrap.is-blown .xc-wick::after { animation: xc-ember 1.9s ease-out 0.2s both; }
+@keyframes xc-ember {
+  0% { opacity: 0; }
+  14% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* flame: base on the wick tip (the sprite's bottom edge is the flame's base) */
+.scene--cake.is-xcake .xc-fire {
+  position: absolute;
+  z-index: 5;
+  top: 1.594%;
+  width: 4.057%;
+  height: 9.743%;
+  margin-left: -2.0285%;
+  opacity: 0;
+  transform: scale(0.25, 0.12);
+  transform-origin: 50% 100%;
+  transition: opacity 0.22s ease, transform 0.55s cubic-bezier(0.2, 1.45, 0.4, 1);
+  pointer-events: none;
+}
+.scene--cake.is-xcake .xc-fire--l { left: 25.147%; }
+.scene--cake.is-xcake .xc-fire--r { left: 75.666%; top: 1.683%; }
+.scene--cake.is-xcake .xc-cake.is-lit-l .xc-fire--l,
+.scene--cake.is-xcake .xc-cake.is-lit-r .xc-fire--r { opacity: 1; transform: none; }
+.scene--cake.is-xcake .xc-flame {
   position: absolute;
   left: 0;
-  right: 0;
-  bottom: calc(4px + var(--safe-bottom, 0px));
+  top: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  transform-origin: 50% 100%;
+}
+.scene--cake.is-xcake .xc-cake.is-lit-l .xc-fire--l .xc-flame,
+.scene--cake.is-xcake .xc-cake.is-lit-r .xc-fire--r .xc-flame { animation: xc-flicker 1.7s ease-in-out infinite; }
+.scene--cake.is-xcake .xc-cake.is-lit-r .xc-fire--r .xc-flame { animation-duration: 1.9s; animation-delay: -0.7s; }
+.scene--cake.is-xcake .xc-fire__glow {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: 620%;
+  height: 240%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 204, 122, 0.5), rgba(255, 160, 80, 0.16) 48%, rgba(255, 150, 70, 0));
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+.scene--cake.is-xcake .xc-cake.is-lit-l .xc-fire--l .xc-fire__glow,
+.scene--cake.is-xcake .xc-cake.is-lit-r .xc-fire--r .xc-fire__glow { animation: xc-glow 2.4s ease-in-out infinite alternate; }
+@keyframes xc-flicker {
+  0%, 100% { transform: scale(1, 1) rotate(-1.4deg); }
+  22% { transform: scale(0.96, 1.05) rotate(1deg); }
+  48% { transform: scale(1.03, 0.96) rotate(-0.4deg); }
+  74% { transform: scale(0.98, 1.03) rotate(1.6deg); }
+}
+@keyframes xc-glow {
+  from { opacity: 0.82; }
+  to { opacity: 1; }
+}
+/* warm light the flames cast on the candles, plaque and icing */
+.scene--cake.is-xcake .xc-cast {
+  position: absolute;
+  z-index: 3;
+  top: -14%;
+  width: 60%;
+  height: 44%;
+  margin-left: -30%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 192, 112, 0.26), rgba(255, 170, 92, 0.08) 55%, rgba(255, 170, 92, 0));
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+}
+.scene--cake.is-xcake .xc-cast--l { left: 25.147%; }
+.scene--cake.is-xcake .xc-cast--r { left: 75.666%; }
+.scene--cake.is-xcake .xc-cake.is-lit-l .xc-cast--l,
+.scene--cake.is-xcake .xc-cake.is-lit-r .xc-cast--r { opacity: 1; }
+
+/* blown out: the flames lean and go out, thin smoke rises from both wicks */
+.scene--cake.is-xcake .xc-wrap.is-blown .xc-fire { animation: xc-flame-out 0.5s ease-in forwards; }
+.scene--cake.is-xcake .xc-wrap.is-blown .xc-fire--r { animation-delay: 0.05s; }
+.scene--cake.is-xcake .xc-wrap.is-blown .xc-cast { opacity: 0; transition-duration: 0.4s; }
+.scene--cake.is-xcake .xc-wrap.is-blown .xc-cake .xc-fire .xc-flame,
+.scene--cake.is-xcake .xc-wrap.is-blown .xc-cake .xc-fire .xc-fire__glow { animation: none; }
+@keyframes xc-flame-out {
+  0% { opacity: 1; transform: none; }
+  40% { opacity: 0.95; transform: rotate(18deg) scale(0.9, 0.76); }
+  100% { opacity: 0; transform: rotate(28deg) scale(0.35, 0.12); }
+}
+.scene--cake.is-xcake .xc-smoke {
+  z-index: 6;
+  top: -13.4%;
+  width: 8.7%;
+  height: 25.2%;
+  margin-left: -4.35%;
+  opacity: 0;
+  transform-origin: 50% 100%;
+}
+.scene--cake.is-xcake .xc-smoke--l { left: 25.147%; }
+.scene--cake.is-xcake .xc-smoke--r { left: 75.666%; top: -13.32%; }
+.scene--cake.is-xcake .xc-wrap.is-blown .xc-smoke { animation: xc-smoke 2.1s ease-out 0.15s both; }
+.scene--cake.is-xcake .xc-wrap.is-blown .xc-smoke--r { animation-delay: 0.26s; }
+@keyframes xc-smoke {
+  0% { opacity: 0; transform: translateY(8%) scale(0.6, 0.45); }
+  20% { opacity: 0.9; }
+  100% { opacity: 0; transform: translateY(-20%) scale(1.3, 1.08) rotate(-4deg); }
+}
+
+/* ---------- blow controls */
+.scene--cake.is-xcake .xc-actions {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  z-index: 4;
-}
-.scene--cake .xc-actions[hidden] { display: none; }
-.scene--cake .xc-action {
-  min-height: 46px;
-  padding: 10px 18px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(232, 184, 91, 0.75);
-  background: rgba(38, 6, 17, 0.72);
-  color: #FFF0D9;
-  font: 700 0.95rem/1.2 inherit;
-  cursor: pointer;
-}
-.scene--cake .xc-action--tap {
-  background: linear-gradient(135deg, #E8B85B, #c8923a);
-  color: #3a1208;
-  border-color: #f3d48e;
-}
-.scene--cake .xc-action:focus-visible { outline: 3px solid #FFF0D9; outline-offset: 2px; }
-.scene--cake .xc-action:disabled { opacity: 0.6; }
-
-.scene--cake .xc-knife {
-  position: absolute;
-  z-index: 5;
-  left: 46.5%;
-  top: 51%;
-  width: 7%;
-  height: auto;
-  opacity: 0;
-  pointer-events: none;
-  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.35));
-}
-.scene--cake.is-cutting .xc-knife { animation: xc-knife 0.9s cubic-bezier(0.5, 0, 0.4, 1) forwards; }
-.scene--cake.is-cut .xc-knife { opacity: 0; }
-.scene--cake.is-xcake.is-cut .xc-cake-img {
-  -webkit-mask-image:
-    linear-gradient(to right, transparent 0%, #000 14%, #000 86%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 912 1024' preserveAspectRatio='none'%3E%3Cpath fill='white' fill-rule='evenodd' d='M0 0H912V1024H0Z M456 604L398 626L438 756Q456 764 474 756L514 626Z'/%3E%3C/svg%3E");
-  mask-image:
-    linear-gradient(to right, transparent 0%, #000 14%, #000 86%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 912 1024' preserveAspectRatio='none'%3E%3Cpath fill='white' fill-rule='evenodd' d='M0 0H912V1024H0Z M456 604L398 626L438 756Q456 764 474 756L514 626Z'/%3E%3C/svg%3E");
-  -webkit-mask-size: 100% 100%;
-  mask-size: 100% 100%;
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-}
-.scene--cake .xc-notch {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
   width: 100%;
-  height: 100%;
+  min-height: 102px;
+  margin-top: clamp(12px, 2.6vh, 26px);
+  visibility: hidden;
   opacity: 0;
-  pointer-events: none;
-  overflow: visible;
-  filter: drop-shadow(0 1px 2px rgba(20, 5, 2, 0.35));
+  transform: translateY(10px);
+  transition: opacity 0.35s ease, transform 0.35s ease, visibility 0s linear 0.35s;
 }
-.scene--cake.is-cut .xc-notch { opacity: 1; transition: opacity 0.3s ease; }
-.scene--cake .xc-slice {
+.scene--cake.is-xcake .xc-actions.is-shown {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.4s ease, transform 0.4s ease, visibility 0s;
+}
+.scene--cake.is-xcake .xc-action {
+  min-height: 46px;
+  max-width: 92vw;
+  padding: 11px 22px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(232, 184, 91, 0.7);
+  background: rgba(38, 6, 17, 0.62);
+  color: var(--xmas-ivory, #FFF0D9);
+  font: 700 0.95rem/1.25 var(--font-cine);
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.scene--cake.is-xcake .xc-action--tap {
+  background: linear-gradient(135deg, #f2d189, var(--xmas-gold, #E8B85B) 46%, #c8923a);
+  color: #3a1208;
+  border-color: #f6dc9e;
+  box-shadow: 0 8px 22px rgba(20, 2, 8, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.scene--cake.is-xcake .xc-action:focus-visible { outline: 3px solid var(--xmas-ivory, #FFF0D9); outline-offset: 2px; }
+.scene--cake.is-xcake .xc-action:disabled { opacity: 0.6; cursor: default; }
+
+/* ---------- cut: a knife makes two cuts (it sinks into the cake at the rim, 52.95% down) */
+.scene--cake.is-xcake .xc-cutline {
   position: absolute;
-  z-index: 4;
-  left: 72%;
-  top: 66%;
-  width: 24%;
-  height: auto;
+  z-index: 1;
+  top: 52.95%;
+  height: 28.42%;
+  width: 2px;
+  margin-left: -1px;
+  background: linear-gradient(to bottom, rgba(26, 6, 2, 0.75), rgba(26, 6, 2, 0.5) 80%, rgba(26, 6, 2, 0.12));
+  box-shadow: 1px 0 0 rgba(255, 225, 205, 0.16);
   opacity: 0;
+  transform: scaleY(0);
+  transform-origin: 50% 0;
   pointer-events: none;
-  filter: drop-shadow(0 8px 8px rgba(20, 0, 6, 0.45));
 }
-.scene--cake.is-cut .xc-slice { animation: xc-serve 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.scene--cake.is-xcake .xc-cutline--l { left: 37.62%; }
+.scene--cake.is-xcake .xc-cutline--r { left: 62.44%; }
+.scene--cake.is-xcake .xc-knife-clip {
+  position: absolute;
+  z-index: 11;
+  left: 0;
+  width: 100%;
+  top: -20%;
+  height: 72.95%;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* tip (65, 513) of the 96 x 540 sprite starts at x 37.62%, y 42.5% of the cake; the box starts 20% above the cake */
+.scene--cake.is-xcake .xc-knife {
+  left: 30.953%;
+  top: 23.41%;
+  width: 9.836%;
+  height: 65.57%;
+  opacity: 0;
+  filter: drop-shadow(-3px 6px 5px rgba(20, 2, 8, 0.4));
+}
+.scene--cake.is-xcake .xc-wrap.is-cutting .xc-knife { animation: xc-knife 2.25s linear forwards; }
+.scene--cake.is-xcake .xc-wrap.is-cutting .xc-cutline--l { animation: xc-cutline-l 2.25s linear forwards; }
+.scene--cake.is-xcake .xc-wrap.is-cutting .xc-cutline--r { animation: xc-cutline-r 2.25s linear forwards; }
+/* down 81.24% of its height = tip from 42.5% to the stand (81.37%); across 252.4% = from cut line to cut line */
 @keyframes xc-knife {
-  0% { opacity: 0; transform: translateY(-28%) rotate(-6deg); }
-  15% { opacity: 1; transform: translateY(-18%) rotate(-3deg); }
-  68% { opacity: 1; transform: translateY(22%) rotate(0); }
-  84% { opacity: 1; transform: translateY(22%) rotate(0); }
-  100% { opacity: 0; transform: translate(90%, 15%) rotate(35deg); }
+  0% { opacity: 0; transform: translate(0, -14%); animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1); }
+  10% { opacity: 1; transform: translate(0, 0); }
+  14% { transform: translate(0, 0); }
+  37% { transform: translate(0, 81.24%); animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1); }
+  47% { transform: translate(0, -2%); animation-timing-function: ease-in-out; }
+  56% { transform: translate(252.4%, -2%); }
+  59% { transform: translate(252.4%, 0); }
+  82% { transform: translate(252.4%, 81.24%); animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1); }
+  91% { opacity: 1; transform: translate(252.4%, -4%); animation-timing-function: ease-in; }
+  100% { opacity: 0; transform: translate(300%, -20%) rotate(12deg); }
 }
-@keyframes xc-serve {
-  0% { opacity: 0; transform: translate(-90%, -30%) scale(0.55) rotate(-12deg); }
-  25% { opacity: 1; }
+@keyframes xc-cutline-l {
+  0%, 20% { opacity: 1; transform: scaleY(0); }
+  37%, 100% { opacity: 1; transform: scaleY(1); }
+}
+@keyframes xc-cutline-r {
+  0%, 65% { opacity: 1; transform: scaleY(0); }
+  82%, 100% { opacity: 1; transform: scaleY(1); }
+}
+
+/* ---------- serve: the gap's faces and the holly appear under/over the slice (same picture), then the
+   slice slides out and is served on a plate beside the stand */
+.scene--cake.is-xcake .xc-cut,
+.scene--cake.is-xcake .xc-piece {
+  left: 35.143%;
+  top: 44.287%;
+  width: 29.816%;
+  height: 38.795%;
+  opacity: 0;
+}
+.scene--cake.is-xcake .xc-cut { z-index: 2; }
+.scene--cake.is-xcake .xc-piece { z-index: 9; transform-origin: 50% 60%; }
+.scene--cake.is-xcake .xc-holly {
+  z-index: 10;
+  left: 31.352%;
+  top: 37.91%;
+  width: 39.959%;
+  height: 13.286%;
+  opacity: 0;
+}
+.scene--cake.is-xcake .xc-plate {
+  z-index: 7;
+  left: 61.82%;
+  top: 98.12%;
+  width: 35.758%;
+  height: 11.869%;
+  opacity: 0;
+}
+.scene--cake.is-xcake .xc-served {
+  z-index: 8;
+  left: 67.75%;
+  top: 84.79%;
+  width: 24.18%;
+  height: 20.815%;
+  opacity: 0;
+}
+.scene--cake.is-xcake .xc-wrap.is-serving .xc-cut,
+.scene--cake.is-xcake .xc-wrap.is-serving .xc-holly { opacity: 1; }
+.scene--cake.is-xcake .xc-wrap.is-serving .xc-piece { animation: xc-piece 1.6s cubic-bezier(0.45, 0.05, 0.3, 1) forwards; }
+.scene--cake.is-xcake .xc-wrap.is-serving .xc-plate { animation: xc-plate 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.scene--cake.is-xcake .xc-wrap.is-serving .xc-served { animation: xc-served 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+/* translate is in % of the piece: (99.8%, 62%) at 0.76 sets its bottom edge on the plate under the served slice */
+@keyframes xc-piece {
+  0% { opacity: 1; transform: none; }
+  20% { opacity: 1; transform: translate(0, 7%) scale(1.035); }
+  62% { opacity: 1; transform: translate(70%, 22%) scale(0.88) rotate(5deg); }
+  72% { opacity: 1; }
+  84% { transform: translate(95%, 54%) scale(0.8) rotate(2deg); }
+  92% { opacity: 0; }
+  100% { opacity: 0; transform: translate(99.8%, 62%) scale(0.76); }
+}
+@keyframes xc-plate {
+  0%, 6% { opacity: 0; transform: translate(4%, 12%) scale(0.94); }
+  38%, 100% { opacity: 1; transform: none; }
+}
+@keyframes xc-served {
+  0%, 70% { opacity: 0; transform: translate(-4%, -10%) scale(1.03) rotate(-2deg); }
+  90% { opacity: 1; }
   100% { opacity: 1; transform: none; }
 }
+
+/* ---------- reduced motion: the same beats as gentle fades */
 @media (prefers-reduced-motion: reduce) {
-  .scene--cake .xc-candle.is-lit .xc-flame { animation: none; }
-  .scene--cake.is-cutting .xc-knife { animation: none; }
-  .scene--cake.is-cut .xc-slice { animation: none; opacity: 1; }
+  .scene--cake.is-xcake .xc-cake,
+  .scene--cake.is-xcake .xc-prompt { transform: none; transition-duration: 0.25s; transition-delay: 0s; }
+  .scene--cake.is-xcake .xc-fire { transform: none; transition: opacity 0.2s ease; }
+  .scene--cake.is-xcake .xc-cake.is-lit-l .xc-fire--l .xc-flame,
+  .scene--cake.is-xcake .xc-cake.is-lit-r .xc-fire--r .xc-flame,
+  .scene--cake.is-xcake .xc-cake.is-lit-l .xc-fire--l .xc-fire__glow,
+  .scene--cake.is-xcake .xc-cake.is-lit-r .xc-fire--r .xc-fire__glow,
+  .scene--cake.is-xcake .xc-wrap.is-lighting .xc-candle:not(.is-lit)::before,
   .scene--cake.is-xcake .xc-flake,
   .scene--cake.is-xcake .xc-spark { animation: none; }
-  .scene--cake .xc-candle.is-out .xc-smoke { animation-duration: 0.3s; }
+  .scene--cake.is-xcake .xc-wrap.is-blown .xc-fire { animation: xc-fade-out 0.3s ease forwards; }
+  .scene--cake.is-xcake .xc-wrap.is-blown .xc-smoke { animation: xc-smoke-still 0.9s ease-out both; }
+  .scene--cake.is-xcake .xc-wrap.is-cutting .xc-knife { animation: xc-knife-still 0.9s ease forwards; }
+  .scene--cake.is-xcake .xc-wrap.is-cutting .xc-cutline--l,
+  .scene--cake.is-xcake .xc-wrap.is-cutting .xc-cutline--r { animation: xc-fade-in-line 0.5s ease 0.2s both; }
+  .scene--cake.is-xcake .xc-wrap.is-serving .xc-piece { animation: xc-fade-out 0.3s ease forwards; }
+  .scene--cake.is-xcake .xc-wrap.is-serving .xc-plate,
+  .scene--cake.is-xcake .xc-wrap.is-serving .xc-served { animation: xc-fade-in 0.4s ease forwards; }
 }
-@media (max-height: 560px) {
-  .scene--cake .xc-cake { width: min(70vw, calc((100dvh - 150px) * 0.8906)); }
-  .scene--cake .xc-prompt { font-size: 0.9rem; }
+@keyframes xc-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes xc-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes xc-fade-in-line { from { opacity: 0; transform: none; } to { opacity: 1; transform: none; } }
+@keyframes xc-smoke-still {
+  0% { opacity: 0; }
+  30% { opacity: 0.7; }
+  100% { opacity: 0; }
+}
+@keyframes xc-knife-still {
+  0% { opacity: 0; transform: translate(0, 34%); }
+  25%, 70% { opacity: 1; transform: translate(0, 34%); }
+  100% { opacity: 0; transform: translate(0, 34%); }
+}
+
+/* ---------- phones held sideways: the cake on the left, prompt and controls beside it */
+@media (orientation: landscape) and (max-height: 560px) {
+  .scene--cake.is-xcake {
+    padding: calc(60px + var(--safe-top)) calc(16px + env(safe-area-inset-right, 0px)) calc(12px + var(--safe-bottom)) calc(16px + env(safe-area-inset-left, 0px));
+  }
+  .scene--cake.is-xcake .xc-wrap {
+    display: grid;
+    grid-template-columns: auto minmax(0, 320px);
+    grid-template-rows: 1fr 1fr;
+    grid-template-areas: 'cake prompt' 'cake actions';
+    align-items: center;
+    justify-content: center;
+    column-gap: clamp(18px, 5vw, 56px);
+  }
+  .scene--cake.is-xcake .xc-prompt { grid-area: prompt; align-self: end; margin: 0 0 10px; max-width: 100%; }
+  .scene--cake.is-xcake .xc-cake {
+    grid-area: cake;
+    width: 38vw;
+    width: min(42vw, calc((100vh - 170px) * 0.8645));
+  }
+  .scene--cake.is-xcake .xc-actions { grid-area: actions; align-self: start; margin-top: 0; min-height: 0; }
+  .scene--cake.is-xcake .xc-action { max-width: 100%; }
+}
+
+/* ---------- engines with dynamic viewport units: size the cake to the visible height minus the safe areas */
+@supports (height: 100dvh) {
+  .scene--cake.is-xcake .xc-cake { width: min(90vw, calc((100dvh - 290px - var(--safe-top) - var(--safe-bottom)) * 0.8645), 500px); }
+  @media (orientation: landscape) and (max-height: 560px) {
+    .scene--cake.is-xcake .xc-cake { width: min(42vw, calc((100dvh - 150px - var(--safe-top) - var(--safe-bottom)) * 0.8645)); }
+  }
 }
