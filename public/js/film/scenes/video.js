@@ -353,9 +353,13 @@ export default {
       restoreMusic(T.musicIn);
       if (!plain) audio.sfx('chime');
       if (plain) {
-        // Christmas: the card stays drawn and only settles back a little; the finale then fades in over
-        // it (the player cross-fades Christmas scenes), so there is never an empty frame in between.
-        await animate(card, [{ transform: 'none' }, { transform: 'scale(0.965)' }], { duration: 500, easing: 'ease-in-out' });
+        // Christmas: the card settles back a little and dims; the finale then fades in over it (the
+        // player cross-fades Christmas scenes), so there is never an empty frame in between, and the
+        // finale's title is not drawn over a full-strength clip (a cluttered double exposure on phones).
+        await animate(card, [
+          { transform: 'none', opacity: 1 },
+          { transform: 'scale(0.965)', opacity: 0.3 },
+        ], { duration: 500, easing: 'ease-in-out' });
       } else if (reduced) {
         await animate(card, [{ opacity: 1 }, { opacity: 0 }], { duration: 500 });
       } else {

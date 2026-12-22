@@ -15,6 +15,7 @@
     "start:node": "node server/index.js",
     "postinstall": "prisma generate",
     "music": "node scripts/make-music.mjs",
+    "music:christmas": "node scripts/christmas-music.mjs",
     "test:e2e": "node tests/e2e.mjs --lang en && node tests/e2e.mjs --lang hi --mobile",
     "test:film": "node tests/film-walk.mjs --url \"http://localhost:3000/dev/film.html?autostart=1&lang=en&preview=1\"",
     "prisma:generate": "prisma generate",

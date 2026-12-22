@@ -11,7 +11,7 @@ import { h } from './core/dom.js';
 import { giftMeta, unlockGift, getConfig } from './core/api.js';
 import { showLock, showGate, serviceFooter } from './film/lock.js';
 import { createPlayer, normaliseGift, firstName } from './film/player.js';
-import { loadScenes, useConfiguredMusic, CHRISTMAS_IDS } from './film/scenes/index.js';
+import { loadScenes, useConfiguredMusic, useChristmasMusic, CHRISTMAS_IDS } from './film/scenes/index.js';
 import { initAnalytics, track } from './core/analytics.js';
 import { giftName, isChristmas, paths, setOccasion } from './core/occasion.js';
 
@@ -67,6 +67,10 @@ async function boot() {
   if (meta.status === 'removed') { showPage('removed'); return; }
   if (meta.status !== 'active') { showPage('pending'); return; }
 
+  // A Christmas gift that can play: its song starts buffering now, long before the PIN and the gate,
+  // so "Unwrap it" (lock.js showGate) starts it at once. Expired, removed and pending links never
+  // download it.
+  if (isChristmas()) useChristmasMusic();
   getConfig().then(useConfiguredMusic).catch(() => {});
   const shortName = isChristmas() ? giftName : firstName;
   const names = { to: meta.recipient, toFirst: shortName(meta.recipient), from: meta.sender, fromFirst: shortName(meta.sender) };
@@ -114,7 +118,7 @@ async function boot() {
 
 async function startFilm(gift, names, scenesReady) {
   track('birthday_experience_opened', { lang: gift.lang === 'hi' ? 'hi' : 'en', photo_count: (gift.photos || []).length });
-  // Warm the photos and the music while the gate is showing.
+  // Warm the photos and the music while the gate is showing (a Christmas song: since the page opened).
   for (const p of gift.photos || []) { const img = new Image(); img.decoding = 'async'; img.src = p.url; }
   await showGate({ names });
   audio.preload('theme');

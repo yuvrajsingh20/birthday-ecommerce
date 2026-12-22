@@ -31,7 +31,7 @@ import { openCheckout, buildPayload } from './checkout.js';
 import { openShare, openThanks } from './share.js';
 import { showLock } from '../film/lock.js';
 import { createPlayer, normaliseGift } from '../film/player.js';
-import { loadScenes, useConfiguredMusic, CHRISTMAS_IDS } from '../film/scenes/index.js';
+import { loadScenes, useConfiguredMusic, useChristmasMusic, CHRISTMAS_IDS } from '../film/scenes/index.js';
 import { initAnalytics, track, trackOnce, trackMeta, trackMetaOnce, setMetaUser } from '../core/analytics.js';
 
 register(builderStrings);
@@ -225,6 +225,8 @@ function back() {
 /* ------------------------------------------------------------------ preview */
 async function startPreview({ quick = false } = {}) {
   if (state.busy || state.previewing) return;
+  // Still inside the tap (next/back): the Christmas song may start later without a tap of its own.
+  if (XMAS) audio.primeMusic();
   state.busy = true;
   setPreviewing(true);
   saveNow();
@@ -281,6 +283,9 @@ function launchFilm(gift, scenes) {
     },
   });
   state.player = player;
+  // Christmas: the song starts with the film, as "Unwrap it" starts it for the recipient (primed in
+  // the preview's tap, see startPreview). After a previous film it simply carries on.
+  if (XMAS) audio.playMusic('theme');
   player.start();
 }
 
@@ -433,7 +438,8 @@ async function boot() {
   } catch {
     state.config = DEFAULT_CONFIG;
   }
-  useConfiguredMusic(state.config);
+  // Christmas: its one song (below, once the builder itself is shown: no download for the paid screens).
+  if (!XMAS) useConfiguredMusic(state.config);
 
   // Browsers allow sound only after a gesture: unlock on the first one anywhere.
   const unlock = () => audio.unlock();
@@ -458,6 +464,8 @@ async function boot() {
 
   // Meta: the product page (the builder) was viewed.
   trackMeta('ViewContent', { value: listPrice(), currency: 'INR' });
+  // The Christmas song buffers while the surprise is written, so the preview starts it at once.
+  if (XMAS) useChristmasMusic();
   state.shell = createShell(state.root, { onBack: back, onCta: next });
   const draft = getDraft();
   state.photos = createPhotoManager({

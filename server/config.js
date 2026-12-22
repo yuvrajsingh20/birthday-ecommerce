@@ -121,10 +121,11 @@ export const config = Object.freeze({
   exitDiscountInr: Math.max(0, int(env.EXIT_DISCOUNT_INR, 20)),
   linkExpiryDays: int(env.LINK_EXPIRY_DAYS, 90),
   /**
-   * Background track for the film/builder. Defaults to Blue Yung Kai in public/audio.
-   * Override with MUSIC_URL, or set MUSIC_URL=off to use the built-in MUSIC_THEME loop instead.
+   * A track you are licensed to stream that replaces the birthday film's theme. Empty (default) or
+   * MUSIC_URL=off: the built-in MUSIC_THEME loop, original music made by scripts/make-music.mjs.
+   * The Christmas film ignores it: it always plays public/audio/christmas-main.mp3.
    */
-  musicUrl: env.MUSIC_URL === 'off' ? '' : (env.MUSIC_URL || '/audio/blue-yung-kai.mp3'),
+  musicUrl: env.MUSIC_URL === 'off' ? '' : (env.MUSIC_URL || ''),
   /** Cron secret for GET /api/cron/cleanup (Vercel Cron Authorization: Bearer …). */
   cronSecret: env.CRON_SECRET || '',
   /**

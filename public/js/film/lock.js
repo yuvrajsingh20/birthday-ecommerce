@@ -282,7 +282,7 @@ export function showGate({ names, mount = document.body }) {
   const sound = h('p', { class: 'gate__sound' }, icon('soundOn'));
   const soundText = h('span');
   sound.appendChild(soundText);
-  const floats = (isChristmas() ? ['🎄', '✨', '❤️', '🎁', '⭐'] : ['🎈', '✨', '💛', '🎀', '🎂']).map((e, i) => h('span', {
+  const floats = (isChristmas() ? ['🎄', '✨', '❄️', '🎁', '⭐'] : ['🎈', '✨', '💛', '🎀', '🎂']).map((e, i) => h('span', {
     class: 'gate__float',
     text: e,
     attrs: { 'aria-hidden': 'true' },
@@ -308,6 +308,9 @@ export function showGate({ names, mount = document.body }) {
   return new Promise((resolve) => {
     cta.addEventListener('click', async () => {
       audio.unlock();
+      // Christmas: the film's song starts in this tap (iOS only allows play() inside one); it has been
+      // buffering since the page opened. The birthday film starts its music in its first scene.
+      if (isChristmas()) audio.playMusic('theme');
       audio.sfx('paper');
       vibrate(10);
       await animate(el, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.04)' }], { duration: 520 });

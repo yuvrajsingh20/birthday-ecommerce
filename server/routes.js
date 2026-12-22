@@ -21,7 +21,7 @@ import { publicBusinessConfig, policy } from './business.js';
 import { sampleInvoice, invoiceView } from './invoices.js';
 import * as admin from './admin.js';
 import * as coupons from './coupons.js';
-import { songReader } from './music.js';
+import { songReader, CHRISTMAS_SONG } from './music.js';
 // Business/policy {{tokens}} for content pages. Imported here, not only in server/index.js: on
 // Vercel the entry is app/route-handler.js -> web-adapter.js -> this file, and without it every
 // policy page and /pricing went out with raw {{polPrice}}, {{bizLegalName}}... tokens.
@@ -29,7 +29,8 @@ import './policy-tokens.js';
 
 const PUBLIC = path.join(ROOT, 'public');
 const limiter = new RateLimiter();
-const christmasSong = songReader(store.getSetting);
+// The setting may name a file that no longer ships (an old DATA_DIR/settings.json): not answered then.
+const christmasSong = songReader(store.getSetting, { exists: (song) => fs.existsSync(path.join(PUBLIC, song)) });
 
 /* ------------------------------------------------------------------ helpers */
 function baseUrl(req) {
@@ -84,12 +85,13 @@ async function getConfig(req, res) {
 }
 
 /**
- * The Christmas song from the database; null = the film's built-in one (server/music.js). Not part of
- * /api/config, which every page waits for and which needs no database.
+ * The film no longer asks this (it always plays CHRISTMAS_SONG); pages open on the old film do. The
+ * 'christmas.song' setting when it names a shipped MP3, else CHRISTMAS_SONG (server/music.js). Not part
+ * of /api/config, which every page waits for and which needs no database.
  */
 async function getChristmasSong(req, res) {
-  // Never send null to the film: a cold database would otherwise leave the client guessing.
-  sendJson(res, 200, { song: (await christmasSong()) || '/audio/snowman.mp3' });
+  // Never send null: a cold database would otherwise leave an old page guessing.
+  sendJson(res, 200, { song: (await christmasSong()) || CHRISTMAS_SONG });
 }
 
 function sniffImage(buf) {

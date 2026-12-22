@@ -75,7 +75,9 @@ model Coupon {
   updatedAt DateTime @updatedAt
 }
 
-/// Shop settings kept in the database instead of env variables, e.g. 'christmas.song' (server/music.js).
+/// Shop settings kept in the database instead of env variables. 'christmas.song' (server/music.js) is
+/// only read for pages open on the old Christmas film: the film itself always plays
+/// /audio/christmas-main.mp3, which is also what that setting now holds.
 model Setting {
   key       String   @id
   value     String

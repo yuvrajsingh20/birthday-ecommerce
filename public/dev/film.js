@@ -18,10 +18,12 @@ import * as audio from '../js/core/audio.js';
 import { setOccasion } from '../js/core/occasion.js';
 import { createPlayer, normaliseGift } from '../js/film/player.js';
 import { getConfig } from '../js/core/api.js';
-import { loadScenes, SCENE_IDS as BIRTHDAY_IDS, CHRISTMAS_IDS } from '../js/film/scenes/index.js';
+import { loadScenes, useChristmasMusic, SCENE_IDS as BIRTHDAY_IDS, CHRISTMAS_IDS } from '../js/film/scenes/index.js';
 
 const q = new URLSearchParams(location.search);
 const xmas = setOccasion(q.get('occasion')) === 'christmas';
+// As on a real Christmas page: the song buffers from now on, before the Start tap.
+if (xmas) useChristmasMusic();
 const SCENE_IDS = xmas ? CHRISTMAS_IDS : BIRTHDAY_IDS;
 const num = (k, d) => (q.has(k) ? Math.max(0, Math.min(5, Number(q.get(k)) || 0)) : d);
 if (q.get('lang') === 'hi' || q.get('lang') === 'en') i18n.setLang(q.get('lang'), { persist: false });
@@ -111,7 +113,12 @@ else {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.textContent = 'Start ▶';
-  btn.addEventListener('click', () => { audio.unlock(); wrap.remove(); boot(); });
+  btn.addEventListener('click', () => {
+    audio.unlock();
+    if (xmas) audio.playMusic('theme'); // in this tap, like the gift's "Unwrap it"
+    wrap.remove();
+    boot();
+  });
   wrap.appendChild(btn);
   document.body.appendChild(wrap);
 }

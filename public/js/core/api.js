@@ -2,7 +2,6 @@
  * Client for the server API (see server/routes.js for the other side).
  *
  *   getConfig()                         GET  /api/config
- *   getChristmasSong()                  GET  /api/christmas/song      -> '/audio/<file>.mp3' or null (the built-in one)
  *   uploadPhoto(blob, { onProgress })   POST /api/uploads            raw image body
  *   createGift(payload)                 POST /api/gifts               -> { giftId, ownerKey, payment }
  *   confirmPayment(giftId, body)        POST /api/gifts/:id/confirm   -> { status, url, expiresAt }
@@ -14,6 +13,9 @@
  * Errors throw ApiError { status, code, data }. code is the server's `error` field
  * (e.g. 'wrong_pin', 'locked', 'expired', 'not_found', 'invalid', 'rate_limited', 'network').
  * The body's other fields are copied onto the error too (e.g. `reason` of 'coupon_invalid').
+ *
+ * GET /api/christmas/song is no longer asked for: the Christmas film has one song, always the same
+ * file (core/audio.js CHRISTMAS_SONG). The server still answers it for pages open on the old film.
  */
 
 import { attributionForServer, metaForServer } from './analytics.js';
@@ -64,10 +66,6 @@ export function getConfig() {
     });
   }
   return configPromise;
-}
-
-export function getChristmasSong() {
-  return request('GET', '/api/christmas/song').then((r) => r.song || null);
 }
 
 /** Upload one compressed image. Resolves { id, url, w, h }. Uses XHR for progress events. */

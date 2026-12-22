@@ -266,6 +266,8 @@ html[lang='hi'] .film-badge { letter-spacing: 0.04em; font-size: 12px; }
   box-shadow: none;
 }
 .film[data-occasion='christmas'] .film-chrome__right .mute-btn:hover { background: rgba(81, 13, 32, 0.66); }
+/* keyboard focus in gold on the burgundy (the app's default ring is coral) */
+.film[data-occasion='christmas'] :focus-visible { outline-color: var(--xmas-gold); }
 @media (min-width: 481px) {
   .film[data-occasion='christmas'] .film-back { height: 38px; padding: 0 14px; }
   .film[data-occasion='christmas'] .film-chrome__right .lang-switch { padding: 2px; }
@@ -601,7 +603,7 @@ html[data-occasion='christmas'] .gate__cta {
   box-shadow: 0 10px 24px rgba(57, 8, 20, 0.28), inset 0 1px 0 rgba(255, 246, 220, 0.7);
 }
 html[data-occasion='christmas'] .gate__cta::before { background: linear-gradient(180deg, #f8e0a8 0%, #eec46f 55%, #dfae55 100%); }
-html[data-occasion='christmas'] .gate__cta:focus-visible { outline: 3px solid var(--xmas-burgundy-dark); outline-offset: 3px; }
+html[data-occasion='christmas'] .gate__cta:focus-visible { outline: 2px solid var(--xmas-red); outline-offset: 3px; }
 html[data-occasion='christmas'] .gate .lang-switch {
   background: rgba(38, 6, 17, 0.45);
   border-color: rgba(232, 184, 91, 0.45);
@@ -609,3 +611,7 @@ html[data-occasion='christmas'] .gate .lang-switch {
 }
 html[data-occasion='christmas'] .gate .lang-switch button { font-family: var(--xmas-font-body); color: rgba(255, 240, 217, 0.86); }
 html[data-occasion='christmas'] .gate .lang-switch button[aria-pressed='true'] { background: var(--xmas-gold); color: var(--xmas-wine); }
+/* While the gate is up, and while it fades out on "Unwrap it", the page behind it is the same burgundy
+   (not the light loading page), so the film that follows comes in on burgundy too. */
+html[data-occasion='christmas'] body:has(> .gate) { background: var(--xmas-wine); }
+html[data-occasion='christmas'] body:has(> .gate) > #app { visibility: hidden; }

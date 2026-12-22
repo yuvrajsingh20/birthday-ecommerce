@@ -822,7 +822,8 @@ html[lang='hi'] .scene--letter.is-christmas .lt-sub { font-style: normal; font-s
 .scene--letter.is-christmas .lt-greet,
 .scene--letter.is-christmas .lt-sign,
 .scene--letter.is-christmas .lt-peek { font-family: var(--xmas-font-display, var(--font-letter)); }
-.scene--letter.is-christmas .lt-body { font-family: var(--xmas-font-body, var(--font-letter)); }
+/* pretty: no last word alone on its line (the Hindi sample's "है।" in Mukta at phone width) */
+.scene--letter.is-christmas .lt-body { font-family: var(--xmas-font-body, var(--font-letter)); text-wrap: pretty; }
 .scene--letter.is-christmas .lt-signoff { font-style: normal; }
 
 /* ---- once the letter is out: the envelope, heading and hint go (still laid out), the scenery stays */

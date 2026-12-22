@@ -684,7 +684,9 @@ try {
     manifest.happyBirthday = { file: 'happy-birthday.mp3', seconds: +(hb.L.length / SR).toFixed(2), title: 'Happy Birthday to You (public domain melody), music-box arrangement' };
     console.log(`happy-birthday: ${manifest.happyBirthday.seconds}s, measured ${b.measured} LUFS, gain ${b.gainDb.toFixed(1)} dB, now ${b.after} LUFS`);
   }
-  if (want('jingle')) {
+  // Jingle Bells is no longer shipped (the Christmas film plays public/audio/christmas-main.mp3), so it
+  // is only rendered when asked for by name: a plain `npm run music` must not bring the file back.
+  if (only === 'jingle') {
     const jb = renderJingleBells();
     writeWav(path.join(tmp, 'jb.wav'), jb.L, jb.R);
     const j = encodeMp3(path.join(tmp, 'jb.wav'), path.join(OUT_DIR, 'jingle-bells.mp3'), -18);

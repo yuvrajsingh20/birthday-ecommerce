@@ -220,7 +220,7 @@ function paintSky(canvas, W, H, Hs, clearTop) {
   c.clearRect(0, 0, W, H);
   const rnd = seeded(20261225);
   const n = Math.round(clamp((W * Hs) / 2100, 50, 260));
-  const tints = ['255, 255, 255', '236, 226, 255', '255, 240, 214'];
+  const tints = ['255, 255, 255', '255, 236, 226', '255, 240, 214'];
   for (let i = 0; i < n; i += 1) {
     const x = rnd() * W;
     const y = rnd() ** 1.3 * Hs;
@@ -251,11 +251,11 @@ function paintSky(canvas, W, H, Hs, clearTop) {
  * Heights are shares of the snow field (horizon to bottom), x and widths shares of the width.
  */
 const DRIFTS = [
-  { at: 0, bumps: [[0.1, 0.22, 0.07], [0.52, 0.3, 0.035], [0.9, 0.2, 0.08]], wave: 0.006, colors: [[184, 160, 220], [148, 122, 186], [116, 90, 156], [92, 68, 132]], rim: 0.4 },
-  { at: 0.22, bumps: [[0.02, 0.24, 0.12], [0.6, 0.2, 0.035], [1.02, 0.22, 0.1]], wave: 0.007, colors: [[160, 134, 200], [128, 102, 168], [100, 76, 142], [78, 56, 116]], rim: 0.3 },
+  { at: 0, bumps: [[0.1, 0.22, 0.07], [0.52, 0.3, 0.035], [0.9, 0.2, 0.08]], wave: 0.006, colors: [[214, 160, 172], [176, 120, 134], [140, 88, 104], [112, 64, 82]], rim: 0.4 },
+  { at: 0.22, bumps: [[0.02, 0.24, 0.12], [0.6, 0.2, 0.035], [1.02, 0.22, 0.1]], wave: 0.007, colors: [[190, 134, 148], [156, 100, 116], [124, 74, 92], [100, 52, 70]], rim: 0.3 },
   // the nearer drifts rise into broad mounds, one each side, so no crest runs straight across the screen
-  { at: 0.54, bumps: [[0.86, 0.24, 0.17], [0.3, 0.15, 0.04]], wave: 0.008, colors: [[128, 102, 170], [100, 76, 144], [76, 56, 116], [56, 40, 92]], rim: 0.22 },
-  { at: 0.84, bumps: [[0.1, 0.28, 0.2], [0.64, 0.14, 0.045]], wave: 0.008, colors: [[100, 78, 142], [76, 56, 116], [56, 40, 90], [42, 28, 70]], rim: 0.16 },
+  { at: 0.54, bumps: [[0.86, 0.24, 0.17], [0.3, 0.15, 0.04]], wave: 0.008, colors: [[156, 100, 116], [124, 74, 92], [100, 52, 70], [78, 36, 54]], rim: 0.22 },
+  { at: 0.84, bumps: [[0.1, 0.28, 0.2], [0.64, 0.14, 0.045]], wave: 0.008, colors: [[126, 76, 94], [100, 52, 70], [78, 36, 54], [60, 24, 40]], rim: 0.16 },
 ];
 
 function crest(d, W, x, y0, Hs) {
@@ -309,14 +309,14 @@ function paintSnow(canvas, W, H, horizon) {
     for (let k = 0; k <= 16; k += 1) {
       const y = crest(d, W, (W * k) / 16, y0, Hs);
       const lift = maxY - minY > 0.5 ? (maxY - y) / (maxY - minY) : 1;
-      rim.addColorStop(k / 16, `rgba(236, 222, 255, ${(d.rim * (0.08 + 0.92 * lift * lift)).toFixed(3)})`);
+      rim.addColorStop(k / 16, `rgba(255, 232, 226, ${(d.rim * (0.08 + 0.92 * lift * lift)).toFixed(3)})`);
     }
     c.save();
     c.beginPath();
     pts.forEach(([x, y], k) => (k ? c.lineTo(x, y + 0.6) : c.moveTo(x, y + 0.6)));
     c.strokeStyle = rim;
     c.lineWidth = 1.2;
-    c.shadowColor = `rgba(220, 200, 250, ${(d.rim * 0.8).toFixed(3)})`;
+    c.shadowColor = `rgba(255, 214, 206, ${(d.rim * 0.8).toFixed(3)})`;
     c.shadowBlur = 3 * dpr;
     c.stroke();
     c.restore();
@@ -326,7 +326,7 @@ function paintSnow(canvas, W, H, horizon) {
       const x = rnd() * W;
       const y = crest(d, W, x, y0, Hs) + rnd() ** 2 * Hs * 0.16 + 1.5;
       const r = 0.35 + rnd() * 0.5;
-      c.fillStyle = `rgba(248, 240, 255, ${(0.25 + rnd() * 0.5).toFixed(2)})`;
+      c.fillStyle = `rgba(255, 244, 236, ${(0.25 + rnd() * 0.5).toFixed(2)})`;
       c.beginPath();
       c.arc(x, y, r, 0, Math.PI * 2);
       c.fill();
@@ -337,7 +337,7 @@ function paintSnow(canvas, W, H, horizon) {
   for (let k = 0; k < grains; k += 1) {
     const x = rnd() * W;
     const y = y0 + rnd() * Hs;
-    c.fillStyle = rnd() < 0.5 ? 'rgba(255, 250, 255, 0.05)' : 'rgba(20, 8, 40, 0.06)';
+    c.fillStyle = rnd() < 0.5 ? 'rgba(255, 248, 244, 0.05)' : 'rgba(38, 6, 17, 0.06)';
     c.fillRect(x, y, 0.8, 0.8);
   }
 }
@@ -360,10 +360,10 @@ function paintMound(canvas, w, hgt) {
     pts.push([x, hgt * (0.64 - 0.44 * bump - 0.035 * Math.sin((x / w) * 21) * bump - 0.02 * Math.sin((x / w) * 47 + 1.3) * bump)]);
   }
   const g = c.createLinearGradient(0, hgt * 0.18, 0, hgt);
-  g.addColorStop(0, 'rgb(168, 142, 206)');
-  g.addColorStop(0.16, 'rgb(136, 110, 176)');
-  g.addColorStop(0.55, 'rgb(112, 86, 152)');
-  g.addColorStop(1, 'rgb(100, 76, 140)');
+  g.addColorStop(0, 'rgb(196, 142, 156)');
+  g.addColorStop(0.16, 'rgb(162, 108, 124)');
+  g.addColorStop(0.55, 'rgb(134, 84, 100)');
+  g.addColorStop(1, 'rgb(122, 74, 90)');
   c.beginPath();
   c.moveTo(0, hgt + 2);
   for (const [x, y] of pts) c.lineTo(x, y);
@@ -374,9 +374,9 @@ function paintMound(canvas, w, hgt) {
   c.save();
   c.beginPath();
   pts.forEach(([x, y], k) => (k ? c.lineTo(x, y + 0.6) : c.moveTo(x, y + 0.6)));
-  c.strokeStyle = 'rgba(240, 228, 255, 0.42)';
+  c.strokeStyle = 'rgba(255, 234, 228, 0.42)';
   c.lineWidth = 1;
-  c.shadowColor = 'rgba(225, 205, 252, 0.5)';
+  c.shadowColor = 'rgba(255, 214, 206, 0.5)';
   c.shadowBlur = 5;
   c.stroke();
   c.restore();
@@ -424,6 +424,9 @@ export default {
     const lit = Boolean(ctx.gift.lit);
     const bare = stage.closest('.film')?.dataset.bare === '1';
     const speed = reduced ? 0.45 : 1;
+    // The film's song: playing already when the tap that opened the film started it (then nothing
+    // changes). After "Watch again", which stopped it a moment ago, it comes back from 0:00 with the tree.
+    if (!lit) { try { if (!ctx.audio.currentMusic()) ctx.audio.restartMusic(); } catch { /* music is optional */ } }
 
     const timers = new Set();
     const later = (fn, ms) => {
@@ -578,6 +581,9 @@ export default {
       if (gesture) {
         try { ctx.audio.unlock(); } catch { /* sound can stay locked */ }
       }
+      // The film's one song: usually already playing from the tap that opened the film (then this does
+      // nothing). Otherwise it starts here, inside the star's tap; without a tap it waits for one.
+      try { ctx.audio.playMusic('theme'); } catch { /* music is optional */ }
       star.disabled = true;
       stage.classList.add('is-started');
       resolveStart();
@@ -614,7 +620,7 @@ export default {
     const twinkles = [];
     let lastEmit = 0;
     let lastTwinkle = 0;
-    let musicStarted = false;
+    let lightingStarted = false;
     let litDone = false;
 
     const drawGlint = (x, y, size, alpha) => {
@@ -744,13 +750,10 @@ export default {
         if (ms >= PULSE_END) stage.classList.add('is-flying');
         if (reduced && ms >= REDUCED_HOP) stage.classList.add('is-arrived');
 
-        if (ms >= LIGHTING_AT && !musicStarted) {
-          musicStarted = true;
+        if (ms >= LIGHTING_AT && !lightingStarted) {
+          lightingStarted = true;
           stage.classList.add('is-lighting');
           litLayer.classList.add('is-on');
-          try {
-            if (ctx.audio.isUnlocked()) ctx.audio.playMusic('carol', { fade: 0.85, then: 'theme', level: 1 });
-          } catch { /* music is optional */ }
         }
         if (ms >= LIGHTING_AT && !litDone) {
           const front = lightingAt(ms, reduced);

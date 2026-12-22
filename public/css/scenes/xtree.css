@@ -79,6 +79,9 @@
   transform: translateX(-50%);
   user-select: none;
   -webkit-user-drag: none;
+  /* the art is violet (mean rgb 55,30,86): turned to the film's wine (about rgb 73,21,29) until new
+     pines art is made in the burgundy palette */
+  filter: hue-rotate(77deg) brightness(0.82);
 }
 
 /* ---------------------------------------------------------------- snow (painted by xtree.js) */

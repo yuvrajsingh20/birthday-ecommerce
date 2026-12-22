@@ -238,7 +238,9 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
       stage.style.zIndex = '';
       retire(prev);
     }
-    // Back / replay / destroy during the fade-in: don't let the scene start (music, confetti…).
+    // Back / replay / destroy during the fade-in: don't let the scene start (music, confetti…). A scene
+    // already playing under a cross-fade stops itself on the abort (ctx.signal), and replay / destroy
+    // stop the music and clear the effects as always.
     if (signal.aborted && !playing) { ctx._dispose(); throw abortError(); }
     try {
       await (playing || scene.play(stage, ctx));
@@ -280,7 +282,9 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
   }
 
   function replay() {
-    audio.stopMusic({ fade: 0.6 });
+    // Christmas: the song goes back to 0:00 inside the "Watch again" tap (iOS allows play() there).
+    // Birthday (no song set): the same as stopMusic(), so its music starts again where it always did.
+    audio.restartMusic({ fade: 0.6 });
     start();
   }
 

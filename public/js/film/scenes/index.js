@@ -6,8 +6,9 @@
  * or public/video/birthday-wish.mp4). Without a video, the fireworks scene takes its place.
  * The Christmas film has its own clip in the same place (CHRISTMAS_CLIP).
  */
-import { getChristmasSong, getConfig } from '../../core/api.js';
+import { getConfig } from '../../core/api.js';
 import * as audio from '../../core/audio.js';
+import { CHRISTMAS_SONG } from '../../core/audio.js';
 import { isChristmas } from '../../core/occasion.js';
 
 /** Built-in soundtracks (see scripts/make-music.mjs and public/audio/manifest.json). */
@@ -16,40 +17,34 @@ const THEMES = {
   musicbox: { themeUrl: '/audio/theme.mp3', themeLoopSeconds: 96 },
 };
 
-/** Christmas tree-lighting song. Always set on the client so a slow /api/christmas/song can never leave the film on an old carol. */
-export const CHRISTMAS_CAROL = '/audio/snowman.mp3';
+/**
+ * The Christmas film has one soundtrack, CHRISTMAS_SONG (public/audio/christmas-main.mp3), from the
+ * first tap to the finale: no carol, no birthday theme, no song from the server. Call this as soon as
+ * a Christmas page's code runs: the song starts buffering at once, so the tap that starts the film
+ * ("Unwrap it", the preview, the harness's Start) plays it without a wait. Its sound effects are kept
+ * under it (softSfx). Safe to call again.
+ */
+export function useChristmasMusic() {
+  audio.configure({ songUrl: CHRISTMAS_SONG, softSfx: true });
+  audio.preload('theme');
+}
 
 /**
- * Point the audio engine at the right music: the configured track, or one of the built-in themes.
- * A Christmas gift always plays our own music box theme, whatever the shop has set for birthdays.
+ * Point the audio engine at the right music: the Christmas song, or for a birthday the configured
+ * track or one of the built-in themes.
  */
 export function useConfiguredMusic(cfg) {
+  if (isChristmas()) { useChristmasMusic(); return; }
   const music = (cfg && cfg.music) || {};
+  audio.configure({ songUrl: null, softSfx: false }); // nothing to undo on a birthday page
   // Built-in theme: drop any hardcoded custom track so the seamless loop plays.
-  if (isChristmas()) audio.configure({ musicUrl: '', ...THEMES.musicbox, carolUrl: CHRISTMAS_CAROL });
-  else if (music.url) audio.configure({ musicUrl: music.url });
+  if (music.url) audio.configure({ musicUrl: music.url });
   else if (THEMES[music.theme]) audio.configure({ musicUrl: '', ...THEMES[music.theme] });
 }
 
-/**
- * The song for the lit tree is chosen in the database (server/music.js). Asked for in the background:
- * there is time before the tree is lit, and without an answer Snowman (already configured) plays.
- */
-let song = null;
-function askForSong() {
-  if (!song) {
-    song = getChristmasSong().then((carolUrl) => {
-      audio.configure({ carolUrl: carolUrl || CHRISTMAS_CAROL });
-    }, () => {
-      audio.configure({ carolUrl: CHRISTMAS_CAROL });
-      song = null;
-    });
-  }
-}
-
 async function applyMusicConfig() {
-  // Christmas needs nothing else from the server, so its film doesn't wait for an answer.
-  if (isChristmas()) { useConfiguredMusic(null); askForSong(); return; }
+  // Christmas needs nothing from the server, so its film doesn't wait for an answer.
+  if (isChristmas()) { useChristmasMusic(); return; }
   let cfg = null;
   try { cfg = await getConfig(); } catch { /* keep the defaults */ }
   useConfiguredMusic(cfg);
@@ -102,7 +97,7 @@ export async function videoUrl() {
 }
 
 export async function loadScenes(ids = SCENE_IDS) {
-  const music = applyMusicConfig(); // alongside the scenes, not before them: it asks the server
+  const music = applyMusicConfig(); // alongside the scenes, not before them: a birthday asks the server
   let list = ids;
   if (list.includes('video') || list.includes('fireworks')) {
     const video = await videoUrl();

@@ -10,7 +10,7 @@ import { clipChars, cleanName } from './core/dom.js';
 import { getOrder, reloadDraft, updateDraft, saveNow } from './core/store.js';
 import { paths, TREES } from './core/occasion.js';
 import { createPlayer, normaliseGift } from './film/player.js';
-import { loadScenes, CHRISTMAS_IDS } from './film/scenes/index.js';
+import { loadScenes, useChristmasMusic, CHRISTMAS_IDS } from './film/scenes/index.js';
 
 const $ = (s) => document.querySelector(s);
 const form = $('#make');
@@ -25,6 +25,9 @@ for (const el of document.querySelectorAll('.skip, .site-header, .xh__copy, .xh_
 if (form && stage && to && from) startMaker();
 
 function startMaker() {
+
+// The film's one song starts buffering now, so #play and #rest start it at once.
+useChristmasMusic();
 
 /* ---------------------------------------------------------------- the sample film */
 const SAMPLE = {
@@ -68,17 +71,20 @@ let treeScene = null;
 let visible = true;
 let film = null; // the rest of the film, while it is open (see watch)
 
-function dropTree() {
+/** keepMusic: the song plays on into what replaces the tree (else it fades out with it, as when scrolled away). */
+function dropTree({ keepMusic = false } = {}) {
   if (!hero) return;
   const old = hero;
   hero = null;
+  const music = keepMusic && audio.currentMusic();
   old.root.remove();
-  old.destroy();
+  old.destroy(); // fades the music out…
+  if (music) audio.playMusic(music); // …and this brings it straight back up: no pause, no restart
 }
 
-async function showTree(lit) {
+async function showTree(lit, { keepMusic = false } = {}) {
   if (!treeScene) [treeScene] = await loadScenes(['xtree']);
-  dropTree();
+  dropTree({ keepMusic });
   if (!visible || film || !treeScene) return; // scrolled away, or covered by the film: don't draw it
   const player = createPlayer({
     gift: sampleGift({ lit }),
@@ -116,7 +122,7 @@ async function watch(start) {
   box.append(close);
   const mine = { box, back: document.activeElement, player: null };
   film = mine;
-  dropTree();
+  dropTree({ keepMusic: true }); // the song carries on from the tree into the film
   document.body.append(box);
   document.documentElement.classList.add('is-watching');
   holdPage(true);
@@ -126,7 +132,7 @@ async function watch(start) {
   if (film !== mine) return; // closed while loading
   mine.player = createPlayer({ gift: sampleGift(), scenes, mountInto: box });
   mine.player.start(start);
-  audio.playMusic('theme'); // the scenes before this one start it in the whole film
+  audio.playMusic('theme'); // usually playing already (then nothing happens); the tree starts it in the whole film
   // The finale's "make one too" link leads to this page: just go back to the pickers.
   box.addEventListener('click', (e) => {
     const a = e.target instanceof Element && e.target.closest('.fn-make');
@@ -219,13 +225,14 @@ form.addEventListener('submit', (e) => {
 
 $('#play').addEventListener('click', () => {
   audio.unlock();
+  audio.playMusic('theme'); // the song starts in this tap and runs on under the tree and the film
   clearTimeout(wait);
   visible = true; // it may be off the top of the screen: it is scrolled into view below
-  showTree(false);
+  showTree(false, { keepMusic: true });
   const r = stage.getBoundingClientRect();
   if (r.top < 60 || r.bottom > innerHeight) stage.scrollIntoView({ behavior: 'smooth', block: innerWidth < 1000 ? 'start' : 'center' });
 });
-$('#rest')?.addEventListener('click', () => { audio.unlock(); watch('cake'); });
+$('#rest')?.addEventListener('click', () => { audio.unlock(); audio.playMusic('theme'); watch('cake'); });
 i18n.onLangChange(() => { if (hero && hero.lit) showTree(true); });
 
 showTree(false);
