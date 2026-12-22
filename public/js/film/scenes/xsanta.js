@@ -6,10 +6,17 @@
  * Santa is drawn in code as three stacked SVG layers that share one viewBox (360 x 460): his body and
  * sack, the arm he waves with, and his head. Only the arm moves, as a transform of its own layer, so the
  * soft shading (a few blur filters) is painted once and never again while he waves.
+ *
+ * When it can, the scene shows a short rendered clip of Santa instead (/video/christmas/santa.mp4, see
+ * ../plate.js): it plays once as he arrives, then holds its last frame with a slow, subtle idle. The clip
+ * sits in his box, a soft elliptical mask melting its background into the scene's and fading out the
+ * presents it has on the ground, so ours stay the only ones to tap. The drawn Santa is the fallback, used
+ * when the clip is not ready in time, fails, or cannot play. Under reduced motion only its last frame shows.
  */
 import { h, fromHTML, animate, prefersReducedMotion, vibrate, clamp, abortError } from '../../core/dom.js';
 import { register } from '../../core/i18n.js';
 import { WRAPS, giftBody, giftLid } from '../../art/santa.js';
+import { videoPlate, warmPlate } from '../plate.js';
 
 register({
   en: {
@@ -574,6 +581,35 @@ export function arrangeSanta(w, h, n, { reserve = 0, front = true, columns = fal
   return { santa, gifts, foot, landscape, side: 0, mid: w };
 }
 
+/* ================================================================== the rendered clip */
+const CLIP = {
+  src: '/video/christmas/santa.mp4',
+  start: '/video/christmas/santa-start.webp',
+  end: '/video/christmas/santa-end.webp',
+};
+/** How long the clip (or, under reduced motion, its still) may take to be ready before the drawn Santa is used. */
+const CLIP_WAIT = 2500;
+
+/**
+ * The plate that shows the clip's Santa in his box, or null when the drawn Santa should show instead.
+ * Under reduced motion it is only the clip's last frame, as a still (no video is loaded).
+ */
+async function santaPlate(reduced) {
+  if (reduced) {
+    const img = h('img', { attrs: { src: CLIP.end, alt: '', draggable: 'false', decoding: 'async' } });
+    const el = h('div', { class: 'vplate xs-plate', attrs: { 'aria-hidden': 'true' } }, img);
+    const ok = await Promise.race([
+      img.decode().then(() => true, () => false),
+      new Promise((r) => setTimeout(() => r(false), CLIP_WAIT)),
+    ]);
+    return ok ? { el, play: async () => true, showEnd() {}, dispose() {} } : null;
+  }
+  const plate = videoPlate({ src: CLIP.src, poster: CLIP.start, end: CLIP.end, cls: 'xs-plate' });
+  if (await plate.ready(CLIP_WAIT)) return plate;
+  plate.dispose();
+  return null;
+}
+
 /* ================================================================== the scene */
 /** Santa's markup, built ahead in idle time while the scene before plays (see preload), used once. */
 let ready = null;
@@ -590,7 +626,16 @@ export default {
   chrome: 'dark',
 
   preload(gift, ctx) {
-    if (ready || typeof window === 'undefined') return;
+    if (typeof window === 'undefined') return;
+    // the clip (or under reduced motion its last frame) downloads while the earlier scenes play
+    try {
+      if (prefersReducedMotion()) new Image().src = CLIP.end;
+      else {
+        warmPlate(CLIP.src);
+        for (const src of [CLIP.start, CLIP.end]) new Image().src = src;
+      }
+    } catch { /* best effort */ }
+    if (ready) return;
     const build = () => {
       const uid = newId();
       try { ready = { uid, art: santaLayers(uid) }; } catch { ready = null; }
@@ -739,6 +784,32 @@ export default {
     ro.observe(area);
     ro.observe(notes);
     ctx.cleanup(() => ro.disconnect());
+
+    // the rendered Santa, when its clip is ready in time; otherwise the drawn one stays. He and his presents
+    // are hidden till then, so they arrive together (shown during the wait, the presents would vanish and drop in again)
+    area.style.visibility = 'hidden';
+    const plate = await santaPlate(reduced);
+    // an abort during the wait may already have run the cleanups: dispose it here, not in one of them
+    if (signal.aborted) {
+      if (plate) plate.dispose();
+      throw abortError();
+    }
+    // a finished scene stays on screen under the next one as it fades in: the end still covers the
+    // stopped video, so Santa doesn't snap back to the clip's first frame (its poster) during the hand-off
+    if (plate) ctx.cleanup(() => { plate.showEnd(0); plate.dispose(); });
+    area.style.visibility = '';
+    if (plate) {
+      santa.prepend(plate.el);
+      stage.classList.add('has-clip');
+      // played once as he arrives, then its last frame holds with a slow idle (a still if it could not play).
+      // At the end the still (the same frame) goes up at once over the video, so it is already painted when
+      // the video is stopped at the hand-off and the clip's poster (its first frame) can't show through.
+      plate.play().then((ok) => {
+        if (signal.aborted) return;
+        plate.showEnd(ok ? 0 : 400);
+        santa.classList.add('is-holding');
+      }, () => {});
+    }
 
     if (!reduced) {
       animate(santa, [

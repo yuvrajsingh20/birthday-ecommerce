@@ -16,10 +16,18 @@
  * There is exactly one star: the dark tree ends in a plain evergreen tip and the lit one in a round bulb.
  * The star starts only once. Reduced motion keeps the same order with short fades and no travel.
  * gift.lit shows the finished lit tree with the star in the sky and stays there (an already-lit hero).
+ *
+ * The classic tree plays a rendered clip instead (/video/christmas/tree.mp4, through film/plate.js): its
+ * first frame is the dark tree with the star on the tip, and in it the star flies off and the lights come
+ * on. The scene's hint and the star's button stay above it (the button, now see-through, sits over the
+ * clip's star). The drawn art above stays as the fallback when the clip is not ready in time or fails to
+ * load; a clip that cannot play fades to its last frame. Reduced motion shows the two stills, no playback.
+ * The snow and rose trees always use the drawn art: the clip only has the green tree.
  */
 import { h, prefersReducedMotion, abortError } from '../../core/dom.js';
 import { register } from '../../core/i18n.js';
 import strings from '../../i18n/scenes/xtree.js';
+import { videoPlate, warmPlate } from '../plate.js';
 
 register(strings);
 
@@ -65,6 +73,62 @@ const CHROME_CLEAR = 64;
 const SECTIONS = 5;
 /** Feather of the reveal edge, as a share of the tree box height (keep in step with xtree.css). */
 const FEATHER = 16;
+
+/** The rendered clip of the classic tree and its first and last frames (all 1280x720). */
+const CLIP = '/video/christmas';
+const PLATE = { src: `${CLIP}/tree.mp4`, start: `${CLIP}/tree-start.webp`, end: `${CLIP}/tree-end.webp`, w: 1280, h: 720 };
+/** Where the star rests in the clip's first frame, and the size of its tap target, as shares of the frame. */
+const PLATE_STAR = { x: 0.5, y: 0.12, size: 0.14 };
+/**
+ * Share of the frame's width that holds the tree and the star's whole flight (about x 28–72%). The clip
+ * covers the stage, except on a narrow portrait screen, where covering would cut both off: there it is
+ * shown as wide as this part needs, as a band with feathered edges over a sky and snow fill (xtree.css).
+ */
+const PLATE_KEEP = 0.46;
+const PLATE_WAIT = 2500;
+/** When the lights come on in the clip (ms after it starts): the carol starts with them. */
+const PLATE_LIGHTS = 750;
+/** The lit tree holds this long after the clip ends, then the scene ends. */
+const PLATE_HOLD = 3000;
+/** The clip only has the green tree. */
+const usesPlate = (look) => look === 'classic';
+
+/**
+ * Reduced motion: the clip's two stills, with the same shape as a video plate (film/plate.js) but no
+ * video, so nothing plays and the clip is never downloaded. The last frame fades in over the first.
+ */
+function stillPlate(later) {
+  const fill = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;';
+  const still = (src) => h('img', { attrs: { src, alt: '', draggable: 'false', decoding: 'async' } });
+  const first = still(PLATE.start);
+  const last = still(PLATE.end);
+  first.style.cssText = fill;
+  last.style.cssText = `${fill}opacity:0;transition:opacity 600ms ease;`;
+  const el = h('div', { class: 'xt-plate', attrs: { 'aria-hidden': 'true' } }, first, last);
+  return {
+    el,
+    video: null,
+    ready: (ms) => decoded(first, later, ms).then(() => first.naturalWidth > 0),
+    play: async () => false,
+    showEnd(ms = 600) {
+      last.style.transitionDuration = `${Math.max(0, ms)}ms`;
+      last.style.opacity = '1';
+    },
+    dispose() {},
+  };
+}
+
+/** The clip's box on the stage: cover, or a full-width band on a narrow portrait screen. */
+function plateBox(W, H) {
+  const s = Math.min(Math.max(W / PLATE.w, H / PLATE.h), W / (PLATE.w * PLATE_KEEP));
+  const w = PLATE.w * s;
+  const hh = PLATE.h * s;
+  const band = hh < H - 1;
+  // A band is centred. A cover that crops the frame's top and bottom (a wide or landscape screen) keeps
+  // the star clear of the top bar where it can, rather than centring it up under the bar or off screen.
+  const top = band ? (H - hh) * 0.5 : clamp(CHROME_CLEAR - hh * (PLATE_STAR.y - PLATE_STAR.size / 2), H - hh, 0);
+  return { w, h: hh, left: (W - w) / 2, top, band };
+}
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const clamp01 = (t) => clamp(t, 0, 1);
@@ -409,7 +473,17 @@ export default {
 
   preload(gift) {
     const look = lookOf(gift);
-    for (const src of [baseSrc(look), litSrc(look), STAR_SRC, PINES_SRC]) {
+    const stills = [];
+    if (usesPlate(look)) {
+      // the clip downloads while the earlier screens show; an already-lit tree only needs its last frame
+      if (gift && gift.lit) stills.push(PLATE.end);
+      else {
+        // reduced motion shows the two stills only: the clip itself is never fetched
+        if (!prefersReducedMotion()) warmPlate(PLATE.src);
+        stills.push(PLATE.start, PLATE.end);
+      }
+    }
+    for (const src of [...stills, baseSrc(look), litSrc(look), STAR_SRC, PINES_SRC]) {
       const img = new Image();
       img.decoding = 'async';
       img.src = src;
@@ -481,8 +555,23 @@ export default {
     const trail = h('canvas', { class: 'xt-trail', attrs: { 'aria-hidden': 'true' } });
     const hint = h('p', { class: 'xt-hint' });
 
+    // The classic tree's clip (an already-lit one: its last frame), behind everything else. The drawn
+    // art is built as well, as the fallback: it shows when the clip is not ready in time.
+    // Reduced motion gets the clip's first and last frames instead (no video at all).
+    const plateFor = () => (reduced
+      ? stillPlate(later)
+      : videoPlate({ src: PLATE.src, poster: PLATE.start, end: PLATE.end, cls: 'xt-plate' }));
+    const clip = usesPlate(look) && !lit ? plateFor() : null;
+    const litStill = usesPlate(look) && lit
+      ? h('img', { class: 'xt-plate', attrs: { src: PLATE.end, alt: '', draggable: 'false', decoding: 'async', 'aria-hidden': 'true' } })
+      : null;
+    let plateEl = clip ? clip.el : litStill;
+    let plateOn = false; // set once the clip (or the still) is ready; then the drawn art stays hidden
+    if (clip) ctx.cleanup(() => clip.dispose());
+
     stage.classList.add('xt-rise', `is-${look}`);
     if (reduced) stage.classList.add('is-reduced');
+    if (plateEl) stage.append(plateEl);
     if (lit) stage.append(picture, star);
     else stage.append(picture, trail, star, hint);
 
@@ -542,9 +631,25 @@ export default {
         trail.width = tw;
         trail.height = th;
       }
+      if (plateEl) {
+        const B = plateBox(W, H);
+        Object.assign(plateEl.style, { left: px(B.left), top: px(B.top), width: px(B.w), height: px(B.h) });
+        stage.classList.toggle('is-band', B.band);
+        stage.style.setProperty('--xt-plate-mid', px(B.top + B.h / 2));
+      }
     };
     applyLayout();
     placeStar(lit ? { ...L.end } : { ...L.rest });
+
+    /** With the clip, the (see-through) star button sits over the star in the clip's first frame. */
+    const placePlateStar = () => {
+      const B = plateBox(L.W, L.H);
+      const s = Math.max(56, B.h * PLATE_STAR.size);
+      starSize = '';
+      star.style.width = `${s.toFixed(1)}px`;
+      star.style.height = `${s.toFixed(1)}px`;
+      star.style.transform = `translate(${(B.left + B.w * PLATE_STAR.x - s / 2).toFixed(2)}px, ${(B.top + B.h * PLATE_STAR.y - s / 2).toFixed(2)}px)`;
+    };
 
     // Show the art once it is decoded, so nothing ever appears as an empty box.
     const art = [base, litLayer, pines, starArt];
@@ -556,7 +661,15 @@ export default {
       const ro = new ResizeObserver(() => { applyLayout(); placeStar({ ...L.end }); });
       ro.observe(stage);
       ctx.cleanup(() => ro.disconnect());
-      await untilAbort(ready, signal);
+      await untilAbort(Promise.all([ready, litStill && decoded(litStill, later, PLATE_WAIT)]), signal);
+      if (litStill && litStill.naturalWidth > 0) {
+        plateOn = true;
+        stage.classList.add('has-plate');
+      } else if (litStill) {
+        litStill.remove();
+        plateEl = null;
+        stage.classList.remove('is-band');
+      }
       stage.classList.add('is-ready');
       await untilAbort(new Promise(() => {}), signal);
       return;
@@ -570,7 +683,8 @@ export default {
 
     const ro = new ResizeObserver(() => {
       applyLayout();
-      placeStar(sequenceAt < 0 ? { ...L.rest } : starAt(L, sequenceAt, reduced));
+      if (plateOn) placePlateStar();
+      else placeStar(sequenceAt < 0 ? { ...L.rest } : starAt(L, sequenceAt, reduced));
     });
     ro.observe(stage);
     ctx.cleanup(() => ro.disconnect());
@@ -604,12 +718,59 @@ export default {
       begin({ gesture: true });
     });
 
-    await untilAbort(ready, signal);
+    // The clip is used when its first frame can show in time; otherwise it goes and the art stays.
+    const [, clipReady] = await untilAbort(Promise.all([ready, clip ? clip.ready(PLATE_WAIT) : false]), signal);
+    if (clipReady) {
+      plateOn = true;
+      stage.classList.add('has-plate');
+      placePlateStar();
+    } else if (clip) {
+      clip.dispose();
+      clip.el.remove();
+      plateEl = null;
+      stage.classList.remove('is-band');
+    }
     stage.classList.add('is-ready');
     later(() => begin(), reduced ? 700 : AUTO_START);
 
     await untilAbort(startGate, signal);
     if (signal.aborted) throw abortError();
+
+    if (plateOn) {
+      /* ---------------------------------------------------------- the clip */
+      // The star's flight and the lights are in the clip. The carol starts as the lights come on.
+      const sleep = (ms) => untilAbort(new Promise((resolve) => { later(resolve, ms); }), signal);
+      let lightsOn = false;
+      const lightUp = () => {
+        if (lightsOn) return;
+        lightsOn = true;
+        stage.classList.add('is-lighting');
+        try {
+          if (ctx.audio.isUnlocked()) ctx.audio.playMusic('carol', { fade: 0.85, then: 'theme', level: 1 });
+        } catch { /* music is optional */ }
+      };
+      let played = false;
+      if (reduced) {
+        await sleep(LIGHTING_AT * speed);
+      } else {
+        clip.video.addEventListener('playing', () => later(lightUp, PLATE_LIGHTS), { once: true, signal });
+        played = await untilAbort(clip.play(), signal);
+      }
+      if (!played) {
+        // reduced motion, or a clip that could not play: its last frame fades in over the first
+        lightUp();
+        clip.showEnd(500);
+        await sleep(500);
+      }
+      lightUp();
+      stage.classList.add('is-lit');
+      paintCopy();
+      await sleep(PLATE_HOLD * speed);
+      // The last frame stays up as a still while the next scene fades in over this one: the clip itself
+      // is let go when the scene ends.
+      clip.showEnd(0);
+      return;
+    }
 
     /* ------------------------------------------------------------ the sequence */
     stage.classList.add('is-pulsing');

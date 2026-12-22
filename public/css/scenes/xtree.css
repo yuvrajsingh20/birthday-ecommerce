@@ -333,6 +333,44 @@ html[lang='hi'] .scene--xtree .xt-hint { letter-spacing: 0; }
 /* fade the art in once it is decoded */
 .scene--xtree.is-ready .xt-picture { opacity: 1; }
 
+/* ---------------------------------------------------------------- the rendered clip (classic tree)
+   Box set by xtree.js: it covers the stage, or on a narrow portrait screen it is a full-width band
+   (.is-band) over a sky and snow fill that matches its top and bottom rows, with feathered edges. */
+.scene--xtree .xt-plate {
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.scene--xtree img.xt-plate {
+  display: block;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.scene--xtree.is-ready.has-plate .xt-plate { opacity: 1; }
+.scene--xtree.has-plate.is-band {
+  background: #1a0910;
+  /* a soft ramp, hidden under the band once it is up, so its fade-in never shows a hard line */
+  background: linear-gradient(180deg, #14060f 0, #1b0a10 calc(var(--xt-plate-mid, 50%) - 25vw), #aca5b1 calc(var(--xt-plate-mid, 50%) + 40vw), #958b98 78%, #5e4a58 100%);
+}
+.scene--xtree.has-plate.is-band .xt-plate {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 7%, #000 87%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 7%, #000 87%, transparent 100%);
+}
+/* the clip already has the sky, the snow, both trees, the star, its trail and the sparkles */
+.scene--xtree.has-plate .xt-picture,
+.scene--xtree.has-plate .xt-trail,
+.scene--xtree.has-plate .xt-star > * { display: none; }
+/* the star's button stays, see-through, over the clip's star until it flies */
+.scene--xtree.has-plate.is-started .xt-star { visibility: hidden; }
+
 /* reduced motion: the star fades out on the tip and back in up in the sky; no travel */
 .scene--xtree.is-reduced.is-flying .xt-star { opacity: 0; transition: opacity 0.2s ease; }
 .scene--xtree.is-reduced.is-arrived .xt-star { opacity: 1; }
@@ -373,5 +411,6 @@ html[lang='hi'] .scene--xtree .xt-hint { letter-spacing: 0; }
   .scene--xtree.is-pulsing .xt-star__art { animation: none; }
   .scene--xtree.is-lighting .xt-tree__flare { animation-duration: 0.3s; }
   .scene--xtree .xt-star,
-  .scene--xtree .xt-picture { transition-duration: 0.2s; }
+  .scene--xtree .xt-picture,
+  .scene--xtree .xt-plate { transition-duration: 0.2s; }
 }
