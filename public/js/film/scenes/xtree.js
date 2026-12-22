@@ -27,7 +27,7 @@
 import { h, prefersReducedMotion, abortError } from '../../core/dom.js';
 import { register } from '../../core/i18n.js';
 import strings from '../../i18n/scenes/xtree.js';
-import { videoPlate, warmPlate } from '../plate.js';
+import { framePlate, warmFramePlate } from '../frame-plate.js';
 
 register(strings);
 
@@ -77,7 +77,7 @@ const FEATHER = 16;
 /** The rendered clip of the classic tree and its first and last frames (all 1280x720). */
 const CLIP = '/video/christmas';
 /** Changes when the clip files change, so a browser holding the earlier files for a day fetches these. */
-const CLIP_VERSION = 'v=3';
+const CLIP_VERSION = 'v=4';
 const PLATE = { src: `${CLIP}/tree.mp4?${CLIP_VERSION}`, start: `${CLIP}/tree-start.webp?${CLIP_VERSION}`, end: `${CLIP}/tree-end.webp?${CLIP_VERSION}`, w: 1280, h: 720 };
 /** Where the star rests in the clip's first frame, and the size of its tap target, as shares of the frame. */
 const PLATE_STAR = { x: 0.5, y: 0.12, size: 0.14 };
@@ -481,7 +481,7 @@ export default {
       if (gift && gift.lit) stills.push(PLATE.end);
       else {
         // reduced motion shows the two stills only: the clip itself is never fetched
-        if (!prefersReducedMotion()) warmPlate(PLATE.src);
+        if (!prefersReducedMotion()) warmFramePlate(PLATE.src);
         stills.push(PLATE.start, PLATE.end);
       }
     }
@@ -562,7 +562,7 @@ export default {
     // Reduced motion gets the clip's first and last frames instead (no video at all).
     const plateFor = () => (reduced
       ? stillPlate(later)
-      : videoPlate({ src: PLATE.src, poster: PLATE.start, end: PLATE.end, cls: 'xt-plate' }));
+      : framePlate({ src: PLATE.src, poster: PLATE.start, end: PLATE.end, cls: 'xt-plate', fps: 120 }));
     const clip = usesPlate(look) && !lit ? plateFor() : null;
     const litStill = usesPlate(look) && lit
       ? h('img', { class: 'xt-plate', attrs: { src: PLATE.end, alt: '', draggable: 'false', decoding: 'async', 'aria-hidden': 'true' } })
