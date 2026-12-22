@@ -3,7 +3,7 @@
  * Wrapped presents around him hold the reasons the sender wrote. Tap a present to read its reason.
  * When every reason has been read, Continue leads to the photo slideshow.
  */
-import { h, fromHTML, animate, prefersReducedMotion, vibrate, clamp } from '../../core/dom.js';
+import { h, fromHTML, animate, prefersReducedMotion, vibrate, clamp, abortError } from '../../core/dom.js';
 import { register } from '../../core/i18n.js';
 import { WRAPS, giftBody, giftLid } from '../../art/santa.js';
 
@@ -39,7 +39,7 @@ function santaArt(id) {
     <ellipse cx="180" cy="444" rx="150" ry="14" fill="#260611" opacity=".45"/>
 
     <!-- gift bag -->
-    <g>
+    <g transform="translate(222 214) scale(1.1) translate(-236 -214)">
       <path d="M236 250C250 214 330 206 344 246C356 300 352 390 330 424C300 442 250 440 232 420C218 380 220 300 236 250Z" fill="url(#${id}-sack)"/>
       <path d="M250 270C270 250 320 250 334 276" fill="none" stroke="#e2b57a" stroke-width="5" opacity=".45" stroke-linecap="round"/>
       <path d="M244 246C252 226 270 220 282 232C292 214 316 214 326 232C334 224 342 232 342 246Z" fill="#7a4a20"/>
@@ -103,25 +103,33 @@ function santaArt(id) {
 export function arrangeSanta(w, h, n) {
   const count = Math.max(0, Math.min(5, n));
   const landscape = w > h * 1.25;
-  const santaH = Math.min(h * (landscape ? 0.7 : 0.42), w * (landscape ? 0.5 : 0.8), 400);
+  const santaH = Math.min(h * (landscape ? 0.7 : 0.46), w * (landscape ? 0.5 : 0.86), 430);
   const santaW = santaH * (360 / 460);
+  const sizeGuess = clamp(Math.min(w * 0.2, h * 0.16, santaW * 0.34), 48, 112);
+  const lowerRoom = !landscape && count >= 3 ? sizeGuess + 8 : 0;
+  const groupH = santaH + lowerRoom;
   const santa = {
     x: (w - santaW) / 2,
-    y: landscape ? (h - santaH) / 2 : Math.max(0, h * 0.04),
+    y: landscape ? (h - santaH) / 2 : Math.max(0, (h - groupH) / 2 - h * 0.04),
     w: santaW,
     h: santaH,
   };
   const gifts = [];
   if (!count) return { santa, gifts };
 
-  const size = clamp(Math.min(w * 0.2, h * 0.16, santaW * 0.34), 48, 112);
+  const size = landscape
+    ? clamp(Math.min(w * 0.09, h * 0.42, santaW * 0.42), 32, 88)
+    : clamp(Math.min(w * 0.2, h * 0.16, santaW * 0.34), 48, 112);
+  const gap = 8;
+  const sideY = Math.max(2, Math.min(santa.y + santa.h - size, h - size - 2));
+  const upperY = Math.max(2, sideY - size - gap);
   const slots = landscape
     ? [
-      { x: santa.x - size * 1.05, y: santa.y + santa.h - size },
-      { x: santa.x + santa.w + size * 0.05, y: santa.y + santa.h - size },
-      { x: santa.x - size * 1.05, y: santa.y + santa.h * 0.42 },
-      { x: santa.x + santa.w + size * 0.05, y: santa.y + santa.h * 0.42 },
-      { x: w / 2 - size / 2, y: h - size - 4 },
+      { x: santa.x - size - gap, y: sideY },
+      { x: santa.x + santa.w + gap, y: sideY },
+      { x: santa.x - size - gap, y: upperY },
+      { x: santa.x + santa.w + gap, y: upperY },
+      { x: santa.x - size * 2 - gap * 2, y: sideY },
     ]
     : [
       { x: Math.max(4, santa.x - size * 0.55), y: santa.y + santa.h * 0.62 },
@@ -159,6 +167,7 @@ export default {
   chrome: 'dark',
 
   async play(stage, ctx) {
+    const { signal } = ctx;
     const reduced = prefersReducedMotion();
     const uid = `xs${Math.random().toString(36).slice(2, 7)}`;
     const reasons = (ctx.gift.reasons || []).map((r) => String(r || '').trim()).filter(Boolean).slice(0, WRAPS.length);
@@ -173,8 +182,17 @@ export default {
     const list = h('ul', { class: 'xs-gifts', attrs: { role: 'list' } });
     const notes = h('ul', { class: 'xs-notes', attrs: { role: 'list', 'aria-live': 'polite' } });
     const area = h('div', { class: 'xs-area' }, glow, santa, list, notes);
-    const ground = fromHTML(`<svg class="xs-ground" viewBox="0 0 800 160" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70C160 30 300 60 430 66S680 34 800 58V160H0Z" fill="#f0d5d2"/><path d="M0 110C180 80 360 112 540 104S700 90 800 100V160H0Z" fill="#f8e6e1"/></svg>`);
-    stage.append(h('div', { class: 'xs-bg', attrs: { 'aria-hidden': 'true' } }), ground, head, area);
+    const ground = fromHTML(`<svg class="xs-ground" viewBox="0 0 800 160" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70C160 30 300 60 430 66S680 34 800 58V160H0Z" fill="#6b2034"/><path d="M0 110C180 80 360 112 540 104S700 90 800 100V160H0Z" fill="#7d2a40"/></svg>`);
+    const ambient = h('div', { class: 'xs-ambient', attrs: { 'aria-hidden': 'true' } });
+    for (let i = 0; i < 18; i++) {
+      const speck = h('span', { class: i % 5 === 0 ? 'xs-spark' : 'xs-flake' });
+      speck.style.setProperty('--x', `${(5 + i * 29) % 96}%`);
+      speck.style.setProperty('--y', `${(8 + i * 17) % 90}%`);
+      speck.style.setProperty('--d', `${(7 + (i % 5) * 1.4).toFixed(1)}s`);
+      speck.style.setProperty('--delay', `${(-(i * 0.61)).toFixed(2)}s`);
+      ambient.append(speck);
+    }
+    stage.append(h('div', { class: 'xs-bg', attrs: { 'aria-hidden': 'true' } }), ambient, ground, head, area);
 
     const items = Array.from({ length: giftCount }, (_, i) => {
       const art = h('span', { class: 'xs-gift', attrs: { 'aria-hidden': 'true' } },
@@ -279,7 +297,15 @@ export default {
         e.preventDefault();
         openGift(next);
       });
-      await all;
+      await new Promise((resolve, reject) => {
+        if (signal.aborted) { reject(abortError()); return; }
+        const onAbort = () => reject(abortError());
+        signal.addEventListener('abort', onAbort, { once: true });
+        all.then(() => {
+          signal.removeEventListener('abort', onAbort);
+          resolve();
+        });
+      });
       await ctx.sleep(reduced ? 200 : 500);
     } else {
       await ctx.sleep(reduced ? 600 : 1400);

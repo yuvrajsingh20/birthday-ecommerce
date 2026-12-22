@@ -9,8 +9,42 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 50% 40% at 50% 48%, rgba(156, 42, 66, 0.65), rgba(81, 13, 32, 0) 72%),
-    radial-gradient(ellipse 120% 100% at 50% 40%, #510D20, #390814 60%, #260611);
+    radial-gradient(ellipse 52% 38% at 50% 52%, rgba(232, 184, 91, 0.22), rgba(156, 42, 66, 0.42) 42%, rgba(81, 13, 32, 0) 72%),
+    radial-gradient(ellipse 120% 100% at 50% 40%, var(--xmas-burgundy-light, #510D20), var(--xmas-burgundy-dark, #390814) 60%, var(--xmas-wine, #260611));
+}
+.scene--xsanta .xs-ambient {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+.scene--xsanta .xs-flake,
+.scene--xsanta .xs-spark {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(255, 240, 217, 0.62);
+  animation: xs-drift var(--d) ease-in-out var(--delay) infinite alternate;
+}
+.scene--xsanta .xs-spark {
+  width: 5px;
+  height: 5px;
+  background: var(--xmas-gold, #E8B85B);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  box-shadow: 0 0 6px rgba(232, 184, 91, 0.75);
+  animation-name: xs-twinkle;
+}
+@keyframes xs-drift {
+  from { transform: translate3d(0, 0, 0); opacity: 0.3; }
+  to { transform: translate3d(6px, 22px, 0); opacity: 0.8; }
+}
+@keyframes xs-twinkle {
+  from { opacity: 0.2; transform: scale(0.65); }
+  to { opacity: 0.9; transform: scale(1.1); }
 }
 .scene--xsanta .xs-ground {
   position: absolute;
@@ -163,8 +197,24 @@ html[lang='hi'] .scene--xsanta .xs-title { font-family: Mukta, Georgia, serif; }
   50% { transform: translateY(-4px) rotate(1.5deg); }
 }
 .scene--xsanta .film-cta-wrap { z-index: 6; }
+.scene--xsanta .film-cta {
+  color: var(--xmas-wine, #260611);
+  background: linear-gradient(180deg, #f6d48a 0%, var(--xmas-gold, #E8B85B) 55%, #c9953c 100%);
+  box-shadow: 0 8px 22px rgba(38, 6, 17, 0.45), inset 0 1px 0 rgba(255, 246, 220, 0.7);
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  .scene--xsanta {
+    padding: calc(50px + var(--safe-top)) 10px calc(64px + var(--safe-bottom));
+  }
+  .scene--xsanta .xs-title { font-size: clamp(1.25rem, 5vh, 1.7rem); }
+  .scene--xsanta .xs-prompt { font-size: 0.85rem; margin-top: 1px; }
+  .scene--xsanta .xs-ground { height: 12%; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .scene--xsanta .xs-gift-btn:not(:disabled) .xs-gift { animation: none; }
   .scene--xsanta .xs-cell { transition: none; }
+  .scene--xsanta .xs-flake,
+  .scene--xsanta .xs-spark { animation: none; }
 }

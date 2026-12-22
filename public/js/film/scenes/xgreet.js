@@ -113,10 +113,10 @@ export default {
       <defs>
         <radialGradient id="xg-gold" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff1b0"/><stop offset=".55" stop-color="#E8B85B"/><stop offset="1" stop-color="#a87422"/></radialGradient>
       </defs>
-      <g transform="translate(48 0)">${ornament('flake')}</g>
-      <g transform="translate(92 0)">${ornament('bauble')}</g>
-      <g transform="translate(308 0)">${ornament('flake')}</g>
-      <g transform="translate(354 0)">${ornament('bauble')}</g>
+      <g transform="translate(28 0)">${ornament('flake')}</g>
+      <g transform="translate(62 0)">${ornament('bauble')}</g>
+      <g transform="translate(338 0)">${ornament('flake')}</g>
+      <g transform="translate(372 0)">${ornament('bauble')}</g>
     </svg>`);
     const hills = fromHTML(`<svg class="xg-hills" viewBox="0 0 800 220" preserveAspectRatio="none" aria-hidden="true" focusable="false">
       <path d="M0 90C140 40 260 70 400 92S650 50 800 84V220H0Z" fill="#e7c3c4"/>
@@ -129,8 +129,20 @@ export default {
 
     const content = h('div', { class: 'xg-content' }, title, divider);
     content.setAttribute('role', 'img');
+    const snowfall = h('div', { class: 'xg-snow', attrs: { 'aria-hidden': 'true' } });
+    for (let i = 0; i < 22; i++) {
+      const flake = h('span', { class: 'xg-flake' });
+      flake.style.setProperty('--x', `${(i * 47) % 100}%`);
+      flake.style.setProperty('--d', `${(7 + ((i * 13) % 60) / 10).toFixed(1)}s`);
+      flake.style.setProperty('--delay', `${(-((i * 29) % 90) / 10).toFixed(1)}s`);
+      flake.style.setProperty('--s', `${2 + (i % 3)}px`);
+      flake.style.setProperty('--drift', `${((i % 5) - 2) * 10}px`);
+      snowfall.append(flake);
+    }
+
     stage.append(
       h('div', { class: 'xg-bg', attrs: { 'aria-hidden': 'true' } }),
+      snowfall,
       fromHTML(branch('left')),
       fromHTML(branch('right')),
       ornaments,

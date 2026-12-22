@@ -2,10 +2,25 @@
 .film[data-occasion='christmas'] .scene--memories {
   background:
     radial-gradient(ellipse 60% 40% at 50% 45%, rgba(120, 28, 52, 0.55), rgba(57, 8, 20, 0) 72%),
-    radial-gradient(ellipse 120% 100% at 50% 40%, #510D20, #390814 62%, #260611);
+    radial-gradient(ellipse 120% 100% at 50% 40%, var(--xmas-burgundy-light, #510D20), var(--xmas-burgundy-dark, #390814) 62%, var(--xmas-wine, #260611));
 }
-.film[data-occasion='christmas'] .scene--memories .mm-title { color: #FFF0D9; }
-.film[data-occasion='christmas'] .scene--memories .mm-sub { color: #E8B85B; }
+.film[data-occasion='christmas'] .scene--memories .mm-title { color: var(--xmas-ivory, #FFF0D9); }
+.film[data-occasion='christmas'] .scene--memories .mm-sub { color: var(--xmas-gold, #E8B85B); }
+.film[data-occasion='christmas'] .scene--memories .mm-pool {
+  background: radial-gradient(closest-side, rgba(232, 184, 91, 0.18), rgba(232, 184, 91, 0.06) 56%, rgba(232, 184, 91, 0));
+}
+.film[data-occasion='christmas'] .scene--memories .mm-wire__glow { stroke: rgba(232, 184, 91, 0.16); }
+.film[data-occasion='christmas'] .scene--memories .mm-wire__a { stroke: rgba(200, 148, 72, 0.92); }
+.film[data-occasion='christmas'] .scene--memories .mm-wire__b { stroke: rgba(255, 240, 217, 0.58); }
+.film[data-occasion='christmas'] .scene--memories .mm-dot[aria-current='true'] .mm-dot__pip {
+  background: var(--xmas-gold, #E8B85B);
+  box-shadow: 0 0 8px rgba(232, 184, 91, 0.55);
+}
+.film[data-occasion='christmas'] .scene--memories .mm-dot.is-seen .mm-dot__pip { background: rgba(255, 240, 217, 0.5); }
+.film[data-occasion='christmas'] .scene--memories .film-cta {
+  color: var(--xmas-wine, #260611);
+  background: linear-gradient(180deg, #f6d48a 0%, var(--xmas-gold, #E8B85B) 55%, #c9953c 100%);
+}
 
 /* Scene "memories": polaroids held by wooden clothespins on a gently sagging string of warm
    fairy lights, in a carousel (middle photo full size, neighbours smaller and dimmer).

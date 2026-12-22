@@ -1,7 +1,10 @@
-/* Scene "xtree": throw the star to the tree, then the star-rising and top-to-bottom lighting sequence. */
+/* Scene "xtree": the star rests on the peak, rises, and the tree lights from top to bottom. */
 
 .scene--xtree.xt-rise {
   padding: 0;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
   background:
     radial-gradient(ellipse 70% 45% at 50% 55%, #4a2268, rgba(42, 18, 72, 0) 70%),
     linear-gradient(180deg, #160b2c 0%, #21103f 45%, #321653 78%, #3a195d 100%);
@@ -16,11 +19,7 @@
 
 .scene--xtree .xt-art {
   position: absolute;
-  left: 50%;
-  top: 0;
-  bottom: 0;
-  width: 100%;
-  transform: translateX(-50%);
+  inset: 0;
   overflow: hidden;
 }
 
@@ -29,183 +28,162 @@
   inset: 0;
   width: 100%;
   height: 100%;
+  max-width: none;
   object-fit: cover;
   object-position: 50% 50%;
-  opacity: 0;
-  transition: opacity 0.55s linear;
   user-select: none;
   -webkit-user-drag: none;
   pointer-events: none;
 }
-.scene--xtree .xt-frame.is-on { opacity: 1; }
 
-.scene--xtree .xt-canvas {
-  transition: opacity 0.2s linear;
-  background: transparent;
-  image-rendering: auto;
+.scene--xtree .xt-base {
+  opacity: 1;
+  z-index: 0;
 }
 
-.scene--xtree .xt-star,
-.scene--xtree .xt-sling,
-.scene--xtree .xt-band,
-.scene--xtree .xt-wait,
-.scene--xtree .xt-hint,
-.scene--xtree .xt-anchor {
+.scene--xtree .xt-lit {
+  z-index: 1;
+  opacity: 0;
+  --xt-reveal: -14%;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 calc(var(--xt-reveal) - 14%),
+    rgba(0, 0, 0, 0.55) calc(var(--xt-reveal) - 7%),
+    transparent var(--xt-reveal)
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 calc(var(--xt-reveal) - 14%),
+    rgba(0, 0, 0, 0.55) calc(var(--xt-reveal) - 7%),
+    transparent var(--xt-reveal)
+  );
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+.scene--xtree .xt-lit.is-on { opacity: 1; }
+.scene--xtree.is-lit .xt-lit {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.scene--xtree .xt-trail {
   position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .scene--xtree .xt-star {
+  position: absolute;
   z-index: 4;
-  left: calc(var(--xt-star, 64px) * -0.5);
-  top: calc(var(--xt-star, 64px) * -0.5);
-  width: var(--xt-star, 64px);
-  height: var(--xt-star, 64px);
+  left: 0;
+  top: 0;
+  width: 64px;
+  height: 64px;
   padding: 0;
   border: 0;
   background: transparent;
-  cursor: grab;
-  touch-action: none;
+  cursor: pointer;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   will-change: transform;
-  transition: opacity 0.18s linear;
+  transition: opacity 0.45s ease;
 }
-.scene--xtree .xt-star::after { content: ''; position: absolute; inset: -20px; border-radius: 50%; }
-.scene--xtree.is-pulling .xt-star { cursor: grabbing; }
-.scene--xtree.is-launched .xt-star { pointer-events: none; }
-.scene--xtree .xt-star:disabled { cursor: default; pointer-events: none; }
-.scene--xtree .xt-star:focus-visible {
-  outline: 2px dashed #ffe9b8;
-  outline-offset: 10px;
+.scene--xtree .xt-star::after {
+  content: '';
+  position: absolute;
+  inset: -18px;
   border-radius: 50%;
 }
+.scene--xtree .xt-star:disabled { cursor: default; }
+.scene--xtree .xt-star:focus-visible {
+  outline: 2px dashed var(--xmas-ivory, #FFF0D9);
+  outline-offset: 8px;
+  border-radius: 50%;
+}
+.scene--xtree .xt-star.is-handed-over {
+  opacity: 0;
+  pointer-events: none;
+}
 .scene--xtree .xt-star__art {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
-  filter: drop-shadow(0 3px 8px rgba(255, 196, 90, 0.45));
+  filter: drop-shadow(0 0 10px rgba(255, 206, 110, 0.55));
   pointer-events: none;
   user-select: none;
   -webkit-user-drag: none;
 }
+.scene--xtree.is-pulsing .xt-star__art {
+  animation: xtree-star-pulse 0.7s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
 .scene--xtree .xt-star__glow {
   position: absolute;
-  inset: -90%;
+  inset: -80%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 226, 138, 0.85), rgba(255, 190, 90, 0.26) 42%, rgba(255, 190, 90, 0));
+  background: radial-gradient(closest-side, rgba(255, 226, 138, 0.8), rgba(232, 184, 91, 0.24) 42%, rgba(232, 184, 91, 0));
   animation: xtree-breathe 2.6s ease-in-out infinite;
   pointer-events: none;
 }
-@keyframes xtree-breathe {
-  0%, 100% { transform: scale(0.86); opacity: 0.75; }
-  50% { transform: scale(1.06); opacity: 1; }
-}
 
-.scene--xtree .xt-sling {
-  left: var(--xt-x, 50%);
-  top: var(--xt-sling, 78%);
-  width: 0;
-  height: 0;
-  z-index: 3;
-  transition: opacity 0.5s ease, transform 0.7s var(--ease-in-out, ease);
-}
-.scene--xtree .xt-cane {
+.scene--xtree .xt-final-glow {
   position: absolute;
-  width: 34px;
-  height: 61px;
-  max-width: none;
-  left: calc(var(--xt-gap, 62px) * -1 - 26px);
-  top: -36px;
-  overflow: visible;
-}
-.scene--xtree .xt-sling::before,
-.scene--xtree .xt-sling::after {
-  content: '';
-  position: absolute;
-  z-index: 1;
-  top: 14px;
-  width: 46px;
-  height: 18px;
+  z-index: 2;
+  left: 50%;
+  top: 46%;
+  width: min(78vw, 520px);
+  height: min(52vh, 460px);
+  transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: radial-gradient(closest-side, #efe4f7 0%, #d6c4e6 62%, rgba(200, 180, 222, 0) 100%);
-}
-.scene--xtree .xt-sling::before { left: calc(var(--xt-gap, 62px) * -1 - 42px); }
-.scene--xtree .xt-sling::after { left: calc(var(--xt-gap, 62px) - 4px); }
-.scene--xtree .xt-cane.is-right { left: calc(var(--xt-gap, 62px) - 8px); transform: scaleX(-1); }
-.scene--xtree .xt-band {
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  z-index: 3;
+  background: radial-gradient(closest-side, rgba(255, 214, 140, 0.28), rgba(255, 190, 100, 0.08) 55%, rgba(255, 190, 100, 0));
+  opacity: 0;
   pointer-events: none;
-  transition: opacity 0.4s ease;
+  transition: opacity 0.9s ease;
 }
-.scene--xtree .xt-band__back {
-  fill: none;
-  stroke: #d8364f;
-  stroke-width: 5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.scene--xtree.is-launched .xt-sling { opacity: 0; transform: translateY(46px); transition-delay: 0.25s; }
-.scene--xtree.is-launched .xt-band { opacity: 0; transition-delay: 0.2s; }
-.scene--xtree .xt-anchor {
-  left: var(--xt-x, 50%);
-  top: var(--xt-sling, 78%);
-  width: 2px;
-  height: 2px;
-  pointer-events: none;
-}
+.scene--xtree.is-lit .xt-final-glow { opacity: 1; }
 
-.scene--xtree .xt-wait {
-  left: 16px;
-  right: 16px;
-  top: calc(var(--xt-sling, 78%) - 92px);
-  z-index: 4;
-  margin: 0;
-  text-align: center;
-  font-family: var(--font-hand, inherit);
-  font-weight: 600;
-  font-size: clamp(1.15rem, 4.6vw, 1.55rem);
-  line-height: 1.2;
-  color: #ffe9b8;
-  text-shadow: 0 2px 12px rgba(20, 8, 36, 0.7);
-  pointer-events: none;
-  text-wrap: balance;
-}
 .scene--xtree .xt-hint {
+  position: absolute;
   left: 16px;
   right: 16px;
-  bottom: calc(16px + var(--safe-bottom, 0px));
+  bottom: calc(22px + var(--safe-bottom, 0px));
   z-index: 4;
   margin: 0;
   text-align: center;
   font-family: var(--font-ui, inherit);
   font-weight: 800;
   font-size: 0.94rem;
+  line-height: 1.35;
   letter-spacing: 0.03em;
-  color: #fff4e4;
-  text-shadow: 0 1px 6px rgba(50, 20, 70, 0.75);
+  color: var(--xmas-ivory, #FFF0D9);
+  text-shadow: 0 1px 6px rgba(30, 12, 48, 0.75);
   pointer-events: none;
+  transition: opacity 0.35s ease;
 }
 html[lang='hi'] .scene--xtree .xt-hint { letter-spacing: 0; }
-.scene--xtree.is-short .xt-wait { display: none; }
-.scene--xtree.is-pulling .xt-hint,
-.scene--xtree.is-launched .xt-wait,
-.scene--xtree.is-launched .xt-hint { opacity: 0; }
+.scene--xtree.is-started .xt-hint { opacity: 0; }
 
-.film[data-bare='1'] .scene--xtree .film-cta-wrap { z-index: 4; }
-
-@media (prefers-reduced-motion: reduce) {
-  .scene--xtree .xt-frame { transition-duration: 0.15s; }
-  .scene--xtree .xt-star__glow { animation: none; }
+@keyframes xtree-breathe {
+  0%, 100% { transform: scale(0.86); opacity: 0.75; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+@keyframes xtree-star-pulse {
+  0% { transform: scale(1); filter: drop-shadow(0 0 10px rgba(255, 206, 110, 0.55)); }
+  45% { transform: scale(1.16); filter: drop-shadow(0 0 22px rgba(255, 220, 140, 0.95)); }
+  100% { transform: scale(1); filter: drop-shadow(0 0 12px rgba(255, 206, 110, 0.65)); }
 }
 
-@media (min-aspect-ratio: 1/1) {
-  .scene--xtree .xt-art { width: 100%; }
-  .scene--xtree .xt-frame {
-    object-fit: cover;
-    object-position: 50% 50%;
-  }
+@media (prefers-reduced-motion: reduce) {
+  .scene--xtree .xt-star__glow,
+  .scene--xtree.is-pulsing .xt-star__art { animation: none; }
+  .scene--xtree .xt-star,
+  .scene--xtree .xt-final-glow { transition-duration: 0.15s; }
 }

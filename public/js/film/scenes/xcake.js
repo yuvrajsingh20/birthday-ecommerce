@@ -15,6 +15,7 @@ register({
     'xcake.oneMore': 'Tap the other candle to light it',
     'xcake.candle': 'Light candle {n}',
     'xcake.candleLit': 'Candle {n} is lit',
+    'xcake.candleOut': 'Candle {n} is out',
     'xcake.blow': 'Blow out the candles',
     'xcake.tapBlow': 'Tap to blow out the candles',
     'xcake.mic': 'Use microphone to blow',
@@ -29,6 +30,7 @@ register({
     'xcake.oneMore': 'दूसरी मोमबत्ती जलाने के लिए उस पर टैप कीजिए',
     'xcake.candle': 'मोमबत्ती {n} जलाइए',
     'xcake.candleLit': 'मोमबत्ती {n} जल गई है',
+    'xcake.candleOut': 'मोमबत्ती {n} बुझ गई है',
     'xcake.blow': 'मोमबत्तियाँ बुझाइए',
     'xcake.tapBlow': 'मोमबत्तियाँ बुझाने के लिए टैप कीजिए',
     'xcake.mic': 'फूँक मारने के लिए माइक्रोफ़ोन इस्तेमाल कीजिए',
@@ -40,7 +42,27 @@ register({
 });
 
 function flame() {
-  return fromHTML(`<span class="xc-flame" aria-hidden="true"><span class="xc-flame__core"></span></span>`);
+  return fromHTML(`<span class="xc-flame" aria-hidden="true"><span class="xc-flame__glow"></span><span class="xc-flame__outer"></span><span class="xc-flame__mid"></span><span class="xc-flame__core"></span></span><span class="xc-cast" aria-hidden="true"></span>`);
+}
+
+function smoke() {
+  return fromHTML(`<span class="xc-smoke" aria-hidden="true"><i></i><i></i><i></i></span>`);
+}
+
+/** Resolve with the promise, or reject when the scene is torn down. */
+function untilAbort(promise, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) { reject(abortError()); return; }
+    const onAbort = () => reject(abortError());
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then((value) => {
+      signal.removeEventListener('abort', onAbort);
+      resolve(value);
+    }, (err) => {
+      signal.removeEventListener('abort', onAbort);
+      reject(err);
+    });
+  });
 }
 
 function knife() {
@@ -134,25 +156,40 @@ export async function playChristmasCake(stage, ctx) {
     const btn = h('button', {
       class: ['xc-candle', i === 0 ? 'is-left' : 'is-right'],
       type: 'button',
-    }, flame(), h('span', { class: 'xc-smoke', attrs: { 'aria-hidden': 'true' } }));
-    return { btn, lit: false, i };
+    }, flame(), smoke());
+    return { btn, lit: false, i, side: i === 0 ? 'left' : 'right' };
   });
   const cake = h('div', { class: 'xc-cake' }, art, notch, ...candles.map((c) => c.btn), knife(), servedSlice());
-  cake.setAttribute('role', 'img');
+  cake.setAttribute('role', 'group');
+  art.alt = '';
 
   const tapBlow = h('button', { class: 'xc-action xc-action--tap', type: 'button' });
   const micBtn = h('button', { class: 'xc-action xc-action--mic', type: 'button' });
   const actions = h('div', { class: 'xc-actions' }, tapBlow, micBtn);
   actions.hidden = true;
+  const ambient = h('div', { class: 'xc-ambient', attrs: { 'aria-hidden': 'true' } });
+  for (let i = 0; i < 14; i++) {
+    const speck = h('span', { class: i % 4 === 0 ? 'xc-spark' : 'xc-flake' });
+    speck.style.setProperty('--x', `${(7 + i * 37) % 96}%`);
+    speck.style.setProperty('--y', `${(9 + i * 23) % 88}%`);
+    speck.style.setProperty('--d', `${(6 + (i % 5) * 1.3).toFixed(1)}s`);
+    speck.style.setProperty('--delay', `${(-(i * 0.7)).toFixed(1)}s`);
+    ambient.append(speck);
+  }
   const wrap = h('div', { class: 'xc-wrap' }, prompt, cake, actions);
-  stage.append(wrap);
+  stage.append(ambient, wrap);
 
   let phase = 'light';
+  let leftLit = false;
+  let rightLit = false;
   const render = () => {
     cake.setAttribute('aria-label', ctx.t('xcake.art'));
-    candles.forEach((c) => c.btn.setAttribute('aria-label', ctx.t(c.lit ? 'xcake.candleLit' : 'xcake.candle', { n: c.i + 1 })));
-    const lit = candles.filter((c) => c.lit).length;
-    if (phase === 'light') prompt.textContent = ctx.t(lit === 1 ? 'xcake.oneMore' : 'xcake.light');
+    candles.forEach((c) => {
+      const key = c.btn.classList.contains('is-out') ? 'xcake.candleOut' : c.lit ? 'xcake.candleLit' : 'xcake.candle';
+      c.btn.setAttribute('aria-label', ctx.t(key, { n: c.i + 1 }));
+    });
+    const lit = Number(leftLit) + Number(rightLit);
+    if (phase === 'light') prompt.textContent = ctx.t(lit === 2 ? 'xcake.blow' : lit === 1 ? 'xcake.oneMore' : 'xcake.light');
     else if (phase === 'blow') prompt.textContent = ctx.t(micState === 'listening' ? 'xcake.listening' : micState === 'unavailable' ? 'xcake.micUnavailable' : 'xcake.blow');
     else if (phase === 'cut') prompt.textContent = ctx.t('xcake.cutting');
     else if (phase === 'done') prompt.textContent = ctx.t('xcake.served');
@@ -172,7 +209,10 @@ export async function playChristmasCake(stage, ctx) {
   let resolveLit;
   const allLit = new Promise((r) => { resolveLit = r; });
   const light = (c) => {
-    if (phase !== 'light' || c.lit) return;
+    if (phase !== 'light' || signal.aborted) return;
+    if (c.side === 'left' ? leftLit : rightLit) return;
+    if (c.side === 'left') leftLit = true;
+    else rightLit = true;
     c.lit = true;
     c.btn.classList.add('is-lit');
     c.btn.setAttribute('aria-disabled', 'true');
@@ -181,7 +221,7 @@ export async function playChristmasCake(stage, ctx) {
     const r = c.btn.getBoundingClientRect();
     if (!reduced) ctx.fx.sparkles({ x: r.left + r.width / 2, y: r.top + 8, count: 7, radius: 20, colors: ['#fff6c8', '#ffd166', '#ffffff'] });
     render();
-    if (candles.every((k) => k.lit)) resolveLit();
+    if (leftLit && rightLit) resolveLit();
   };
   for (const c of candles) {
     ctx.listen(c.btn, 'click', (e) => {
@@ -189,11 +229,15 @@ export async function playChristmasCake(stage, ctx) {
       light(c);
     });
   }
-  await allLit;
+  await untilAbort(allLit, signal);
   if (signal.aborted) throw abortError();
 
-  /* ---------- blow ---------- */
+  /* ---------- blow: only once both candles are lit ---------- */
+  if (!(leftLit && rightLit)) return;
   phase = 'blow';
+  render();
+  // Let both flames be seen together before the blow controls appear.
+  await ctx.sleep(reduced ? 150 : 650);
   for (const c of candles) {
     c.btn.tabIndex = -1;
     c.btn.disabled = true;
@@ -298,7 +342,7 @@ export async function playChristmasCake(stage, ctx) {
     }
   });
 
-  await blown;
+  await untilAbort(blown, signal);
   if (signal.aborted) throw abortError();
   actions.hidden = true;
   phase = 'out';
@@ -308,7 +352,8 @@ export async function playChristmasCake(stage, ctx) {
     c.btn.classList.remove('is-lit');
     c.btn.classList.add('is-out');
   }
-  await ctx.sleep(reduced ? 300 : 1500);
+  render();
+  await ctx.sleep(reduced ? 300 : 950);
 
   /* ---------- cut and serve ---------- */
   phase = 'cut';

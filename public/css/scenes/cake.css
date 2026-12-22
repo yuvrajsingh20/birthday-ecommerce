@@ -529,13 +529,50 @@ html[lang='hi'] .scene--cake .ck-wish { line-height: 1.45; }
 .scene--cake.is-xcake {
   padding: calc(64px + var(--safe-top)) 12px calc(20px + var(--safe-bottom));
   background:
-    radial-gradient(ellipse 60% 45% at 50% 52%, rgba(110, 24, 48, 0.7), rgba(57, 8, 20, 0) 72%),
-    radial-gradient(ellipse 120% 100% at 50% 45%, #510D20, #390814 60%, #260611);
+    radial-gradient(ellipse 60% 45% at 50% 52%, rgba(110, 24, 48, 0.7), rgba(81, 13, 32, 0) 72%),
+    radial-gradient(ellipse 120% 100% at 50% 45%, var(--xmas-burgundy-light, #510D20), var(--xmas-burgundy-dark, #390814) 60%, var(--xmas-wine, #260611));
   justify-content: center;
+  overflow: hidden;
+  max-width: 100%;
+}
+.scene--cake.is-xcake .xc-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+.scene--cake.is-xcake .xc-flake,
+.scene--cake.is-xcake .xc-spark {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(255, 240, 217, 0.55);
+  animation: xc-drift var(--d) ease-in-out var(--delay) infinite alternate;
+}
+.scene--cake.is-xcake .xc-spark {
+  width: 4px;
+  height: 4px;
+  background: var(--xmas-gold, #E8B85B);
+  box-shadow: 0 0 6px rgba(232, 184, 91, 0.8);
+  animation-name: xc-twinkle;
+}
+@keyframes xc-drift {
+  from { transform: translate3d(0, 0, 0); opacity: 0.35; }
+  to { transform: translate3d(8px, 18px, 0); opacity: 0.75; }
+}
+@keyframes xc-twinkle {
+  from { opacity: 0.2; transform: scale(0.7); }
+  to { opacity: 0.9; transform: scale(1.15); }
 }
 .scene--cake .xc-wrap {
   position: relative;
+  z-index: 1;
   width: 100%;
+  max-width: 100%;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -580,11 +617,11 @@ html[lang='hi'] .scene--cake .ck-wish { line-height: 1.45; }
 .scene--cake .xc-candle {
   position: absolute;
   z-index: 3;
-  top: 27%;
+  top: 26.5%;
   width: 16%;
-  min-width: 48px;
+  min-width: 56px;
   height: 23%;
-  min-height: 48px;
+  min-height: 80px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -602,26 +639,67 @@ html[lang='hi'] .scene--cake .ck-wish { line-height: 1.45; }
 .scene--cake .xc-flame {
   position: absolute;
   left: 50%;
-  top: -2%;
-  width: 24%;
-  height: 22%;
+  top: 5%;
+  width: 30%;
+  height: 24%;
   transform: translateX(-50%) scale(0);
   transform-origin: 50% 100%;
-  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
-  background: radial-gradient(ellipse at 50% 70%, #fff7c2 0%, #ffd35c 38%, #ff9a2e 70%, rgba(255, 120, 30, 0) 100%);
-  box-shadow: 0 0 14px 6px rgba(255, 184, 70, 0.55), 0 0 34px 14px rgba(255, 150, 50, 0.25);
   opacity: 0;
-  transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.25s;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s;
+  pointer-events: none;
 }
+.scene--cake .xc-flame__glow,
+.scene--cake .xc-flame__outer,
+.scene--cake .xc-flame__mid,
 .scene--cake .xc-flame__core {
   position: absolute;
-  left: 30%;
-  right: 30%;
-  bottom: 8%;
-  height: 45%;
-  border-radius: 50%;
-  background: #fffbe8;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
 }
+.scene--cake .xc-flame__glow {
+  bottom: -30%;
+  width: 260%;
+  height: 150%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 190, 80, 0.42), rgba(255, 150, 50, 0.14) 55%, rgba(255, 150, 50, 0));
+}
+.scene--cake .xc-flame__outer {
+  width: 100%;
+  height: 100%;
+  border-radius: 50% 50% 48% 48% / 78% 78% 22% 22%;
+  background: linear-gradient(180deg, #ffb13b 0%, #ff8a2a 62%, #f06a1c 100%);
+  box-shadow: 0 0 10px 3px rgba(255, 176, 70, 0.55);
+}
+.scene--cake .xc-flame__mid {
+  width: 66%;
+  height: 76%;
+  border-radius: 50% 50% 48% 48% / 78% 78% 22% 22%;
+  background: linear-gradient(180deg, #ffe08a 0%, #ffc94f 70%, #ffab35 100%);
+}
+.scene--cake .xc-flame__core {
+  width: 34%;
+  height: 46%;
+  bottom: 8%;
+  border-radius: 50% 50% 48% 48% / 78% 78% 22% 22%;
+  background: linear-gradient(180deg, #fffdf2 0%, var(--xmas-ivory, #FFF0D9) 70%, #ffe7b0 100%);
+}
+.scene--cake .xc-cast {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  width: 150%;
+  height: 70%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 196, 110, 0.38), rgba(255, 180, 90, 0));
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+.scene--cake .xc-candle.is-lit .xc-cast { opacity: 1; }
+.scene--cake .xc-candle.is-out .xc-cast { opacity: 0; }
 .scene--cake .xc-candle.is-lit .xc-flame {
   opacity: 1;
   transform: translateX(-50%) scale(1);
@@ -633,16 +711,29 @@ html[lang='hi'] .scene--cake .ck-wish { line-height: 1.45; }
 .scene--cake .xc-smoke {
   position: absolute;
   left: 50%;
-  top: -8%;
-  width: 14%;
-  height: 34%;
-  border-left: 2px solid rgba(235, 225, 220, 0.7);
-  border-radius: 50%;
+  top: -4%;
+  width: 22%;
+  height: 42%;
   opacity: 0;
   transform: translateX(-50%);
   pointer-events: none;
 }
-.scene--cake .xc-candle.is-out .xc-smoke { animation: xc-smoke 1.6s ease-out forwards; }
+.scene--cake .xc-smoke i {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 3px;
+  height: 100%;
+  margin-left: -1.5px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(235, 225, 220, 0), rgba(235, 225, 220, 0.72) 45%, rgba(235, 225, 220, 0.35));
+  filter: blur(1.2px);
+  transform-origin: 50% 100%;
+}
+.scene--cake .xc-smoke i:nth-child(1) { transform: rotate(-10deg) translateX(-2px); }
+.scene--cake .xc-smoke i:nth-child(2) { height: 82%; transform: rotate(8deg) translateX(3px); opacity: 0.8; }
+.scene--cake .xc-smoke i:nth-child(3) { height: 64%; width: 2px; opacity: 0.6; }
+.scene--cake .xc-candle.is-out .xc-smoke { animation: xc-smoke 0.95s ease-out forwards; }
 @keyframes xc-flicker {
   from { transform: translateX(-50%) scale(1) rotate(-3deg); }
   to { transform: translateX(-52%) scale(1.08, 0.96) rotate(3deg); }
@@ -659,12 +750,15 @@ html[lang='hi'] .scene--cake .ck-wish { line-height: 1.45; }
 }
 
 .scene--cake .xc-actions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(4px + var(--safe-bottom, 0px));
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
   gap: 10px;
   z-index: 4;
-  min-height: 48px;
 }
 .scene--cake .xc-actions[hidden] { display: none; }
 .scene--cake .xc-action {
@@ -691,7 +785,6 @@ html[lang='hi'] .scene--cake .ck-wish { line-height: 1.45; }
   left: 46.5%;
   top: 51%;
   width: 7%;
-  height: 16%;
   height: auto;
   opacity: 0;
   pointer-events: none;
@@ -699,8 +792,7 @@ html[lang='hi'] .scene--cake .ck-wish { line-height: 1.45; }
 }
 .scene--cake.is-cutting .xc-knife { animation: xc-knife 0.9s cubic-bezier(0.5, 0, 0.4, 1) forwards; }
 .scene--cake.is-cut .xc-knife { opacity: 0; }
-.scene--cake.is-xcake.is-cut .xc-cake-img,
-.scene--cake.is-xcake.is-cutting .xc-cake-img {
+.scene--cake.is-xcake.is-cut .xc-cake-img {
   -webkit-mask-image:
     linear-gradient(to right, transparent 0%, #000 14%, #000 86%, transparent 100%),
     linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%),
@@ -725,14 +817,13 @@ html[lang='hi'] .scene--cake .ck-wish { line-height: 1.45; }
   overflow: visible;
   filter: drop-shadow(0 1px 2px rgba(20, 5, 2, 0.35));
 }
-.scene--cake.is-cut .xc-notch,
-.scene--cake.is-cutting .xc-notch { opacity: 1; transition: opacity 0.3s ease 0.2s; }
+.scene--cake.is-cut .xc-notch { opacity: 1; transition: opacity 0.3s ease; }
 .scene--cake .xc-slice {
   position: absolute;
   z-index: 4;
-  left: 74%;
+  left: 72%;
   top: 66%;
-  width: 25%;
+  width: 24%;
   height: auto;
   opacity: 0;
   pointer-events: none;
@@ -740,9 +831,10 @@ html[lang='hi'] .scene--cake .ck-wish { line-height: 1.45; }
 }
 .scene--cake.is-cut .xc-slice { animation: xc-serve 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 @keyframes xc-knife {
-  0% { opacity: 0; transform: translateY(-18%) rotate(-6deg); }
-  15% { opacity: 1; transform: translateY(-12%) rotate(-3deg); }
-  65% { opacity: 1; transform: translateY(22%) rotate(0); }
+  0% { opacity: 0; transform: translateY(-28%) rotate(-6deg); }
+  15% { opacity: 1; transform: translateY(-18%) rotate(-3deg); }
+  68% { opacity: 1; transform: translateY(22%) rotate(0); }
+  84% { opacity: 1; transform: translateY(22%) rotate(0); }
   100% { opacity: 0; transform: translate(90%, 15%) rotate(35deg); }
 }
 @keyframes xc-serve {
@@ -754,6 +846,9 @@ html[lang='hi'] .scene--cake .ck-wish { line-height: 1.45; }
   .scene--cake .xc-candle.is-lit .xc-flame { animation: none; }
   .scene--cake.is-cutting .xc-knife { animation: none; }
   .scene--cake.is-cut .xc-slice { animation: none; opacity: 1; }
+  .scene--cake.is-xcake .xc-flake,
+  .scene--cake.is-xcake .xc-spark { animation: none; }
+  .scene--cake .xc-candle.is-out .xc-smoke { animation-duration: 0.3s; }
 }
 @media (max-height: 560px) {
   .scene--cake .xc-cake { width: min(70vw, calc((100dvh - 150px) * 0.8906)); }

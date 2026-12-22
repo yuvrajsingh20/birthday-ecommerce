@@ -2,6 +2,16 @@
  * /christmas: a quiet Santa, deer and gifts page. Loaded after site.css.
  */
 html, body { overflow-x: clip; }
+
+body.is-christmas {
+  --xmas-burgundy-dark: #390814;
+  --xmas-burgundy-light: #510D20;
+  --xmas-wine: #260611;
+  --xmas-gold: #E8B85B;
+  --xmas-ivory: #FFF0D9;
+  --xmas-green: #174B35;
+  --xmas-red: #B51F32;
+}
 html { scroll-padding-top: 76px; }
 
 .xi {

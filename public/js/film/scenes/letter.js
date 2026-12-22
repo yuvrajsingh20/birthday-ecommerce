@@ -248,26 +248,47 @@ function christmasEnvelopeDecor(id) {
 /** Branches, snowy hills, pines, a lit tree and a cottage around the Christmas envelope. */
 function christmasScenery(id) {
   const branch = (flip) => `<g ${flip ? 'transform="translate(400 0) scale(-1 1)"' : ''}>
-    <path d="M0 10C60 18 120 34 190 60" fill="none" stroke="#3b2418" stroke-width="4"/>
-    ${Array.from({ length: 10 }, (_, i) => {
-      const x = 10 + i * 18;
-      const y = 14 + i * 4.5;
-      return `<ellipse cx="${x}" cy="${y - 8}" rx="15" ry="5" transform="rotate(-30 ${x} ${y - 8})" fill="#174B35"/>
-        <ellipse cx="${x + 3}" cy="${y + 8}" rx="14" ry="5" transform="rotate(26 ${x + 3} ${y + 8})" fill="#1f6242"/>`;
+    <path d="M-4 4C40 16 88 30 142 62" fill="none" stroke="#3b2418" stroke-width="5" stroke-linecap="round"/>
+    <path d="M42 18C52 38 48 54 36 70" fill="none" stroke="#3b2418" stroke-width="3" stroke-linecap="round"/>
+    ${Array.from({ length: 14 }, (_, i) => {
+      const x = 4 + i * 10;
+      const y = 8 + i * 3.8;
+      return `<ellipse cx="${x}" cy="${y - 7}" rx="13" ry="4.6" transform="rotate(${-48 + (i % 3) * 9} ${x} ${y - 7})" fill="#174B35"/>
+        <ellipse cx="${x + 3}" cy="${y + 7}" rx="12" ry="4.4" transform="rotate(${42 - (i % 2) * 12} ${x + 3} ${y + 7})" fill="#1f6242"/>
+        <ellipse cx="${x + 1}" cy="${y}" rx="11" ry="3.6" transform="rotate(-8 ${x + 1} ${y})" fill="#2c7a50" opacity=".9"/>`;
     }).join('')}
-    <circle cx="52" cy="34" r="5" fill="#B51F32"/><circle cx="62" cy="31" r="5" fill="#B51F32"/><circle cx="57" cy="41" r="5" fill="#c4263a"/>
-    <circle cx="40" cy="22" r="2.6" fill="#ffd36a"/><circle cx="96" cy="40" r="2.6" fill="#ffd36a"/><circle cx="140" cy="48" r="2.6" fill="#ffd36a"/>
+    ${Array.from({ length: 6 }, (_, i) => {
+      const x = 44 + i * 3;
+      const y = 30 + i * 7;
+      return `<ellipse cx="${x - 7}" cy="${y}" rx="10" ry="3.8" transform="rotate(-70 ${x - 7} ${y})" fill="#174B35"/>
+        <ellipse cx="${x + 7}" cy="${y}" rx="10" ry="3.8" transform="rotate(70 ${x + 7} ${y})" fill="#1f6242"/>`;
+    }).join('')}
+    <circle cx="50" cy="30" r="5.2" fill="#B51F32"/><circle cx="60" cy="27" r="5.2" fill="#B51F32"/><circle cx="55" cy="38" r="5.2" fill="#c4263a"/>
+    <circle cx="48" cy="28" r="1.5" fill="#ff8a94"/><circle cx="58" cy="25" r="1.5" fill="#ff8a94"/>
+    <circle cx="104" cy="48" r="4.4" fill="#B51F32"/><circle cx="112" cy="45" r="4.4" fill="#c4263a"/><circle cx="108" cy="54" r="4.4" fill="#B51F32"/>
+    <circle cx="28" cy="18" r="6" fill="#ffd36a" opacity=".25"/><circle cx="28" cy="18" r="2.8" fill="#ffe29a"/>
+    <circle cx="78" cy="34" r="6" fill="#ffd36a" opacity=".25"/><circle cx="78" cy="34" r="2.8" fill="#ffe29a"/>
+    <circle cx="126" cy="56" r="6" fill="#ffd36a" opacity=".25"/><circle cx="126" cy="56" r="2.8" fill="#ffe29a"/>
   </g>`;
+  const snow = Array.from({ length: 22 }, (_, i) => {
+    const x = (7 + i * 37) % 97;
+    const y = (6 + i * 23) % 92;
+    const s = 1.2 + (i % 3) * 0.7;
+    return `<span class="lt-x-flake" style="--x:${x}%;--y:${y}%;--s:${s}px;--d:${(8 + (i % 4) * 1.6).toFixed(1)}s;--delay:${(-(i * 0.43)).toFixed(2)}s"></span>`;
+  }).join('');
   return `<div class="lt-x-scenery" aria-hidden="true">
-    <svg class="lt-x-branches" viewBox="0 0 400 110" preserveAspectRatio="none" focusable="false">
+    <div class="lt-x-snow">${snow}</div>
+    <svg class="lt-x-branches" viewBox="0 0 400 110" preserveAspectRatio="xMidYMin meet" focusable="false">
       ${branch(false)}${branch(true)}
     </svg>
     <svg class="lt-x-bottom" viewBox="0 0 400 150" preserveAspectRatio="none" focusable="false">
       <defs>
         <linearGradient id="${id}-snow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3d9d4"/><stop offset="1" stop-color="#d9aeb0"/></linearGradient>
       </defs>
-      <path d="M20 110L34 62L48 110Z" fill="#2a0712"/><path d="M52 112L70 48L88 112Z" fill="#230610"/>
-      <path d="M300 112L318 54L336 112Z" fill="#230610"/>
+      <path d="M18 112L28 82H22L34 58H28L38 38L48 58H42L54 82H48L58 112Z" fill="#2a0712"/>
+      <path d="M52 114L64 78H57L72 48H65L78 24L91 48H84L99 78H92L104 114Z" fill="#230610"/>
+      <path d="M112 114L122 86H116L130 60L144 86H138L148 114Z" fill="#2a0712"/>
+      <path d="M300 112L310 84H304L318 60H312L324 40L336 60H330L344 84H338L348 112Z" fill="#230610"/>
       <path d="M0 112C70 92 140 104 210 108S340 94 400 104V150H0Z" fill="url(#${id}-snow)"/>
       <g transform="translate(236 58)">
         <path d="M22 58L4 58L14 40H8L18 24H13L22 6L31 24H26L36 40H30L40 58Z" fill="#174B35"/>
@@ -277,7 +298,9 @@ function christmasScenery(id) {
       </g>
       <g transform="translate(286 50)">
         <path d="M8 30L36 8L64 30V66H8Z" fill="#7a3b2a"/>
+        <path d="M8 30L36 8L64 30V36H8Z" fill="#63301f"/>
         <path d="M4 32L36 6L68 32L64 36L36 13L8 36Z" fill="#fff4ec"/>
+        <path d="M12 30L36 12L60 30" fill="none" stroke="#e7cfc8" stroke-width="2"/>
         <rect x="30" y="44" width="13" height="22" fill="#3b1a12"/>
         <rect x="14" y="38" width="11" height="11" fill="#ffcf6a"/>
         <rect x="48" y="38" width="11" height="11" fill="#ffcf6a"/>

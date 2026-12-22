@@ -3,6 +3,48 @@
 
 html.film-open, html.film-open body { overflow: hidden; height: 100%; }
 
+/* Christmas palette. Scoped to the Christmas film so birthday colours stay as they are. */
+.film[data-occasion='christmas'],
+html[data-occasion='christmas'] {
+  --xmas-burgundy-dark: #390814;
+  --xmas-burgundy-light: #510D20;
+  --xmas-wine: #260611;
+  --xmas-gold: #E8B85B;
+  --xmas-ivory: #FFF0D9;
+  --xmas-green: #174B35;
+  --xmas-red: #B51F32;
+}
+
+.film[data-occasion='christmas'] {
+  width: 100%;
+  max-width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.film[data-occasion='christmas'] .film-stage,
+.film[data-occasion='christmas'] .scene {
+  max-width: 100%;
+  overflow: hidden;
+}
+.film[data-occasion='christmas'] .film-chrome {
+  z-index: 70;
+}
+.film[data-occasion='christmas'] .scene--xtree,
+.film[data-occasion='christmas'] .scene--xgreet {
+  height: 100%;
+  min-height: 100%;
+  min-height: 100dvh;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .film[data-occasion='christmas'] .scene--xtree *,
+  .film[data-occasion='christmas'] .scene--xgreet * {
+    scroll-behavior: auto;
+  }
+}
+
 .film {
   position: fixed;
   inset: 0;
