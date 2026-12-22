@@ -508,6 +508,92 @@ html[lang='hi'] .scene--finale .fn-hint { font-size: var(--fs-14); line-height: 
   .scene--finale .fn-make { margin-top: 4px; }
 }
 
+/* ---------------------------------------------------------------- Christmas
+   On the film's burgundy: "Merry Christmas" in sentence case in the display face, the name in champagne
+   gold, gold stars and an ivory snowflake drifting up instead of pink hearts, a gold pill with burgundy
+   words. One Santa cat (.fn-art.is-solo, finale.js) that is always fully drawn: only transforms move it
+   (pop-in, bob, wobble, hop), never opacity. */
+.scene--finale .fn-art.is-solo .fn-slot { opacity: 1; animation: none; }
+
+.film[data-occasion='christmas'] .scene--finale .fn-glow {
+  background: radial-gradient(closest-side, rgba(232, 184, 91, 0.15), rgba(181, 31, 50, 0.1) 52%, rgba(181, 31, 50, 0) 100%);
+}
+.film[data-occasion='christmas'] .scene--finale .fn-title {
+  text-transform: none;
+  letter-spacing: 0;
+  line-height: 1.08;
+  color: var(--xmas-ivory);
+  text-shadow:
+    0 0 30px rgba(232, 184, 91, 0.32),
+    0 2px 0 rgba(38, 6, 17, 0.5),
+    0 8px 20px rgba(20, 2, 8, 0.45);
+}
+html[lang='hi'] .film[data-occasion='christmas'] .scene--finale .fn-title { line-height: 1.24; }
+.film[data-occasion='christmas'] .scene--finale .fn-name {
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--xmas-gold);
+  text-shadow: 0 0 24px rgba(232, 184, 91, 0.5), 0 2px 0 rgba(38, 6, 17, 0.45);
+}
+.film[data-occasion='christmas'] .scene--finale .fn-name.is-deva { line-height: 1.45; }
+.film[data-occasion='christmas'] .scene--finale .fn-spark,
+.film[data-occasion='christmas'] .scene--finale .fn-mspark { fill: var(--xmas-gold); }
+.film[data-occasion='christmas'] .scene--finale .fn-spark--2,
+.film[data-occasion='christmas'] .scene--finale .fn-spark--4,
+.film[data-occasion='christmas'] .scene--finale .fn-mspark--2 { fill: var(--xmas-ivory); }
+.film[data-occasion='christmas'] .scene--finale .fn-floater.is-star {
+  fill: var(--xmas-gold);
+  filter: drop-shadow(0 0 4px rgba(232, 184, 91, 0.65));
+}
+.film[data-occasion='christmas'] .scene--finale .fn-floater.is-flake {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--xmas-ivory);
+  filter: drop-shadow(0 0 3px rgba(255, 240, 217, 0.6));
+}
+.film[data-occasion='christmas'] .scene--finale .fn-shadow {
+  background: radial-gradient(closest-side, rgba(20, 2, 8, 0.6), rgba(20, 2, 8, 0));
+}
+.film[data-occasion='christmas'] .scene--finale .fn-by { color: rgba(255, 240, 217, 0.92); }
+.film[data-occasion='christmas'] .scene--finale .fn-from {
+  color: var(--xmas-gold);
+  text-shadow: 0 0 12px rgba(232, 184, 91, 0.35);
+}
+.film[data-occasion='christmas'] .scene--finale .fn-cta {
+  font-weight: 700;
+  color: var(--xmas-burgundy-dark);
+}
+.film[data-occasion='christmas'] .scene--finale .fn-cta__face {
+  background: linear-gradient(180deg, #f4d58f 0%, var(--xmas-gold) 55%, #d9a447 100%);
+  box-shadow:
+    0 14px 34px -10px rgba(20, 2, 8, 0.75),
+    inset 0 1px 0 rgba(255, 250, 230, 0.65),
+    inset 0 -2px 0 rgba(120, 70, 10, 0.18);
+  text-shadow: 0 1px 0 rgba(255, 240, 200, 0.45);
+}
+.film[data-occasion='christmas'] .scene--finale .fn-cta__halo {
+  background: radial-gradient(closest-side, rgba(232, 184, 91, 0.4), rgba(232, 184, 91, 0.12) 60%, rgba(232, 184, 91, 0));
+}
+.film[data-occasion='christmas'] .scene--finale .fn-cta__ring { border-color: rgba(246, 212, 138, 0.85); }
+.film[data-occasion='christmas'] .scene--finale .fn-cta:focus-visible .fn-cta__face {
+  box-shadow:
+    0 0 0 3px var(--xmas-wine),
+    0 0 0 5px var(--xmas-ivory),
+    0 14px 34px -10px rgba(20, 2, 8, 0.75);
+}
+.film[data-occasion='christmas'] .scene--finale .fn-hint { color: rgba(255, 240, 217, 0.76); }
+.film[data-occasion='christmas'] .scene--finale .fn-again {
+  color: var(--xmas-ivory);
+  background: rgba(38, 6, 17, 0.42);
+  border-color: rgba(255, 240, 217, 0.7);
+}
+.film[data-occasion='christmas'] .scene--finale .fn-again__icon { color: var(--xmas-gold); }
+.film[data-occasion='christmas'] .scene--finale .fn-make {
+  color: #f3cf82;
+  text-decoration-color: rgba(232, 184, 91, 0.5);
+}
+
 /* ---------------------------------------------------------------- reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .scene--finale .fn-floaters,

@@ -21,6 +21,14 @@
   color: var(--xmas-wine, #260611);
   background: linear-gradient(180deg, #f6d48a 0%, var(--xmas-gold, #E8B85B) 55%, #c9953c 100%);
 }
+/* captions in the film's display face (no handwriting), in burgundy ink; side photos dim to wine, not purple */
+.film[data-occasion='christmas'] .scene--memories .mm-cap__text,
+.film[data-occasion='christmas'] .scene--memories .mm-cap.is-deva .mm-cap__text {
+  font-family: var(--xmas-font-display, 'Baloo 2', sans-serif);
+  font-weight: 600;
+  color: #4a1a24;
+}
+.film[data-occasion='christmas'] .scene--memories .mm-shade { background: #1a040b; }
 
 /* Scene "memories": polaroids held by wooden clothespins on a gently sagging string of warm
    fairy lights, in a carousel (middle photo full size, neighbours smaller and dimmer).

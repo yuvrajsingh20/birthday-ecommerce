@@ -580,7 +580,7 @@ html[lang='hi'] .scene--letter .lt-signoff { font-style: normal; }
   background:
     radial-gradient(ellipse 72% 30% at 50% 47%, rgba(176, 30, 48, 0.4), rgba(120, 10, 30, 0) 70%),
     radial-gradient(ellipse 85% 28% at 50% 100%, rgba(116, 8, 30, 0.7), rgba(116, 8, 30, 0) 72%),
-    radial-gradient(ellipse 130% 92% at 50% 44%, #66061a 0%, #4f0414 44%, #39030f 72%, #24020b 100%);
+    radial-gradient(ellipse 130% 92% at 50% 44%, #5e0a1f 0%, #4a0919 44%, #390814 72%, #260611 100%);
 }
 @supports (height: 100dvh) {
   .scene--letter.is-christmas { --x-vh: 1dvh; }
@@ -593,7 +593,7 @@ html[lang='hi'] .scene--letter .lt-signoff { font-style: normal; }
 .scene--letter.is-christmas .lt-head { position: relative; z-index: 2; max-width: min(30em, 100%); }
 .scene--letter.is-christmas .lt-title {
   color: #FFF0D9;
-  font-family: var(--font-ui);
+  font-family: var(--xmas-font-display, var(--font-display));
   font-weight: 800;
   font-size: clamp(1.65rem, 7.4vw, 2.35rem);
   line-height: 1.18;
@@ -603,9 +603,9 @@ html[lang='hi'] .scene--letter.is-christmas .lt-title { font-family: var(--font-
 .scene--letter.is-christmas .lt-sub {
   margin-top: 6px;
   color: #FFF0D9;
-  font-family: var(--font-ui);
-  font-style: italic;
-  font-weight: 600;
+  font-family: var(--xmas-font-body, var(--font-ui));
+  font-style: normal;
+  font-weight: 400;
   font-size: clamp(1.02rem, 4.5vw, 1.3rem);
   text-shadow: 0 1px 8px rgba(40, 0, 8, 0.5);
 }
@@ -709,6 +709,7 @@ html[lang='hi'] .scene--letter.is-christmas .lt-sub { font-style: normal; font-s
   z-index: 2;
   margin-top: clamp(22px, calc(5.2 * var(--x-vh)), 50px);
   color: #FFF0D9;
+  font-family: var(--xmas-font-body, var(--font-ui));
   font-size: var(--fs-16);
   text-shadow: 0 1px 8px rgba(40, 0, 8, 0.55);
 }
@@ -816,6 +817,13 @@ html[lang='hi'] .scene--letter.is-christmas .lt-sub { font-style: normal; font-s
   height: calc(var(--lh) * 2.05 * 0.5517);       /* holly.webp is 319 x 176 */
 }
 .scene--letter.is-christmas .lt-x-sticker { filter: drop-shadow(0 1.5px 1.5px rgba(70, 30, 10, 0.32)); }
+/* the film's faces on the paper too: display for the greeting and the signature, body for the words
+   (no handwriting). The ruling follows the body's own baseline (letter.js measures it). */
+.scene--letter.is-christmas .lt-greet,
+.scene--letter.is-christmas .lt-sign,
+.scene--letter.is-christmas .lt-peek { font-family: var(--xmas-font-display, var(--font-letter)); }
+.scene--letter.is-christmas .lt-body { font-family: var(--xmas-font-body, var(--font-letter)); }
+.scene--letter.is-christmas .lt-signoff { font-style: normal; }
 
 /* ---- once the letter is out: the envelope, heading and hint go (still laid out), the scenery stays */
 .scene--letter.is-christmas .lt-intro.is-gone > :not(.lt-x-scenery) { visibility: hidden; }

@@ -597,7 +597,7 @@ html[lang='hi'] .scene--cake .ck-wish { line-height: 1.45; }
   align-items: flex-end;
   justify-content: center;
   color: var(--xmas-ivory, #FFF0D9);
-  font-family: var(--font-cine);
+  font-family: var(--xmas-font-display, var(--font-cine));
   font-weight: 700;
   font-size: clamp(1rem, 4.5vw, 1.22rem);
   line-height: 1.3;
@@ -905,14 +905,14 @@ html[lang='hi'] .scene--cake .ck-wish { line-height: 1.45; }
   border: 1.5px solid rgba(232, 184, 91, 0.7);
   background: rgba(38, 6, 17, 0.62);
   color: var(--xmas-ivory, #FFF0D9);
-  font: 700 0.95rem/1.25 var(--font-cine);
+  font: 700 0.95rem/1.25 var(--xmas-font-body, var(--font-cine));
   text-align: center;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 .scene--cake.is-xcake .xc-action--tap {
   background: linear-gradient(135deg, #f2d189, var(--xmas-gold, #E8B85B) 46%, #c8923a);
-  color: #3a1208;
+  color: var(--xmas-burgundy-dark, #390814);
   border-color: #f6dc9e;
   box-shadow: 0 8px 22px rgba(20, 2, 8, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }

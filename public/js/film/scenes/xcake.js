@@ -222,7 +222,7 @@ export async function playChristmasCake(stage, ctx) {
 
   /* ---------- the pictures are decoded before anything appears; the candles wait for the cake itself */
   let artShownAt = 0;
-  // Only a picture that really decoded is shown: a failed request must never leave candles on an empty stage.
+  // Only a picture that really loaded is shown: a failed request must never leave candles on an empty stage.
   const showArt = () => {
     if (!art.naturalWidth || artShownAt) return;
     artShownAt = performance.now();

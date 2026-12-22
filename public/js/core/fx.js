@@ -5,7 +5,7 @@
  *   confetti({ x, y, count, spread, power, angle, colors, shapes, gravity })  x/y in CSS px
  *   confettiRain({ duration, density })
  *   sparkles({ x, y, count, colors })
- *   hearts({ x, y, count })
+ *   hearts({ x, y, count, colors, shape })
  *   shards({ x, y, color, count })
  *   clearFx()
  */
@@ -224,7 +224,8 @@ export function sparkles({ x, y, count = 14, colors = ['#fff6c8', '#ffd166', '#f
   start();
 }
 
-export function hearts({ x, y, count = 12, colors = ['#ff6b9a', '#ff8fab', '#ffb3c6', '#e2557f'] } = {}) {
+/** shape: 'heart' (default), or any other drawn shape ('star', 'circle', 'spark') for the same rising burst. */
+export function hearts({ x, y, count = 12, colors = ['#ff6b9a', '#ff8fab', '#ffb3c6', '#e2557f'], shape = 'heart' } = {}) {
   ensureCanvas();
   const n = scaleCount(count);
   for (let i = 0; i < n; i++) {
@@ -238,7 +239,7 @@ export function hearts({ x, y, count = 12, colors = ['#ff6b9a', '#ff8fab', '#ffb
       drag: 1.6,
       size: 12 + Math.random() * 14,
       color: colors[Math.floor(Math.random() * colors.length)],
-      shape: 'heart',
+      shape,
       rot: (Math.random() - 0.5) * 0.6,
       spin: (Math.random() - 0.5) * 1.2,
       flipSpeed: 0,

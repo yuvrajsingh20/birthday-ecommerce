@@ -238,7 +238,8 @@
   margin-top: var(--div-gap, -2.894%);
 }
 
-/* Hindi: dimensional warm-ivory Mukta lettering over the same box, with the artwork's hat. */
+/* Hindi: dimensional warm-ivory lettering in the film's display face (Baloo 2) over the same box, with
+   the artwork's hat. */
 .scene--xgreet .xg-hi {
   position: absolute;
   top: 0;
@@ -250,8 +251,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-family: Mukta, 'Baloo 2', 'Noto Sans Devanagari', sans-serif;
-  font-weight: 700;
+  font-family: var(--xmas-font-display, 'Baloo 2', 'Mukta', sans-serif);
+  font-weight: 800;
   font-size: var(--hi-size, calc(var(--tw) * 0.18));
   line-height: 1.18;
   letter-spacing: 0;

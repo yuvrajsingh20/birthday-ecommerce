@@ -109,6 +109,35 @@
 .scene--video .vid-wrap--plain .vid-video { border-radius: 16px; }
 /* the snow falls behind the card, not over the clip */
 .film[data-occasion='christmas'][data-scene='video'] .film-stage + canvas { opacity: 0; }
+/* burgundy, gold and ivory for everything around the clip (no purple veils, no coral play button) */
+.film[data-occasion='christmas'] .scene--video .vid-clip,
+.film[data-occasion='christmas'] .scene--video .vid-video { background: var(--xmas-wine, #260611); }
+.film[data-occasion='christmas'] .scene--video .vid-bar { background: rgba(255, 240, 217, 0.14); }
+.film[data-occasion='christmas'] .scene--video .vid-bar__fill { background: var(--xmas-gold, #E8B85B); }
+.film[data-occasion='christmas'] .scene--video .vid-wait {
+  background: radial-gradient(closest-side, rgba(38, 6, 17, 0.74), rgba(38, 6, 17, 0.4));
+  color: var(--xmas-ivory, #FFF0D9);
+}
+.film[data-occasion='christmas'] .scene--video .vid-wait__spin {
+  border-color: rgba(255, 240, 217, 0.2);
+  border-top-color: var(--xmas-gold, #E8B85B);
+}
+.film[data-occasion='christmas'] .scene--video .vid-play {
+  background: rgba(38, 6, 17, 0.58);
+  color: var(--xmas-ivory, #FFF0D9);
+}
+.film[data-occasion='christmas'] .scene--video .vid-play__icon {
+  color: var(--xmas-burgundy-dark, #390814);
+  background: linear-gradient(180deg, #f4d58f 0%, var(--xmas-gold, #E8B85B) 55%, #d9a447 100%);
+  box-shadow: 0 10px 28px rgba(20, 2, 8, 0.5), inset 0 1px 0 rgba(255, 246, 220, 0.7);
+}
+.film[data-occasion='christmas'] .scene--video .vid-sound {
+  background: rgba(38, 6, 17, 0.76);
+  color: var(--xmas-ivory, #FFF0D9);
+  border: 1px solid rgba(232, 184, 91, 0.5);
+}
+.film[data-occasion='christmas'] .scene--video .vid-skip { color: rgba(255, 240, 217, 0.72); }
+.film[data-occasion='christmas'] .scene--video .vid-skip:hover { color: var(--xmas-ivory, #FFF0D9); }
 
 /* ---------------------------------------------------------------- progress + overlays */
 .scene--video .vid-bar {

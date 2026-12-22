@@ -8,18 +8,19 @@
   height: 100%;
   max-width: 100%;
   overflow: hidden;
-  background-color: #10062a;
-  /* deep navy at the top, purple, then violet toward the horizon (--xt-horizon, set from the layout) */
-  background-image: linear-gradient(180deg, #05021a 0%, #0b0423 19%, #160832 36%, #250c46 50%, #38125e 61%, #4c1a78 68%, #5a1f86 71%, #3c2259 100%);
+  background-color: #260611;
+  /* the film's burgundy night: deep wine at the top, warming to a soft crimson glow at the horizon
+     (--xt-horizon, set from the layout), wine again under the snow */
+  background-image: linear-gradient(180deg, #1f040e 0%, #260611 19%, #2f0713 36%, #390814 50%, #450a1a 61%, #510d20 68%, #5c1126 71%, #3a0a18 100%);
   background-image: linear-gradient(180deg,
-    #05021a 0,
-    #0b0423 calc(var(--xt-horizon, 70%) * 0.27),
-    #160832 calc(var(--xt-horizon, 70%) * 0.5),
-    #250c46 calc(var(--xt-horizon, 70%) * 0.7),
-    #38125e calc(var(--xt-horizon, 70%) * 0.86),
-    #4c1a78 calc(var(--xt-horizon, 70%) * 0.95),
-    #5a1f86 var(--xt-horizon, 70%),
-    #3c2259 100%);
+    #1f040e 0,
+    #260611 calc(var(--xt-horizon, 70%) * 0.27),
+    #2f0713 calc(var(--xt-horizon, 70%) * 0.5),
+    #390814 calc(var(--xt-horizon, 70%) * 0.7),
+    #450a1a calc(var(--xt-horizon, 70%) * 0.86),
+    #510d20 calc(var(--xt-horizon, 70%) * 0.95),
+    #5c1126 var(--xt-horizon, 70%),
+    #3a0a18 100%);
 }
 
 .scene--xtree .xt-picture {
@@ -51,7 +52,7 @@
   height: 11px;
   margin: -5.5px 0 0 -5.5px;
   background:
-    radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(236, 226, 255, 0.35) 45%, rgba(236, 226, 255, 0)),
+    radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(255, 240, 217, 0.35) 45%, rgba(255, 240, 217, 0)),
     linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.75) 50%, rgba(255, 255, 255, 0)) 50% 50% / 100% 1px no-repeat,
     linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.75) 50%, rgba(255, 255, 255, 0)) 50% 50% / 1px 100% no-repeat;
   opacity: 0.25;
@@ -59,12 +60,12 @@
   animation: xtree-twinkle 4.2s ease-in-out infinite;
 }
 
-/* violet glow low in the sky, behind the tree and the pines */
+/* warm crimson glow low in the sky, behind the tree and the pines */
 .scene--xtree .xt-haze {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse 90% 24% at 50% 70%, rgba(150, 64, 204, 0.42), rgba(118, 44, 170, 0.16) 48%, rgba(90, 24, 140, 0) 78%);
-  background: radial-gradient(ellipse 90% 24% at 50% var(--xt-horizon, 70%), rgba(150, 64, 204, 0.42), rgba(118, 44, 170, 0.16) 48%, rgba(90, 24, 140, 0) 78%);
+  background: radial-gradient(ellipse 90% 24% at 50% 70%, rgba(181, 31, 50, 0.4), rgba(150, 22, 46, 0.16) 48%, rgba(120, 14, 36, 0) 78%);
+  background: radial-gradient(ellipse 90% 24% at 50% var(--xt-horizon, 70%), rgba(181, 31, 50, 0.4), rgba(150, 22, 46, 0.16) 48%, rgba(120, 14, 36, 0) 78%);
 }
 
 /* distant pines: a wide strip, softened for depth, its misty floor hidden by the snow */
@@ -135,7 +136,7 @@
   right: -2%;
   top: 85%;
   height: 15%;
-  background: radial-gradient(closest-side, rgba(16, 6, 30, 0.78), rgba(16, 6, 30, 0.42) 52%, rgba(16, 6, 30, 0));
+  background: radial-gradient(closest-side, rgba(26, 3, 10, 0.78), rgba(26, 3, 10, 0.42) 52%, rgba(26, 3, 10, 0));
 }
 .scene--xtree .xt-tree__mound,
 .scene--xtree .xt-tree__mound-glow {
@@ -317,7 +318,7 @@
   letter-spacing: 0.03em;
   color: #FFF0D9;
   color: var(--xmas-ivory, #FFF0D9);
-  text-shadow: 0 1px 8px rgba(24, 10, 40, 0.85);
+  text-shadow: 0 1px 8px rgba(38, 6, 17, 0.85);
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.35s ease;

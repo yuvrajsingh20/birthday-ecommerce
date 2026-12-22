@@ -187,27 +187,72 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
     return ctx;
   }
 
-  async function runScene(scene, index, signal) {
+  /*
+   * Christmas cross-fade. A birthday scene fades out to the backdrop and the next one fades in. In the
+   * Christmas film a finished scene stays on screen (still drawn, but inert and hidden from screen
+   * readers) and the next one starts at once and fades in OVER it; only when the new one is fully in
+   * does the old one go. So no frame between two scenes is ever empty, black or purple.
+   *   held(stage)          a finished scene, kept under the next one
+   *   overlap(prev, stage) both become their own layer (z-index 0, in DOM order), so every part of the
+   *                        new scene draws over every part of the old one while they overlap
+   *   retire(prev)         the new scene is in: the old one fades out under it (seen only where the new
+   *                        scene is see-through, e.g. the clip's or the finale's sky), then is removed
+   * Back / replay / destroy during the overlap: replay empties the stage host and destroy removes the
+   * whole film, so both scenes go; reduced motion makes every step instant (dom.js animate).
+   */
+  function held(stage) {
+    stage.inert = true;
+    stage.setAttribute('aria-hidden', 'true');
+    stage.style.pointerEvents = 'none';
+  }
+  function overlap(prev, stage) {
+    prev.style.zIndex = '0';
+    stage.style.zIndex = '0';
+  }
+  function retire(prev) {
+    animate(prev, [{ opacity: 1 }, { opacity: 0 }], { duration: 400, easing: 'ease-out' }).then(() => prev.remove());
+  }
+
+  /**
+   * One scene: in, play, out. `prev` (Christmas) is the scene before, still on screen; `keep`
+   * (Christmas, when another scene follows): leave this one on screen for the next. Returns the stage
+   * it kept, or null.
+   */
+  async function runScene(scene, index, signal, prev = null, keep = false) {
     const stage = h('section', { class: ['scene', `scene--${scene.id}`], dataset: { scene: scene.id } });
     root.dataset.scene = scene.id;
     if (onScene) { try { onScene(scene.id); } catch { /* ignore */ } }
     setBackdrop(scene.backdrop || 'none');
     setChrome(scene.chrome || 'dark');
+    if (prev) overlap(prev, stage);
     stageHost.appendChild(stage);
     const ctx = makeCtx(scene, stage, signal);
     const next = scenes.slice(index + 1).find((s) => !s.shouldPlay || s.shouldPlay(gift));
     if (next && next.preload) { try { next.preload(gift, ctx); } catch { /* best effort */ } }
+    // Over a previous scene the new one builds and starts now, so it fades in with its own picture
+    // (an empty stage fading in over the old one would be a blank frame of its own).
+    const playing = prev ? Promise.resolve().then(() => scene.play(stage, ctx)) : null;
+    if (playing) playing.catch(() => { /* settled below */ });
     await animate(stage, [{ opacity: 0 }, { opacity: 1 }], { duration: 520, easing: 'ease-out' });
+    if (prev) {
+      stage.style.zIndex = '';
+      retire(prev);
+    }
     // Back / replay / destroy during the fade-in: don't let the scene start (music, confetti…).
-    if (signal.aborted) { ctx._dispose(); throw abortError(); }
+    if (signal.aborted && !playing) { ctx._dispose(); throw abortError(); }
     try {
-      await scene.play(stage, ctx);
+      await (playing || scene.play(stage, ctx));
     } finally {
       ctx._dispose();
     }
     if (signal.aborted) throw abortError();
+    if (keep) {
+      held(stage);
+      return stage;
+    }
     await animate(stage, [{ opacity: 1 }, { opacity: 0 }], { duration: 480, easing: 'ease-in' });
     stage.remove();
+    return null;
   }
 
   async function start(fromId) {
@@ -222,9 +267,10 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
       if (i > 0) list = list.slice(i);
     }
     try {
+      let prev = null;
       for (let i = 0; i < list.length; i++) {
         if (ctrl.signal.aborted || destroyed) return;
-        await runScene(list[i], scenes.indexOf(list[i]), ctrl.signal);
+        prev = await runScene(list[i], scenes.indexOf(list[i]), ctrl.signal, prev, xmas && i < list.length - 1);
       }
       root.dataset.scene = 'ended';
       if (onScene) { try { onScene('ended'); } catch { /* ignore */ } }

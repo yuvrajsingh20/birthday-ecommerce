@@ -17,11 +17,12 @@ html { scroll-padding-top: 76px; }
 .xi {
   position: relative;
   overflow: clip;
-  color: #fff3ea;
+  color: var(--xmas-ivory);
+  /* the film's burgundy: wine at the top, warming to burgundy, a soft red and a gold glow up high */
   background:
-    radial-gradient(50% 40% at 12% 8%, rgba(232, 92, 110, .35), transparent 70%),
-    radial-gradient(46% 38% at 92% 4%, rgba(255, 201, 92, .22), transparent 68%),
-    linear-gradient(180deg, #2a1024 0%, #4a1d32 52%, #6b2a3a 100%);
+    radial-gradient(50% 40% at 12% 8%, rgba(181, 31, 50, .34), transparent 70%),
+    radial-gradient(46% 38% at 92% 4%, rgba(232, 184, 91, .2), transparent 68%),
+    linear-gradient(180deg, var(--xmas-wine) 0%, var(--xmas-burgundy-dark) 52%, var(--xmas-burgundy-light) 100%);
 }
 .xi__snow {
   pointer-events: none;
@@ -54,19 +55,19 @@ html { scroll-padding-top: 76px; }
   margin: 0 0 10px;
   padding: 4px 12px;
   border-radius: 999px;
-  background: rgba(255, 245, 230, .12);
-  color: #ffd98c;
+  background: rgba(255, 240, 217, .12);
+  color: #f3cf82;
   font-weight: 800;
   letter-spacing: .04em;
 }
 .xi h1 {
   margin: 0;
-  color: #fff5ea;
+  color: var(--xmas-ivory);
   font-size: clamp(1.85rem, 7.4vw, 2.4rem);
   line-height: 1.08;
   text-wrap: balance;
 }
-.xi__lead { margin: 12px 0 0; max-width: 42ch; color: #f3d7e4; line-height: 1.45; }
+.xi__lead { margin: 12px 0 0; max-width: 42ch; color: rgba(255, 240, 217, .88); line-height: 1.45; }
 .xi__scene {
   position: relative;
   margin: 8px auto 0;

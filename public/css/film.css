@@ -3,7 +3,10 @@
 
 html.film-open, html.film-open body { overflow: hidden; height: 100%; }
 
-/* Christmas palette. Scoped to the Christmas film so birthday colours stay as they are. */
+/* Christmas palette and type. Scoped to the Christmas film (and Christmas pages, for the gate) so
+   birthday colours and fonts stay as they are. Two faces only, both shipped in /fonts and both with
+   Devanagari, so Hindi matches English: Baloo 2 for display (titles, names, notes, captions), Mukta
+   for body (prompts, hints, buttons, the top bar). No handwriting faces. */
 .film[data-occasion='christmas'],
 html[data-occasion='christmas'] {
   --xmas-burgundy-dark: #390814;
@@ -13,6 +16,23 @@ html[data-occasion='christmas'] {
   --xmas-ivory: #FFF0D9;
   --xmas-green: #174B35;
   --xmas-red: #B51F32;
+  --xmas-font-display: 'Baloo 2', 'Mukta', system-ui, sans-serif;
+  --xmas-font-body: 'Mukta', 'Baloo 2', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* the deep burgundy every Christmas frame sits on (film root, backdrops, gate) */
+  --xmas-sky: radial-gradient(ellipse 120% 95% at 50% 42%, #4a0b1c 0%, var(--xmas-burgundy-dark) 46%, var(--xmas-wine) 100%);
+}
+
+/* Inside the Christmas film the shared font tokens point at the two Christmas faces, so every scene
+   (and the helpers below) picks them up; scene stylesheets set the few faces they name directly. */
+.film[data-occasion='christmas'] {
+  --font-cine: var(--xmas-font-display);
+  --font-display: var(--xmas-font-display);
+  --font-hand: var(--xmas-font-display);
+  --font-ui: var(--xmas-font-body);
+  font-family: var(--xmas-font-body);
+  color: var(--xmas-ivory);
+  /* never the purple-black of the birthday film behind a Christmas scene */
+  background: var(--xmas-wine) var(--xmas-sky);
 }
 
 .film[data-occasion='christmas'] {
@@ -76,6 +96,15 @@ html[data-occasion='christmas'] {
 }
 .film[data-backdrop='night'] .film-backdrop__night { opacity: 1; }
 .film[data-backdrop='dawn'] .film-backdrop__dawn { opacity: 1; }
+/* Christmas: every backdrop (night with its stars, dawn, none = the film root) is the same deep
+   burgundy, so a scene change can only ever show burgundy behind it. */
+.film[data-occasion='christmas'] .film-backdrop__night,
+.film[data-occasion='christmas'] .film-backdrop__dawn {
+  background:
+    radial-gradient(60% 45% at 50% 100%, rgba(181, 31, 50, 0.16), rgba(181, 31, 50, 0) 72%),
+    var(--xmas-sky);
+}
+.film[data-occasion='christmas'] .film-stage { background: transparent; }
 
 /* ---------------------------------------------------------------- stage + scenes */
 .film-stage { position: absolute; inset: 0; }
@@ -196,6 +225,55 @@ html[lang='hi'] .film-badge { letter-spacing: 0.04em; font-size: 12px; }
   .film-badge__icon { width: 12px; height: 12px; }
 }
 
+/* Christmas top bar: a soft burgundy scrim that is gone by the time the scenes' own decorations start
+   (xgreet's corners and the letter's branches hang from y = 54 to 62), safe-area padding on every side,
+   and compact ivory and gold controls. Sizes on phones stay those of the rules above. */
+.film[data-occasion='christmas'] .film-chrome,
+.film[data-occasion='christmas'][data-chrome='light'] .film-chrome {
+  padding: calc(10px + var(--safe-top)) calc(12px + env(safe-area-inset-right, 0px)) 14px calc(12px + env(safe-area-inset-left, 0px));
+  background: linear-gradient(180deg, rgba(38, 6, 17, 0.7) 0%, rgba(38, 6, 17, 0.36) 55%, rgba(38, 6, 17, 0) 100%);
+}
+.film[data-occasion='christmas'] .film-back {
+  font-family: var(--xmas-font-body);
+  color: var(--xmas-ivory);
+  background: rgba(38, 6, 17, 0.45);
+  border-color: rgba(232, 184, 91, 0.45);
+}
+.film[data-occasion='christmas'] .film-back:hover { background: rgba(81, 13, 32, 0.66); }
+.film[data-occasion='christmas'] .film-badge {
+  font-family: var(--xmas-font-body);
+  color: var(--xmas-wine);
+  background: linear-gradient(180deg, #f3cf82 0%, var(--xmas-gold) 100%);
+  box-shadow: 0 4px 14px rgba(20, 2, 8, 0.4);
+}
+.film[data-occasion='christmas'] .film-chrome__right .lang-switch {
+  background: rgba(38, 6, 17, 0.45);
+  border-color: rgba(232, 184, 91, 0.45);
+  box-shadow: none;
+}
+.film[data-occasion='christmas'] .film-chrome__right .lang-switch button {
+  font-family: var(--xmas-font-body);
+  color: rgba(255, 240, 217, 0.86);
+}
+.film[data-occasion='christmas'] .film-chrome__right .lang-switch button[aria-pressed='true'] {
+  background: var(--xmas-gold);
+  color: var(--xmas-wine);
+}
+.film[data-occasion='christmas'] .film-chrome__right .mute-btn {
+  color: var(--xmas-ivory);
+  background: rgba(38, 6, 17, 0.45);
+  border-color: rgba(232, 184, 91, 0.45);
+  box-shadow: none;
+}
+.film[data-occasion='christmas'] .film-chrome__right .mute-btn:hover { background: rgba(81, 13, 32, 0.66); }
+@media (min-width: 481px) {
+  .film[data-occasion='christmas'] .film-back { height: 38px; padding: 0 14px; }
+  .film[data-occasion='christmas'] .film-chrome__right .lang-switch { padding: 2px; }
+  .film[data-occasion='christmas'] .film-chrome__right .lang-switch button { min-width: 40px; height: 32px; padding: 0 10px; }
+  .film[data-occasion='christmas'] .film-chrome__right .mute-btn { width: 38px; height: 38px; }
+  .film[data-occasion='christmas'] .film-chrome__right .mute-btn svg { width: 18px; height: 18px; }
+}
+
 /* ---------------------------------------------------------------- tap hint, CTA, gesture ring */
 .film-tap {
   position: absolute;
@@ -256,6 +334,34 @@ html[lang='hi'] .film-badge { letter-spacing: 0.04em; font-size: 12px; }
 .film-cta:hover { filter: brightness(1.04); box-shadow: 0 14px 36px rgba(255, 120, 89, 0.45); }
 .film-cta:active { transform: scale(0.98); }
 .film-cta--ghost { background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.35); box-shadow: none; }
+
+/* Christmas: champagne-gold pill with burgundy words (7.7:1 even on its darkest gold), an ivory-outlined
+   ghost, ivory tap hints and gesture rings. */
+.film[data-occasion='christmas'] .film-cta {
+  font-family: var(--xmas-font-body);
+  font-weight: 700;
+  color: var(--xmas-burgundy-dark);
+  background: linear-gradient(180deg, #f4d58f 0%, var(--xmas-gold) 55%, #d9a447 100%);
+  box-shadow: 0 8px 22px rgba(20, 2, 8, 0.45), inset 0 1px 0 rgba(255, 246, 220, 0.7);
+}
+.film[data-occasion='christmas'] .film-cta:hover { filter: brightness(1.05); box-shadow: 0 12px 28px rgba(20, 2, 8, 0.5), inset 0 1px 0 rgba(255, 246, 220, 0.7); }
+.film[data-occasion='christmas'] .film-cta:focus-visible { outline: 3px solid var(--xmas-ivory); outline-offset: 3px; }
+.film[data-occasion='christmas'] .film-cta--ghost {
+  color: var(--xmas-ivory);
+  background: rgba(38, 6, 17, 0.4);
+  border: 1.5px solid rgba(255, 240, 217, 0.72);
+  box-shadow: none;
+}
+.film[data-occasion='christmas'] .film-tap,
+.film[data-occasion='christmas'][data-backdrop='dawn'] .film-tap {
+  font-family: var(--xmas-font-body);
+  color: var(--xmas-ivory);
+  text-shadow: 0 1px 8px rgba(38, 6, 17, 0.8);
+}
+.film[data-occasion='christmas'] .film-gesture__ring {
+  border-color: rgba(255, 240, 217, 0.92);
+  box-shadow: 0 0 22px rgba(232, 184, 91, 0.5);
+}
 
 .film-gesture {
   position: absolute;
@@ -465,3 +571,41 @@ html[lang='hi'] .lock__eyebrow { letter-spacing: 0.04em; font-size: 13px; }
 .gate__float { position: absolute; font-size: 22px; opacity: 0.75; animation: gate-float 7s ease-in-out infinite; pointer-events: none; }
 @keyframes gate-in { from { opacity: 0; transform: translateY(24px) scale(0.97); } }
 @keyframes gate-float { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-16px) rotate(6deg); } }
+
+/* Christmas gate: the same card, on the film's burgundy, in warm ivory with gold, in the film's two faces. */
+html[data-occasion='christmas'] .gate {
+  background:
+    radial-gradient(55% 40% at 50% 32%, rgba(232, 184, 91, 0.14), rgba(232, 184, 91, 0) 70%),
+    var(--xmas-sky);
+  background-color: var(--xmas-wine);
+  color: #3a0c18;
+}
+html[data-occasion='christmas'] .gate__card {
+  background: linear-gradient(180deg, #fff8ee 0%, var(--xmas-ivory) 100%);
+  box-shadow: 0 30px 60px rgba(14, 0, 5, 0.55), 0 0 0 1px rgba(232, 184, 91, 0.55), 0 2px 0 rgba(255, 255, 255, 0.8) inset;
+}
+html[data-occasion='christmas'] .gate__card::before { border-color: rgba(201, 149, 60, 0.55); }
+html[data-occasion='christmas'] .gate__dear {
+  font-family: var(--xmas-font-display);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--xmas-red);
+}
+html[data-occasion='christmas'] .gate__text { font-family: var(--xmas-font-body); color: #4a1a24; }
+html[data-occasion='christmas'] .gate__from { font-family: var(--xmas-font-display); font-weight: 600; color: #7a3440; }
+html[data-occasion='christmas'] .gate__sound { font-family: var(--xmas-font-body); color: #74404a; }
+html[data-occasion='christmas'] .gate__cta {
+  font-family: var(--xmas-font-body);
+  color: var(--xmas-burgundy-dark);
+  background: linear-gradient(180deg, #f4d58f 0%, var(--xmas-gold) 55%, #d9a447 100%);
+  box-shadow: 0 10px 24px rgba(57, 8, 20, 0.28), inset 0 1px 0 rgba(255, 246, 220, 0.7);
+}
+html[data-occasion='christmas'] .gate__cta::before { background: linear-gradient(180deg, #f8e0a8 0%, #eec46f 55%, #dfae55 100%); }
+html[data-occasion='christmas'] .gate__cta:focus-visible { outline: 3px solid var(--xmas-burgundy-dark); outline-offset: 3px; }
+html[data-occasion='christmas'] .gate .lang-switch {
+  background: rgba(38, 6, 17, 0.45);
+  border-color: rgba(232, 184, 91, 0.45);
+  box-shadow: none;
+}
+html[data-occasion='christmas'] .gate .lang-switch button { font-family: var(--xmas-font-body); color: rgba(255, 240, 217, 0.86); }
+html[data-occasion='christmas'] .gate .lang-switch button[aria-pressed='true'] { background: var(--xmas-gold); color: var(--xmas-wine); }

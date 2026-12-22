@@ -17,7 +17,12 @@
  *   5. The finale never resolves: it stays until the player aborts it (Back, replay, destroy),
  *      then every timer and listener goes with ctx.signal.
  *
- * The sparkles, hearts and replay icon are inline SVG; the cats are image files in public/img/cats/.
+ * Christmas: "Merry Christmas" in sentence case and "{name}!" in the film's display face, on burgundy.
+ * One Santa-hat cat that never fades (it only bobs and wobbles: transform, never opacity), gold stars
+ * and snowflakes drifting up from it (a tap sends up a burst of gold stars), and a gentle gold and ivory
+ * glitter over the greeting in place of the birthday's confetti cannons and rain. Same sounds.
+ *
+ * The sparkles, hearts, stars and replay icon are inline SVG; the cats are image files in public/img/cats/.
  * User text (names) only ever goes in through textContent.
  */
 import { h, fromHTML, animate, prefersReducedMotion, vibrate, abortError, charLength } from '../../core/dom.js';
@@ -51,15 +56,21 @@ const NAME_MIN_PX = 17;
  * They take turns in one spot; finale.css shows one at a time and keeps the cat moving.
  */
 const CATS = ['/img/cats/cat-1.webp', '/img/cats/cat-2.webp', '/img/cats/cat-3.webp', '/img/cats/cat-4.webp'];
-const SANTA_CATS = CATS.map((src) => src.replace('.webp', '-santa.webp'));
+/** Christmas: one cat in a Santa hat (the laughing, winking one), always fully drawn. */
+const SANTA_CAT = '/img/cats/cat-2-santa.webp';
 /* the little hearts that float up on a tap (heartArt) */
 const HEART = 'M0 17C-6 12-24 2-24-9C-24-18-17.5-24-10.5-24C-5.5-24-1.6-21 0-16.5C1.6-21 5.5-24 10.5-24C17.5-24 24-18 24-9C24 2 6 12 0 17Z';
+/* Christmas floaters: a five-point star, and a six-armed snowflake (strokes) */
+const STAR = 'M0-24 7-9.7 22.8-7.4 11.4 3.7 14.1 19.4 0 12 -14.1 19.4 -11.4 3.7 -22.8-7.4 -7-9.7Z';
+const FLAKE = 'M0-22V22M-19-11 19 11M-19 11 19-11';
+/** Gold and ivory, for every glitter and burst of the Christmas finale. */
+const XMAS_GLITTER = ['#E8B85B', '#f6d48a', '#FFF0D9', '#ffffff'];
 
-/** The mascot: every cat stacked in one box, one slot per cat (CSS turns them over). */
+/** The mascot: every cat stacked in one box, one slot per cat (CSS turns them over; one cat stays put). */
 function catArt(cats = CATS) {
   const slots = cats.map((src) => h('span', { class: 'fn-slot' },
     h('img', { class: 'fn-cat', attrs: { src, alt: '', draggable: 'false', decoding: 'async' } })));
-  return h('span', { class: 'fn-art' }, slots);
+  return h('span', { class: ['fn-art', cats.length === 1 && 'is-solo'] }, slots);
 }
 
 function sparkArt(cls) {
@@ -70,6 +81,14 @@ function sparkArt(cls) {
 
 function heartArt(cls) {
   return fromHTML(`<svg class="${cls}" viewBox="-26 -26 52 46" aria-hidden="true" focusable="false"><path d="${HEART}"/></svg>`);
+}
+
+/** Christmas floater i (1..3): gold stars either side of an ivory snowflake. */
+function xmasFloaterArt(i) {
+  const cls = `fn-floater fn-floater--${i} is-${i === 2 ? 'flake' : 'star'}`;
+  return i === 2
+    ? fromHTML(`<svg class="${cls}" viewBox="-28 -28 56 56" aria-hidden="true" focusable="false"><path d="${FLAKE}" fill="none" stroke-width="5" stroke-linecap="round"/></svg>`)
+    : fromHTML(`<svg class="${cls}" viewBox="-26 -26 52 48" aria-hidden="true" focusable="false"><path d="${STAR}"/></svg>`);
 }
 
 function replayArt() {
@@ -121,11 +140,15 @@ export default {
   preload(gift, ctx) {
     trackInput(ctx); // ctx is the scene before us; its listeners go when it ends
     // Fetch the cats now, so the first one does not appear half-drawn.
-    for (const src of gift.occasion === 'christmas' ? SANTA_CATS : CATS) { const im = new Image(); im.src = src; }
+    for (const src of gift.occasion === 'christmas' ? [SANTA_CAT] : CATS) { const im = new Image(); im.src = src; }
     // Warm the display faces so the greeting does not swap fonts as it lands.
     try {
       if (!document.fonts || !document.fonts.load) return;
-      const faces = [
+      const faces = gift.occasion === 'christmas' ? [
+        ['800 64px "Baloo 2"', 'Merry Christmas Aa!'],
+        ['800 64px "Baloo 2"', 'क्रिसमस मुबारक हो'],
+        ['700 64px Mukta', 'Aa क'],
+      ] : [
         ['800 64px "Bricolage Grotesque"', 'HAPPY BIRTHDAY'],
         ['600 64px "Shantell Sans"', 'Aa!'],
         ['800 64px "Baloo 2"', 'जन्मदिन मुबारक हो'],
@@ -166,10 +189,10 @@ export default {
     const head = h('div', { class: 'fn-head' }, sparks, heading);
 
     const xmas = ctx.gift.occasion === 'christmas';
-    const art = catArt(xmas ? SANTA_CATS : CATS);
+    const art = catArt(xmas ? [SANTA_CAT] : CATS);
     const hop = h('span', { class: 'fn-hop' }, art);
     const floaters = h('span', { class: 'fn-floaters', attrs: { 'aria-hidden': 'true' } },
-      [1, 2, 3].map((i) => heartArt(`fn-floater fn-floater--${i}`)));
+      [1, 2, 3].map((i) => (xmas ? xmasFloaterArt(i) : heartArt(`fn-floater fn-floater--${i}`))));
     const bob = h('span', { class: 'fn-bob' }, hop, floaters);
     const shadow = h('span', { class: 'fn-shadow', attrs: { 'aria-hidden': 'true' } });
     const pop = h('span', { class: 'fn-pop' }, shadow, bob);
@@ -278,8 +301,19 @@ export default {
     if (!ctx.audio.currentMusic()) ctx.audio.playMusic('theme');
 
     /* ---- entrance ---- */
-    ctx.fx.confettiCannons(xmas ? { colors: ['#ffffff', '#ffd36e', '#f3f0ff', '#e2405a', '#3fae76', '#ffe9b8'] } : {});
-    if (!xmas) ctx.fx.confettiRain({ duration: T.rain });
+    if (xmas) {
+      // A gentle gold and ivory glitter over each line of the greeting instead of confetti (the film's
+      // own snow keeps falling behind it).
+      const glitter = (el, count, delay) => later(() => {
+        const r = el.getBoundingClientRect();
+        if (r.width) ctx.fx.sparkles({ x: r.left + r.width / 2, y: r.top + r.height / 2, count, radius: Math.min(110, r.width * 0.32), colors: XMAS_GLITTER });
+      }, reduced ? 0 : delay);
+      glitter(lineA, 12, T.lineA + 620);
+      glitter(lineB, 12, T.lineB + 760);
+    } else {
+      ctx.fx.confettiCannons({});
+      ctx.fx.confettiRain({ duration: T.rain });
+    }
     ctx.audio.sfx('confetti');
     vibrate([20, 80, 20, 80, 40]); // dom.js skips it until the page has had a gesture
 
@@ -307,7 +341,7 @@ export default {
 
     later(() => {
       const r = nameEl.getBoundingClientRect();
-      if (r.width) ctx.fx.sparkles({ x: r.left + r.width / 2, y: r.top + r.height / 2, count: 18, radius: Math.min(140, r.width * 0.45) });
+      if (r.width) ctx.fx.sparkles({ x: r.left + r.width / 2, y: r.top + r.height / 2, count: 18, radius: Math.min(140, r.width * 0.45), ...(xmas ? { colors: XMAS_GLITTER } : {}) });
     }, reduced ? 0 : T.name + 420);
     later(() => {
       stageMascot.classList.add('is-alive');
@@ -329,7 +363,7 @@ export default {
         { transform: 'none' },
       ], { duration: 740, easing: 'ease-in-out', fill: 'none' });
       const r = art.getBoundingClientRect();
-      ctx.fx.hearts({ x: r.left + r.width / 2, y: r.top + r.height * 0.4, count: 9 });
+      ctx.fx.hearts({ x: r.left + r.width / 2, y: r.top + r.height * 0.4, count: 9, ...(xmas ? { shape: 'star', colors: XMAS_GLITTER } : {}) });
       ctx.audio.sfx('chime', { notes: 3, spread: 0.06 });
       vibrate(10);
     };

@@ -1,8 +1,9 @@
 /**
  * Video scene: a short clip in a 9:16 card, between the letter and the finale.
  * Birthday: the configured VIDEO_URL (default /video/birthday-wish.mp4), dressed with bunting and
- * balloons. Christmas: /video/christmas-wish.mp4 in a plain gold-edged card with no decorations; the
- * card only rises in and fades out (no bunch, confetti or chimes in the timeline below).
+ * balloons. Christmas: /video/christmas-wish.mp4 in a plain gold-edged card with no decorations, on the
+ * film's burgundy; the card only rises in and, at the end, settles back while the finale fades in over
+ * it (no bunch, confetti or chimes in the timeline below).
  *
  * Timeline (ms from scene start): card lifts in (1600) while a balloon bunch sways above it and the
  * music fades out (1200); 900 confetti drizzle; 1250 the bunch flies away with a chime and a burst;
@@ -351,7 +352,11 @@ export default {
       }
       restoreMusic(T.musicIn);
       if (!plain) audio.sfx('chime');
-      if (plain || reduced) {
+      if (plain) {
+        // Christmas: the card stays drawn and only settles back a little; the finale then fades in over
+        // it (the player cross-fades Christmas scenes), so there is never an empty frame in between.
+        await animate(card, [{ transform: 'none' }, { transform: 'scale(0.965)' }], { duration: 500, easing: 'ease-in-out' });
+      } else if (reduced) {
         await animate(card, [{ opacity: 1 }, { opacity: 0 }], { duration: 500 });
       } else {
         bunch.classList.remove('is-away');

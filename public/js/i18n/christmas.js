@@ -39,6 +39,7 @@ export default {
 
     'finale.happy@christmas': 'Merry',
     'finale.birthday@christmas': 'Christmas',
+    'finale.nameAnon@christmas': 'to you! 🎄',
     'finale.makeOwn@christmas': (v) => (v.from ? `Make ${v.from} a tree too 🎄` : 'Make a tree for someone 🎄'),
     'finale.makeOwnAria@christmas': (v) => (v.from ? `Make ${v.from} a tree too (opens in a new tab)` : 'Make a tree for someone (opens in a new tab)'),
     'finale.mascot@christmas': 'Cat in a Santa hat. Tap to make it dance',
@@ -76,6 +77,7 @@ export default {
 
     'finale.happy@christmas': 'क्रिसमस',
     'finale.birthday@christmas': 'मुबारक हो',
+    'finale.nameAnon@christmas': 'आपको! 🎄',
     'finale.makeOwn@christmas': (v) => (v.from ? `${v.from} के लिए भी एक बनाइए 🎄` : 'किसी अपने के लिए भी एक बनाइए 🎄'),
     'finale.makeOwnAria@christmas': (v) => (v.from ? `${v.from} के लिए भी एक बनाइए (नए टैब में खुलेगा)` : 'किसी अपने के लिए भी एक बनाइए (नए टैब में खुलेगा)'),
     'finale.mascot@christmas': 'सांता की टोपी वाली बिल्ली। टैप करके इसे नचाइए',
