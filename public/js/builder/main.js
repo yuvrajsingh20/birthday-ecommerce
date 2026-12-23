@@ -94,7 +94,7 @@ function trackThanksPurchase(order) {
 
 const DEFAULT_CONFIG = {
   brand: 'Wishora',
-  price: { amount: 99, mrp: 0, currency: 'INR' },
+  price: { amount: 149, mrp: 0, currency: 'INR' },
   payments: { provider: 'demo', keyId: null },
   music: { url: null },
   linkExpiryDays: 90,
