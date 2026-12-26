@@ -666,6 +666,7 @@ const ROUTES = [
   ['POST', /^\/api\/coupons\/check$/, postCouponCheck],
   ['POST', /^\/api\/admin\/login$/, postAdminLogin],
   ['GET', /^\/api\/admin\/payments$/, getAdminPayments],
+  ['GET', /^\/api\/admin\/analytics$/, getAdminAnalytics],
   ['GET', /^\/api\/admin\/coupons$/, getAdminCoupons],
   ['POST', /^\/api\/admin\/coupons$/, postAdminCoupon],
   ['POST', /^\/api\/admin\/coupons\/(?<code>[A-Z0-9]{3,20})\/state$/, postAdminCouponState],
@@ -694,6 +695,22 @@ async function getAdminPayments(req, res) {
   limit(req, 'admin-payments', 60, 3600 * 1000);
   requireAdmin(req);
   sendJson(res, 200, await admin.listPayments({ baseUrl: baseUrl(req) }));
+}
+
+async function getAdminAnalytics(req, res) {
+  limit(req, 'admin-analytics', 60, 3600 * 1000);
+  requireAdmin(req);
+  let url;
+  try { url = new URL(req.url, 'http://local'); } catch { throw new HttpError(400, 'bad_request'); }
+  try {
+    sendJson(res, 200, await admin.listAnalytics({
+      range: url.searchParams.get('range') || 'all',
+      day: url.searchParams.get('day') || '',
+    }));
+  } catch (err) {
+    if (err && (err.code === 'bad_range' || err.code === 'bad_day')) throw new HttpError(400, err.code);
+    throw err;
+  }
 }
 
 /* ------------------------------------------------------------------ admin: coupons */

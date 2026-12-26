@@ -1,12 +1,14 @@
 /**
- * Hidden owner admin at /secret (the footer © links there): log in, then two tabs.
+ * Hidden owner admin at /secret (the footer © links there): log in, then three tabs.
  * Orders: one card per paid (or free-coupon) order with its gift link and, when a copy was saved,
  * its PIN, so a buyer who lost them can be given them again.
+ * Analytics: sales, checkout conversion, capture gaps and campaign plays from the gift records.
  * Coupons: create, switch on/off, share and delete checkout coupon codes.
  * Credentials never live in this file; the server checks them and works out every price itself.
  */
 import { h, fromHTML } from './core/dom.js';
 import { setBusy, toast } from './core/ui.js';
+import { analyticsView } from './admin-analytics.js';
 
 const TOKEN_KEY = 'wishora_admin_token';
 export { ADMIN_PATH } from './admin-gate.js';
@@ -481,8 +483,8 @@ function ordersView(rows) {
 
 /* ------------------------------------------------------------------ tabs */
 
-/** The tab the address bar asks for: #coupons opens Coupons, anything else Orders. */
-const tabFromHash = () => (location.hash === '#coupons' ? 'coupons' : 'orders');
+/** The tab the address bar asks for: #analytics, #coupons, or Orders. */
+const tabFromHash = () => (location.hash === '#coupons' ? 'coupons' : location.hash === '#analytics' ? 'analytics' : 'orders');
 
 /**
  * Orders | Coupons tabs (WAI-ARIA tabs pattern, selection follows focus): Left/Right/Home/End move
@@ -1002,6 +1004,7 @@ export function paymentsView(data, { onLogout, onAuthLost = onLogout } = {}) {
     on: { click: onLogout },
   });
   const coupons = couponsView({ onAuthLost });
+  const analytics = analyticsView({ h, api, copyText, onAuthLost });
 
   // The tabs sit outside the "no payments yet" case, so coupons can be set up before the first order.
   return h('div', { class: 'admin-panel admin-panel--page' },
@@ -1010,6 +1013,7 @@ export function paymentsView(data, { onLogout, onAuthLost = onLogout } = {}) {
       logout),
     tabsView([
       { key: 'orders', label: 'Orders', content: ordersView(data.payments || []) },
+      { key: 'analytics', label: 'Analytics', content: analytics.content, onShow: analytics.show },
       { key: 'coupons', label: 'Coupons', content: coupons.content, onShow: coupons.show },
     ]));
 }

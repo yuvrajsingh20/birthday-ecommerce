@@ -98,6 +98,22 @@ test('public and buyer endpoints never return the PIN or its sealed copy', T, as
   }
 });
 
+test('analytics needs a valid admin session and returns aggregates only', T, async () => {
+  const { gift } = await app.paidGift();
+  assert.equal((await app.get('/api/admin/analytics')).status, 401);
+  const token = await login();
+  const r = await app.get('/api/admin/analytics?range=all', { headers: { Authorization: `Bearer ${token}` } });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  assert.equal(typeof r.body.sales.paid, 'number');
+  assert.ok(r.body.sales.paid >= 1);
+  const blob = r.text;
+  for (const s of [GIFT_TEXT.recipient, GIFT_TEXT.sender, GIFT_TEXT.letter, GIFT_TEXT.reason, GIFT_TEXT.hint, GIFT_TEXT.pin, GIFT_TEXT.email, GIFT_TEXT.phone, gift.id]) {
+    assert.equal(blob.includes(s), false, `analytics must not carry ${s}`);
+  }
+  assert.equal((await app.get('/api/admin/analytics?range=day&day=2026-02-31', { headers: { Authorization: `Bearer ${token}` } })).status, 400);
+});
+
 test('the order list needs a valid admin session', T, async () => {
   await app.paidGift();
   const token = await login();

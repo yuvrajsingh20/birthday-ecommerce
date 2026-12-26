@@ -8,6 +8,8 @@ import { hmacHex, safeEqual, secretToken, sealPin, openPin } from './security.js
 import * as store from './store.js';
 import { giftStatus } from './orders.js';
 import { occasionField } from './occasion.js';
+import { buildAnalytics, parseAnalyticsQuery } from './admin-analytics.js';
+import { retention } from './business.js';
 
 const SESSION_TTL_MS = 12 * 3600 * 1000;
 const TOKEN_RE = /^(\d+)\.([A-Za-z0-9_-]+)\.([a-f0-9]{64})$/;
@@ -140,4 +142,24 @@ export async function listPayments({ baseUrl = config.baseUrl } = {}) {
   const totalInr = rows.reduce((sum, r) => sum + (Number(r.amountInr) || 0), 0);
   const freeCount = rows.filter((r) => r.free).length;
   return { count: rows.length, freeCount, totalInr, payments: rows };
+}
+
+/**
+ * Aggregated sales and campaign view. Query: range=all|today|yesterday|week|month|day, and day=YYYY-MM-DD
+ * when range is day. Never returns gift content or buyer contact details.
+ */
+export async function listAnalytics({ range = 'all', day = '', now = Date.now() } = {}) {
+  const parsed = parseAnalyticsQuery(new URLSearchParams({ range, ...(day ? { day } : {}) }));
+  if (parsed.error) {
+    const err = new Error(parsed.error);
+    err.code = parsed.error;
+    throw err;
+  }
+  const gifts = await store.listGifts();
+  return buildAnalytics(gifts, {
+    range: parsed.range,
+    day: parsed.day,
+    now,
+    pendingTtlMs: retention.pendingTtlMs,
+  });
 }
