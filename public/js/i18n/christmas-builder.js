@@ -7,6 +7,8 @@
  *
  * Hindi follows i18n/builder.js: gender-neutral, with तुम in the lines the sender writes.
  */
+import { linkLife } from '../core/limits.js';
+
 export default {
   en: {
     'doc.title@christmas': 'Send a Christmas surprise 🎄',
@@ -63,7 +65,7 @@ export default {
     'pay.sendWa@christmas': 'Send my Wishora Christmas gift link on WhatsApp.',
     'pay.waSelfMsg@christmas': 'Your Wishora gift link for {name} is ready 🎄\n\n{url}\n\nTap Send to save it here. Forward it when you’re ready.',
     'pay.waSelfMsgAnon@christmas': 'Your Wishora gift link is ready 🎄\n\n{url}\n\nTap Send to save it here. Forward it when you’re ready.',
-    'pay.rzpDescription@christmas': 'Wishora: personalised Christmas surprise ({days} days)',
+    'pay.rzpDescription@christmas': (v) => `Wishora: personalised Christmas surprise (${linkLife(v.days)})`,
     'nudge.title@christmas': '{name}’s Christmas surprise isn’t sent yet',
     'nudge.titleAnon@christmas': 'Your Christmas surprise isn’t sent yet',
 
@@ -125,7 +127,7 @@ export default {
     'pay.sendWa@christmas': 'मेरा Wishora Christmas गिफ़्ट लिंक WhatsApp पर भेजें।',
     'pay.waSelfMsg@christmas': '{name} के लिए आपका Wishora गिफ़्ट लिंक तैयार है 🎄\n\n{url}\n\nयहाँ सेव करने के लिए Send दबाएँ। जब तैयार हों, आगे भेज दें।',
     'pay.waSelfMsgAnon@christmas': 'आपका Wishora गिफ़्ट लिंक तैयार है 🎄\n\n{url}\n\nयहाँ सेव करने के लिए Send दबाएँ। जब तैयार हों, आगे भेज दें।',
-    'pay.rzpDescription@christmas': 'Wishora: पर्सनलाइज़्ड क्रिसमस सरप्राइज़ ({days} दिन)',
+    'pay.rzpDescription@christmas': (v) => `Wishora: पर्सनलाइज़्ड क्रिसमस सरप्राइज़ (${linkLife(v.days, 'hi')})`,
     'nudge.title@christmas': '{name} का क्रिसमस सरप्राइज़ अभी भेजा नहीं गया',
     'nudge.titleAnon@christmas': 'आपका क्रिसमस सरप्राइज़ अभी भेजा नहीं गया',
 

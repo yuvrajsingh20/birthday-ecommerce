@@ -7,7 +7,7 @@ npm install --no-save playwright-core     # test-only dependency
 npx playwright install chromium           # or set CHROME_PATH to an installed Chrome/Chromium
 npm start &                               # the app on http://localhost:3000 (demo payments)
 
-node tests/e2e.mjs --lang en              # builder → photos → PIN → preview → checkout → thank-you → share → recipient
+node tests/e2e.mjs --lang en              # builder → photos → preview → PIN → checkout → thank-you → share → recipient
 node tests/e2e.mjs --lang hi --mobile     # same, Hindi, phone viewport
 node tests/film-walk.mjs --url "http://localhost:3000/dev/film.html?autostart=1&lang=en&preview=1"
 node tests/film-walk.mjs --mobile --url "http://localhost:3000/dev/film.html?autostart=1&lang=hi"
@@ -23,6 +23,13 @@ node tests/pay-recovery.mjs               # closing the Razorpay window never lo
 
 That one starts its own copy of the app with the test suite's fake Razorpay, so it needs no server and
 no keys. Run it after any change to `public/js/builder/checkout.js` or `public/js/core/store.js`.
+
+```bash
+node tests/photos.mjs                     # the photo scene with 1 to 8 photos, on six screen sizes
+```
+
+That one starts its own copy too. Run it after any change to `public/js/film/scenes/memories.js` or its
+stylesheet.
 
 Each run prints `ok` / `FAIL` per stage (or the scene order and timings) plus any console errors,
 and writes screenshots to `tests/output/`. The film walker uses the dev harness, which is not

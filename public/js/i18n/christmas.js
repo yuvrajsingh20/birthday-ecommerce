@@ -5,13 +5,15 @@
  *
  * Hindi stays gender-neutral, like the rest of the film: आप, imperatives, noun phrases.
  */
+import { linkLife } from '../core/limits.js';
+
 export default {
   en: {
     'film.region@christmas': 'Christmas surprise for {name}',
 
     'gate.text@christmas': 'Someone put up a tree for you, and its lights are still off. Find a quiet minute and turn your sound on.',
     'page.expiredTitle@christmas': 'The lights on this tree are off now',
-    'page.expiredText@christmas': (v) => `Christmas surprises stay open for ${v.days ? `${v.days} days` : 'a limited time'}, and this one has ended. The love behind it hasn’t 💛`,
+    'page.expiredText@christmas': (v) => `This Christmas surprise was open for ${v.days ? linkLife(v.days) : 'a limited time'}, and now it has ended. The love behind it hasn’t 💛`,
     'page.makeOwn@christmas': 'Make a tree for someone 🎄',
 
     'cake.title@christmas': 'Now, the plum cake 🎄',
@@ -49,7 +51,7 @@ export default {
 
     'gate.text@christmas': 'किसी ने आपके लिए एक पेड़ सजाया है, और उसकी रोशनी अभी बंद है। थोड़ा सुकून का वक़्त निकालिए और आवाज़ चालू कर लीजिए।',
     'page.expiredTitle@christmas': 'इस पेड़ की रोशनी अब बंद हो चुकी है',
-    'page.expiredText@christmas': (v) => `क्रिसमस के सरप्राइज़ ${v.days ? `${v.days} दिनों तक` : 'कुछ समय तक ही'} खुले रहते हैं, और यह वाला अब बंद हो गया है। पर इसके पीछे का प्यार नहीं 💛`,
+    'page.expiredText@christmas': (v) => `यह क्रिसमस का सरप्राइज़ ${v.days ? `${linkLife(v.days, 'hi')} तक` : 'कुछ समय तक ही'} खुला था, और अब बंद हो गया है। पर इसके पीछे का प्यार नहीं 💛`,
     'page.makeOwn@christmas': 'किसी अपने के लिए एक पेड़ बनाइए 🎄',
 
     'cake.title@christmas': 'अब बारी प्लम केक की 🎄',

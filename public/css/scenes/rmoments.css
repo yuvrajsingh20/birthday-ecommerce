@@ -1,0 +1,81 @@
+/* Recap scene "rmoments": three cards, opened one by one. */
+
+.scene--rmoments {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: calc(72px + var(--safe-top, 0px)) 18px calc(28px + var(--safe-bottom, 0px));
+  text-align: center;
+  background:
+    radial-gradient(ellipse 70% 45% at 50% 30%, rgba(201, 161, 91, 0.12), transparent 60%),
+    #100e14;
+  color: #f6efe4;
+}
+
+.scene--rmoments .rm-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(1.45rem, 5.4vw, 2.1rem);
+  line-height: 1.2;
+}
+
+.scene--rmoments .rm-sub {
+  margin: 0 0 8px;
+  color: rgba(246, 239, 228, 0.72);
+}
+
+.scene--rmoments .rm-list {
+  display: grid;
+  gap: 12px;
+  width: min(100%, 420px);
+}
+
+.scene--rmoments .rm-card {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 72px;
+  padding: 14px 16px;
+  border: 1px solid rgba(201, 161, 91, 0.28);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.scene--rmoments .rm-num {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #c9a15b;
+  color: #1a1420;
+  font-weight: 800;
+}
+
+.scene--rmoments .rm-face {
+  grid-column: 2;
+  font-weight: 700;
+  color: #c9a15b;
+}
+
+.scene--rmoments .rm-text {
+  display: none;
+  grid-column: 2;
+  font-size: 1.02rem;
+  line-height: 1.4;
+}
+
+.scene--rmoments .rm-card.is-open {
+  background: rgba(201, 161, 91, 0.12);
+  border-color: rgba(201, 161, 91, 0.55);
+}
+.scene--rmoments .rm-card.is-open .rm-face { display: none; }
+.scene--rmoments .rm-card.is-open .rm-text { display: block; }

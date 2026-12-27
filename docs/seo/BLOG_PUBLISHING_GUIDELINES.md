@@ -46,15 +46,15 @@ We use HTML rather than Markdown for two reasons: the server stays dependency-fr
 | `intro` | no | Shown under the H1. May contain `{{tokens}}`. |
 | `published` / `updated` | articles | `YYYY-MM-DD`. Change `updated` only for real edits: it feeds the sitemap `lastmod` and the article schema. |
 | `author` | no | Leave out for "The [brand] team". For a real person: `{ "type": "Person", "name": "Asha Rao", "url": "/about" }`. Only real people, with their consent. |
-| `category`, `tags` | no | Category shows above the H1. Tags go into the Article schema keywords. |
+| `category`, `tags` | no | Category shows beside the date on the article's card on `/blog`. Tags go into the Article schema keywords. |
 | `image`, `imageAlt` | no | A name from `public/img/site/manifest.json`. Alt text describes the image, not the keyword. |
 | `canonical` | no | Only for something first published elsewhere: an absolute `https://` URL. The page is then kept out of the sitemap. |
 | `status` | no | `published` (default) or `draft`. Drafts render locally with a banner and are **never** served in production. |
 | `indexable` | no | `false` gives `noindex, follow` and keeps the page out of the sitemap |
 | `faqs` | pages | `[{ "q": "…", "a": "<p>…</p>" }]`, rendered where `<!--@faq-->` appears. Questions must be real and answers accurate. |
 | `related` | no | 2–4 paths, rendered as cards |
-| `hero` | pages | `{ "image": "scene-cake", "alt": "…", "cta": true }` |
-| `navLabel`, `breadcrumb`, `eyebrow`, `closingCta`, `closingTitle`, `stickyCta` | no | Presentation |
+| `hero` | pages | `{ "image": "scene-cake", "alt": "…", "cta": true, "tone": "peach", "envelope": "For your wife" }`. `tone` is the colour behind it (`blue`, `peach` or `lavender`), `envelope` the words written on the envelope. Both are optional. |
+| `navLabel`, `breadcrumb`, `eyebrow`, `closingCta`, `closingTitle`, `stickyCta` | no | Presentation. An `eyebrow` that starts with "For " is written on the envelope; any other is not shown. |
 | `keywords` | no | Documentation only. Never rendered (there is no meta keywords tag). |
 
 The JSON must be valid. Use typographic quotes (“ ” ’) in text, or escape straight double quotes as `\"`.
@@ -76,7 +76,7 @@ The JSON must be valid. Use typographic quotes (“ ” ’) in text, or escape 
   - `<!--@shot {"name":"scene-letter","alt":"…","caption":"…"}-->`
   
   An unknown component shows a visible marker, and `tests/seo.mjs` fails on it.
-- Tokens, filled from server config so facts can't go stale: `{{price}}`, `{{mrp}}`, `{{days}}`, `{{months}}`, `{{photos}}`, `{{reasons}}`, `{{letterMax}}`, `{{brand}}`, `{{createUrl}}`, `{{year}}`. Never type the price or limits by hand.
+- Tokens, filled from server config so facts can't go stale: `{{price}}`, `{{mrp}}`, `{{linkLife}}` ("1 year"), `{{photos}}`, `{{reasons}}`, `{{letterMax}}`, `{{brand}}`, `{{createUrl}}`, `{{year}}`. Never type the price or limits by hand.
 - Links: relative paths (`/birthday-surprise-for-wife`) with descriptive anchor text. External links only to sources you would trust yourself.
 - No inline scripts, iframes or tracking pixels. The content security policy blocks them anyway.
 
@@ -95,7 +95,7 @@ The JSON must be valid. Use typographic quotes (“ ” ’) in text, or escape 
 - [ ] It doesn't target the same query as an existing page ([KEYWORD_TO_PAGE_MAPPING.md](KEYWORD_TO_PAGE_MAPPING.md)).
 - [ ] The first 100 words answer the question.
 - [ ] Every idea is concrete enough to act on today. Examples are original.
-- [ ] Product facts are true today: no scheduling, no own music, one sender, sealed after payment, {{days}}-day link, ₹{{price}}. See the facts list in [AEO_IMPLEMENTATION.md](AEO_IMPLEMENTATION.md).
+- [ ] Product facts are true today: no scheduling, no own music, one sender, sealed after payment, up to {{photos}} photos, the preview first and the PIN after it, a link open for {{linkLife}}, ₹{{price}}. Never "forever" or "never expires". See the facts list in [AEO_IMPLEMENTATION.md](AEO_IMPLEMENTATION.md).
 - [ ] The product is mentioned at most once or twice, in a section where it genuinely helps.
 - [ ] **None of these:** invented statistics, studies, experts, quotes, testimonials, reviews, customer counts, awards, fake urgency or discounts.
 - [ ] Indian English with British spelling. No filler ("in today's digital age", "look no further", "unforgettable", "delve", "elevate", "seamless"). Plain punctuation.

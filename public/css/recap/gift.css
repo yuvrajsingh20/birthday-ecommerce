@@ -1,0 +1,52 @@
+/* The recipient's page of a yearly recap: the film on the whole screen, and the shop's PIN screen in the
+   recap's colours. Loaded by js/recap/gift.js on recap links only. */
+.rk-gift {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-film);
+  height: 100vh;
+  height: 100dvh;
+  background: rgb(62, 10, 20);
+}
+.rk-gift .mute-btn {
+  position: absolute;
+  top: calc(10px + var(--safe-top));
+  right: calc(10px + env(safe-area-inset-right, 0px));
+  z-index: 70;
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgba(247, 239, 225, 0.35);
+  background: rgba(30, 8, 14, 0.35);
+  color: var(--rf-cream);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.rk-gift .mute-btn svg { width: 18px; height: 18px; }
+
+/* The PIN screen: same layout, the recap's colours and type. */
+html[data-occasion='recap'] .lock {
+  --c-brand-500: rgb(193, 44, 62);
+  --c-brand-600: rgb(158, 27, 42);
+  --c-brand-700: rgb(120, 18, 32);
+  --c-brand-grad: var(--rk-btn);
+  --c-brand-grad-hover: linear-gradient(180deg, rgb(205, 54, 72), rgb(170, 33, 48));
+  --c-ink-900: var(--rk-dark);
+  --c-ink-700: rgb(122, 42, 56);
+  --c-ink-500: rgb(140, 72, 84);
+  --c-line: var(--rk-line);
+  --c-line-strong: var(--rk-line);
+  --font-display: var(--rk-display);
+  --font-ui: var(--rk-ui);
+  --sh-btn: 0 16px 40px -16px rgba(158, 27, 42, 0.6);
+  --sh-btn-hover: 0 18px 42px -16px rgba(158, 27, 42, 0.68);
+  background: var(--rk-page);
+  font-family: var(--rk-ui);
+}
+html[data-occasion='recap'] .lock .btn-primary { border-radius: 999px; }
+html[data-occasion='recap'] .lock__title { font-weight: 400; letter-spacing: -0.5px; }
+html[data-occasion='recap'] .lock__cell { border-color: var(--rk-line); }
+html[data-occasion='recap'] .lock__cell.is-current { box-shadow: 0 0 0 3px rgba(158, 27, 42, 0.15); }
+/* The envelope's wax seal, orange on a birthday. */
+html[data-occasion='recap'] #lk-seal stop:first-child { stop-color: rgb(208, 58, 76); }
+html[data-occasion='recap'] #lk-seal stop:last-child { stop-color: rgb(138, 20, 34); }

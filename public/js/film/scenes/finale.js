@@ -65,12 +65,27 @@ const STAR = 'M0-24 7-9.7 22.8-7.4 11.4 3.7 14.1 19.4 0 12 -14.1 19.4 -11.4 3.7 
 const FLAKE = 'M0-22V22M-19-11 19 11M-19 11 19-11';
 /** Gold and ivory, for every glitter and burst of the Christmas finale. */
 const XMAS_GLITTER = ['#E8B85B', '#f6d48a', '#FFF0D9', '#ffffff'];
+const RECAP_GLITTER = ['#c9a15b', '#e4c27a', '#f6efe4', '#ffffff'];
 
 /** The mascot: every cat stacked in one box, one slot per cat (CSS turns them over; one cat stays put). */
 function catArt(cats = CATS) {
   const slots = cats.map((src) => h('span', { class: 'fn-slot' },
     h('img', { class: 'fn-cat', attrs: { src, alt: '', draggable: 'false', decoding: 'async' } })));
   return h('span', { class: ['fn-art', cats.length === 1 && 'is-solo'] }, slots);
+}
+
+/** Recap mascot: a small spinning record, drawn here so the ending is not a birthday cat. */
+function vinylMascot() {
+  return fromHTML(`<span class="fn-art is-solo fn-vinyl" aria-hidden="true">
+    <svg viewBox="0 0 120 120" focusable="false">
+      <circle cx="60" cy="60" r="56" fill="#141018"/>
+      <circle cx="60" cy="60" r="46" fill="none" stroke="#2a2430" stroke-width="1.2"/>
+      <circle cx="60" cy="60" r="38" fill="none" stroke="#2a2430" stroke-width="1.2"/>
+      <circle cx="60" cy="60" r="30" fill="none" stroke="#2a2430" stroke-width="1.2"/>
+      <circle cx="60" cy="60" r="18" fill="#c9a15b"/>
+      <circle cx="60" cy="60" r="4" fill="#141018"/>
+    </svg>
+  </span>`);
 }
 
 function sparkArt(cls) {
@@ -140,7 +155,9 @@ export default {
   preload(gift, ctx) {
     trackInput(ctx); // ctx is the scene before us; its listeners go when it ends
     // Fetch the cats now, so the first one does not appear half-drawn.
-    for (const src of gift.occasion === 'christmas' ? [SANTA_CAT] : CATS) { const im = new Image(); im.src = src; }
+    if (gift.occasion !== 'recap') {
+      for (const src of gift.occasion === 'christmas' ? [SANTA_CAT] : CATS) { const im = new Image(); im.src = src; }
+    }
     // Warm the display faces so the greeting does not swap fonts as it lands.
     try {
       if (!document.fonts || !document.fonts.load) return;
@@ -189,10 +206,11 @@ export default {
     const head = h('div', { class: 'fn-head' }, sparks, heading);
 
     const xmas = ctx.gift.occasion === 'christmas';
-    const art = catArt(xmas ? [SANTA_CAT] : CATS);
+    const recap = ctx.gift.occasion === 'recap';
+    const art = recap ? vinylMascot() : catArt(xmas ? [SANTA_CAT] : CATS);
     const hop = h('span', { class: 'fn-hop' }, art);
     const floaters = h('span', { class: 'fn-floaters', attrs: { 'aria-hidden': 'true' } },
-      [1, 2, 3].map((i) => (xmas ? xmasFloaterArt(i) : heartArt(`fn-floater fn-floater--${i}`))));
+      [1, 2, 3].map((i) => (xmas ? xmasFloaterArt(i) : recap ? sparkArt(`fn-floater fn-floater--${i}`) : heartArt(`fn-floater fn-floater--${i}`))));
     const bob = h('span', { class: 'fn-bob' }, hop, floaters);
     const shadow = h('span', { class: 'fn-shadow', attrs: { 'aria-hidden': 'true' } });
     const pop = h('span', { class: 'fn-pop' }, shadow, bob);
@@ -301,12 +319,11 @@ export default {
     if (!ctx.audio.currentMusic()) ctx.audio.playMusic('theme');
 
     /* ---- entrance ---- */
-    if (xmas) {
-      // A gentle gold and ivory glitter over each line of the greeting instead of confetti (the film's
-      // own snow keeps falling behind it).
+    if (xmas || recap) {
+      // A gentle gold glitter over each line of the greeting instead of birthday confetti.
       const glitter = (el, count, delay) => later(() => {
         const r = el.getBoundingClientRect();
-        if (r.width) ctx.fx.sparkles({ x: r.left + r.width / 2, y: r.top + r.height / 2, count, radius: Math.min(110, r.width * 0.32), colors: XMAS_GLITTER });
+        if (r.width) ctx.fx.sparkles({ x: r.left + r.width / 2, y: r.top + r.height / 2, count, radius: Math.min(110, r.width * 0.32), colors: recap ? RECAP_GLITTER : XMAS_GLITTER });
       }, reduced ? 0 : delay);
       glitter(lineA, 12, T.lineA + 620);
       glitter(lineB, 12, T.lineB + 760);
@@ -341,7 +358,7 @@ export default {
 
     later(() => {
       const r = nameEl.getBoundingClientRect();
-      if (r.width) ctx.fx.sparkles({ x: r.left + r.width / 2, y: r.top + r.height / 2, count: 18, radius: Math.min(140, r.width * 0.45), ...(xmas ? { colors: XMAS_GLITTER } : {}) });
+      if (r.width) ctx.fx.sparkles({ x: r.left + r.width / 2, y: r.top + r.height / 2, count: 18, radius: Math.min(140, r.width * 0.45), ...(xmas || recap ? { colors: recap ? RECAP_GLITTER : XMAS_GLITTER } : {}) });
     }, reduced ? 0 : T.name + 420);
     later(() => {
       stageMascot.classList.add('is-alive');
@@ -363,7 +380,7 @@ export default {
         { transform: 'none' },
       ], { duration: 740, easing: 'ease-in-out', fill: 'none' });
       const r = art.getBoundingClientRect();
-      ctx.fx.hearts({ x: r.left + r.width / 2, y: r.top + r.height * 0.4, count: 9, ...(xmas ? { shape: 'star', colors: XMAS_GLITTER } : {}) });
+      ctx.fx.hearts({ x: r.left + r.width / 2, y: r.top + r.height * 0.4, count: 9, ...(xmas || recap ? { shape: 'star', colors: recap ? RECAP_GLITTER : XMAS_GLITTER } : {}) });
       ctx.audio.sfx('chime', { notes: 3, spread: 0.06 });
       vibrate(10);
     };

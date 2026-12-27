@@ -21,6 +21,7 @@ import * as audio from '../core/audio.js';
 import { icon, toast, openModal, setBusy } from '../core/ui.js';
 import { setOrder, getOrder, isFreeOrder } from '../core/store.js';
 import { getConfig, ownerStatus } from '../core/api.js';
+import { LINK_DAYS } from '../core/limits.js';
 import { deleteGift } from '../core/orders.js';
 import { track } from '../core/analytics.js';
 import { firstName } from './steps.js';
@@ -35,7 +36,7 @@ export function openShare({ order, config, onAnother }) {
   if (rec.status === 'deleted') return showDeleted({ order: rec, onAnother });
   return new Promise((resolve) => {
     const name = firstName(rec.recipient);
-    const days = (config && config.linkExpiryDays) || 90;
+    const days = (config && config.linkExpiryDays) || LINK_DAYS;
     const free = isFreeOrder(rec); // no invoice was made, nothing was paid
     const url = rec.url;
     const pretty = url.replace(/^https?:\/\//, '').replace(/\/$/, '');

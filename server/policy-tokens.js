@@ -11,6 +11,7 @@ import { config } from './config.js';
 import { business, businessInfo, taxInfo, policy, retention } from './business.js';
 import { supabaseEnabled } from './supabase.js';
 import { registerTokenProvider } from './site/layout.js';
+import { linkLifeExact } from './link-life.js';
 
 const DAY = 24 * 3600 * 1000;
 const todo = (label) => `[To be added by the business owner: ${label}]`;
@@ -135,7 +136,7 @@ export function policyTokens() {
     bizGstNote: taxNote(),
     // How the service works (all from configuration or the code's own limits)
     polPrice: `₹${config.priceInr}`,
-    polDays: String(config.linkExpiryDays),
+    polLinkLife: linkLifeExact(config.linkExpiryDays),
     polCancelHours: String(policy.cancellationWindowHours),
     polUploadDays: String(Math.round(retention.uploadTtlMs / DAY)),
     polPendingDays: String(Math.round(retention.pendingTtlMs / DAY)),

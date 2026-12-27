@@ -1,0 +1,40 @@
+/* The mixtape recap's colours and type, on top of css/recap/base.css (its maker, its preview, its paid
+   pages, its thank-you page and its film all load both). Only variables: what the screens look like is in
+   the other sheets. */
+:root {
+  --rk-dark-rgb: 58, 16, 66;
+  --rk-red-rgb: 176, 33, 122;
+  --rk-rose-rgb: 133, 88, 122;
+  --rk-page-rgb: 255, 246, 240;
+  --rk-line: rgb(241, 209, 228);
+  --rk-line-soft: rgba(241, 209, 228, 0.7);
+  --rk-tint: rgba(249, 215, 234, 0.1);
+  --rk-btn: linear-gradient(180deg, rgb(255, 111, 176), rgb(176, 33, 122));
+  --rk-later: rgb(249, 215, 234);
+
+  /* film */
+  --mx-pink: rgb(255, 95, 180);
+  --mx-lilac: rgb(201, 167, 255);
+  --mx-blue: rgb(110, 195, 255);
+  --mx-serif: 'Instrument Serif', 'Playfair Display', 'Mukta', Georgia, serif;
+  --mx-ui: 'Space Grotesk', 'Plus Jakarta Sans', 'Mukta', system-ui, sans-serif;
+  --mx-hand: 'Caveat', 'Kalam', 'Mukta', cursive;
+}
+
+/* The shop's sheets (pay, share, thank-you), as css/recap/preview.css sets them for the yearly recap. */
+.page-mixtape {
+  --c-brand-500: rgb(209, 58, 150);
+  --c-brand-700: rgb(138, 22, 95);
+  --c-brand-grad-hover: linear-gradient(180deg, rgb(255, 122, 183), rgb(190, 41, 134));
+  --c-brand-soft: rgb(255, 236, 246);
+  --c-peach-50: rgb(255, 248, 252);
+  --c-peach-100: rgb(253, 238, 246);
+  --c-peach-400: rgb(233, 166, 206);
+  --c-line-strong: rgb(231, 187, 213);
+  --c-ink-700: rgb(96, 45, 101);
+  --c-ink-500: rgb(122, 78, 118);
+  --c-ink-400: rgb(150, 106, 141);
+  --c-disabled-bg: rgb(220, 178, 204);
+  --rk-sheet: rgb(255, 246, 250);
+}
+.page-mixtape .modal-root { background: rgba(30, 8, 35, 0.5); }

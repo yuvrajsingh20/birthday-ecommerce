@@ -8,7 +8,7 @@
  */
 import { getConfig } from '../../core/api.js';
 import * as audio from '../../core/audio.js';
-import { isChristmas } from '../../core/occasion.js';
+import { isChristmas, isRecap } from '../../core/occasion.js';
 
 /** Built-in soundtracks (see scripts/make-music.mjs and public/audio/manifest.json). */
 const THEMES = {
@@ -23,6 +23,17 @@ export const CHRISTMAS_CAROL = '/audio/snowman.mp3';
  * Christmas music as it was before: the music-box theme, and Snowman when the tree lights up.
  * The birthday soundtrack is not used here.
  */
+/** Recap music: Wishora’s own acoustic theme. It stops while the couple's song plays (recap/film/youtube.js). */
+export function useRecapMusic() {
+  audio.configure({
+    songUrl: null,
+    softSfx: true,
+    musicUrl: '',
+    ...THEMES.acoustic,
+    carolUrl: '',
+  });
+}
+
 export function useChristmasMusic() {
   audio.configure({
     songUrl: null,
@@ -39,6 +50,7 @@ export function useChristmasMusic() {
  * birthday the configured track (Blue) or one of the built-in themes.
  */
 export function useConfiguredMusic(cfg) {
+  if (isRecap()) { useRecapMusic(); return; }
   if (isChristmas()) { useChristmasMusic(); return; }
   const music = (cfg && cfg.music) || {};
   audio.configure({ songUrl: null, softSfx: false });
@@ -47,7 +59,8 @@ export function useConfiguredMusic(cfg) {
 }
 
 async function applyMusicConfig() {
-  // Christmas needs nothing from the server, so its film doesn't wait for an answer.
+  // Recap and Christmas need nothing from the server, so their films don't wait for an answer.
+  if (isRecap()) { useRecapMusic(); return; }
   if (isChristmas()) { useChristmasMusic(); return; }
   let cfg = null;
   try { cfg = await getConfig(); } catch { /* keep the defaults */ }
@@ -68,6 +81,8 @@ export const SCENE_IDS = ['archery', 'tree', 'cake', 'balloons', 'memories', 'le
  * To drop the clip, take 'video' out.
  */
 export const CHRISTMAS_IDS = ['xtree', 'xgreet', 'cake', 'xsanta', 'memories', 'letter', 'video', 'finale'];
+/** Yearly recap: record, moments, song, photos, letter, wishes, finale. No birthday video. */
+export const RECAP_IDS = ['rvinyl', 'rmoments', 'rsong', 'memories', 'letter', 'rwishes', 'finale'];
 /** The clip in the Christmas film. VIDEO_URL is the birthday one and never changes this. */
 const CHRISTMAS_CLIP = '/video/christmas-wish.mp4';
 
@@ -91,6 +106,7 @@ export function loadSceneCss(id) {
 
 /** The film's video: the Christmas clip, or the configured birthday one (null when there is none). */
 export async function videoUrl() {
+  if (isRecap()) return null;
   if (isChristmas()) return CHRISTMAS_CLIP;
   try {
     const cfg = await getConfig();

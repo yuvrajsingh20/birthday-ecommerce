@@ -5,6 +5,7 @@
  */
 import { config } from '../config.js';
 import { metaPixelScript } from '../meta-pixel.js';
+import { linkLife } from '../link-life.js';
 import { esc, escXml, jsonForScript, stripTags } from './html.js';
 import { allPages, articles, lastModified } from './content.js';
 
@@ -161,7 +162,7 @@ export function webApplication(origin) {
       priceCurrency: 'INR',
       url: absUrl(origin, '/birthday'),
       availability: 'https://schema.org/InStock',
-      description: `One-time payment per birthday surprise. The private link stays open for ${config.linkExpiryDays} days. Building and previewing the whole surprise is free.`,
+      description: `One-time payment per birthday surprise. The private link stays open for ${linkLife(config.linkExpiryDays)}. Building and previewing the whole surprise is free.`,
     },
   };
 }
@@ -219,7 +220,7 @@ export const graph = (nodes) => ({ '@context': 'https://schema.org', '@graph': n
 /* ------------------------------------------------------------------ shared facts */
 /** One description of the business, reused by JSON-LD, llms.txt and the about page. */
 export function brandDescription() {
-  return `${config.brandName} lets you make a personalised online birthday surprise: their name, a cake they light and cut, balloons carrying reasons they are loved, up to 5 photos and a letter, played as a short interactive film with music. It is locked with a PIN and shared as a private link. In English and Hindi.`;
+  return `${config.brandName} lets you make a personalised online birthday surprise: their name, a cake they light and cut, balloons carrying reasons they are loved, up to ${config.limits.photos} photos and a letter, played as a short interactive film with music. It is locked with a PIN and shared as a private link. In English and Hindi.`;
 }
 
 /** SUPPORT_WHATSAPP as international digits (Indian 10-digit numbers get 91 in front). */
@@ -331,10 +332,10 @@ export function llmsTxt(origin, fill = (text) => text) {
     '',
     'Key facts:',
     `- Price: ₹${config.priceInr}${mrp} per surprise, paid once in Indian rupees through Razorpay (UPI, cards and the other methods Razorpay offers). No subscription.`,
-    '- Free to build and preview: the whole film can be watched before paying. Payment creates the private link.',
-    `- The link stays open for ${config.linkExpiryDays} days with unlimited opens; after that the photos and messages are deleted.`,
+    '- Free to build and preview: the whole film can be watched before choosing a PIN or paying. Payment creates the private link.',
+    `- The link stays open for ${linkLife(config.linkExpiryDays)} with unlimited opens; then it closes, and the photos and messages are deleted.`,
     `- Each surprise is locked with a 4- or 6-digit PIN chosen by the sender; its reasons, photos and letter are sent only after the right PIN. Gift pages are marked noindex${config.ogShowRecipientName ? '' : ', and their link previews carry no names or photos'}.`,
-    '- What goes in: recipient name and optional age, one of three cakes, up to 5 short reasons they are loved (on balloons), up to 5 photos with captions, and a letter of up to 500 characters.',
+    `- What goes in: recipient name and optional age, one of three cakes, up to ${config.limits.reasons} short reasons they are loved (on balloons), up to ${config.limits.photos} photos with captions, and a letter of up to ${config.limits.letterMax} characters.`,
     '- The recipient opens the link on any phone or computer, types the PIN and plays the film: lighting and cutting the cake, popping balloons, photos on fairy lights, the letter, and a finale. No app or account is needed.',
     '- Languages: English and Hindi. Built for India first; prices are in INR.',
     '- The sender does not need an account. A paid surprise cannot be edited; a new one can be made at any time.',

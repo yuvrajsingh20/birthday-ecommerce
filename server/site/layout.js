@@ -7,8 +7,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { config, ROOT } from '../config.js';
+import { linkLife } from '../link-life.js';
 import { esc, attrs, humanDate, stripTags } from './html.js';
 import { allPages, articles, getPage, lastModified } from './content.js';
+import { addressedEnvelope, cakeEnvelope, openEnvelope, recapTicket, record, sealedLetter, tape, treeTag } from './art.js';
 import { headTags, robotsFor, isIndexable, graph, organization, website, webApplication, breadcrumbList, webPage, article, OG_IMAGE, analyticsMetaTags } from './seo.js';
 
 const PUBLIC = path.join(ROOT, 'public');
@@ -25,6 +27,14 @@ export const CHRISTMAS_PATH = '/christmas';
 export const CHRISTMAS_MAKER_PATH = '/maker';
 export const CHRISTMAS_CREATE_PATH = '/christmas/make';
 export const christmasIsOn = () => Boolean(getPage(CHRISTMAS_PATH));
+/**
+ * The recaps: one page where people pick between the two (content/pages/yearly-recaps.html), and a
+ * builder for each. The menu, the home page and the footer all lead to that page.
+ */
+export const RECAPS_PATH = '/yearly-recaps';
+export const RECAP_CREATE_PATH = '/yearly-recap/make';
+export const MIXTAPE_CREATE_PATH = '/mixtape-recap/make';
+export const recapIsOn = () => Boolean(getPage(RECAPS_PATH));
 
 /* ------------------------------------------------------------------ assets */
 const hashes = new Map();
@@ -80,9 +90,10 @@ export function imageInfo(name) {
 
 /**
  * Responsive <img> for a manifest image: WebP srcset, intrinsic width/height (no layout shift),
- * lazy unless `eager` (use eager + high priority only for the main image above the fold).
+ * lazy unless `eager` (use eager + high priority only for the main image above the fold). `at` is the
+ * point to keep when the CSS crops it.
  */
-export function img(name, { alt, sizes = '100vw', eager = false, cls = '' } = {}) {
+export function img(name, { alt, sizes = '100vw', eager = false, cls = '', at = '' } = {}) {
   const m = images()[name];
   if (!m) return '';
   const srcset = m.variants.map((v) => `${asset(v.src)} ${v.w}w`).join(', ');
@@ -97,11 +108,12 @@ export function img(name, { alt, sizes = '100vw', eager = false, cls = '' } = {}
     loading: eager ? 'eager' : 'lazy',
     decoding: eager ? 'sync' : 'async',
     fetchpriority: eager ? 'high' : false,
+    style: at ? `object-position:${at}` : false,
   })}>`;
 }
 
 /* ------------------------------------------------------------------ text tokens */
-/** {{price}} {{days}} {{brand}} … in content files, filled from config so copy never goes stale. */
+/** {{price}} {{linkLife}} {{brand}} … in content files, filled from config so copy never goes stale. */
 const tokenProviders = [];
 /**
  * Let another module add {{tokens}} (e.g. business details for policy pages) without editing this
@@ -121,8 +133,7 @@ function tokenValues() {
     brand: config.brandName,
     price: String(config.priceInr),
     mrp: config.mrpInr > config.priceInr ? String(config.mrpInr) : '',
-    days: String(config.linkExpiryDays),
-    months: String(Math.round(config.linkExpiryDays / 30)),
+    linkLife: linkLife(config.linkExpiryDays),
     createUrl: CREATE_PATH,
     photos: String(config.limits.photos),
     reasons: String(config.limits.reasons),
@@ -142,20 +153,15 @@ export function fillTokens(text, { html = true } = {}) {
 }
 const fillText = (text) => fillTokens(text, { html: false });
 
-/* ------------------------------------------------------------------ icons (decorative) */
-const ICON = {
-  cake: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 20h16M5.5 20v-6.5a1.5 1.5 0 011.5-1.5h10a1.5 1.5 0 011.5 1.5V20M5.5 15.5c1.2 0 1.2 1 2.4 1s1.2-1 2.4-1 1.2 1 2.4 1 1.2-1 2.4-1 1.2 1 2.4 1M12 12V9M12 4.5c.9 1 1.2 1.8.9 2.4a1 1 0 01-1.8 0c-.3-.6 0-1.4.9-2.4z"/></svg>',
-  arrow: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg>',
-  play: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 5.5v13a1 1 0 001.5.86l10.4-6.5a1 1 0 000-1.72L9.5 4.64A1 1 0 008 5.5z"/></svg>',
-  check: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.2 4.2L19 7"/></svg>',
-  lock: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M6.5 10.5h11a1 1 0 011 1v7a1 1 0 01-1 1h-11a1 1 0 01-1-1v-7a1 1 0 011-1zM8.5 10.5V8a3.5 3.5 0 017 0v2.5"/></svg>',
-};
-
 /* ------------------------------------------------------------------ links */
+/** The page about the birthday surprise (its builder is CREATE_PATH). */
+const BIRTHDAY_PAGE = '/birthday-website';
 const RELATIONSHIP_PREFIX = '/birthday-surprise-for-';
 
 function navLinks() {
   return [
+    ...(getPage(BIRTHDAY_PAGE) ? [{ href: BIRTHDAY_PAGE, label: 'Birthday' }] : []),
+    ...(recapIsOn() ? [{ href: RECAPS_PATH, label: 'Yearly recap' }] : []),
     ...(christmasIsOn() ? [{ href: CHRISTMAS_PATH, label: 'Christmas' }] : []),
     { href: '/#how-it-works', label: 'How it works' },
     { href: '/demo', label: 'See an example' },
@@ -170,13 +176,13 @@ function footerGroups() {
   const byPath = (a, b) => a.path.localeCompare(b.path);
   const COMPANY = ['/about', '/contact', '/pricing'];
   const relation = pages.filter((p) => p.path.startsWith(RELATIONSHIP_PREFIX)).sort(byPath);
-  const guides = pages.filter((p) => p.type === 'page' && p.path !== '/' && p.path !== CHRISTMAS_PATH && !p.path.startsWith(RELATIONSHIP_PREFIX) && !COMPANY.includes(p.path)).sort(byPath);
+  const guides = pages.filter((p) => p.type === 'page' && p.path !== '/' && p.path !== CHRISTMAS_PATH && p.path !== RECAPS_PATH && !p.path.startsWith(RELATIONSHIP_PREFIX) && !COMPANY.includes(p.path)).sort(byPath);
   // Business and policy pages are always linked from every page (payment providers check for
   // them), even if a page asks to stay out of search results.
   const company = [...COMPANY.map((p) => published.find((x) => x.path === p)), ...published.filter((p) => p.type === 'legal').sort(byPath)].filter(Boolean);
   const label = (p) => p.navLabel || p.breadcrumb || p.h1;
   return [
-    { title: 'Make one', links: [{ href: CREATE_PATH, label: 'Create a birthday surprise' }, ...(christmasIsOn() ? [{ href: CHRISTMAS_PATH, label: 'Create a Christmas surprise' }] : []), { href: '/demo', label: 'See an example' }, { href: getPage('/pricing') ? '/pricing' : '/#pricing', label: 'Price' }, { href: '/#how-it-works', label: 'How it works' }] },
+    { title: 'Make one', links: [{ href: CREATE_PATH, label: 'Birthday surprise' }, ...(recapIsOn() ? [{ href: RECAPS_PATH, label: 'Yearly recap' }] : []), ...(christmasIsOn() ? [{ href: CHRISTMAS_PATH, label: 'Christmas surprise' }] : []), { href: '/demo', label: 'See an example' }, { href: getPage('/pricing') ? '/pricing' : '/#pricing', label: 'Price' }, { href: '/#how-it-works', label: 'How it works' }] },
     { title: 'Surprise ideas for', links: relation.map((p) => ({ href: p.path, label: label(p) })) },
     { title: 'Guides', links: [...guides.map((p) => ({ href: p.path, label: label(p) })), { href: '/blog', label: 'All ideas and guides' }] },
     { title: config.brandName, links: company.map((p) => ({ href: p.path, label: label(p) })) },
@@ -186,13 +192,18 @@ function footerGroups() {
 const ctaAttrs = (where) => attrs({ 'data-track': 'cta_click', 'data-cta': where });
 
 /* ------------------------------------------------------------------ chrome */
-/** nav and cta are for a page with its own menu and button (the Christmas page). */
+/**
+ * nav and cta are for a page with its own menu or button (the Christmas page, the recaps). On phones
+ * the menu is a popover: the browser opens it, closes it on a tap outside or Esc, and tells screen
+ * readers whether it is open, all without a script.
+ */
 export function header(currentPath, { nav = navLinks(), cta = { href: CREATE_PATH, label: 'Create a surprise' } } = {}) {
   const links = nav.map((l) => `<a href="${esc(l.href)}"${currentPath === l.href ? ' aria-current="page"' : ''}>${esc(l.label)}</a>`).join('');
   return `<header class="site-header">
   <div class="wrap site-header__in">
     <a class="brand" href="/"${currentPath === '/' ? ' aria-current="page"' : ''}><img class="brand__badge" src="/img/brand/wishora-mark-128.png" width="34" height="34" alt="" decoding="async"><span class="brand__name">${esc(config.brandName)}</span></a>
-    <nav class="site-nav" aria-label="Main">${links}</nav>
+    <nav class="site-nav" id="site-nav" aria-label="Main" popover>${links}</nav>
+    <button type="button" class="site-menu" popovertarget="site-nav">Menu</button>
     <a class="btn btn--primary btn--sm" href="${esc(cta.href)}"${ctaAttrs('header')}>${esc(cta.label)}</a>
   </div>
 </header>`;
@@ -201,16 +212,19 @@ export function header(currentPath, { nav = navLinks(), cta = { href: CREATE_PAT
 export function footer() {
   const groups = footerGroups().map((g) => `<div class="site-footer__col"><h2 class="site-footer__title">${esc(g.title)}</h2><ul>${g.links.map((l) => `<li><a href="${esc(l.href)}">${esc(l.label)}</a></li>`).join('')}</ul></div>`).join('');
   return `<footer class="site-footer">
-  <div class="wrap">
+  <div class="wrap site-footer__in">
+    <div class="site-footer__about">
+      <p class="site-footer__name">${esc(config.brandName)}</p>
+      <p class="site-footer__note">${config.brandTagline ? `${esc(config.brandTagline)} Personalised` : 'Personalised'} online birthday surprises, made in a few minutes and shared as a private link. Prices in Indian rupees.</p>
+    </div>
     <div class="site-footer__grid">${groups}</div>
-    <p class="site-footer__note">${config.brandTagline ? `${esc(config.brandName)} · ${esc(config.brandTagline)} Personalised` : `${esc(config.brandName)}: personalised`} online birthday surprises, made in a few minutes and shared as a private link. Prices in Indian rupees.</p>
     <p class="site-footer__copy"><button type="button" class="site-footer__copy-btn" data-admin-gate aria-label="© ${new Date().getFullYear()} ${esc(config.brandName)}">© ${new Date().getFullYear()} ${esc(config.brandName)}</button></p>
   </div>
 </footer>`;
 }
 
 function stickyCta(label = 'Create a birthday surprise') {
-  return `<div class="sticky-cta"><a class="btn btn--primary btn--block" href="${CREATE_PATH}"${ctaAttrs('sticky')}>${esc(label)} ${ICON.arrow}</a></div>`;
+  return `<div class="sticky-cta"><a class="btn btn--primary btn--block" href="${CREATE_PATH}"${ctaAttrs('sticky')}>${esc(label)}</a></div>`;
 }
 
 function breadcrumbs(trail) {
@@ -218,7 +232,7 @@ function breadcrumbs(trail) {
   const items = trail.map((c, i) => (i === trail.length - 1
     ? `<li><span aria-current="page">${esc(c.name)}</span></li>`
     : `<li><a href="${esc(c.path)}">${esc(c.name)}</a></li>`)).join('');
-  return `<nav class="crumbs wrap" aria-label="Breadcrumb"><ol>${items}</ol></nav>`;
+  return `<nav class="crumbs" aria-label="Breadcrumb"><ol>${items}</ol></nav>`;
 }
 
 function trailFor(page) {
@@ -236,12 +250,12 @@ export function documentHtml({ head, body, bodyClass = '', headEnd = '' }) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   ${head}
-  <meta name="theme-color" content="#fdece2">
+  <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/img/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="/img/site/apple-touch-icon.png">
-  <link rel="preload" href="${asset('/fonts/baloo2-latin.woff2')}" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="${asset('/fonts/nunito-latin.woff2')}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="${asset('/fonts/newsreader-display-latin.woff2')}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="${asset('/fonts/schibsted-grotesk-latin.woff2')}" as="font" type="font/woff2" crossorigin>
   <style>${inlineCss()}</style>
   ${analyticsMetaTags()}
   <script type="module" src="${asset('/js/site.js')}"></script>${headEnd ? `\n  ${headEnd}` : ''}
@@ -255,47 +269,61 @@ ${body}
 }
 
 /* ------------------------------------------------------------------ components */
+/** The film in order. `at` is the part of the screenshot that shows on its stamp (CSS object-position). */
 const SCENES = [
-  { img: 'scene-tree', title: 'Their name in hearts', text: 'After an arrow finds a heart, a tree grows into one big heart around their name and new age.' },
-  { img: 'scene-cake', title: 'Their cake, their candles', text: 'They light each candle, press and hold to blow them out, then cut the first slice.' },
-  { img: 'scene-balloons', title: 'Balloons full of reasons', text: 'Every balloon they pop shows one reason you love them, in your words.' },
-  { img: 'scene-memories', title: 'Photos on fairy lights', text: 'Up to {{photos}} of your photos, each with a short caption.' },
-  { img: 'scene-letter', title: 'Your letter', text: 'An envelope they tap open, with your letter inside, signed by you.' },
-  { img: 'scene-finale', title: 'The finale', text: 'Happy Birthday with their name, a little party, and a button to watch it all again.' },
+  { img: 'scene-tree', at: '50% 84%', title: 'Their name in hearts', text: 'After an arrow finds a heart, a tree grows into one big heart around their name and new age.' },
+  { img: 'scene-cake', at: '50% 43%', title: 'Their cake, their candles', text: 'They light each candle, press and hold to blow them out, then cut the first slice.' },
+  { img: 'scene-balloons', at: '50% 23%', title: 'Balloons full of reasons', text: 'Every balloon they pop shows one reason you love them, in your words.' },
+  { img: 'scene-memories', at: '50% 42%', title: 'Photos on fairy lights', text: 'Up to {{photos}} of your photos, each with a short caption.' },
+  { img: 'scene-letter', at: '50% 50%', title: 'Your letter', text: 'An envelope they tap open, with your letter inside, signed by you.' },
+  { img: 'scene-finale', at: '50% 46%', title: 'The finale', text: 'Happy Birthday with their name, a little party, and a button to watch it all again.' },
 ];
+const cropOf = (name) => (SCENES.find((s) => s.img === name) || { at: '50% 40%' }).at;
+const phone = (picture) => `<div class="phone">${picture}</div>`;
 
 const COMPONENTS = {
-  /** Primary call to action with the price line. args: { label, secondary } */
+  /** Every surprise on sale, side by side: an envelope, a ticket and a gift tag. A seasonal one leaves with its page. */
+  products() {
+    const items = [
+      { on: true, href: CREATE_PATH, id: 'birthday', art: cakeEnvelope, title: 'Birthday surprise', text: 'A cake they light and cut, balloons that hold your reasons, your photos and a letter.', go: 'Make a birthday surprise' },
+      { on: recapIsOn(), href: RECAPS_PATH, id: 'recap', art: recapTicket, title: 'Yearly recap', text: 'Your year together, on a record or a mixtape: photos, a letter and wishes for next year.', go: 'See both recaps' },
+      { on: christmasIsOn(), href: CHRISTMAS_PATH, id: 'christmas', art: treeTag, title: 'Christmas surprise', text: 'A tree that lights up with your words, gifts from Santa, your photos and a letter.', go: 'See the Christmas surprise' },
+    ].filter((p) => p.on);
+    return `<ul class="products">${items.map((p) => `<li class="product product--${p.id}"><a href="${p.href}"${ctaAttrs(`product-${p.id}`)}>
+    ${p.art()}
+    <div class="product__body"><h3 class="product__title">${esc(p.title)}</h3><p class="product__text">${esc(p.text)}</p><span class="link">${esc(p.go)}</span></div></a></li>`).join('')}</ul>
+<p class="products__note">Each one is ₹{{price}}, paid once. Free to build and preview.</p>`;
+  },
+
+  /** Primary call to action, the price line, and a way to see one first. args: { label, secondary } */
   cta(args = {}) {
     const label = args.label || 'Create your birthday surprise';
     const where = args.where || 'inline';
-    return `<div class="cta-row">
-  <a class="btn btn--primary btn--lg" href="${CREATE_PATH}"${ctaAttrs(where)}>${esc(label)} ${ICON.arrow}</a>
-  ${args.secondary === false ? '' : `<a class="btn btn--ghost btn--lg" href="/demo"${attrs({ 'data-track': 'demo_click', 'data-cta': where })}>${ICON.play} See an example</a>`}
-</div>
-<p class="cta-note">Free to build and preview. ₹{{price}} once when you are happy with it.</p>`;
+    return `<div class="cta-row"><a class="btn btn--primary" href="${CREATE_PATH}"${ctaAttrs(where)}>${esc(label)}</a></div>
+<p class="cta-note">Free to build and preview. ₹{{price}} once when you are happy with it.</p>
+${args.secondary === false ? '' : `<p class="cta-more"><a class="link" href="/demo"${attrs({ 'data-track': 'demo_click', 'data-cta': where })}>Watch a 3-minute example</a></p>`}`;
   },
 
-  /** Screenshots of the real film, in order. */
+  /** Screenshots of the real film, in order, as one sheet of stamps. */
   demo(args = {}) {
-    const items = SCENES.map((s) => `<li><figure class="shot">
-    <div class="phone">${img(s.img, { alt: `${s.title}: ${s.text}`, sizes: '(min-width: 1180px) 160px, (min-width: 900px) 220px, 58vw' })}</div>
+    const items = SCENES.map((s) => `<li class="stamp"><figure class="shot">
+    ${img(s.img, { alt: `${s.title}: ${s.text}`, sizes: '(min-width: 1000px) 234px, 42vw', at: s.at })}
     <figcaption><strong>${esc(s.title)}</strong> ${esc(s.text)}</figcaption>
   </figure></li>`).join('\n  ');
-    return `<ul class="shots"${args.label ? ` aria-label="${esc(args.label)}"` : ''}>
+    return `<ul class="shots sheet"${args.label ? ` aria-label="${esc(args.label)}"` : ''}>
   ${items}
 </ul>`;
   },
 
-  /** How it works, four steps. */
+  /** How it works, four steps, printed on a folded leaflet. */
   steps() {
     const steps = [
       ['Add the birthday star', 'Their name and, if you like, the age they are turning. Then pick one of three cakes.'],
       ['Fill it with your words', 'Up to {{reasons}} reasons you love them (one per balloon), up to {{photos}} photos with captions, and a letter of up to {{letterMax}} characters. Starter lines help if you get stuck.'],
-      ['Lock it and watch the preview', 'Choose a 4- or 6-digit PIN and an optional hint, then watch the whole film yourself. Building and previewing cost nothing.'],
-      ['Pay once and send the link', 'Pay ₹{{price}} to create the private link. It stays open for {{days}} days. Share it on WhatsApp or anywhere, and tell them the PIN yourself.'],
+      ['Watch the whole preview', 'See the complete film yourself, exactly as they will. Building and previewing cost nothing.'],
+      ['Set a PIN, pay once and send the link', 'Choose a 4- or 6-digit PIN and an optional hint, then pay ₹{{price}} to create the private link. It stays open for {{linkLife}}. Share it on WhatsApp or anywhere, and tell them the PIN yourself.'],
     ];
-    return `<ol class="steps">${steps.map(([t, d], i) => `<li class="step"><span class="step__n" aria-hidden="true">${String(i + 1).padStart(2, '0')}</span><h3>${esc(t)}</h3><p>${d}</p></li>`).join('')}</ol>`;
+    return `<ol class="steps">${steps.map(([t, d], i) => `<li class="step"><span class="step__n" aria-hidden="true">${i + 1}</span><h3>${esc(t)}</h3><p>${d}</p></li>`).join('')}</ol>`;
   },
 
   /** What the recipient experiences, in film order. */
@@ -311,19 +339,24 @@ const COMPONENTS = {
     return `<dl class="inside">${rows.map(([t, d]) => `<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl>`;
   },
 
-  /** The real price, from PRICE_INR / MRP_INR / LINK_EXPIRY_DAYS. */
-  pricing() {
+  /** The real price, from PRICE_INR / MRP_INR / LINK_EXPIRY_DAYS, on a ticket. args: { title, text } */
+  pricing(args = {}) {
     const mrp = config.mrpInr > config.priceInr ? `<s class="price__mrp" aria-label="Regular price ₹${config.mrpInr}">₹${config.mrpInr}</s>` : '';
-    return `<div class="price-card">
-  <p class="price"><span class="price__amount">₹{{price}}</span>${mrp}<span class="price__per">per surprise, paid once</span></p>
-  <ul class="ticks">
-    <li>${ICON.check}<span>Everything included: cake, balloons, up to {{photos}} photos, your letter and music</span></li>
-    <li>${ICON.check}<span>Build and watch the full preview free, pay only when you are happy</span></li>
-    <li>${ICON.check}<span>Private link, locked with your PIN, open for {{days}} days with unlimited views</span></li>
-    <li>${ICON.check}<span>Opens on any phone or computer. No app, no account, no subscription</span></li>
-    <li>${ICON.check}<span>Pay with UPI, cards and other methods offered by Razorpay</span></li>
-  </ul>
-  <a class="btn btn--primary btn--block" href="${CREATE_PATH}"${ctaAttrs('pricing')}>Start making it ${ICON.arrow}</a>
+    return `<div class="price-card price-card--ticket">
+  <div class="price-card__stub">
+    <p class="price"><span class="price__amount">₹{{price}}</span>${mrp} <span class="price__per">per surprise, paid once</span></p>
+    <a class="btn btn--primary btn--block" href="${CREATE_PATH}"${ctaAttrs('pricing')}>Start making it</a>
+  </div>
+  <div class="price-card__body">
+    ${args.title ? `<h2>${esc(args.title)}</h2>` : ''}${args.text ? `<p>${esc(args.text)}</p>` : ''}
+    <ul class="ticks">
+      <li>Everything included: cake, balloons, up to {{photos}} photos, your letter and music</li>
+      <li>Build and watch the full preview free, pay only when you are happy</li>
+      <li>Opens on any phone or computer. No app, no account, no subscription</li>
+      <li>Private link, locked with your PIN, open for {{linkLife}} with unlimited views. Then it closes, and its photos and messages are deleted</li>
+      <li>Pay with UPI, cards and other methods offered by Razorpay</li>
+    </ul>
+  </div>
 </div>`;
   },
 
@@ -332,9 +365,10 @@ const COMPONENTS = {
     const items = [
       ['Locked with a PIN', 'You choose a 4- or 6-digit PIN. Before it is typed, the link shows only their name, your name and your hint. Your reasons, photos and letter are sent only after the right PIN, and repeated wrong guesses are blocked.'],
       ['Kept out of search', `Gift pages tell search engines not to list them${config.ogShowRecipientName ? '' : ', link previews show no names, photos or messages,'} and every link is a long random code that cannot be guessed.`],
-      ['Deleted when it ends', 'After {{days}} days the link closes, and its photos and messages are deleted from our servers.'],
+      ['Deleted when it ends', 'After {{linkLife}} the link closes, and its photos and messages are deleted from our servers.'],
     ];
-    return `<ul class="privacy">${items.map(([t, d]) => `<li>${ICON.lock}<div><h3>${esc(t)}</h3><p>${d}</p></div></li>`).join('')}</ul>`;
+    return `${sealedLetter()}
+<ul class="privacy">${items.map(([t, d]) => `<li><h3>${esc(t)}</h3><p>${d}</p></li>`).join('')}</ul>`;
   },
 
   /**
@@ -350,20 +384,23 @@ const COMPONENTS = {
 </section>`;
   },
 
-  /** Cards linking to related pages listed in front matter "related". */
+  /** Related pages, listed in front matter "related". */
   related(args = {}, page) {
     const list = (page.related || []).map((p) => getPage(p)).filter((p) => p && p.status === 'published');
     if (!list.length) return '';
     return `<section class="related" aria-labelledby="related-title">
   <h2 id="related-title">${esc(args.title || 'Keep reading')}</h2>
-  <ul class="cards">${list.map((p) => `<li class="card"><a href="${esc(p.path)}"><span class="card__eyebrow">${esc(p.type === 'article' ? (p.category || 'Guide') : 'Ideas')}</span><span class="card__title">${esc(p.h1)}</span><span class="card__text">${esc(fillText(p.description))}</span></a></li>`).join('')}</ul>
+  <ul class="cards">${list.map((p) => `<li class="card"><a href="${esc(p.path)}"><span class="card__title">${esc(p.h1)}</span><span class="card__text">${esc(fillText(p.description))}</span></a></li>`).join('')}</ul>
 </section>`;
   },
+
+  /** Drawings, for pages that place them in their own content. */
+  record, tape, tag: treeTag,
 
   /** A single screenshot. args: { name, alt, caption } */
   shot(args = {}) {
     const caption = args.caption ? `<figcaption>${esc(args.caption)}</figcaption>` : '';
-    return `<figure class="shot shot--single"><div class="phone">${img(args.name, { alt: args.alt, sizes: '(min-width: 900px) 260px, 62vw' })}</div>${caption}</figure>`;
+    return `<figure class="shot shot--single">${phone(img(args.name, { alt: args.alt, sizes: '232px' }))}${caption}</figure>`;
   },
 };
 
@@ -371,6 +408,21 @@ const COMPONENTS = {
 const seasonal = (body) => (christmasIsOn() ? body : body.replace(/<!--christmas-->[\s\S]*?<!--\/christmas-->/g, '')).replace(/<!--\/?christmas-->/g, '');
 
 /** Replace <!--@name {json}--> markers in body HTML with components, then fill {{tokens}}. */
+/**
+ * Plain tables get the site's table styles. In one of three columns or more every cell also carries its
+ * column's name, because on a phone each row stands as a block of its own (.table--rows in site.css);
+ * the roles keep it a table for screen readers while the styles take it apart.
+ */
+function withTables(html) {
+  return html.replace(/<table>([\s\S]*?)<\/thead>([\s\S]*?)<\/table>/g, (table, head, rows) => {
+    const names = [...head.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').replace(/"/g, '&quot;').trim());
+    if (names.length < 3) return table.replace('<table>', '<table class="table">');
+    const roles = (part) => part.replace(/<(thead|tbody)>/g, '<$1 role="rowgroup">').replace(/<tr>/g, '<tr role="row">');
+    const cells = (row) => { let i = 0; return row.replace(/<(t[hd])\b([^>]*)>([\s\S]*?)<\/\1>/g, (m, tag, rest, text) => { const name = names[i++]; return i === 1 ? `<${tag}${rest} role="rowheader">${text}</${tag}>` : `<${tag}${rest} role="cell" data-label="${name}"><span>${text}</span></${tag}>`; }); };
+    return `<table class="table table--rows" role="table">${roles(head).replace(/<th\b/g, '<th role="columnheader"')}</thead>${roles(rows.replace(/<tr>[\s\S]*?<\/tr>/g, cells))}</table>`;
+  });
+}
+
 export function renderBody(body, page) {
   const out = seasonal(String(body)).replace(/<!--@([a-z]+)(\s+\{[\s\S]*?\})?\s*-->/g, (m, name, json) => {
     const fn = COMPONENTS[name];
@@ -381,7 +433,7 @@ export function renderBody(body, page) {
     }
     return fn(args, page);
   });
-  return fillTokens(out);
+  return fillTokens(withTables(out));
 }
 
 /* ------------------------------------------------------------------ JSON-LD per page */
@@ -426,44 +478,29 @@ export function draftBanner(page) {
   return page.status === 'draft' ? '<div class="draft-banner" role="note">Draft: visible on this machine only. Not served in production, not in the sitemap.</div>' : '';
 }
 
-function heroImage(page, { sizes = '(min-width: 900px) 300px, 64vw', frameClass = 'phone phone--hero' } = {}) {
-  if (!page.hero || !page.hero.image) return '';
-  return `<div class="hero__media"><div class="${frameClass}">${img(page.hero.image, { alt: page.hero.alt, eager: true, sizes })}</div></div>`;
-}
-
-/** One line under the home page's header while the Christmas page is on. */
-function christmasStrip() {
-  if (!christmasIsOn()) return '';
+/** One line under the home page's header: the newest surprise that is on. */
+function newsStrip() {
+  if (!recapIsOn()) return '';
   return `
-<a class="xmas-strip" href="${CHRISTMAS_PATH}"${ctaAttrs('christmas-strip')}><span><strong>New for Christmas:</strong> a tree that lights up with your words</span> ${ICON.arrow}</a>`;
+<a class="news-strip" href="${RECAPS_PATH}"${ctaAttrs('recap-strip')}><strong>New:</strong> your 2026 together, as a <span class="link">yearly recap</span></a>`;
 }
 
-/** Home first viewport: brand + headline, product film, short line + CTA. Media sits in-view on phones. */
-function homeHero(page) {
-  const intro = page.intro ? `<p class="hero__intro">${fillTokens(page.intro)}</p>` : '';
-  const cta = renderBody('<!--@cta {"where":"hero","secondary":false,"label":"Create your birthday surprise"}-->', page);
-  const media = page.hero && page.hero.image
-    ? `<div class="hero__media">
-      <div class="hero__stage" aria-hidden="true"></div>
-      <div class="phone phone--hero">${img(page.hero.image, { alt: page.hero.alt, eager: true, sizes: '(min-width: 900px) 320px, 58vw' })}</div>
-    </div>`
-    : '';
-  return `<section class="hero hero--home${page.hero && page.hero.image ? ' hero--media' : ''}">
-  <div class="hero__glow" aria-hidden="true"></div>
+/**
+ * The first screen of a page: the headline, then the words and the button on one line under it, and
+ * the page's own scene sliding out of an envelope. The front matter can choose the card it is printed
+ * on ("tone": "blue", "peach" or "lavender") and what is written on the envelope ("envelope": "…").
+ */
+function opening(page, { crumbs = '', act = '' } = {}) {
+  const hero = page.hero || {};
+  const words = fillText(hero.envelope || (/^For /.test(page.eyebrow || '') ? page.eyebrow : config.brandTagline || ''));
+  const picture = hero.image ? phone(img(hero.image, { alt: hero.alt, eager: true, sizes: '(min-width: 1000px) 250px, 210px' })) : '';
+  return `<section class="hero hero--${esc(hero.tone || (picture ? 'blue' : 'lavender'))}${picture ? '' : ' hero--plain'}">
   <div class="wrap hero__in">
-    <div class="hero__copy">
-      <div class="hero__lede">
-        <p class="hero__brand">${esc(config.brandName)}</p>
-        ${config.brandTagline ? `<p class="hero__tagline">${esc(config.brandTagline)}</p>` : ''}
-        <h1>${esc(fillText(page.h1))}</h1>
-      </div>
-      <div class="hero__action">
-        ${intro}
-        ${cta}
-        <p class="hero__demo"><a class="link-arrow" href="/demo" data-track="demo_click" data-cta="hero">Watch a 3-minute example</a></p>
-      </div>
-    </div>
-    ${media}
+    ${crumbs}
+    <h1>${esc(fillText(page.h1))}</h1>
+    ${page.intro ? `<p class="hero__intro">${fillTokens(page.intro)}</p>` : ''}
+    ${act ? `<div class="hero__act">${act}</div>` : ''}
+    ${picture ? openEnvelope({ phone: picture, words: esc(words).replace(', ', ',<br>') }) : ''}
   </div>
 </section>`;
 }
@@ -471,25 +508,11 @@ function homeHero(page) {
 /** Landing pages, home, about, contact. */
 function renderLanding(page, ctx) {
   const indexable = isIndexable(page);
-  const trail = trailFor(page);
   const isHome = page.path === '/';
-  const intro = page.intro ? `<p class="hero__intro">${fillTokens(page.intro)}</p>` : '';
-  const heroCta = page.hero && page.hero.cta === false ? '' : renderBody(`<!--@cta {"where":"hero"${page.hero && page.hero.ctaLabel ? `,"label":${JSON.stringify(page.hero.ctaLabel)}` : ''}}-->`, page);
-  const hero = isHome ? homeHero(page) : `<section class="hero${page.hero && page.hero.image ? ' hero--media' : ''}">
-  <div class="wrap hero__in">
-    <div class="hero__text">
-      ${page.eyebrow ? `<p class="eyebrow">${esc(fillText(page.eyebrow))}</p>` : ''}
-      <h1>${esc(fillText(page.h1))}</h1>
-      ${intro}
-      ${heroCta}
-    </div>
-    ${heroImage(page)}
-  </div>
-</section>`;
-  const body = `${draftBanner(page)}${header(page.path)}${isHome ? christmasStrip() : ''}
+  const act = page.hero && page.hero.cta === false ? '' : renderBody(`<!--@cta {"where":"hero"${page.hero && page.hero.ctaLabel ? `,"label":${JSON.stringify(page.hero.ctaLabel)}` : ''}}-->`, page);
+  const body = `${draftBanner(page)}${header(page.path)}${isHome ? newsStrip() : ''}
 <main id="main">
-${isHome ? '' : breadcrumbs(trail)}
-${hero}
+${opening(page, { act, crumbs: isHome ? '' : breadcrumbs(trailFor(page)) })}
 <div class="content">
 ${renderBody(page.body, page)}
 </div>
@@ -503,10 +526,11 @@ ${page.stickyCta === false ? '' : stickyCta()}`;
 function closingCta(page) {
   const title = page.closingTitle || 'Make their birthday feel like a premiere';
   return `<section class="band band--cta">
-  <div class="wrap narrow center">
+  <div class="wrap">
     <h2>${esc(fillText(title))}</h2>
-    <p>Five short steps, a free preview, and a private link they can open on any phone.</p>
-    ${renderBody('<!--@cta {"where":"closing"}-->', page)}
+    <p class="band--cta__say">Five short steps, a free preview, and a private link they can open on any phone.</p>
+    <div class="band--cta__act">${renderBody('<!--@cta {"where":"closing"}-->', page)}</div>
+    ${addressedEnvelope()}
   </div>
 </section>`;
 }
@@ -520,31 +544,35 @@ function renderArticle(page, ctx) {
   const indexable = isIndexable(page);
   const bodyHtml = renderBody(page.body, page);
   const author = page.author && page.author.name ? page.author.name : `The ${config.brandName} team`;
-  const updated = page.updated && page.updated !== page.published ? ` · Updated <time datetime="${esc(page.updated)}">${esc(humanDate(page.updated))}</time>` : '';
-  // Product screenshots are phone-shaped: shown in the same compact phone frame as the hero.
-  const featured = page.image ? `<figure class="article__image"><div class="phone phone--article">${img(page.image, { alt: page.imageAlt, eager: true, sizes: '240px' })}</div></figure>` : '';
+  const updated = page.updated && page.updated !== page.published ? `, updated <time datetime="${esc(page.updated)}">${esc(humanDate(page.updated))}</time>` : '';
+  // One stamp off the sheet: the screenshot cropped to its best part.
+  const featured = page.image ? `<figure class="article__image sheet">${img(page.image, { alt: page.imageAlt, eager: true, sizes: '(min-width: 1000px) 260px, 200px', at: cropOf(page.image) })}</figure>` : '';
   const body = `${draftBanner(page)}${header('/blog')}
 <main id="main">
-${breadcrumbs(trailFor(page))}
 <article class="article">
-  <header class="wrap narrow article__head">
-    ${page.category ? `<p class="eyebrow">${esc(page.category)}</p>` : ''}
-    <h1>${esc(fillText(page.h1))}</h1>
-    ${page.intro ? `<p class="article__dek">${fillTokens(page.intro)}</p>` : ''}
-    <p class="byline">By ${esc(author)} · <time datetime="${esc(page.published)}">${esc(humanDate(page.published))}</time>${updated} · ${readingMinutes(bodyHtml)} min read</p>
+  <header class="hero hero--lavender hero--article">
+    <div class="wrap hero__in">
+      ${breadcrumbs(trailFor(page))}
+      <h1>${esc(fillText(page.h1))}</h1>
+      ${page.intro ? `<p class="hero__intro">${fillTokens(page.intro)}</p>` : ''}
+      <p class="byline">By ${esc(author)}<br><time datetime="${esc(page.published)}">${esc(humanDate(page.published))}</time>${updated}<br>${readingMinutes(bodyHtml)} min read</p>
+      ${featured}
+    </div>
   </header>
-  ${featured}
+  <div class="band">
   <div class="wrap narrow prose">
 ${bodyHtml}
   </div>
-  <aside class="wrap narrow">
-    <div class="cta-box">
+  </div>
+  <aside class="band band--cta">
+    <div class="wrap">
       <h2>Want to send something they will open twice?</h2>
-      <p>Turn your reasons, photos and a letter into a short birthday film with a cake they light and cut. Free to build and preview.</p>
-      ${renderBody('<!--@cta {"where":"article"}-->', page)}
+      <p class="band--cta__say">Turn your reasons, photos and a letter into a short birthday film with a cake they light and cut.</p>
+      <div class="band--cta__act">${renderBody('<!--@cta {"where":"article"}-->', page)}</div>
+      ${addressedEnvelope()}
     </div>
   </aside>
-  <div class="wrap narrow">${COMPONENTS.related({ title: 'Read next' }, page)}</div>
+  <div class="band"><div class="wrap narrow">${COMPONENTS.related({ title: 'Read next' }, page)}</div></div>
 </article>
 </main>
 ${footer()}
@@ -557,14 +585,18 @@ function renderLegal(page, ctx) {
   const indexable = isIndexable(page);
   const body = `${draftBanner(page)}${header(page.path)}
 <main id="main">
-${breadcrumbs(trailFor(page))}
 <article class="article">
-  <header class="wrap narrow article__head">
-    <h1>${esc(fillText(page.h1))}</h1>
-    <p class="byline">Last updated <time datetime="${esc(lastModified(page))}">${esc(humanDate(lastModified(page)))}</time></p>
+  <header class="hero hero--lavender hero--plain">
+    <div class="wrap hero__in">
+      ${breadcrumbs(trailFor(page))}
+      <h1>${esc(fillText(page.h1))}</h1>
+      <p class="hero__intro">Last updated <time datetime="${esc(lastModified(page))}">${esc(humanDate(lastModified(page)))}</time></p>
+    </div>
   </header>
+  <div class="band">
   <div class="wrap narrow prose">
 ${renderBody(page.body, page)}
+  </div>
   </div>
 </article>
 </main>
@@ -586,23 +618,25 @@ export function renderBlogIndex(ctx) {
     breadcrumb: 'Ideas',
     updated: newest,
   };
-  const cards = list.map((a) => `<li class="card card--article"><a href="${esc(a.path)}">
-      ${a.image ? `<span class="card__media">${img(a.image, { alt: '', sizes: '(min-width: 900px) 340px, 92vw' })}</span>` : ''}
-      <span class="card__eyebrow">${esc(a.category || 'Guide')} · <time datetime="${esc(a.published)}">${esc(humanDate(a.published))}</time></span>
-      <span class="card__title">${esc(a.h1)}</span>
-      <span class="card__text">${esc(fillText(a.description))}</span></a></li>`).join('\n    ');
+  const cards = list.map((a) => `<li class="stamp"><a href="${esc(a.path)}">
+      ${a.image ? img(a.image, { alt: '', sizes: '(min-width: 1000px) 260px, 42vw', at: cropOf(a.image) }) : ''}
+      <strong>${esc(a.h1)}</strong>
+      <span class="stamp__text">${esc(fillText(a.description))}</span>
+      <span class="stamp__meta">${esc(a.category || 'Guide')}, <time datetime="${esc(a.published)}">${esc(humanDate(a.published))}</time></span></a></li>`).join('\n    ');
   const body = `${header('/blog')}
 <main id="main">
-${breadcrumbs(trailFor(page))}
-<section class="hero hero--plain">
-  <div class="wrap narrow">
+<section class="hero hero--plain hero--lavender">
+  <div class="wrap hero__in">
+    ${breadcrumbs(trailFor(page))}
     <h1>${esc(page.h1)}</h1>
     <p class="hero__intro">Honest, practical ideas for making someone feel celebrated, whether you are across the table or across the country.</p>
   </div>
 </section>
-<div class="wrap">
-  ${list.length ? `<ul class="cards cards--articles">\n    ${cards}\n  </ul>` : '<p class="center">New guides are on their way.</p>'}
-</div>
+<section class="band band--peach" aria-label="Guides">
+  <div class="wrap">
+  ${list.length ? `<ul class="sheet sheet--articles">\n    ${cards}\n  </ul>` : '<p>New guides are on their way.</p>'}
+  </div>
+</section>
 ${byRelationship()}
 ${closingCta(page)}
 </main>
@@ -613,17 +647,17 @@ ${stickyCta()}`;
 
 /** "Ideas by who it's for" on /blog: the relationship and guide pages, with their summaries. */
 function byRelationship() {
-  const pages = allPages().filter((p) => p.status === 'published' && isIndexable(p) && p.type === 'page' && !['/', CHRISTMAS_PATH, '/about', '/contact', '/pricing'].includes(p.path));
+  const pages = allPages().filter((p) => p.status === 'published' && isIndexable(p) && p.type === 'page' && !['/', CHRISTMAS_PATH, RECAPS_PATH, '/about', '/contact', '/pricing'].includes(p.path));
   if (!pages.length) return '';
   const rel = pages.filter((p) => p.path.startsWith(RELATIONSHIP_PREFIX));
   const other = pages.filter((p) => !p.path.startsWith(RELATIONSHIP_PREFIX));
-  const item = (p) => `<li><a href="${esc(p.path)}">${esc(fillText(p.h1))}</a>: ${esc(fillText(p.description))}</li>`;
-  return `<section class="band band--soft">
+  const item = (p) => `<li class="card"><a href="${esc(p.path)}"><span class="card__title">${esc(fillText(p.h1))}</span><span class="card__text">${esc(fillText(p.description))}</span></a></li>`;
+  return `<section class="band">
   <div class="wrap narrow">
     <h2>Ideas by who it is for</h2>
     <p>Each of these pages has its own ideas, example reasons and letter openings for that relationship, and how to put them into a birthday surprise.</p>
-    <ul>${rel.map(item).join('')}</ul>
-    ${other.length ? `<h2>Guides</h2><ul>${other.map(item).join('')}</ul>` : ''}
+    <ul class="cards">${rel.map(item).join('')}</ul>
+    ${other.length ? `<h2>Guides</h2><ul class="cards">${other.map(item).join('')}</ul>` : ''}
   </div>
 </section>`;
 }
@@ -633,13 +667,12 @@ export function renderNotFound(ctx) {
   const page = { type: 'page', path: ctx.path || '/404', status: 'published', title: 'Page not found', description: 'This page does not exist. Make a birthday surprise or browse ideas instead.', h1: 'This page floated away' };
   const body = `${header('')}
 <main id="main">
-<section class="hero hero--plain">
-  <div class="wrap narrow center">
-    <p class="eyebrow">404</p>
+<section class="hero hero--peach">
+  <div class="wrap hero__in">
     <h1>${esc(page.h1)}</h1>
-    <p class="hero__intro">We could not find that page. If you were sent a birthday surprise, check that you opened the whole link.</p>
-    ${renderBody('<!--@cta {"where":"404"}-->', page)}
-    <p><a href="/">Home</a> · <a href="/blog">Ideas and guides</a></p>
+    <p class="hero__intro">We could not find that page. If you were sent a birthday surprise, check that you opened the whole link. Or start again from <a href="/">the home page</a> or <a href="/blog">our ideas and guides</a>.</p>
+    <div class="hero__act">${renderBody('<!--@cta {"where":"404"}-->', page)}</div>
+    ${openEnvelope({ phone: '', words: 'Nothing in here' })}
   </div>
 </section>
 </main>

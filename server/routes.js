@@ -4,11 +4,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { config, ROOT } from './config.js';
-import { HttpError, sendJson, readBody, readJson, serveFile, clientIp, clientAddress } from './http.js';
+import { HttpError, sendJson, readBody, readJson, serveFile, clientIp, clientAddress, allowFrame, YOUTUBE_PLAYER } from './http.js';
 import { RateLimiter, randomId, secretToken, sha256, hashPin, verifyPin, safeEqual } from './security.js';
 import * as store from './store.js';
 import * as payments from './payments.js';
-import { validateGiftPayload, ValidationError } from './validate.js';
+import { validateGiftPayload, validateRecapEdit, photoSlots, ValidationError } from './validate.js';
 import { handleSite, notFoundPage, canonicalRedirect } from './site/index.js';
 import { analyticsMetaTags } from './site/seo.js';
 import { cleanAttribution } from './analytics.js';
@@ -16,12 +16,15 @@ import * as meta from './meta.js';
 import { runAfterResponse } from './background.js';
 import * as orders from './orders.js';
 import * as ledger from './ledger.js';
-import { isChristmas, linkPreview, occasionField, shortName } from './occasion.js';
+import { isChristmas, isMixtape, isRecap, linkPreview, occasionField, shortName } from './occasion.js';
 import { publicBusinessConfig, policy } from './business.js';
 import { sampleInvoice, invoiceView } from './invoices.js';
 import * as admin from './admin.js';
 import * as coupons from './coupons.js';
 import { songReader, CHRISTMAS_SONG } from './music.js';
+import { songLookup } from './song-meta.js';
+import { youtubeWatchUrl } from './youtube.js';
+import { openDays } from './link-life.js';
 // Business/policy {{tokens}} for content pages. Imported here, not only in server/index.js: on
 // Vercel the entry is app/route-handler.js -> web-adapter.js -> this file, and without it every
 // policy page and /pricing went out with raw {{polPrice}}, {{bizLegalName}}... tokens.
@@ -31,6 +34,7 @@ const PUBLIC = path.join(ROOT, 'public');
 const limiter = new RateLimiter();
 // The setting may name a file that no longer ships (an old DATA_DIR/settings.json): not answered then.
 const christmasSong = songReader(store.getSetting, { exists: (song) => fs.existsSync(path.join(PUBLIC, song)) });
+const songMeta = songLookup(fetch);
 
 /* ------------------------------------------------------------------ helpers */
 function baseUrl(req) {
@@ -47,6 +51,25 @@ function limit(req, bucket, max, windowMs) {
 /** 'missing' | 'pending' | 'active' | 'expired' | 'deleted' | 'revoked' (see orders.js). */
 const giftStatus = orders.giftStatus;
 const isClosed = (status) => status === 'deleted' || status === 'revoked';
+
+/** Only a paid gift whose link is still open goes on; for any other the error says why. */
+function requireActive(gift) {
+  const status = giftStatus(gift);
+  if (status === 'missing') throw new HttpError(404, 'not_found');
+  if (status === 'expired') throw new HttpError(410, 'expired', { openDays: openDays(gift) });
+  if (isClosed(status)) throw new HttpError(410, 'removed');
+  if (status !== 'active') throw new HttpError(409, 'not_ready');
+}
+
+/** The result of a validator, or 400 with the field that is wrong. */
+function validated(validate) {
+  try {
+    return validate();
+  } catch (err) {
+    if (err instanceof ValidationError) throw new HttpError(400, 'invalid', { field: err.field, reason: err.reason });
+    throw err;
+  }
+}
 
 function shareUrl(req, gift) {
   return `${baseUrl(req)}/g/${gift.id}`;
@@ -101,8 +124,11 @@ function sniffImage(buf) {
   return null;
 }
 
+/** Photo uploads per address per hour: 12 full gifts of the biggest kind (a family, an office or a mobile network can share one address). */
+const UPLOADS_PER_IP = 12 * Math.max(config.limits.photos, config.limits.mixtapePhotos);
+
 async function postUpload(req, res) {
-  limit(req, 'upload', 60, 3600 * 1000);
+  limit(req, 'upload', UPLOADS_PER_IP, 3600 * 1000);
   if (config.useDb || config.onVercel) {
     const { supabaseEnabled } = await import('./supabase.js');
     if (!supabaseEnabled) throw new HttpError(503, 'storage_unavailable');
@@ -148,13 +174,7 @@ async function postGift(req, res) {
   limit(req, 'gift', 20, 3600 * 1000);
   if (payments.provider() === 'none') throw new HttpError(503, 'payments_unavailable');
   const body = await readJson(req);
-  let data;
-  try {
-    data = validateGiftPayload(body);
-  } catch (err) {
-    if (err instanceof ValidationError) throw new HttpError(400, 'invalid', { field: err.field, reason: err.reason });
-    throw err;
-  }
+  const data = validated(() => validateGiftPayload(body));
   // The amount is always computed here: the browser can only name a coupon code and ask for the
   // comeback offer. The coupon is checked before anything is stored or copied, so a refused code
   // leaves nothing behind; a code that ended since the buyer applied it is refused (409), never
@@ -188,6 +208,8 @@ async function postGift(req, res) {
     await store.removeGiftMedia(id).catch((err) => console.error('[gift] media cleanup failed', orders.logId(id), err.message || err));
     throw new HttpError(409, 'photo_missing', { missing: data.photos.length - photos.length });
   }
+  // attachPhotos answers in the same order but doesn't know a recap's slots.
+  data.photos.forEach((p, i) => { if (p.slot) photos[i].slot = p.slot; });
   if (!free && !orderResult.ok) {
     const err = orderResult.err || {};
     console.error('[pay] order failed', err.detail || err.message);
@@ -228,7 +250,7 @@ async function postGift(req, res) {
     consent: { policiesVersion: policy.lastUpdated, at: Date.now() },
   };
 
-  const notes = `policies ${policy.lastUpdated}${offer ? `; offer ${offer}` : ''}${usedCoupon ? `; coupon ${usedCoupon.code}` : ''}${isChristmas(gift) ? '; christmas' : ''}`;
+  const notes = `policies ${policy.lastUpdated}${offer ? `; offer ${offer}` : ''}${usedCoupon ? `; coupon ${usedCoupon.code}` : ''}${isChristmas(gift) ? '; christmas' : ''}${isMixtape(gift) ? '; mixtape' : isRecap(gift) ? '; recap' : ''}`;
   if (free) {
     // No order, no order index, no Meta event: confirmation activates the gift and takes the
     // coupon's use then (refused if the coupon ended meanwhile).
@@ -386,7 +408,7 @@ async function getGiftMeta(req, res, { id }) {
   if (status === 'missing') throw new HttpError(404, 'not_found');
   if (status !== 'active') {
     // Deleted on request or cancelled with a refund: the recipient just sees that it is gone.
-    sendJson(res, 200, { id, status: isClosed(status) ? 'removed' : status, lang: gift.lang, ...occasionField(gift) });
+    sendJson(res, 200, { id, status: isClosed(status) ? 'removed' : status, lang: gift.lang, ...occasionField(gift), ...(status === 'expired' ? { openDays: openDays(gift) } : {}) });
     return;
   }
   sendJson(res, 200, {
@@ -404,18 +426,18 @@ async function getGiftMeta(req, res, { id }) {
 
 const PIN_PER_IP = 6;           // wrong tries per device per 10 minutes
 const PIN_PER_GIFT = 30;        // wrong tries per gift per hour, across everyone
-const PIN_PER_GIFT_DAY = 40;    // wrong tries per gift per day: a full 4-digit sweep would outlast the link
+/**
+ * Wrong tries per gift per day: 40, or fewer (27 for a year) so that trying every 4-digit PIN takes longer
+ * than the link stays open. Counted in memory, like the limits above: a restart starts it again.
+ */
+const PIN_PER_GIFT_DAY = Math.max(PIN_PER_IP, Math.min(40, Math.floor(9999 / config.linkExpiryDays)));
 const UNLOCKS_PER_IP = 60;      // any tries, right or wrong, per device per 10 minutes (scrypt is costly)
 
 async function postUnlock(req, res, { id }) {
   const any = limiter.hit(`unlock:${clientIp(req)}`, UNLOCKS_PER_IP, 600 * 1000);
   if (!any.ok) throw new HttpError(429, 'locked', { retryAfter: any.retryAfter });
   const gift = await store.getGift(id);
-  const status = giftStatus(gift);
-  if (status === 'missing') throw new HttpError(404, 'not_found');
-  if (status === 'expired') throw new HttpError(410, 'expired');
-  if (isClosed(status)) throw new HttpError(410, 'removed');
-  if (status !== 'active') throw new HttpError(409, 'not_ready');
+  requireActive(gift);
 
   const body = await readJson(req, 4096);
   const pin = String(body.pin || '');
@@ -464,7 +486,9 @@ async function postUnlock(req, res, { id }) {
       letter: c.letter,
       lang: gift.lang,
       ...(isChristmas(gift) ? { ...occasionField(gift), tree: c.tree } : {}),
-      photos: c.photos.map((p) => ({ url: `/m/${id}/${p.file}`, caption: p.caption, w: p.w, h: p.h })),
+      ...(isMixtape(gift) ? { ...occasionField(gift), group: c.group, moments: c.moments, wishes: c.wishes }
+        : isRecap(gift) ? { ...occasionField(gift), moments: c.moments, wishes: c.wishes, songTitle: c.songTitle, songArtist: c.songArtist || '', songUrl: c.songUrl || '' } : {}),
+      photos: c.photos.map((p) => ({ url: `/m/${id}/${p.file}`, caption: p.caption, w: p.w, h: p.h, ...(p.slot ? { slot: p.slot } : {}) })),
       expiresAt: gift.expiresAt,
     },
   });
@@ -564,6 +588,120 @@ async function postDeleteGift(req, res, { id }) {
   sendJson(res, 200, { status: after ? after.status : 'deleted', invoiceNo: (after && after.invoiceNo) || null });
 }
 
+/* ------------------------------------------------------------------ a paid recap: its photos, captions and song */
+
+/** What the buyer of a recap can still change (validateRecapEdit), in the shape it is sent back in. */
+function recapView(gift) {
+  const c = gift.content;
+  const slots = photoSlots(c.photos);
+  if (isMixtape(gift)) {
+    return {
+      group: c.group,
+      moments: c.moments,
+      photos: c.photos.map((p, i) => ({ file: p.file, url: `/m/${gift.id}/${p.file}`, w: p.w, h: p.h, slot: slots[i], caption: p.caption })),
+    };
+  }
+  return {
+    moments: c.moments,
+    songUrl: c.songUrl || '',
+    songTitle: c.songTitle || '',
+    songArtist: c.songArtist || '',
+    photos: c.photos.map((p, i) => ({ file: p.file, url: `/m/${gift.id}/${p.file}`, w: p.w, h: p.h, slot: slots[i] })),
+  };
+}
+
+async function getRecap(req, res, { id }) {
+  limit(req, 'recap', 120, 600 * 1000);
+  const gift = await store.getGift(id);
+  if (!isRecap(gift)) throw new HttpError(404, 'not_found');
+  if (!ownerOk(gift, req.headers['x-owner-key'])) throw new HttpError(403, 'forbidden');
+  requireActive(gift);
+  sendJson(res, 200, recapView(gift));
+}
+
+/**
+ * The buyer adds or changes photos, captions or a yearly recap's song after payment. Nothing else in the
+ * gift changes: not the PIN, the letter, the wishes, the payment or the day the link closes.
+ */
+async function postRecap(req, res, { id }) {
+  limit(req, 'recap-save', 60, 600 * 1000);
+  const gift = await store.getGift(id);
+  if (!isRecap(gift)) throw new HttpError(404, 'not_found');
+  const body = await readJson(req);
+  if (!ownerOk(gift, body.ownerKey)) throw new HttpError(403, 'forbidden');
+  requireActive(gift);
+  const edit = validated(() => validateRecapEdit(body, gift.content.photos, { mixtape: isMixtape(gift) }));
+
+  // New photos go into the gift's folder first, so the gift never names a file that isn't there. Each has
+  // a try of its own: when the storage fails for one of them, the clean-up below takes the others out too.
+  const added = edit.photos.filter((p) => p.uploadId);
+  let newFiles = added.flatMap((p) => Object.values(store.EXT).map((ext) => `${p.uploadId}.${ext}`));
+  let oldFiles = null; // set when the gift is changed
+  let saved;
+  try {
+    const tries = await Promise.allSettled(added.map((p) => store.attachPhotos(id, [p])));
+    const broken = tries.find((x) => x.status === 'rejected');
+    if (broken) throw broken.reason;
+    const attached = tries.flatMap((x) => x.value);
+    newFiles = attached.map((p) => p.file);
+    if (attached.length < added.length) throw new HttpError(409, 'photo_missing', { missing: added.length - attached.length });
+    const uploaded = new Map(added.map((p, i) => [p.uploadId, attached[i]]));
+    saved = await store.updateGift(id, (g) => {
+      // A fresh read: the gift may have closed meanwhile, or another save may have taken a photo away.
+      if (giftStatus(g) !== 'active') return false;
+      const current = new Map(g.content.photos.map((p) => [p.file, p]));
+      if (edit.photos.some((p) => p.file && !current.has(p.file))) return false;
+      const photos = edit.photos.map((p) => ({
+        ...(p.file ? current.get(p.file) : uploaded.get(p.uploadId)),
+        ...(p.caption === undefined ? {} : { caption: p.caption }),
+        slot: p.slot,
+      }));
+      // A photo this page never showed was added in another tab: the buyer hasn't asked to delete it.
+      const known = new Set([...photos.map((p) => p.file), ...(Array.isArray(body.had) ? body.had : current.keys())]);
+      if ([...current.keys()].some((file) => !known.has(file))) return false;
+      Object.assign(g.content, edit, { photos });
+      oldFiles = [...current.keys()];
+      return undefined;
+    });
+    if (!oldFiles) throw new HttpError(409, 'changed');
+  } catch (err) {
+    await tidy(id, removeUnusedPhotos(id, newFiles));
+    throw err;
+  }
+  await Promise.all([tidy(id, removeUnusedPhotos(id, oldFiles)), tidy(id, store.removeUploads(newFiles))]);
+  sendJson(res, 200, recapView(saved));
+}
+
+/**
+ * Delete those of a gift's photo files that it doesn't show. The gift is read again under its lock: what
+ * another save has put to use meanwhile is never deleted.
+ */
+function removeUnusedPhotos(id, files) {
+  return store.withGiftLock(id, async () => {
+    const gift = await store.readGiftFile(id);
+    const shown = new Set(((gift && gift.content && gift.content.photos) || []).map((p) => p.file));
+    await store.removeMediaFiles(id, files.filter((f) => !shown.has(f)));
+  });
+}
+
+/** A clean-up that fails is logged and holds nothing up: what is left goes with the gift when its link closes. */
+async function tidy(id, work) {
+  try {
+    await work;
+  } catch (err) {
+    // A file error names the path, and the gift's id in it is the private link.
+    console.error('[recap] photo clean-up failed', orders.logId(id), String((err && err.message) || err).replaceAll(id, orders.logId(id)));
+  }
+}
+
+/** Which song is behind a YouTube link? Both answers are '' when YouTube can't tell. */
+async function getSongMeta(req, res, params, url) {
+  limit(req, 'song-meta', 60, 600 * 1000);
+  const watchUrl = youtubeWatchUrl(url.searchParams.get('url'));
+  if (!watchUrl) throw new HttpError(400, 'invalid', { field: 'url', reason: 'format' });
+  sendJson(res, 200, await songMeta(watchUrl));
+}
+
 /* ------------------------------------------------------------------ pages + media */
 let giftTemplate = null;
 async function giftPage(req, res, { id }) {
@@ -573,6 +711,10 @@ async function giftPage(req, res, { id }) {
   try {
     const gift = await store.getGift(id);
     const christmas = isChristmas(gift);
+    const mixtape = isMixtape(gift);
+    const recap = isRecap(gift) && !mixtape;
+    // Only the yearly recap's film plays a YouTube song.
+    if (recap) allowFrame(res, YOUTUBE_PLAYER);
     const name = config.ogShowRecipientName && gift && gift.content && giftStatus(gift) === 'active' ? shortName(gift) : '';
     const { title, desc, image } = linkPreview(gift, name);
     const og = [
@@ -589,9 +731,15 @@ async function giftPage(req, res, { id }) {
       analyticsMetaTags({ meta: false }),
       // Read by public/js/core/occasion.js before the page draws anything.
       christmas ? '<meta name="occasion" content="christmas">' : '',
+      recap ? '<meta name="occasion" content="recap">' : '',
+      mixtape ? '<meta name="occasion" content="mixtape">' : '',
     ].filter(Boolean).join('\n  ');
     // A function replacer: with a string, "$`" or "$&" in a name would splice template markup in.
-    const template = christmas ? giftTemplate.replace('<title>A birthday surprise 🎂</title>', '<title>A Christmas surprise 🎄</title>') : giftTemplate;
+    const template = christmas
+      ? giftTemplate.replace('<title>A birthday surprise 🎂</title>', '<title>A Christmas surprise 🎄</title>')
+      : recap || mixtape
+        ? giftTemplate.replace('<title>A birthday surprise 🎂</title>', `<title>A ${mixtape ? 'mixtape' : 'yearly'} recap</title>`)
+        : giftTemplate;
     const html = template.replace('<!--OG-->', () => og);
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' });
     res.end(html);
@@ -660,6 +808,9 @@ const ROUTES = [
   ['POST', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/unlock$/, postUnlock],
   ['GET', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/invoice$/, getInvoice],
   ['POST', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/delete$/, postDeleteGift],
+  ['GET', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/recap$/, getRecap],
+  ['POST', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/recap$/, postRecap],
+  ['GET', /^\/api\/song-meta$/, getSongMeta],
   ['GET', /^\/api\/invoices\/sample$/, getSampleInvoice],
   ['POST', /^\/api\/payments\/razorpay\/webhook$/, postWebhook],
   ['GET', /^\/api\/cron\/cleanup$/, getCronCleanup],

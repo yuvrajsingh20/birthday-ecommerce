@@ -1,0 +1,113 @@
+/* The film's "all opened" scene (js/recap/film/scenes/opened.js) and the pixel heart it shares with the
+   wishes (js/recap/film/heart.js). Its background is the film's own. */
+
+/* ---------------------------------------------------------------- the heart: 158×134 in the middle of the
+   stage, where one scene hands it to the other. Smaller hearts are this one scaled down. */
+.rf-heart {
+  position: absolute;
+  left: 115.8px;
+  top: 390px;
+  width: 158.4px;
+  height: 134px;
+}
+/* Its wide halo: a bell curve in steps, painted once. The bright light close to it is heartGlow(). */
+.rf-heart::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 780px;
+  height: 780px;
+  margin: -390px;
+  background: radial-gradient(closest-side, rgba(255, 168, 185, 0.31), rgba(255, 168, 185, 0.273) 16.7%, rgba(255, 168, 185, 0.187) 33.3%, rgba(255, 168, 185, 0.098) 50%, rgba(255, 168, 185, 0.039) 66.7%, rgba(255, 168, 185, 0.01) 83.3%, rgba(255, 168, 185, 0));
+  pointer-events: none;
+}
+.rf-heart__art, .rf-heart__glow { position: absolute; display: block; }
+.rf-heart__art { left: 0; top: 0; width: 100%; height: 100%; transform-origin: 50% 80%; }
+.rf-heart__glow { left: -61.54%; top: -72.73%; width: 223.08%; height: 245.45%; fill: rgb(255, 215, 200); opacity: 0.87; pointer-events: none; }
+.rf-heart__line { fill: rgb(247, 239, 225); }
+.rf-heart__body { fill: rgb(226, 75, 95); }
+.rf-heart__light { fill: rgb(236, 101, 119); }
+.rf-heart__edge { fill: rgb(212, 62, 83); }
+.rf-heart__row { opacity: 0; transition: opacity 0.1s linear; }
+.rf-heart__row.is-full { opacity: 1; }
+
+/* ---------------------------------------------------------------- the scene */
+.rf-opened-box { position: absolute; inset: 0; }
+
+.rf-opened-star { position: absolute; width: 14.9px; height: 14.9px; fill: var(--rf-mute); opacity: 0.7; animation: rf-blink 2.4s steps(2) infinite; }
+.rf-opened-star:nth-of-type(1) { left: 62.4px; top: 179.8px; }
+.rf-opened-star:nth-of-type(2) { left: 320.4px; top: 210.9px; }
+.rf-opened-star:nth-of-type(3) { left: 86.1px; top: 557.6px; }
+
+.rf-opened-head { position: absolute; left: 45px; top: 198px; width: 300px; }
+.rf-opened-head .rf-eyebrow { line-height: 13.24px; }
+.rf-opened-head .rf-title { font-size: 41.6px; line-height: 44.92px; letter-spacing: -0.2px; }
+
+.rf-opened-items {
+  position: absolute;
+  left: 24px;
+  top: 325px;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  width: 342px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rf-opened-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 106px;
+  padding: 8px 2px;
+  animation: rf-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.rf-opened-item:nth-child(2) { animation-delay: 0.12s; }
+.rf-opened-item:nth-child(3) { animation-delay: 0.24s; }
+.rf-opened-icon { width: 84px; height: 84px; opacity: 0.55; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35)); }
+.rf-opened-icon svg { display: block; width: 100%; height: 100%; }
+.rf-opened-item.is-off { z-index: 1; }
+.rf-opened-item.is-off .rf-opened-icon { opacity: 0.25; }
+.rf-opened-icon.is-flying { position: absolute; left: 11px; top: 8px; }
+.rf-opened-label { font: 400 18.4px/19.32px var(--rk-hand); color: var(--rf-cream); }
+.rf-opened-label i { margin-right: 2px; font: 400 11.52px/1 var(--rk-serif); font-variant-numeric: lining-nums; opacity: 0.7; }
+.rf-opened-state { font: 400 11.2px/16.8px var(--rk-serif); color: var(--rf-mute); }
+
+/* Under the icons at 96px, a little bigger once it is full, then in the middle at its full size. */
+.rf-opened-box .rf-heart { transform: translateY(101.6px) scale(0.606); animation: rf-opened-heart 0.5s ease 0.2s both; }
+.rf-opened-box .rf-heart::before, .rf-opened-box .rf-heart__glow { opacity: 0; transition: opacity 0.8s ease; }
+.rf-opened-box.is-full .rf-heart { transform: translateY(95.5px) scale(0.739); transition: transform 0.6s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.rf-opened-box.is-full .rf-heart__glow { opacity: 0.3; }
+.rf-opened-box.is-leaving .rf-heart { transform: none; transition: transform 0.83s cubic-bezier(0.45, 0, 0.25, 1); }
+.rf-opened-box.is-leaving .rf-heart::before { opacity: 1; }
+.rf-opened-box.is-leaving .rf-heart__glow { opacity: 0.87; }
+@keyframes rf-opened-heart { from { opacity: 0; } }
+
+.rf-opened-love {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 605px;
+  font: 400 22.4px/33.6px var(--rk-hand);
+  color: var(--rf-pink);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+.rf-opened-box.is-full .rf-opened-love { opacity: 1; transform: none; }
+
+.rf-opened-star, .rf-opened-head, .rf-opened-items { transition: opacity 0.7s ease; }
+.rf-opened-box.is-leaving .rf-opened-star { animation: none; }
+.rf-opened-box.is-leaving .rf-opened-star,
+.rf-opened-box.is-leaving .rf-opened-head,
+.rf-opened-box.is-leaving .rf-opened-items,
+.rf-opened-box.is-leaving .rf-opened-love { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-opened-box.is-full .rf-heart, .rf-opened-box.is-leaving .rf-heart { transition: none; }
+}

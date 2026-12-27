@@ -96,7 +96,7 @@ test('content parser requires front matter and reports bad JSON', () => {
 });
 
 test('tokens are filled and escaped; unknown tokens stay visible', () => {
-  assert.match(fillTokens('₹{{price}} for {{days}} days'), /^₹\d+ for \d+ days$/);
+  assert.match(fillTokens('₹{{price}} for {{linkLife}}'), /^₹\d+ for \d+ (year|day)s?$/);
   assert.equal(fillTokens('{{nope}}'), '{{nope}}');
   assert.match(renderBody('<!--@nothing-->', {}), /unknown component/);
 });

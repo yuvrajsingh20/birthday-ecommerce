@@ -84,7 +84,7 @@ const BASE_ENV = {
   NODE_ENV: 'development',
   HOST: '127.0.0.1',
   PRICE_INR: '199',
-  LINK_EXPIRY_DAYS: '90',
+  LINK_EXPIRY_DAYS: '365',
   TRUST_PROXY: '1',
   BRAND_NAME: 'Wishora',
 };

@@ -85,7 +85,7 @@ while (queue.length) {
     if (href !== p) inbound.set(href, (inbound.get(href) || 0) + 1);
     if (!seen.has(href) && !/^\/(g|m|u|api|dev)\//.test(href) && !/\.[a-z0-9]+$/i.test(href)) {
       seen.add(href);
-      if (!['/birthday', '/demo', '/christmas/make'].includes(href)) queue.push(href);
+      if (!['/birthday', '/demo', '/christmas/make', '/yearly-recap/make', '/mixtape-recap/make'].includes(href)) queue.push(href);
     }
   }
 }
@@ -121,7 +121,8 @@ for (const [p, page] of pages) {
   ok(metaContent(html, 'name', 'twitter:card') === 'summary_large_image', `${p}: missing twitter:card`);
   const ogImage = metaContent(html, 'property', 'og:image') || '';
   ok(/^https?:\/\//.test(ogImage), `${p}: og:image not absolute`);
-  if (isSitemapPage) ok(words >= 300, `${p}: only ${words} words of server-rendered content in <main>`);
+  // /yearly-recaps is only a choice between two cards, and short on purpose.
+  if (isSitemapPage && p !== '/yearly-recaps') ok(words >= 300, `${p}: only ${words} words of server-rendered content in <main>`);
 
   // structured data
   const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => m[1]);
@@ -221,7 +222,7 @@ ok(/noindex/.test(api.headers.get('x-robots-tag') || ''), '/api/*: should send X
 const nf = await get('/this-page-does-not-exist');
 ok(nf.status === 404 && /noindex/.test(nf.headers.get('x-robots-tag') || ''), 'unknown page: should be a real 404 with noindex (not a redirect)');
 
-for (const [from, to] of [['/birthday/', '/birthday'], ['/index.html', '/birthday'], ['/birthday.html', '/birthday'], ['/demo.html', '/demo'], ['/gift.html', '/'], ['/demo/', '/demo'], ['/birthday-website/', '/birthday-website'], ['/Birthday-Website', '/birthday-website'], ['/blog/', '/blog']]) {
+for (const [from, to] of [['/birthday/', '/birthday'], ['/index.html', '/birthday'], ['/birthday.html', '/birthday'], ['/demo.html', '/demo'], ['/gift.html', '/'], ['/demo/', '/demo'], ['/birthday-website/', '/birthday-website'], ['/Birthday-Website', '/birthday-website'], ['/blog/', '/blog'], ['/yearly-recap', '/yearly-recaps']]) {
   const r = await get(from);
   ok(r.status === 301 && new URL(r.headers.get('location'), BASE).pathname === to, `redirect ${from} -> ${to} (got ${r.status} ${r.headers.get('location')})`);
 }

@@ -1,7 +1,7 @@
 /**
  * Scene "memories": a walk down memory lane.
  *
- * A string of warm fairy lights sags gently across the screen and the gift's photos (1-5) hang
+ * A string of warm fairy lights sags gently across the screen and the gift's photos (1-8) hang
  * from it as polaroids, each held by a little wooden clothespin. The photos form a carousel on
  * the wire: the current one hangs in the middle at full size; its neighbours hang further along
  * the wire, smaller and dimmer, and everything slides along the wire as the viewer moves. With
@@ -10,12 +10,13 @@
  *
  * Sequence: title and subtitle rise in; the wire fades in and the bulbs switch on in a ripple
  * from the middle (~0.3 s); the polaroids drop onto the wire one by one (from ~0.56 s), swing,
- * settle, and their photos "develop". Every 4.5 s the next photo slides into the middle until
- * the viewer swipes/drags, clicks a side photo or a dot, uses the arrow keys or the wheel; after
- * that it only moves when asked. Once every photo has been in the middle, "Keep going ✨"
- * appears 1.1 s later under the dots and ends the scene. One photo: no dots, no auto-advance,
- * the button appears after 2.5 s. Safety net: if the viewer stops the slideshow and then idles,
- * a swipe hint shows after 5 s and the button after 15 s, so nobody gets stuck.
+ * settle, and their photos "develop". Every 4.5 s (down to 3.2 s with 6-8 photos, so the button is
+ * not held back for long) the next photo slides into the middle until the viewer swipes/drags,
+ * clicks a side photo or a dot, uses the arrow keys or the wheel; after that it only moves when
+ * asked. Once every photo has been in the middle, "Keep going ✨" appears 1.1 s later under the
+ * dots and ends the scene. One photo: no dots, no auto-advance, the button appears after 2.5 s.
+ * Safety net: if the viewer stops the slideshow and then idles, a swipe hint shows after 5 s and
+ * the button after 15 s, so nobody gets stuck.
  *
  * Motion: one rAF loop, running only while something moves, drives the carousel position with a
  * spring and a small pendulum per polaroid that is excited by the acceleration of its hanging
@@ -27,11 +28,11 @@
  */
 import { h, fromHTML, animate, clamp, prefersReducedMotion, abortError } from '../../core/dom.js';
 import { register } from '../../core/i18n.js';
+import { MAX_PHOTOS } from '../../core/limits.js';
 import strings from '../../i18n/scenes/memories.js';
 
 register(strings);
 
-const MAX_PHOTOS = 5;
 const DEVANAGARI = /[ऀ-ॿ]/;
 
 /** Timings in ms. */
@@ -42,7 +43,9 @@ const T = {
   dropStep: 120,     // between polaroids
   dropDur: 950,
   develop: 260,      // a photo starts developing this long after its polaroid drops
-  auto: 4500,        // auto-advance period
+  auto: 4500,        // auto-advance period: a whole round takes about autoRound,
+  autoMin: 3200,     // but each photo stays at least this long (time to read a caption)
+  autoRound: 18000,
   ctaAfterAll: 1100, // the last unseen photo reaches the middle -> continue button
   ctaSingle: 2500,   // one photo -> continue button
   hint: 2400,        // after the polaroids land, before the first swipe hint
@@ -666,12 +669,13 @@ export default {
 
     /* ---- auto-advance, stopped for good by the viewer's first move ---- */
     let autoOn = n > 1;
+    const autoMs = clamp(T.autoRound / (n - 1), T.autoMin, T.auto);
     let autoTimer = 0;
     let idleHintTimer = 0;
     let idleCtaTimer = 0;
     function scheduleAuto() {
       cancel(autoTimer);
-      if (autoOn) autoTimer = later(autoTick, T.auto);
+      if (autoOn) autoTimer = later(autoTick, autoMs);
     }
     function autoTick() {
       if (!autoOn || done) return;
@@ -745,10 +749,16 @@ export default {
 
     /* ---- pointer: drag / swipe / flick, tap a side photo ---- */
     const soft = (x) => (0.5 * x) / (1 + x);
+    /**
+     * One swipe moves one photo, however long or hard it is, so none is skipped (two at a time would
+     * never reach half of an even number). Past the next photo the wire resists, as it does at its ends.
+     */
     const rubber = (p) => {
-      if (loop) return p;
-      if (p < 0) return -soft(-p);
-      if (p > n - 1) return n - 1 + soft(p - (n - 1));
+      const { from, start } = drag;
+      const lo = Math.min(from, loop ? start - 1 : Math.max(0, start - 1));
+      const hi = Math.max(from, loop ? start + 1 : Math.min(n - 1, start + 1));
+      if (p < lo) return lo - soft(lo - p);
+      if (p > hi) return hi + soft(p - hi);
       return p;
     };
 
@@ -810,17 +820,12 @@ export default {
         ? (e.clientX - recent[0][1]) / Math.max(16, e.timeStamp - recent[0][0])
         : 0; // px per ms, + = moving right
       pos = dragPos;
-      vel = reduced ? 0 : clamp((-v * 1000) / spacing, -12, 12);
+      vel = reduced ? 0 : clamp((-v * 1000) / spacing, -7, 7);
       if (n > 1) {
         let next = d.start;
         const flick = Math.abs(v) >= 0.35;
         if (!released) next = Math.round(dragPos);
-        else if (Math.abs(dx) >= 40 || flick) {
-          const dir = flick ? -Math.sign(v) : -Math.sign(dx);
-          const projected = Math.round(dragPos - (v * 160) / spacing);
-          next = dir > 0 ? Math.max(d.start + 1, projected) : Math.min(d.start - 1, projected);
-          if (loop) next = clamp(next, d.start - 2, d.start + 2); // a hard flick skips at most one
-        }
+        else if (Math.abs(dx) >= 40 || flick) next -= Math.sign(flick ? v : dx);
         moveTo(next, 'drag');
       }
       if (reduced) { pos = target; vel = 0; paint(); }

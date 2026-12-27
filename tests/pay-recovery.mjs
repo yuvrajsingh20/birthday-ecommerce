@@ -1,5 +1,6 @@
 /**
- * Closing the Razorpay window must never lose a gift or charge twice, for birthday and Christmas gifts.
+ * Closing the Razorpay window must never lose a gift or charge twice, for birthday and Christmas gifts and
+ * for the two recaps.
  * A real browser, the real app, and the test suite's fake Razorpay: nothing leaves this machine.
  *
  *   node tests/pay-recovery.mjs
@@ -8,10 +9,17 @@
  *   1. their UPI payment went through after all, and they press Pay again  -> that gift, no new order
  *   2. the same, but they reload the page instead                          -> that gift is shown
  *   3. they really hadn't paid, and press Pay again                        -> one new order at the lower price
+ *
+ * A recap's PIN is made for the buyer and kept only in the order, so a paid one is never replaced either when
+ *   4. they change the text after closing the window, and the payment went through after all
+ *   5. the answer to their payment got lost on the way, and they change the text and press Pay again
+ *   6. they paid in another tab while the pay sheet was open in this one
+ * and it makes room for a new one when
+ *   7. the shop refunded and closed that gift before the buyer ever got its link
  */
 import { chromium } from 'playwright-core';
 import { startMockRazorpay } from './compliance/helpers/mock-razorpay.mjs';
-import { startApp, KEYS, PRICE_PAISE } from './compliance/helpers/app.mjs';
+import { startApp, checkoutSignature, KEYS, PRICE_PAISE } from './compliance/helpers/app.mjs';
 
 const rzp = await startMockRazorpay({ keyId: KEYS.keyId, keySecret: KEYS.keySecret });
 const app = await startApp({ mock: rzp });
@@ -81,6 +89,137 @@ for (const occasion of Object.keys(OCCASIONS)) {
     check('it is for the same gift and the right occasion', app.readGift(second.giftId).content.recipient === 'Asha' && (app.readGift(second.giftId).occasion || 'birthday') === occasion);
     await b.context.close();
   }
+}
+
+const RECAPS = {
+  recap: { path: '/yearly-recap/make', extra: { songUrl: '', songTitle: '', songArtist: '' } },
+  mixtape: { path: '/mixtape-recap/make', extra: { group: 'partner', relation: '' } },
+};
+
+/** A buyer at the last step of a recap maker. tab() is one more tab of the same browser. */
+async function recapBuyer(occasion) {
+  const { path, extra } = RECAPS[occasion];
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => (/checkout\.razorpay\.com/.test(r.request().url()) ? r.fulfill({ contentType: 'text/javascript', body: FAKE_CHECKOUT }) : r.abort()));
+  const draft = { v: 1, id: 'draftdraft123456', occasion, started: true, step: 6, recipient: 'Asha', sender: 'Ravi', age: '', reasons: [], photos: [], moments: ['One', 'Two', 'Three'], wishes: ['Travel', 'Dance', 'Rest'], letter: 'A letter that is long enough.', lang: 'en', pinLength: 4, pin: '', hint: '', createdAt: Date.now(), updatedAt: Date.now(), ...extra };
+  await context.addInitScript(([k, d]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, d); }, [`bd.draft.${occasion}.v1`, JSON.stringify(draft)]);
+  let made = 0;
+  context.on('request', (r) => { if (r.method() === 'POST' && /\/api\/gifts$/.test(r.url())) made++; });
+
+  async function tab() {
+    const page = await context.newPage();
+    await page.goto(`${app.base}${path}`);
+    const openSheet = async () => {
+      await page.click('.rk-wz__foot .rk-btn');
+      await page.waitForTimeout(500); // a second click right after the first counts as a double tap
+      await page.getByRole('button', { name: /Unlock your private link/ }).click();
+      await page.waitForSelector('.pay-btn');
+      await page.waitForTimeout(500);
+      if (!(await page.inputValue('.pay-input input[type=tel]'))) await page.fill('.pay-input input[type=tel]', '9876543210');
+    };
+    return {
+      page,
+      openSheet,
+      /** Presses Pay and waits for Razorpay's window. */
+      async pay() {
+        await page.click('.pay-btn');
+        await page.waitForFunction(() => window.__rzp && window.__rzp.length === 1);
+      },
+      /** Back to the last step, change a line there, and open the pay sheet again. */
+      async change() {
+        for (let i = 0; i < 3 && await page.locator('.modal-root:not(.is-leaving)').count(); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); }
+        await page.click('.rk-pv__back');
+        await page.waitForTimeout(500);
+        await page.locator('input[type=text]:visible, input:not([type]):visible').first().fill('Something else');
+        await openSheet();
+      },
+      shown: () => page.waitForURL(/\/thank-you/, { timeout: 15000 }),
+    };
+  }
+  const first = await tab();
+  const order = () => first.page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), `bd.order.${occasion}.v1`);
+  /** Razorpay has the money, and tells the page. */
+  const paid = async ({ page }, { payment }) => {
+    const { id } = rzp.createPayment({ orderId: payment.orderId, status: 'captured' });
+    await page.evaluate(([o, p, sign]) => window.__rzp[0].handler({ razorpay_order_id: o, razorpay_payment_id: p, razorpay_signature: sign }), [payment.orderId, id, checkoutSignature(payment.orderId, id)]);
+  };
+  const kept = async (before) => { const now = await order(); return made === 1 && now.giftId === before.giftId && now.status === 'active' && now.pin === before.pin && /^\d{4}$/.test(now.pin); };
+  return { context, first, tab, order, paid, kept };
+}
+
+const results = await Promise.all(Object.keys(RECAPS).map(async (occasion) => {
+  const lines = [];
+  {
+    const b = await recapBuyer(occasion);
+    await b.first.openSheet();
+    await b.first.pay();
+    const before = await b.order();
+    await b.first.page.evaluate(() => window.__rzp[0].modal.ondismiss());
+    await b.first.change();
+    rzp.createPayment({ orderId: before.payment.orderId, status: 'captured' });
+    await b.first.page.click('.pay-btn');
+    await b.first.shown();
+    lines.push(['text changed, paid after all: Pay shows that gift and its PIN', await b.kept(before)]);
+    await b.context.close();
+  }
+  {
+    const b = await recapBuyer(occasion);
+    await b.first.openSheet();
+    await b.first.pay();
+    const before = await b.order();
+    const lost = /\/api\/gifts\/[A-Za-z0-9]+\/(confirm|owner)$/;
+    await b.context.route(lost, (r) => r.abort());
+    await b.paid(b.first, before);
+    await b.first.page.waitForSelector('.pay-btn:not(:disabled)', { timeout: 30000 }); // it has tried four times
+    lines.push(['the answer got lost: the order keeps the proof of payment', (await b.order()).status === 'paid-unconfirmed']);
+    await b.context.unroute(lost);
+    await b.first.change();
+    await b.first.page.click('.pay-btn');
+    await b.first.shown();
+    lines.push(['the answer got lost, text changed: Pay finishes that gift', await b.kept(before)]);
+    await b.context.close();
+  }
+  {
+    const b = await recapBuyer(occasion);
+    await b.first.openSheet();
+    await b.first.pay();
+    const before = await b.order();
+    const lost = /\/api\/gifts\/[A-Za-z0-9]+\/(confirm|owner)$/;
+    await b.context.route(lost, (r) => r.abort());
+    await b.paid(b.first, before);
+    await b.first.page.waitForSelector('.pay-btn:not(:disabled)', { timeout: 30000 });
+    await app.admin('reconcile'); // the server finds the payment by itself
+    await app.admin('refund', before.giftId, '--reason', 'order cancelled', '--revoke', '--yes');
+    const closed = app.readGift(before.giftId).status;
+    await b.context.unroute(lost);
+    await b.first.page.click('.pay-btn');
+    await b.first.page.waitForSelector('.pay-btn:not(:disabled)', { timeout: 15000 });
+    lines.push(['refunded and closed since: Pay lets go of that gift', closed === 'revoked' && (await b.order()) === null]);
+    await b.first.page.click('.pay-btn');
+    await b.first.page.waitForFunction(() => window.__rzp.length === 2, null, { timeout: 15000 });
+    const next = await b.order();
+    lines.push(['and the next press makes a new order', next.giftId !== before.giftId && next.status === 'pending']);
+    await b.context.close();
+  }
+  {
+    const b = await recapBuyer(occasion);
+    const other = await b.tab();
+    await b.first.openSheet();
+    await other.openSheet();
+    await b.first.pay();
+    const before = await b.order();
+    await b.paid(b.first, before);
+    await b.first.shown();
+    await other.page.click('.pay-btn');
+    await other.shown();
+    lines.push(['paid in another tab: Pay shows that gift', await b.kept(before)]);
+    await b.context.close();
+  }
+  return [occasion, lines];
+}));
+for (const [occasion, lines] of results) {
+  console.log(`\n${occasion}`);
+  for (const [what, ok] of lines) check(what, ok);
 }
 check('\nhermetic: the server contacted nobody else', app.blockedRequests().length === 0);
 await browser.close();

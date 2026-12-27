@@ -1,0 +1,75 @@
+/* The cassette (js/recap/mixtape/film/tape.js), as wide as its parent. Its body is painted here, the rest is
+   SVG on a grid of 480×300: the places below are given on that grid. */
+.mx-tape { position: relative; width: 100%; aspect-ratio: 8 / 5; border-radius: 3.4% / 5.44%; }
+.mx-tape > *, .mx-tape-body > * { position: absolute; }
+
+/* ---------------------------------------------------------------- the body: blue to lilac glass */
+.mx-tape-body { inset: 0; overflow: hidden; border-radius: inherit; }
+/* Larger than the tape and slowly pushed along, so the colours drift. */
+.mx-tape-hue {
+  left: 0;
+  top: 0;
+  width: 220%;
+  height: 220%;
+  background: linear-gradient(125deg, rgb(111, 142, 228), rgb(178, 200, 245) 30%, rgb(143, 156, 232) 55%, rgb(203, 194, 248) 78%, rgb(152, 178, 240));
+  animation: mx-tape-hue 14s ease-in-out infinite alternate;
+}
+/* Two beams of light from above, and the light and shade along the edges. */
+.mx-tape-light {
+  inset: 0;
+  border-radius: inherit;
+  background: conic-gradient(from 150deg at 50% -10%, rgba(210, 235, 255, 0), rgba(210, 235, 255, 0.22) 10deg, rgba(210, 235, 255, 0) 22deg, rgba(255, 255, 255, 0) 30deg, rgba(255, 255, 255, 0.22) 38deg, rgba(255, 255, 255, 0) 48deg);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7), inset 0 0 22px rgba(255, 255, 255, 0.35), inset 0 -18px 40px rgba(40, 40, 110, 0.22);
+}
+/* A band of light that passes to the right and back. */
+.mx-tape-sheen {
+  left: 0;
+  top: 0;
+  width: 78%;
+  height: 100%;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 12.4%, rgba(255, 255, 255, 0.16) 50%, rgba(255, 255, 255, 0) 87.6%);
+  transform: translateX(-137%);
+  animation: mx-tape-sheen 6s ease-in-out infinite;
+}
+@keyframes mx-tape-hue { to { transform: translate(-54.55%, -54.55%); } }
+@keyframes mx-tape-sheen { 50% { transform: translateX(132%); } }
+
+/* ---------------------------------------------------------------- the drawing */
+.mx-tape-art { inset: 0; width: 100%; height: 100%; }
+.mx-tape-label, .mx-tape-side { font-family: var(--mx-ui); font-weight: 700; text-anchor: middle; }
+.mx-tape-label { fill: rgb(14, 13, 28); font-size: 23px; letter-spacing: 1px; }
+.mx-tape-side { fill: #fff; font-size: 14px; }
+
+/* ---------------------------------------------------------------- the reels and the film between them */
+.mx-tape-teeth {
+  left: calc(100% * (146 - 21) / 480);
+  top: calc(100% * (114 - 21) / 300);
+  width: calc(100% * 42 / 480);
+  height: calc(100% * 42 / 300);
+  animation: mx-tape-reel 2.6s linear infinite;
+}
+.mx-tape-teeth + .mx-tape-teeth { left: calc(100% * (334 - 21) / 480); }
+.mx-tape-film {
+  left: calc(100% * 186 / 480);
+  top: calc(100% * 88 / 300);
+  width: calc(100% * 108 / 480);
+  height: calc(100% * 52 / 300);
+  overflow: hidden;
+  background: rgb(22, 13, 43);
+}
+/* A picture is 100 wide with a gap of 8: together as wide as the window. */
+.mx-tape-run { display: flex; align-items: center; height: 100%; animation: mx-tape-film 9s linear infinite; }
+.mx-tape-run img { flex: none; width: calc(100% * 100 / 108); height: calc(100% * 48 / 52); margin-right: calc(100% * 8 / 108); object-fit: cover; }
+.mx-tape-lens {
+  left: calc(100% * 184 / 480);
+  top: calc(100% * 86 / 300);
+  width: calc(100% * 112 / 480);
+  height: calc(100% * 56 / 300);
+}
+/* tape.js knows these two by name: they run faster while the tape is wound on. */
+@keyframes mx-tape-reel { to { transform: rotate(360deg); } }
+@keyframes mx-tape-film { to { transform: translateX(calc(var(--frames) * -100%)); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mx-tape-hue, .mx-tape-sheen, .mx-tape-teeth, .mx-tape-run { animation: none; }
+}

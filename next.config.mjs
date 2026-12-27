@@ -47,6 +47,8 @@ const nextConfig = {
       { source: '/birthday.html', destination: '/birthday', permanent: true },
       { source: '/demo.html', destination: '/demo', permanent: true },
       { source: '/gift.html', destination: '/', permanent: true },
+      { source: '/recap.html', destination: '/yearly-recap/make', permanent: true },
+      { source: '/mixtape.html', destination: '/mixtape-recap/make', permanent: true },
       { source: '/secret.html', destination: '/secret', permanent: true },
       { source: '/secrete', destination: '/secret', permanent: true },
       { source: '/secrete/', destination: '/secret', permanent: true },

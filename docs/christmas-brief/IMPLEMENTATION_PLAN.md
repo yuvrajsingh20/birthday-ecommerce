@@ -100,8 +100,8 @@ Current Christmas order inside this scene:
 **`memories` — `public/js/film/scenes/memories.js`, `public/css/scenes/memories.css`**
 
 - Photos hang as polaroids from a string of fairy lights.
-- Up to 5 photos, with captions.
-- Carousel: auto-advance every 4.5 seconds until the visitor swipes, drags, selects a neighbouring photo or dot, uses arrow keys or uses the wheel.
+- Up to 8 photos, with captions.
+- Carousel: auto-advance every 4.5 seconds (3.2 seconds with 7 or 8 photos) until the visitor swipes, drags, selects a neighbouring photo or dot, uses arrow keys or uses the wheel.
 - “Keep going” appears after every photo has been centred.
 - `shouldPlay` returns false when the gift has no photos, so the scene is skipped. Keep that skip.
 
@@ -464,7 +464,7 @@ Preserve exactly:
 - the gift’s photos and their URLs
 - captions
 - photo order
-- maximum of 5 photos
+- maximum of 8 photos
 - polaroid frames and clothespins
 - hanging wire and bulbs, as part of the slideshow presentation
 - crop behaviour

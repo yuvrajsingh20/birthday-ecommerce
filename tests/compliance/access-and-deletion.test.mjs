@@ -7,7 +7,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { startMockRazorpay } from './helpers/mock-razorpay.mjs';
-import { startApp, KEYS, PRICE_PAISE, GIFT_TEXT, PNG_1X1, waitFor, sleep } from './helpers/app.mjs';
+import { startApp, giftPayload, KEYS, PRICE_PAISE, GIFT_TEXT, PNG_1X1, waitFor, sleep } from './helpers/app.mjs';
 
 const T = { timeout: 60_000 };
 let rzp;
@@ -22,6 +22,8 @@ after(async () => {
   await app?.close();
   await rzp?.close();
 });
+
+const DAY_MS = 24 * 3600 * 1000;
 
 /** A paid gift with one photo. */
 async function paidGiftWithPhoto() {
@@ -133,6 +135,68 @@ test('S13 an expired gift answers 410 expired, meta expired (no names), photos 4
   assert.equal(r.status, 200, r.text);
   assert.equal(r.body.status, 'expired');
   assert.equal(r.body.url, null);
+});
+
+test('a gift bought when links stayed open 90 days keeps its own closing date, and says so once it has closed', T, async () => {
+  const { gift } = await app.paidGift();
+  const age = (days) => app.writeGift(gift.id, (g) => { g.activatedAt = Date.now() - days * DAY_MS; g.expiresAt = g.activatedAt + 90 * DAY_MS; });
+  await age(89);
+  assert.equal((await app.unlock(gift.id, GIFT_TEXT.pin)).status, 200, 'still open on day 89');
+  await waitFor(() => app.readGift(gift.id).firstOpenedAt, { what: 'the opening to be saved' }); // it is written in the background
+  await age(91);
+  const r = await app.unlock(gift.id, GIFT_TEXT.pin);
+  assert.equal(r.status, 410, r.text);
+  assert.equal(r.body.openDays, 90);
+  assert.equal((await app.meta(gift.id)).body.openDays, 90);
+});
+
+test('S13 wrong PINs are capped per gift per day, so trying every 4-digit PIN takes longer than the link stays open', T, async () => {
+  const { gift } = await app.paidGift();
+  let tries = 0;
+  let r;
+  do { r = await app.unlock(gift.id, String(tries).padStart(4, '0'), { ip: `10.251.0.${++tries}` }); } while (r.status === 401 && tries < 60);
+  assert.equal(r.status, 429, r.text);
+  assert.equal(r.body.error, 'locked');
+  assert.ok(r.body.retryAfter > 23 * 3600, 'locked until the next day');
+  assert.ok(tries * 365 < 10_000, `${tries} tries a day would cover every PIN within the year`);
+  assert.equal((await app.unlock(gift.id, '9999', { ip: '10.251.0.200' })).status, 429, 'a new device does not get around it');
+});
+
+test('an odd LINK_EXPIRY_DAYS still sells gifts that open', T, async () => {
+  for (const [days, sold] of [['20000', 20_000], ['0', 365], ['-5', 365]]) {
+    const odd = await startApp({ mock: rzp, env: { LINK_EXPIRY_DAYS: days } });
+    try {
+      const { gift } = await odd.paidGift();
+      assert.equal((await odd.unlock(gift.id, '0000')).status, 401, `${days}: one wrong PIN is not the end of it`);
+      assert.equal((await odd.unlock(gift.id, GIFT_TEXT.pin)).status, 200, `${days}: the right PIN opens it`);
+      const stored = odd.readGift(gift.id);
+      assert.equal(stored.expiresAt - stored.activatedAt, sold * DAY_MS, `${days}: sold for ${sold} days`);
+    } finally { await odd.close(); }
+  }
+});
+
+test('one address can upload the photos of 12 full gifts in an hour, and no more', T, async () => {
+  const upload = () => app.request('POST', '/api/uploads', { rawBody: PNG_1X1, headers: { 'Content-Type': 'image/png' }, ip: '10.252.0.1' });
+  for (let i = 1; i <= 12 * 15; i++) assert.equal((await upload()).status, 201, `photo ${i}`); // a mixtape has the most photos: 15
+  assert.equal((await upload()).status, 429);
+});
+
+test('a gift needs a PIN: no order is made without one', T, async () => {
+  const before = rzp.requests({ method: 'POST', path: /\/orders$/ }).length;
+  for (const pin of ['', undefined, '12', 'abcd']) {
+    const r = await app.post('/api/gifts', giftPayload({ pin }));
+    assert.equal(r.status, 400, `pin ${pin}: ${r.text}`);
+  }
+  assert.equal(rzp.requests({ method: 'POST', path: /\/orders$/ }).length, before);
+});
+
+test('a gift holds 8 photos, all of them shown after the PIN; the server never keeps a ninth', T, async () => {
+  const uploads = await Promise.all(Array.from({ length: 9 }, () => app.uploadPhoto()));
+  const photos = uploads.map((uploadId, i) => ({ uploadId, caption: `Photo ${i + 1}`, w: 1, h: 1 }));
+  const { gift } = await app.paidGift({ photos });
+  const shown = (await app.unlock(gift.id, GIFT_TEXT.pin)).body.gift.photos;
+  assert.deepEqual(shown.map((p) => p.caption), photos.slice(0, 8).map((p) => p.caption));
+  for (const p of shown) assert.equal((await app.get(p.url)).status, 200, p.url);
 });
 
 test('S13 maintenance purges an expired gift (content, contact, hint and PIN cleared, analytics ids removed, photos deleted) and keeps the payment and invoice', T, async () => {

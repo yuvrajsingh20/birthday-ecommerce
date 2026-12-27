@@ -537,3 +537,17 @@ html[data-occasion='christmas'] .reason-row.is-filled .reason-dot, html[data-occ
   html[data-occasion='christmas'] .es-panel { padding-top: calc(20px + var(--safe-top)); }
   html[data-occasion='christmas'] .es-tools { top: calc(18px + var(--safe-top)); }
 }
+
+/* Yearly recap (/yearly-recap/make): night panel, gold ink. The form stays the same. */
+html[data-occasion='recap'] .es-art svg { opacity: 0.28; }
+html[data-occasion='recap'] .es-panel {
+  --c-ink-900: #f6efe4;
+  --c-ink-700: #e4d5c2;
+  --c-ink-500: #cbb9a4;
+  --c-brand-600: #e2c48a;
+  --c-brand-500: #c9a15b;
+  --c-panel-line: rgba(226, 196, 138, 0.22);
+  background:
+    radial-gradient(70% 40% at 10% 0%, rgba(201, 161, 91, 0.22), transparent 70%),
+    linear-gradient(180deg, #161218 0%, #241c28 58%, #2c2230 100%);
+}

@@ -623,7 +623,7 @@ function onSongError() {
 
 /**
  * Call inside a tap after which the film starts by itself a moment later, without a tap of its own
- * (the builder's preview, after its crafting screen and lock). play() and pause() at once: nothing is
+ * (the builder's preview, after its crafting screen). play() and pause() at once: nothing is
  * heard and nothing starts, but iOS and Safari then let the song start later without a tap (and
  * buffer it meanwhile). Where the film's own tap starts the song (the gift's "Unwrap it"), not needed.
  */

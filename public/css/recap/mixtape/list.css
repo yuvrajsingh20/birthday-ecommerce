@@ -1,0 +1,300 @@
+/* The list for 2027: a glass box with a heart at the end of every line, its other side, and the lines under
+   it. js/recap/mixtape/film/list.js sets the classes: a row is-lit; the box is-met (all hearts are lit, the
+   delays below count from here), is-over (its other side is up) and is-ready (it can be turned by hand). */
+.mx-list { margin-bottom: 48px; }
+.mx-list .mx-col { perspective: 1000px; }
+.mx-list-head { padding: 27px 24px 32px; }
+.mx-list-head .mx-h { margin-top: 11px; }
+
+/* ---------------------------------------------------------------- the box, 342 wide */
+.mx-list-box { position: relative; margin: 0 24px; perspective: 1100px; }
+.mx-list-flip {
+  transform: rotateX(8deg);
+  transform-style: preserve-3d;
+  transition: transform 1s cubic-bezier(0.45, -0.2, 0.25, 1.25);
+}
+.is-over > .mx-list-flip { transform: rotateX(188deg); }
+.mx-list-front, .mx-list-back {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 24px;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 6px 0 -1px rgba(52, 26, 96, 0.95),
+    0 7px 0 -1px rgba(255, 95, 180, 0.45),
+    0 12px 0 -4px rgba(30, 14, 60, 0.9),
+    0 36px 50px -20px rgba(0, 0, 0, 0.85),
+    0 0 40px rgba(139, 92, 246, 0.25);
+}
+/* One or two lines share the height that the other side needs, so the box keeps it when it turns. */
+.mx-list-front {
+  position: relative;
+  min-height: 200px;
+  padding: 8px 0;
+  background: linear-gradient(170deg, rgba(255, 255, 255, 0.12), transparent 40%), rgba(22, 12, 44, 0.78);
+}
+
+/* ---------------------------------------------------------------- a line and its heart */
+.mx-list-row {
+  position: relative;
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 16px 24px;
+  border-radius: 16px;
+  text-align: left;
+}
+.mx .mx-list-row:focus-visible { outline-offset: -5px; }
+.mx-list-row + .mx-list-row { padding-top: 17px; }
+.mx-list-row + .mx-list-row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.mx-list-text {
+  flex: 1;
+  min-width: 0;
+  color: #fff;
+  font: 400 24px/28px var(--mx-serif);
+  overflow-wrap: anywhere;
+  transition: opacity 0.45s ease 0.2s, filter 0.45s ease 0.2s, color 0.4s ease, text-shadow 0.4s ease;
+}
+.is-lit > .mx-list-text { color: rgb(255, 209, 234); text-shadow: 0 0 14px rgba(255, 95, 180, 0.6); }
+
+.mx-list-heart {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  transition: transform 0.65s cubic-bezier(0.5, 0, 0.3, 1) 0.35s, opacity 0.2s ease 0.95s;
+}
+.mx-list-heart::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 95, 180, 0.4), transparent 70%);
+  animation: mx-list-glow 1.6s ease-in-out infinite;
+}
+.mx-list-heart > svg {
+  position: relative;
+  width: 26px;
+  overflow: visible;
+  fill: rgba(255, 95, 180, 0);
+  stroke: rgb(255, 179, 217);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 6px rgba(255, 95, 180, 0.8));
+  animation: mx-list-breathe 1.6s ease-in-out infinite;
+  transition: fill 0.3s ease, stroke 0.3s ease, transform 0.5s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+/* They rest until the list comes up. */
+.mx-list-box:not(.is-in) .mx-list-heart::before,
+.mx-list-box:not(.is-in) .mx-list-heart > svg,
+.mx-list-box:not(.is-in) ~ .mx-list-hint i { animation-play-state: paused; }
+.is-lit > .mx-list-heart::before { animation: none; opacity: 0; }
+.is-lit > .mx-list-heart > svg {
+  fill: var(--mx-pink);
+  stroke: rgb(255, 209, 234);
+  filter: drop-shadow(0 0 8px var(--mx-pink));
+  animation: none;
+  transform: scale(1.2);
+}
+@keyframes mx-list-glow {
+  0%, 100% { opacity: 0.4; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+@keyframes mx-list-breathe { 50% { transform: scale(1.2); } }
+
+/* The tap: a ring and six small hearts fly off, "+1" rises and the stamp lands. */
+.mx-list-heart::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1.5px solid rgb(255, 143, 200);
+  border-radius: 50%;
+  opacity: 0;
+}
+.is-lit > .mx-list-heart::after { animation: mx-list-ring 0.6s ease-out; }
+.mx-list-burst { position: absolute; left: 50%; top: 50%; }
+.mx-list-burst svg {
+  position: absolute;
+  left: -5px;
+  top: -4.6px;
+  width: 10px;
+  fill: rgb(255, 143, 200);
+  animation: mx-list-burst 0.7s cubic-bezier(0.15, 0.45, 0.4, 1) both;
+}
+.mx-list-burst svg:nth-child(1) { --to: 0, -32px; }
+.mx-list-burst svg:nth-child(2) { --to: 27px, -19px; }
+.mx-list-burst svg:nth-child(3) { --to: 31px, 10px; }
+.mx-list-burst svg:nth-child(4) { --to: 0, 29px; }
+.mx-list-burst svg:nth-child(5) { --to: -31px, 10px; }
+.mx-list-burst svg:nth-child(6) { --to: -27px, -19px; }
+.mx-list-plus {
+  position: absolute;
+  left: 50%;
+  top: -1px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: rgb(255, 209, 234);
+  font: 700 12px/18px var(--mx-ui);
+  text-shadow: 0 0 10px rgba(255, 95, 180, 0.8);
+  animation: mx-list-plus 1s ease-out 0.08s both;
+}
+.mx-list-plus svg { width: 10px; fill: currentColor; }
+.mx-list-stamp {
+  position: absolute;
+  left: 50%;
+  top: 42px;
+  padding: 2px 6px;
+  border: 1px solid rgb(255, 143, 200);
+  border-radius: 4px;
+  color: rgb(255, 143, 200);
+  font: 700 8px/10px var(--mx-ui);
+  letter-spacing: 0.96px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0.95;
+  transform: translateX(-50%) rotate(-8deg) scale(1);
+  animation: mx-list-stamp 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) 0.14s backwards;
+}
+@keyframes mx-list-ring {
+  from { opacity: 0.9; transform: scale(0.4); }
+  to { opacity: 0; transform: scale(1.6); }
+}
+@keyframes mx-list-burst {
+  from { opacity: 1; transform: translate(0, 0) scale(0.4) rotate(0deg); }
+  70% { opacity: 1; }
+  to { opacity: 0; transform: translate(var(--to)) scale(1) rotate(18deg); }
+}
+@keyframes mx-list-plus {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  25% { opacity: 1; }
+  to { opacity: 0; transform: translate(-50%, -26px); }
+}
+@keyframes mx-list-stamp { from { opacity: 0; transform: translateX(-50%) rotate(-8deg) scale(1.9); } }
+
+/* ---------------------------------------------------------------- all in: the hearts become one */
+.is-met .mx-list-text { opacity: 0; filter: blur(6px); }
+.is-met .mx-list-heart { opacity: 0; transform: translate(var(--x), var(--y)) scale(1.5); }
+/* Its own side is down by now: the list is put back for the next turn. */
+.is-ready .mx-list-text { opacity: 1; filter: none; transition: none; }
+.is-ready .mx-list-heart { opacity: 1; transform: none; transition: none; }
+
+.mx-list-one {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 88px;
+  margin: -40px 0 0 -44px;
+  opacity: 0;
+  pointer-events: none;
+}
+.mx-list-one svg { filter: drop-shadow(0 10px 18px rgba(20, 0, 40, 0.6)) drop-shadow(0 0 24px rgba(255, 95, 180, 0.6)); }
+.is-met > .mx-list-one { animation: mx-list-one 1.1s cubic-bezier(0.3, 1.6, 0.5, 1) 0.9s both; }
+@keyframes mx-list-one {
+  from { opacity: 0; transform: scale(0); }
+  30% { opacity: 1; transform: scale(1.2); }
+  55% { transform: scale(0.95); }
+  75% { opacity: 1; transform: scale(1.05); }
+  to { opacity: 0; transform: scale(0.6) translateY(-10px); }
+}
+
+/* ---------------------------------------------------------------- the other side */
+.mx-list-back {
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  background:
+    radial-gradient(90% 70% at 50% 0, rgba(255, 95, 180, 0.35), transparent 70%),
+    linear-gradient(170deg, rgba(255, 255, 255, 0.14), transparent 40%),
+    rgba(30, 12, 52, 0.85);
+  text-align: center;
+  transform: rotateX(180deg);
+}
+.mx-list-back svg {
+  flex: none;
+  width: 64px;
+  opacity: 0;
+  filter: drop-shadow(0 8px 12px rgba(20, 0, 40, 0.55));
+  transition: opacity 0.3s ease 1.9s;
+}
+.mx-list-back b {
+  font: 400 40px/40px var(--mx-serif);
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.6s ease 2.1s, transform 0.6s ease 2.1s;
+}
+.mx-list-back p { color: rgb(255, 209, 234); font: 700 30px/34px var(--mx-hand); text-shadow: 0 0 14px rgba(255, 95, 180, 0.55); }
+.mx-list-back p span {
+  display: inline-block;
+  opacity: 0;
+  filter: blur(4px);
+  transform: translateY(8px);
+  transition: opacity 0.4s ease, transform 0.4s ease, filter 0.4s ease;
+  transition-delay: calc(2.5s + var(--n) * 0.12s);
+}
+.is-met .mx-list-back :is(svg, b, span) { opacity: 1; transform: none; }
+.is-met .mx-list-back p span { filter: none; }
+.is-ready .mx-list-back svg { animation: mx-list-float 5s ease-in-out infinite; }
+@keyframes mx-list-float { 50% { transform: translateY(-5px) rotate(4deg); } }
+
+/* The whole box, and the words under it that say so. */
+.mx-list-turn { position: absolute; inset: 0; z-index: 1; border-radius: 24px; }
+.mx-list-turn::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 52px; }
+
+/* ---------------------------------------------------------------- the lines under the box */
+.mx-list-meter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 24px 24px 0;
+  color: rgba(255, 255, 255, 0.56);
+  font: 700 13px/19.5px var(--mx-ui);
+  letter-spacing: 1.56px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.mx-list-meter i { display: flex; gap: 4px; }
+.mx-list-meter svg { width: 14px; fill: rgba(255, 255, 255, 0.16); overflow: visible; transition: fill 0.3s ease; }
+.mx-list-meter svg.is-lit { fill: var(--mx-pink); filter: drop-shadow(0 0 5px rgba(255, 95, 180, 0.8)); }
+/* It keeps its room when it is gone, so nothing under it jumps. */
+.mx-list-hint {
+  margin: 16px 24px 0;
+  color: rgba(255, 209, 234, 0.75);
+  font: 400 13px/16px var(--mx-ui);
+  text-align: center;
+  transition: opacity 0.3s ease, visibility 0s 0.3s;
+}
+.mx-list-hint i { display: inline-block; font-style: normal; animation: mx-list-bob 1.6s ease-in-out infinite; }
+.mx-list-hint.is-gone { opacity: 0; visibility: hidden; }
+@keyframes mx-list-bob { 50% { transform: translateY(4px); } }
+
+/* Nothing flies, breathes or turns: the sides change places, and list.js lets the new one fade in. */
+@media (prefers-reduced-motion: reduce) {
+  .mx-list-flip, .is-over > .mx-list-flip { transform: rotateX(8deg); }
+  .mx-list-back { transform: none; visibility: hidden; }
+  .is-over .mx-list-front { visibility: hidden; }
+  .is-over .mx-list-back { visibility: visible; }
+  .is-met .mx-list-text, .is-met .mx-list-heart { opacity: 1; filter: none; transform: none; }
+  .mx-list-burst, .mx-list-plus, .mx-list-one { display: none; }
+  .mx-list-heart::before, .mx-list-heart::after, .mx-list-heart > svg, .mx-list-stamp, .is-ready .mx-list-back svg, .mx-list-hint i { animation: none; }
+  .mx-list-back :is(svg, b, p span) { transition-delay: 0s; }
+}

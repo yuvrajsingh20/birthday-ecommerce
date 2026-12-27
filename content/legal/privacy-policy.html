@@ -4,7 +4,7 @@
   "title": "Privacy Policy",
   "description": "How {{brand}} handles personal data: what we collect when you make and share a gift, why, who receives it, how long we keep it and your rights.",
   "h1": "Privacy Policy",
-  "updated": "2026-12-15",
+  "updated": "2026-12-27",
   "status": "published",
   "navLabel": "Privacy Policy",
   "breadcrumb": "Privacy Policy"
@@ -18,7 +18,7 @@
     <li><strong>What we collect:</strong> what you put into a gift (names, reasons, photos, your letter, and the PIN in scrambled and encrypted form), an optional mobile number and email address at checkout, and your payment records from Razorpay. We never see your card number or bank account details.</li>
     <li><strong>Why:</strong> to make and show your gift, take your payment, issue your invoice and help you. {{polAdsSummary}}</li>
     <li><strong>Who can see a gift:</strong> anyone with its link sees the recipient's name, your name, the PIN hint, how many digits the PIN has and when the link expires. Only someone who also has the PIN can see the rest.</li>
-    <li><strong>How long we keep it:</strong> a gift's content is deleted when its {{days}}-day link ends, or sooner if you delete it. Invoices and payment records are kept for as long as tax and accounting laws require us to keep them (currently up to eight years).</li>
+    <li><strong>How long we keep it:</strong> a gift's content is deleted when its link closes, {{linkLife}} after payment, or sooner if you delete it. Invoices and payment records are kept for as long as tax and accounting laws require us to keep them (currently up to eight years).</li>
     <li><strong>Who else receives data:</strong> the services we use to run {{brand}}, such as {{polProviderList}}, and authorities when the law requires it.</li>
     <li><strong>Your rights:</strong> you can ask for a summary of your data, have it corrected or deleted, withdraw your consent, nominate someone to act for you, and complain. We acknowledge every request within 48 hours and resolve it within one month at the latest.</li>
   </ul>
@@ -154,7 +154,7 @@
   <table>
     <thead><tr><th scope="col">What we do</th><th scope="col">The data we use</th></tr></thead>
     <tbody>
-      <tr><td>Make your gift, show you its full preview, and show it to anyone who opens its link with the correct PIN during its {{days}} days</td><td>Everything you enter while making the gift, including the photos, the scrambled PIN and the hint</td></tr>
+      <tr><td>Make your gift, show you its full preview, and show it to anyone who opens its link with the correct PIN while the link is open ({{linkLife}} from payment)</td><td>Everything you enter while making the gift, including the photos, the scrambled PIN and the hint</td></tr>
       <tr><td>Take your payment and deliver your link</td><td>Our reference code for the gift, the amount, your mobile number and email if you gave them, and the payment details Razorpay sends us</td></tr>
       <tr><td>Issue your invoice and keep our accounts</td><td>The name you signed the gift with, your email if you gave one, and the payment records</td></tr>
       <tr><td>Help you: answer questions, give you back a lost link and PIN, and deal with refunds, cancellations, deletion requests and complaints</td><td>Your contact details, the Razorpay IDs, your invoice number, the gift's link and the encrypted copy of its PIN, when the gift was first opened, and what you tell us</td></tr>
@@ -257,7 +257,7 @@
     <tbody>
       <tr><td>Photos uploaded while you make a gift</td><td>Deleted {{polUploadDays}} days after upload, whether or not you used them. A paid gift keeps its own copy of its photos until the gift's content is deleted.</td></tr>
       <tr><td>A gift that was never paid for, with its photos and contact details</td><td>Deleted {{polPendingDays}} days after it was created, once we have checked with Razorpay that it wasn't paid.</td></tr>
-      <tr><td>A paid gift's content: the names, age, cake or tree, reasons, letter, photos and captions, the hint, the scrambled PIN and its encrypted copy, your mobile number and email, and analytics identifiers</td><td>Until the gift's {{days}}-day validity ends. The link stops working at that moment, and the content is deleted at our next housekeeping run. Housekeeping runs every 6 hours, so this happens within about 6 hours. If you delete the gift earlier, its content is deleted at once (see <a href="#deletion">section 12</a>).</td></tr>
+      <tr><td>A paid gift's content: the names, age, cake or tree, reasons, letter, photos and captions, the hint, the scrambled PIN and its encrypted copy, your mobile number and email, and analytics identifiers</td><td>Until the link closes, {{linkLife}} after payment (a gift bought before this time changed keeps the closing date it was sold with). The link stops working at that moment, and the content is deleted at our next housekeeping run. Housekeeping runs every 6 hours, so this happens within about 6 hours. If you delete the gift earlier, its content is deleted at once (see <a href="#deletion">section 12</a>).</td></tr>
       <tr><td>Invoices, payment and refund records, and the transaction log</td><td>For as long as tax and accounting laws require us to keep them (currently up to eight years).</td></tr>
       <tr><td>What remains of a gift's record after its content is deleted: its code, status, language, whether it was for Christmas, and dates (including when it was first opened), the scrambled purchase key, its invoice number and how you found us</td><td>Kept with the payment records, for the same period, so that we can deal with refunds, payment disputes and questions about the order, and so that you can still open your invoice.</td></tr>
       <tr><td>Razorpay webhook event IDs: the reference numbers of the payment notices Razorpay sends our server, which contain no personal details</td><td>{{polEventDays}} days, so that we don't act on the same notice twice.</td></tr>

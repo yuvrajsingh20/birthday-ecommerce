@@ -8,11 +8,13 @@ import { t, onLangChange, getLang } from '../core/i18n.js';
 import * as audio from '../core/audio.js';
 import { icon, toast } from '../core/ui.js';
 import { getDraft, updateDraft, CAKES } from '../core/store.js';
-import { isChristmas, giftName, TREES } from '../core/occasion.js';
+import { MAX_PHOTOS } from '../core/limits.js';
+import { isChristmas, isRecap, giftName, TREES } from '../core/occasion.js';
+import { youtubeWatchUrl } from '../core/youtube.js';
 import { cakeThumb } from '../art/cakes.js';
 import { treeThumb } from '../art/trees.js';
 
-export const LIMITS = { name: 30, reason: 50, letter: 500, letterMin: 10, hint: 60, ageMin: 1, ageMax: 120 };
+export const LIMITS = { name: 30, reason: 50, moment: 80, wish: 50, song: 80, letter: 500, letterMin: 10, hint: 60, ageMin: 1, ageMax: 120 };
 // Limits count characters as people see them (clipChars). maxlength counts UTF-16 units, so it is
 // only a loose safety cap: at 1x it cut Hindi text early (a conjunct is 3-4 units, an emoji 2-11),
 // e.g. a Hindi letter stopped at ~330 of 500 and names were cut mid-letter or mid-emoji.
@@ -20,7 +22,7 @@ const unitCap = (n) => String(n * 4);
 
 export function firstName(name) {
   const s = cleanName(name);
-  return isChristmas() ? giftName(s) : s.split(' ')[0] || s;
+  return isChristmas() || isRecap() ? giftName(s) : s.split(' ')[0] || s;
 }
 
 /* ------------------------------------------------------------------ small builders */
@@ -80,7 +82,7 @@ export function stepStar() {
   const fFrom = field({ label: '', control: from });
   const fAge = field({ label: '', optional: ' ', control: age });
   fAge.classList.add('age-field');
-  const withAge = !isChristmas(); // nobody turns an age at Christmas
+  const withAge = !isChristmas() && !isRecap(); // nobody turns an age at Christmas or in a recap
   const el = h('div', { class: 'es-step' }, fName, fFrom, withAge ? fAge : null);
   if (!withAge) from.setAttribute('enterkeyhint', 'done');
 
@@ -316,6 +318,132 @@ export function stepBalloons({ onChange } = {}) {
   };
 }
 
+/* ------------------------------------------------------------------ recap step 2: three moments */
+export function stepMoments({ onChange } = {}) {
+  const L = langBinder();
+  const d = getDraft();
+  const rows = (d.moments || ['', '', '']).map((value, i) => {
+    const input = h('input', { class: 'field-input', type: 'text', attrs: { maxlength: unitCap(LIMITS.moment), autocomplete: 'off', enterkeyhint: i < 2 ? 'next' : 'done' } });
+    input.value = value;
+    const row = field({ label: '', control: input });
+    row.input = input;
+    return row;
+  });
+  const el = h('div', { class: 'es-step' }, rows);
+  const save = () => {
+    updateDraft({ moments: rows.map((r) => r.input.value) });
+    if (onChange) onChange();
+  };
+  rows.forEach((row, i) => {
+    row.input.addEventListener('input', () => {
+      const clipped = clipChars(row.input.value, LIMITS.moment);
+      if (clipped !== row.input.value) row.input.value = clipped;
+      row.setError('');
+      save();
+    });
+    row.input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && rows[i + 1]) { e.preventDefault(); rows[i + 1].input.focus(); }
+    });
+  });
+  L.on(() => {
+    rows.forEach((row, i) => {
+      row.setLabel(`${i + 1}`);
+      row.input.placeholder = t(`moment.ph${i + 1}`);
+      row.refreshError();
+    });
+  });
+  return {
+    el,
+    isValid: () => rows.every((r) => r.input.value.trim()),
+    validate() {
+      let first = null;
+      rows.forEach((row) => {
+        if (!row.input.value.trim()) { row.setError(() => t('s2.err')); first = first || row.input; }
+      });
+      if (first) { first.focus(); return false; }
+      save();
+      return true;
+    },
+    focus: () => { if (window.matchMedia('(min-width: 768px)').matches) rows[0].input.focus({ preventScroll: true }); },
+    destroy: () => L.off(),
+  };
+}
+
+/* ------------------------------------------------------------------ recap step 3: song and wishes */
+export function stepSongWishes({ onChange } = {}) {
+  const L = langBinder();
+  const d = getDraft();
+  const song = h('input', { class: 'field-input', id: nextId('song'), type: 'text', attrs: { maxlength: unitCap(LIMITS.song), autocomplete: 'off', enterkeyhint: 'next' } });
+  const url = h('input', { class: 'field-input', id: nextId('url'), type: 'url', attrs: { maxlength: '180', autocomplete: 'off', enterkeyhint: 'next', inputmode: 'url' } });
+  song.value = d.songTitle || '';
+  url.value = d.songUrl || '';
+  const fSong = field({ label: '', control: song });
+  const fUrl = field({ label: '', optional: ' ', control: url });
+  const hint = h('p', { class: 'field-hint' });
+  const wishTitle = h('p', { class: 'spark-title' });
+  const wishes = (d.wishes || ['', '', '']).map((value, i) => {
+    const input = h('input', { class: 'field-input', type: 'text', attrs: { maxlength: unitCap(LIMITS.wish), autocomplete: 'off', enterkeyhint: i < 2 ? 'next' : 'done' } });
+    input.value = value;
+    const row = field({ label: '', control: input });
+    row.input = input;
+    return row;
+  });
+  const el = h('div', { class: 'es-step' }, fSong, fUrl, hint, wishTitle, wishes);
+  const save = () => {
+    updateDraft({ songTitle: song.value, songUrl: url.value, wishes: wishes.map((r) => r.input.value) });
+    if (onChange) onChange();
+  };
+  const clip = (input, max) => {
+    const v = clipChars(input.value, max);
+    if (v !== input.value) input.value = v;
+  };
+  song.addEventListener('input', () => { clip(song, LIMITS.song); fSong.setError(''); save(); });
+  url.addEventListener('input', () => { fUrl.setError(''); save(); });
+  wishes.forEach((row, i) => {
+    row.input.addEventListener('input', () => { clip(row.input, LIMITS.wish); row.setError(''); save(); });
+    row.input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && wishes[i + 1]) { e.preventDefault(); wishes[i + 1].input.focus(); }
+    });
+  });
+  song.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); url.focus(); } });
+  url.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); wishes[0].input.focus(); } });
+  L.on(() => {
+    fSong.setLabel(t('s3.song'));
+    fUrl.setLabel(t('s3.url'), t('s3.urlOptional'));
+    hint.textContent = t('s3.urlHint');
+    wishTitle.textContent = t('s3.wishes');
+    song.placeholder = t('s3.songPh');
+    url.placeholder = t('s3.urlPh');
+    wishes.forEach((row, i) => {
+      row.setLabel(`${i + 1}`);
+      row.input.placeholder = t(`s3.wishPh${i + 1}`);
+      row.refreshError();
+    });
+    fSong.refreshError();
+    fUrl.refreshError();
+  });
+  const urlOk = () => youtubeWatchUrl(url.value) !== null;
+  return {
+    el,
+    isValid: () => Boolean(song.value.trim()) && urlOk() && wishes.every((r) => r.input.value.trim()),
+    validate() {
+      let first = null;
+      if (!song.value.trim()) { fSong.setError(() => t('s3.errSong')); first = song; }
+      if (!urlOk()) { fUrl.setError(() => t('s3.errUrl')); first = first || url; }
+      wishes.forEach((row) => {
+        if (!row.input.value.trim()) { row.setError(() => t('s3.errWishes')); first = first || row.input; }
+      });
+      if (first) { first.focus(); return false; }
+      const parsed = youtubeWatchUrl(url.value);
+      url.value = parsed || '';
+      save();
+      return true;
+    },
+    focus: () => { if (window.matchMedia('(min-width: 768px)').matches) song.focus({ preventScroll: true }); },
+    destroy: () => L.off(),
+  };
+}
+
 /* ------------------------------------------------------------------ step 4: photos */
 export function stepPhotos({ photos, onSkip, onChange } = {}) {
   const L = langBinder();
@@ -376,7 +504,7 @@ export function stepPhotos({ photos, onSkip, onChange } = {}) {
       paintCard(it);
       if (grid.children[i] !== c) grid.insertBefore(c, grid.children[i] || null);
     });
-    zoneTitle.textContent = items.length ? t('s4.zoneMore', { n: items.length }) : t('s4.zone');
+    zoneTitle.textContent = items.length ? t('s4.zoneMore', { n: items.length, max: MAX_PHOTOS }) : t('s4.zone');
     zoneSub.textContent = t('s4.zoneSub');
     skip.textContent = t('s4.skip');
     skip.hidden = items.some((it) => it.status === 'done');
@@ -389,7 +517,7 @@ export function stepPhotos({ photos, onSkip, onChange } = {}) {
   });
 
   zone.addEventListener('click', () => {
-    if (photos.items.length >= 5) { toast(t('s4.full')); return; }
+    if (photos.items.length >= MAX_PHOTOS) { toast(t('s4.full', { max: MAX_PHOTOS })); return; }
     file.click();
   });
   file.addEventListener('change', () => {
@@ -481,7 +609,7 @@ export function stepLetter({ onChange } = {}) {
   };
 }
 
-/* ------------------------------------------------------------------ step 6: lock (PIN) */
+/* ------------------------------------------------------------------ step 6, after the preview: lock (PIN) */
 export function stepLock({ onChange } = {}) {
   const L = langBinder();
   const d = getDraft();
@@ -624,19 +752,21 @@ export function stepLock({ onChange } = {}) {
 }
 
 /** Header text for a step (panel title + subtitle) and its CTA label. */
-export function stepHeader(step, draft, { pinMode = 'preview' } = {}) {
+export function stepHeader(step, draft) {
   const name = firstName(draft.recipient);
   const filled = draft.reasons.filter((r) => r.trim()).length;
   switch (step) {
     case 1: return { title: t('s1.title'), sub: t('s1.sub'), cta: t('s1.cta') };
     case 2: return { title: t('s2.title'), sub: name ? t('s2.sub', { name }) : t('s2.subAnon'), cta: t('nav.continue') };
-    case 3: return { title: t('s3.title'), sub: filled && name ? t('s3.subFilled', { n: filled, name }) : t('s3.sub'), cta: t('nav.continue') };
-    case 4: return { title: t('s4.title'), sub: name ? t('s4.sub', { name }) : t('s4.subAnon'), cta: t('nav.continue') };
+    case 3: return isRecap()
+      ? { title: t('s3.title'), sub: t('s3.sub'), cta: t('nav.continue') }
+      : { title: t('s3.title'), sub: filled && name ? t('s3.subFilled', { n: filled, name }) : t('s3.sub'), cta: t('nav.continue') };
+    case 4: return { title: t('s4.title'), sub: t(name ? 's4.sub' : 's4.subAnon', { name, max: MAX_PHOTOS }), cta: t('nav.continue') };
     case 5: return { title: t('s5.title'), sub: name ? t('s5.sub', { name }) : t('s5.subAnon'), cta: t('s5.cta') };
     default: return {
       title: t('s6.title'),
       sub: name ? t('s6.sub', { name }) : t('s6.subAnon'),
-      cta: pinMode === 'pay' ? t('s6.ctaPay') : pinMode === 'back' ? t('s6.ctaBack') : t('s6.ctaPreview'),
+      cta: t('s6.cta'),
     };
   }
 }

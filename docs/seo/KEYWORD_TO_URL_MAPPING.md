@@ -18,7 +18,7 @@ Evidence and scores are in [KEYWORD_RESEARCH_COMPLETE.md](KEYWORD_RESEARCH_COMPL
 | `/birthday-surprise-for-best-friend` | birthday surprise for best friend | online birthday surprise for best friend, online birthday surprise ideas for best friend, birthday surprise link for best friend | Same | P1 |
 | `/birthday-surprise-for-husband` | birthday surprise for husband | online birthday surprise for husband, birthday surprise for husband at home, personalized birthday surprise for husband | Same | P1 |
 | `/birthday-surprise-for-wife` | birthday surprise for wife | birthday surprise for wife at home, online birthday gift for wife | Same | P1 |
-| `/pricing` | mylifafa price | birthday surprise link price, ₹199 birthday surprise (brand and price wordings NOT VERIFIED: never sampled) | Navigational / transactional | P1 |
+| `/pricing` | mylifafa price | birthday surprise link price, ₹149 birthday surprise (brand and price wordings NOT VERIFIED: never sampled) | Navigational / transactional | P1 |
 | `/about` | about mylifafa | who makes mylifafa | Navigational (trust, E-E-A-T) | P2 |
 | `/contact` | mylifafa contact | mylifafa support | Navigational | P2 |
 | `/blog` | (hub; no keyword of its own) birthday surprise guides | — | Navigational hub. Do **not** optimise it for "birthday surprise ideas"; pillar 02 owns the online variant. | — |
@@ -76,9 +76,9 @@ Unmapped by design:
 - The title and H1 contain that page's primary keyword. No other page in this file uses that primary keyword in its title or H1.
 - The page links to the page that owns each secondary keyword it mentions but doesn't own.
 - Every product claim matches `server/config.js` and the home FAQ:
-  - ₹199
-  - a link valid for `LINK_EXPIRY_DAYS` days (default 90)
-  - 5 photos, 5 reasons
+  - ₹149
+  - a link valid for `LINK_EXPIRY_DAYS` days (default 365)
+  - 8 photos, 5 reasons
   - no custom song or video upload
   - sealed after payment
   - English and Hindi

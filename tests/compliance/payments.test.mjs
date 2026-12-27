@@ -69,7 +69,7 @@ test('S1 successful payment: the server prices the order (browser amount ignored
   assert.equal(stored.payment.amount, PRICE_PAISE);
   assert.equal(stored.payment.currency, 'INR');
   assert.equal(stored.payment.captured, true);
-  assert.equal(stored.expiresAt - stored.activatedAt, 90 * DAY_MS, 'the link is valid for LINK_EXPIRY_DAYS');
+  assert.equal(stored.expiresAt - stored.activatedAt, 365 * DAY_MS, 'the link is valid for LINK_EXPIRY_DAYS');
 
   const activated = app.ledger({ type: 'gift_activated', giftId: gift.id });
   assert.equal(activated.length, 1);

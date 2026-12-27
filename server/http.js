@@ -134,6 +134,15 @@ export function securityHeaders(res) {
   // through window.opener, which any COOP value other than unsafe-none cuts.
 }
 
+/** YouTube's player without its tracking cookies: only the yearly recap's own pages may frame it. */
+export const YOUTUBE_PLAYER = 'https://www.youtube-nocookie.com';
+
+/** Let this one page show a frame from `origin`, on top of what securityHeaders() allows every page. */
+export function allowFrame(res, origin) {
+  const csp = String(res.getHeader('Content-Security-Policy') || '');
+  if (csp) res.setHeader('Content-Security-Policy', csp.replace(/\bframe-src [^;]*/, (sources) => `${sources} ${origin}`));
+}
+
 export function sendJson(res, status, data) {
   const body = JSON.stringify(data);
   res.writeHead(status, {

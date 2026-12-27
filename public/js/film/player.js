@@ -45,10 +45,13 @@ import { icon } from '../core/ui.js';
 import filmStrings from '../i18n/film.js';
 import { startSnow } from './snow.js';
 import christmasStrings from '../i18n/christmas.js';
-import { CHRISTMAS, BIRTHDAY, TREES, TREE_LIGHTS, giftName } from '../core/occasion.js';
+import recapStrings from '../i18n/recap.js';
+import { CHRISTMAS, RECAP, BIRTHDAY, TREES, TREE_LIGHTS, giftName } from '../core/occasion.js';
+import { youtubeWatchUrl } from '../core/youtube.js';
 
 i18n.register(filmStrings);
 i18n.register(christmasStrings);
+i18n.register(recapStrings);
 
 export function firstName(name) {
   const s = String(name || '').trim();
@@ -72,7 +75,11 @@ export function normaliseGift(src) {
     photos,
     letter: String(src.letter || '').trim(),
     lang: src.lang === 'hi' ? 'hi' : 'en',
-    occasion: src.occasion === CHRISTMAS ? CHRISTMAS : BIRTHDAY,
+    occasion: src.occasion === CHRISTMAS ? CHRISTMAS : src.occasion === RECAP ? RECAP : BIRTHDAY,
+    moments: (src.moments || []).map((m) => String(m || '').trim()).filter(Boolean).slice(0, 3),
+    wishes: (src.wishes || []).map((w) => String(w || '').trim()).filter(Boolean).slice(0, 3),
+    songTitle: String(src.songTitle || '').trim(),
+    songUrl: youtubeWatchUrl(src.songUrl) || '',
     // Christmas only. lit: start with the tree already lit (the /christmas page's live tree).
     tree,
     lights: TREE_LIGHTS[tree],
@@ -91,7 +98,8 @@ export function normaliseGift(src) {
  */
 export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta = null, onScene = null, mountInto = document.body }) {
   const xmas = gift.occasion === CHRISTMAS;
-  const shortName = xmas ? giftName : firstName;
+  const recap = gift.occasion === RECAP;
+  const shortName = xmas || recap ? giftName : firstName;
   const names = {
     to: gift.recipient,
     toFirst: shortName(gift.recipient),
@@ -120,7 +128,10 @@ export function createPlayer({ gift, scenes, preview = false, onExit, finaleCta 
 
   // "<key>@christmas" wherever that string exists, else the shared one. i18n does this by itself on
   // Christmas pages; here it follows the gift, so a film shown anywhere has its own words.
-  const say = (key, vars) => i18n.t(xmas && i18n.has(`${key}@${CHRISTMAS}`) ? `${key}@${CHRISTMAS}` : key, vars);
+  const say = (key, vars) => {
+    const tag = xmas ? CHRISTMAS : recap ? RECAP : '';
+    return i18n.t(tag && i18n.has(`${key}@${tag}`) ? `${key}@${tag}` : key, vars);
+  };
   const renderChrome = () => {
     root.setAttribute('aria-label', say('film.region', { name: names.to }));
     if (backBtn) {

@@ -4,7 +4,7 @@
   "title": "Terms and Conditions",
   "description": "The terms for making, paying for and sharing a {{brand}} gift: who can use it, content rules, payment, delivery, refunds, complaints and your rights.",
   "h1": "Terms and Conditions",
-  "updated": "2026-12-15",
+  "updated": "2026-12-27",
   "status": "published",
   "navLabel": "Terms & Conditions",
   "breadcrumb": "Terms and Conditions"
@@ -16,7 +16,7 @@
   <p><strong>The short version</strong></p>
   <ul>
     <li>You must be 18 or older. Building a gift and watching its full preview are free. The private link costs {{polPrice}}, paid once through Razorpay.</li>
-    <li>Your link and PIN appear on your screen as soon as your payment is confirmed, and you share them with the recipient yourself. The link works for {{days}} days.</li>
+    <li>Your link and PIN appear on your screen as soon as your payment is confirmed, and you share them with the recipient yourself. The link stays open for {{linkLife}}, then it closes and the gift's photos and messages are deleted.</li>
     <li>Only add photos and words you have the right to use, with the consent of the people shown. Nothing illegal, obscene, hateful or harassing.</li>
     <li>If a problem on our side means you don't get a working link, or a fault of ours stops the gift working and we can't fix it within 3 working days, you can have a full refund. You can also cancel for a full refund within {{polCancelHours}} hours of paying, as long as the gift hasn't been opened.</li>
     <li>We acknowledge every complaint or request within 48 hours.</li>
@@ -135,10 +135,10 @@
     <li>Up to {{reasons}} short reasons you love them, one for each balloon or string of lights.</li>
     <li>Up to {{photos}} photos, each with an optional short caption. You can skip this step.</li>
     <li>A letter of up to {{letterMax}} characters.</li>
-    <li>A 4- or 6-digit PIN and, if you like, a hint.</li>
+    <li>Last, once you have watched the preview: a 4- or 6-digit PIN and, if you like, a hint. You need a PIN before you can pay.</li>
   </ol>
   <p>Your browser resizes each photo before it is uploaded. This also removes hidden details stored in the file, such as camera information and the place where the photo was taken. You also choose whether the gift opens in English or Hindi, and the recipient can switch the language.</p>
-  <p>Before you pay, you can watch the complete film as the recipient will see it. Please check it carefully, including the spelling of names and the PIN you chose. Once a gift is paid for, it is sealed and can't be edited. If you spot a mistake after paying, see <a href="#refunds">Cancellation and refunds</a> for when we can cancel it so you can make a corrected one.</p>
+  <p>Before you choose the PIN and pay, you can watch the complete film as the recipient will see it. Please check it carefully, including the spelling of names, and check the PIN before you pay. Once a gift is paid for, it is sealed and can't be edited. If you spot a mistake after paying, see <a href="#refunds">Cancellation and refunds</a> for when we can cancel it so you can make a corrected one.</p>
 </section>
 
 <section id="your-content">
@@ -232,8 +232,9 @@
 <section id="availability">
   <h2>15. How long the link works</h2>
   <ul>
-    <li>The link works for {{days}} days from the moment your payment is confirmed.</li>
+    <li>The link stays open for {{polLinkLife}} from the moment your payment is confirmed. The exact date it closes is shown under “Share options” on your screen after payment.</li>
     <li>The recipient can open it as many times as they like during that time. It always stays locked with the PIN.</li>
+    <li>If you bought a gift before the open time changed, it keeps the closing date it was sold with.</li>
   </ul>
   <p>We work to keep {{brand}} available, but like any online service it can be interrupted, for example during maintenance or because of a problem at one of our providers, so we can't promise that it will always be available without interruption. When something goes wrong on our side, we fix it promptly. In particular:</p>
   <ul>
@@ -245,7 +246,7 @@
 <section id="expiry-and-deletion">
   <h2>16. Expiry and deletion</h2>
   <ul>
-    <li><strong>When the link ends:</strong> after {{days}} days the link shows that the surprise has ended, and the gift's content is deleted: names, age, cake or tree choice, reasons, letter, photos and captions, the phone number and email stored with it, the hint, and the scrambled PIN and its encrypted copy. Our housekeeping runs every 6 hours, so this happens within about 6 hours of the end.</li>
+    <li><strong>When the link closes:</strong> after {{linkLife}} the link closes and shows that the surprise has ended, and the gift's content is deleted: names, age, cake or tree choice, reasons, letter, photos and captions, the phone number and email stored with it, the hint, and the scrambled PIN and its encrypted copy. Our housekeeping runs every 6 hours, so this happens within about 6 hours of the end.</li>
     <li><strong>Deleting it yourself:</strong> you can delete your gift at any time with “Delete this gift” on your share screen, or by asking us. The link stops working straight away and the content and photos are deleted. Deleting a gift doesn't by itself lead to a refund, but if one of the refund cases in <a href="#refunds">Cancellation and refunds</a> applies, you can still ask for one.</li>
     <li><strong>Unpaid gifts and unused photos:</strong> if you start checkout but don't pay, the unpaid gift and its photos are deleted after {{polPendingDays}} days. Photos uploaded while building are deleted {{polUploadDays}} days after upload, whether or not you used them; a paid gift keeps its own copy until its content is deleted.</li>
     <li><strong>What we keep:</strong> your invoice (which shows the name you entered as the sender and your email, if you gave one) and the payment records, for as long as tax and accounting laws require us to keep them (currently up to eight years).</li>
@@ -274,7 +275,7 @@
     <li>Change of mind after the {{polCancelHours}}-hour window, or once the gift has been opened: it has been delivered and can't be cancelled for a refund. You can still delete it at any time.</li>
     <li>Mistakes in what you entered, once the gift has been opened or the window has passed. You see the complete preview before paying, and a paid gift can't be edited. A forgotten PIN is shown on your share screen, and we can usually give it back to you (see <a href="#no-accounts">section 5</a>).</li>
     <li>A gift removed because its content breaks these terms.</li>
-    <li>After the gift's {{days}}-day validity has ended.</li>
+    <li>After the gift's validity has ended ({{linkLife}} from payment).</li>
   </ul>
   <h3>How refunds are paid</h3>
   <ul>

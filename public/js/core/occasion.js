@@ -1,19 +1,24 @@
 /**
- * The occasion a page is about: 'birthday' (every page unless told otherwise) or 'christmas'.
+ * The occasion a page is about: 'birthday' (every page unless told otherwise), 'christmas', 'recap'
+ * (the yearly recap) or 'mixtape' (the other recap: the year on a tape).
  *
- * The Christmas surprise is the same product with its own film and wording: one builder, one
- * checkout and one gift page serve both. What differs hangs off this one value:
- *   - wording: core/i18n.js uses "<key>@christmas" wherever that string exists (i18n/christmas.js);
- *   - the saved draft and order: core/store.js keeps them under separate names, so a birthday gift
- *     and a Christmas gift can be in progress in the same browser;
+ * They are the same product with their own film and wording: one checkout and one gift page serve
+ * all of them. What differs hangs off this one value:
+ *   - wording: core/i18n.js uses "<key>@christmas" or "<key>@recap" wherever that string exists, and on
+ *     a mixtape page "<key>@mixtape" before "<key>@recap";
+ *   - the saved draft and order: core/store.js keeps them under separate names, so gifts for
+ *     different occasions can be in progress in the same browser;
  *   - addresses: paths() below;
  *   - the server stores it on the gift (server/occasion.js). A gift without one is a birthday gift.
  *
  * It is known before anything is drawn: from the address of our own pages, or on the recipient's
- * page (/g/<id>) from a <meta name="occasion"> the server adds to Christmas gifts.
+ * page (/g/<id>) from a <meta name="occasion"> the server adds.
  */
 export const BIRTHDAY = 'birthday';
 export const CHRISTMAS = 'christmas';
+export const RECAP = 'recap';
+export const MIXTAPE = 'mixtape';
+const OCCASIONS = [CHRISTMAS, RECAP, MIXTAPE];
 
 /** The three trees a Christmas gift can have, and the lights each one comes with. */
 export const TREES = Object.freeze(['classic', 'rose', 'snow']);
@@ -23,30 +28,40 @@ export const TREE_LIGHTS = Object.freeze({ classic: 'warm', rose: 'multi', snow:
 const PATHS = {
   [BIRTHDAY]: { home: '/birthday', create: '/birthday', thanks: '/thank-you' },
   [CHRISTMAS]: { home: '/christmas', create: '/christmas/make', thanks: '/thank-you?occasion=christmas' },
+  [RECAP]: { home: '/yearly-recaps', create: '/yearly-recap/make', thanks: '/thank-you?occasion=recap' },
+  [MIXTAPE]: { home: '/yearly-recaps', create: '/mixtape-recap/make', thanks: '/thank-you?occasion=mixtape' },
 };
 
 function fromPage() {
   try {
     const p = location.pathname.replace(/\/+$/, '');
     if (p === '/christmas' || p.startsWith('/christmas/')) return CHRISTMAS;
-    if (p === '/thank-you' && new URLSearchParams(location.search).get('occasion') === CHRISTMAS) return CHRISTMAS;
+    if (p === '/yearly-recap' || p.startsWith('/yearly-recap/')) return RECAP;
+    if (p === '/mixtape-recap' || p.startsWith('/mixtape-recap/')) return MIXTAPE;
+    if (p === '/thank-you') {
+      const occasion = new URLSearchParams(location.search).get('occasion');
+      if (OCCASIONS.includes(occasion)) return occasion;
+    }
     const meta = document.querySelector('meta[name="occasion"]');
-    if (meta && meta.content === CHRISTMAS) return CHRISTMAS;
+    if (meta && OCCASIONS.includes(meta.content)) return meta.content;
   } catch { /* no page (tests): the default */ }
   return BIRTHDAY;
 }
 
 let current = fromPage();
-// Christmas colours hang off <html data-occasion="christmas"> (builder.css, film.css).
-if (current === CHRISTMAS && typeof document !== 'undefined') document.documentElement.dataset.occasion = CHRISTMAS;
+// Occasion colours hang off <html data-occasion> (builder.css, film.css).
+if (current !== BIRTHDAY && typeof document !== 'undefined') document.documentElement.dataset.occasion = current;
 
 export const getOccasion = () => current;
 export const isChristmas = () => current === CHRISTMAS;
+/** Either recap: the yearly one or the mixtape. */
+export const isRecap = () => current === RECAP || current === MIXTAPE;
+export const isMixtape = () => current === MIXTAPE;
 
 /** For a page that only learns it later (the gift page, if the server's tag is missing). */
 export function setOccasion(occasion) {
-  current = occasion === CHRISTMAS ? CHRISTMAS : BIRTHDAY;
-  if (current === CHRISTMAS) document.documentElement.dataset.occasion = CHRISTMAS;
+  current = OCCASIONS.includes(occasion) ? occasion : BIRTHDAY;
+  if (current !== BIRTHDAY) document.documentElement.dataset.occasion = current;
   else delete document.documentElement.dataset.occasion;
   return current;
 }
@@ -55,8 +70,8 @@ export const paths = (occasion = current) => PATHS[occasion] || PATHS[BIRTHDAY];
 
 /**
  * Words that mean a name is two people, a relation, a title or a group ("Maa and Papa", "Mummy Papa",
- * "Priya Didi", "Mehta Sir", "Design Team", "The Sharmas"). Christmas gifts often go to them, and the
- * first word alone would be wrong. Kept identical in server/occasion.js (tests/unit/occasion.test.mjs).
+ * "Priya Didi", "Mehta Sir", "Design Team", "The Sharmas"). Christmas and recap gifts often go to them,
+ * and the first word alone would be wrong. Kept identical in server/occasion.js (tests/unit/occasion.test.mjs).
  */
 export const WHOLE_NAME_WORDS = new Set(`
   and n aur और एवं
@@ -71,7 +86,7 @@ export const WHOLE_NAME_WORDS = new Set(`
   टीम परिवार मेरी मेरे मेरा हमारी हमारे आपकी
 `.trim().split(/\s+/));
 
-/** How a Christmas gift addresses someone: the first name, or the whole name when it must stay whole. */
+/** How a Christmas or recap gift addresses someone: the first name, or the whole name when it must stay whole. */
 export function giftName(name) {
   const s = String(name || '').trim();
   const words = s.toLowerCase().replace(/[.'’]/g, '').split(/\s+/);

@@ -119,7 +119,8 @@ export const config = Object.freeze({
    * can request offer "exit" and pay this many rupees less. 0 disables it. Capped below PRICE_INR.
    */
   exitDiscountInr: Math.max(0, int(env.EXIT_DISCOUNT_INR, 20)),
-  linkExpiryDays: int(env.LINK_EXPIRY_DAYS, 90),
+  /** Days a paid link stays open. Then it closes, and the gift's photos and messages are deleted. (0 or less would close it at once: 365.) */
+  linkExpiryDays: int(env.LINK_EXPIRY_DAYS, 365) > 0 ? int(env.LINK_EXPIRY_DAYS, 365) : 365,
   /**
    * Background track for the birthday film. Defaults to Blue (Yung Kai) in public/audio.
    * Override with MUSIC_URL, or set MUSIC_URL=off to use the built-in MUSIC_THEME loop instead.
@@ -259,7 +260,12 @@ export const config = Object.freeze({
     ageMax: 120,
     reasons: 5,
     reasonMax: 50,
-    photos: 5,
+    momentMax: 80,
+    mixtapeMomentMax: 120,
+    wishMax: 50,
+    songMax: 80,
+    photos: 8,
+    mixtapePhotos: 15,
     captionMax: 60,
     letterMin: 10,
     letterMax: 500,

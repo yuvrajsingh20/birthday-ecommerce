@@ -1,11 +1,10 @@
 /**
- * Lock screen: the recipient types the PIN to open the gift. The creator sees the same screen in
- * preview (with "Back to edit" / "Change PIN").
+ * Lock screen: the recipient types the PIN to open the gift. (The creator's preview has no lock: the
+ * PIN is only chosen after it.)
  *
  * showLock({
- *   names: { to, toFirst, from, fromFirst }, pinLength, hint, preview,
+ *   names: { to, toFirst, from, fromFirst }, pinLength, hint,
  *   verify: async (pin) => ({ ok: true } | { ok: false, error: 'wrong'|'locked'|'network', attemptsLeft, retryAfter }),
- *   onBackToEdit, onChangePin,
  * }) -> { el, done: Promise<void>, destroy() }
  */
 import { h, fromHTML, animate, sleep, vibrate, toAsciiDigits } from '../core/dom.js';
@@ -13,7 +12,7 @@ import * as i18n from '../core/i18n.js';
 import * as audio from '../core/audio.js';
 import { icon } from '../core/ui.js';
 import { getConfig } from '../core/api.js';
-import { isChristmas } from '../core/occasion.js';
+import { isChristmas, isMixtape, isRecap } from '../core/occasion.js';
 
 const footSep = () => h('span', { class: 'svc-foot__sep', text: '·', attrs: { 'aria-hidden': 'true' } });
 
@@ -78,7 +77,7 @@ const RED_ENVELOPE = [
   ['stop-color="#e2603a"', 'stop-color="#f7cd62"'], ['stop-color="#b8361a"', 'stop-color="#c98a26"'],
 ].reduce((svg, [from, to]) => svg.replace(from, to), ENVELOPE);
 
-export function showLock({ names, pinLength = 4, hint = '', preview = false, verify, onBackToEdit, onChangePin, mount = document.body }) {
+export function showLock({ names, pinLength = 4, hint = '', verify, mount = document.body }) {
   const n = pinLength === 6 ? 6 : 4;
   const cells = Array.from({ length: n }, (_, i) => h('span', { class: 'lock__cell', attrs: { 'aria-hidden': 'true' }, dataset: { i: String(i) } }));
   const input = h('input', {
@@ -94,13 +93,9 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
   const hintText = h('span');
   const hintBox = hint ? h('div', { class: 'lock__hint' }, icon('bulb'), hintText) : null;
   const openBtn = h('button', { class: 'btn btn-primary lock__open', type: 'button' });
-  const backLink = preview ? h('button', { class: 'btn-link', type: 'button' }) : null;
-  const changeLink = preview ? h('button', { class: 'btn-link', type: 'button' }) : null;
-  const tag = preview ? h('div', { class: 'lock__tag' }) : null;
   const langHost = h('div', { class: 'lock__lang' });
 
   const el = h('section', { class: 'lock', attrs: { role: 'dialog', 'aria-modal': 'true' } },
-    tag,
     langHost,
     h('div', { class: 'lock__inner' },
       h('div', { class: 'lock__art' }, fromHTML(isChristmas() ? RED_ENVELOPE : ENVELOPE)),
@@ -111,7 +106,7 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
       msg,
       hintBox,
       openBtn,
-      preview ? h('div', { class: 'lock__links' }, backLink, changeLink) : serviceFooter('lock__foot')));
+      serviceFooter('lock__foot')));
 
   const langSwitch = i18n.mountLangSwitch(langHost);
 
@@ -133,9 +128,6 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
     }
     openBtn.textContent = i18n.t('lock.open');
     input.setAttribute('aria-label', i18n.t('lock.inputAria', { n }));
-    if (tag) tag.textContent = i18n.t('lock.previewTag');
-    if (backLink) backLink.textContent = i18n.t('lock.backToEdit');
-    if (changeLink) changeLink.textContent = i18n.t('lock.changePin');
     el.setAttribute('aria-label', title.textContent);
   }
   render();
@@ -179,7 +171,7 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
     } catch {
       res = { ok: false, error: 'network' };
     }
-    // Closed meanwhile ("Back to edit", Escape, or the gift turned out to be expired).
+    // Closed meanwhile (the gift turned out to be expired or removed).
     if (destroyed) return;
     openBtn.classList.remove('is-loading');
     if (res && res.ok) {
@@ -249,17 +241,11 @@ export function showLock({ names, pinLength = 4, hint = '', preview = false, ver
   input.addEventListener('focus', paint);
   input.addEventListener('blur', paint);
   openBtn.addEventListener('click', () => { audio.sfx('tap'); submit(); });
-  if (backLink) backLink.addEventListener('click', () => { destroy(); if (onBackToEdit) onBackToEdit(); });
-  if (changeLink) changeLink.addEventListener('click', () => { destroy(); if (onChangePin) onChangePin(); });
-  // Escape = "Back to edit" in the preview, wherever the focus is (phones don't focus the input).
-  const onEscape = (e) => { if (e.key === 'Escape' && preview && onBackToEdit) { destroy(); onBackToEdit(); } };
-  document.addEventListener('keydown', onEscape);
 
   function destroy() {
     if (destroyed) return;
     destroyed = true;
     clearTimeout(lockTimer);
-    document.removeEventListener('keydown', onEscape);
     offLang();
     langSwitch.dispose();
     el.remove();
@@ -282,7 +268,7 @@ export function showGate({ names, mount = document.body }) {
   const sound = h('p', { class: 'gate__sound' }, icon('soundOn'));
   const soundText = h('span');
   sound.appendChild(soundText);
-  const floats = (isChristmas() ? ['🎄', '✨', '❄️', '🎁', '⭐'] : ['🎈', '✨', '💛', '🎀', '🎂']).map((e, i) => h('span', {
+  const floats = (isMixtape() ? ['📼', '✨', '💗', '📷', '⭐'] : isRecap() ? ['💿', '✨', '💛', '📷', '⭐'] : isChristmas() ? ['🎄', '✨', '❄️', '🎁', '⭐'] : ['🎈', '✨', '💛', '🎀', '🎂']).map((e, i) => h('span', {
     class: 'gate__float',
     text: e,
     attrs: { 'aria-hidden': 'true' },
@@ -310,7 +296,7 @@ export function showGate({ names, mount = document.body }) {
       audio.unlock();
       // Christmas: the film's song starts in this tap (iOS only allows play() inside one); it has been
       // buffering since the page opened. The birthday film starts its music in its first scene.
-      if (isChristmas()) audio.playMusic('theme');
+      if (isChristmas() || isRecap()) audio.playMusic('theme');
       audio.sfx('paper');
       vibrate(10);
       await animate(el, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.04)' }], { duration: 520 });

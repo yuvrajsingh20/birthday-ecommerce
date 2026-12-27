@@ -116,7 +116,7 @@ test('the clip in the Christmas film is there, light enough for a phone, and can
 
 test('the invoice, the owner list and the email name it as a Christmas gift', T, async () => {
   const { gift } = await app.paidGift(XMAS);
-  assert.match((await app.invoice(gift)).body.invoice.item.description, /^Personalised digital Christmas surprise: private link and PIN, valid \d+ days$/);
+  assert.match((await app.invoice(gift)).body.invoice.item.description, /^Personalised digital Christmas surprise: private link and PIN, valid 1 year$/);
   const token = (await app.post('/api/admin/login', { id: ADMIN.ADMIN_ID, password: ADMIN.ADMIN_PASSWORD })).body.token;
   const rows = (await app.get('/api/admin/payments', { headers: { Authorization: `Bearer ${token}` } })).body.payments;
   assert.equal(rows.find((p) => p.giftId === gift.id).occasion, 'christmas');
@@ -125,8 +125,8 @@ test('the invoice, the owner list and the email name it as a Christmas gift', T,
 
 test('when a Christmas gift ends, its tree and words are deleted and the page still says Christmas', T, async () => {
   const { gift } = await app.paidGift(XMAS);
-  await app.writeGift(gift.id, (g) => { g.expiresAt = Date.now() - DAY_MS; g.mail = { purchaseSentAt: 1, to: GIFT_TEXT.email }; });
-  assert.deepEqual((await app.meta(gift.id)).body, { id: gift.id, status: 'expired', lang: 'en', occasion: 'christmas' });
+  await app.writeGift(gift.id, (g) => { g.activatedAt -= 366 * DAY_MS; g.expiresAt -= 366 * DAY_MS; g.mail = { purchaseSentAt: 1, to: GIFT_TEXT.email }; });
+  assert.deepEqual((await app.meta(gift.id)).body, { id: gift.id, status: 'expired', lang: 'en', occasion: 'christmas', openDays: 365 });
   const r = await app.post(`/api/gifts/${gift.id}/delete`, { ownerKey: gift.ownerKey });
   assert.equal(r.status, 200);
   const stored = app.readGift(gift.id);

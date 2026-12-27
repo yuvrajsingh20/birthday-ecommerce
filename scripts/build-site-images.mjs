@@ -65,7 +65,9 @@ const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executab
 }
 
 /* ---- 2. responsive WebP variants */
-const manifest = {};
+// The product cards' pictures (yearly recap, Christmas) are not made here: keep their entries.
+const before = JSON.parse(fs.readFileSync(path.join(OUT, 'manifest.json'), 'utf8'));
+const manifest = Object.fromEntries(['scene-recap', 'scene-christmas'].filter((k) => before[k]).map((k) => [k, before[k]]));
 for (const [name, [src, alt]] of Object.entries(SCENES)) {
   const input = path.isAbsolute(src) ? src : path.join(SHOTS, src);
   if (!fs.existsSync(input)) { console.warn(`skip ${name}: ${input} not found`); continue; }

@@ -19,18 +19,21 @@ import { t } from '../core/i18n.js';
 import * as audio from '../core/audio.js';
 import { icon, toast, openModal, setBusy } from '../core/ui.js';
 import { getConfig, createGift, confirmPayment, ownerStatus, checkCoupon, ApiError } from '../core/api.js';
+import { LINK_DAYS } from '../core/limits.js';
 import { getOrder, setOrder, hasExitOffer, getExitOfferContact, unlockExitOffer, clearExitOffer, getCoupon, setCoupon, clearCoupon, takeCouponLink } from '../core/store.js';
 import { priceFor } from '../core/pricing.js';
 import { normalizeCouponCode, isCouponCode } from '../core/coupon-link.js';
 import { staleOrderAction } from '../core/pending-order.js';
 import { trackMeta, setMetaUser } from '../core/analytics.js';
-import { isChristmas } from '../core/occasion.js';
+import { isChristmas, isMixtape, isRecap } from '../core/occasion.js';
 import { cakeThumb } from '../art/cakes.js';
 import { treeThumb } from '../art/trees.js';
 
-/** The gift's picture and its name in the bill and the exit nudge: the chosen cake, or the tree. */
-const giftThumb = (draft) => (isChristmas() ? treeThumb(draft.tree) : cakeThumb(draft.cake));
-const giftPick = (draft) => (isChristmas() ? t(`tree.${draft.tree || 'classic'}`) : t(`cake.${draft.cake}`));
+/** The gift's picture and its name in the bill and the exit nudge: the chosen cake, the tree, or a recap's record or tape. */
+const recapThumb = () => '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28" fill="#1a1420"/><circle cx="32" cy="32" r="18" fill="none" stroke="#3a3144" stroke-width="1.2"/><circle cx="32" cy="32" r="10" fill="#c9a15b"/><circle cx="32" cy="32" r="2.4" fill="#1a1420"/></svg>';
+const tapeThumb = () => '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="12" width="56" height="40" rx="6" fill="#b0217a"/><rect x="9" y="17" width="46" height="23" rx="3" fill="#fff4e6"/><path d="M14 21.5h22" fill="none" stroke="#e08ab8" stroke-width="1.8" stroke-linecap="round"/><rect x="15" y="25.5" width="34" height="11" rx="5.5" fill="#45102f"/><circle cx="22" cy="31" r="3.4" fill="#fff4e6"/><circle cx="42" cy="31" r="3.4" fill="#fff4e6"/><circle cx="22" cy="31" r="1.3" fill="#45102f"/><circle cx="42" cy="31" r="1.3" fill="#45102f"/><path d="M18 52l2.6-7.5h22.8L46 52z" fill="#831659"/></svg>';
+const giftThumb = (draft) => (isMixtape() ? tapeThumb() : isRecap() ? recapThumb() : isChristmas() ? treeThumb(draft.tree) : cakeThumb(draft.cake));
+const giftPick = (draft) => (isRecap() ? (draft.songTitle || t('pay.recap')) : isChristmas() ? t(`tree.${draft.tree || 'classic'}`) : t(`cake.${draft.cake}`));
 
 /** Customer DM screenshots shown in the checkout trust carousel (birthday gifts only: they are about those). */
 const TRUST_SHOTS = Object.freeze([
@@ -130,6 +133,9 @@ function markNudge() {
 // Razorpay's own answer that this payment did not go through (or isn't for this gift): there is
 // nothing to confirm later, so the proof of payment is not kept.
 const NOT_PAID = new Set(['payment_not_captured', 'payment_mismatch', 'payment_not_found']);
+// The server's answer when there is nothing left to confirm: the gift was refunded or deleted, or the
+// server dropped the order because Razorpay had no payment for it (see core/pending-order.js).
+const GONE = new Set(['removed', 'not_found']);
 
 /**
  * A fingerprint of the order: this gift at this price (the contact details don't count).
@@ -141,7 +147,7 @@ function snapshot(payload, { core = false } = {}) {
   // Photos may carry optional `ext` (a Pay speed hint). Fingerprint without it so pending orders
   // from before that field still match the same gift.
   const photos = Array.isArray(rest.photos)
-    ? rest.photos.map(({ uploadId, caption, w, h }) => ({ uploadId, caption, w, h }))
+    ? rest.photos.map(({ uploadId, caption, w, h, slot }) => ({ uploadId, caption, w, h, ...(slot ? { slot } : {}) }))
     : rest.photos;
   const body = { ...rest, photos };
   // Same keys in the same order as before coupons existed, so orders saved then still match.
@@ -171,7 +177,7 @@ export function buildPayload(draft, photos) {
     reasons: draft.reasons.map((r) => r.trim()).filter(Boolean),
     photos: photos.map((p) => {
       const ext = photoExt(p.url);
-      return { uploadId: p.id, caption: p.caption || '', w: p.w || 0, h: p.h || 0, ...(ext ? { ext } : {}) };
+      return { uploadId: p.id, caption: p.caption || '', w: p.w || 0, h: p.h || 0, ...(ext ? { ext } : {}), ...(p.slot ? { slot: p.slot } : {}) };
     }),
     letter: draft.letter.trim(),
     pinLength: draft.pinLength,
@@ -182,6 +188,20 @@ export function buildPayload(draft, photos) {
     // Only on a Christmas gift: a birthday order's fingerprint (snapshot) must stay what it was, so
     // a payment waiting to be confirmed still matches.
     ...(draft.occasion === 'christmas' ? { occasion: 'christmas', tree: draft.tree } : {}),
+    ...(draft.occasion === 'recap' ? {
+      occasion: 'recap',
+      moments: (draft.moments || []).map((m) => String(m || '').trim()),
+      wishes: (draft.wishes || []).map((w) => String(w || '').trim()),
+      songTitle: String(draft.songTitle || '').trim(),
+      songArtist: String(draft.songArtist || '').trim(),
+      songUrl: String(draft.songUrl || '').trim(),
+    } : {}),
+    ...(draft.occasion === 'mixtape' ? {
+      occasion: 'mixtape',
+      group: draft.group || 'partner',
+      moments: (draft.moments || []).map((m) => String(m || '').trim()),
+      wishes: (draft.wishes || []).map((w) => String(w || '').trim()),
+    } : {}),
   };
 }
 
@@ -341,7 +361,7 @@ function paywall({ draft, photos, config }) {
     const fullPrice = config.price.amount;
     const mrp = config.price.mrp;
     const exitOff = Number(config.price && config.price.exitDiscount) || 0;
-    const days = config.linkExpiryDays || 90;
+    const days = config.linkExpiryDays || LINK_DAYS;
     const provider = config.payments && config.payments.provider;
     const demo = provider === 'demo';
     const paused = provider === 'none'; // no payment keys on the server
@@ -391,7 +411,7 @@ function paywall({ draft, photos, config }) {
     const heading = h('h2', { class: 'pay-heading', text: name ? t('pay.heading', { name }) : t('pay.headingAnon'), attrs: { tabindex: '-1', autofocus: true } });
     const left = h('div', { class: 'pay-left' },
       h('div', { class: 'pay-head' },
-        h('span', { class: 'pay-icon' }, icon(isChristmas() ? 'gift' : 'cake')),
+        h('span', { class: 'pay-icon' }, icon(isChristmas() || isRecap() ? 'gift' : 'cake')),
         h('div', {}, h('p', { class: 'pay-eyebrow', text: t('pay.eyebrow') }), heading)),
       h('ul', { class: 'pay-feats' }, feats),
       h('div', { class: 'pay-preview' },
@@ -500,7 +520,7 @@ function paywall({ draft, photos, config }) {
         pointerleave: holdOff,
       },
     }, trustRail);
-    const customers = isChristmas() ? null : h('section', { class: 'pay-customers' },
+    const customers = isChristmas() || isRecap() ? null : h('section', { class: 'pay-customers' },
       h('h4', { class: 'pay-customers-title' }, icon('chat'), h('span', { text: t('pay.customers') })),
       trustTrack);
 
@@ -823,6 +843,15 @@ function paywall({ draft, photos, config }) {
       resolve({ status: 'paid', order: orderRec });
     }
 
+    /** This order, if it is paid for: by what this browser knows, or by what the server says. */
+    async function paidOrder(base) {
+      if (base.status === 'active' && base.url) return base;
+      const st = await ownerStatus(base.giftId, base.ownerKey).catch(() => null);
+      return st && st.status === 'active' && st.url
+        ? { ...base, status: 'active', url: st.url, expiresAt: st.expiresAt, invoiceNo: st.invoiceNo || null }
+        : null;
+    }
+
     async function confirmAndFinish(base, body) {
       const free = base.payment && base.payment.provider === 'free';
       payBtn.textContent = t(free ? 'pay.confirmingFree' : 'pay.confirming');
@@ -861,6 +890,11 @@ function paywall({ draft, photos, config }) {
         // so the next press pays again instead of re-sending a proof that will never pass.
         setOrder({ ...rest, status: 'pending' });
         toast(t('pay.errNotConfirmed'), { ms: 9000 });
+      } else if (isRecap() && lastErr instanceof ApiError && GONE.has(lastErr.code)) {
+        // A recap's order stays whatever the buyer changes (see the pay button), so this is where it ends:
+        // the next press makes a new one.
+        setOrder(null);
+        toast(t('pay.errGeneric'), { ms: 6000 });
       } else {
         // Maybe paid, not confirmed yet: keep the proof, so the next press re-confirms and never charges twice.
         setOrder({ ...base, status: 'paid-unconfirmed', confirmBody: body });
@@ -895,10 +929,17 @@ function paywall({ draft, photos, config }) {
       const snapCore = snapshot(payload, { core: true });
       try {
         let base = getOrder();
+        const unchanged = Boolean(base) && (base.snapCore ? base.snapCore === snapCore : base.snap === snap);
+        // A recap's PIN is made for the buyer and kept only in this order. So a paid one is never replaced:
+        // not when the buyer paid in another tab, and not when they changed the text after paying.
+        if (isRecap() && base && (base.status === 'active' || !unchanged)) {
+          const paid = await paidOrder(base);
+          if (paid) { finishPaid(paid); return; }
+        }
         // A payment that went through but wasn't confirmed: never charge again, just re-confirm.
         // Matched on the gift alone, so an offer or coupon changed since can't lead to a second
         // charge. (Orders saved before snapCore existed match on the full fingerprint.)
-        if (base && base.status === 'paid-unconfirmed' && (base.snapCore ? base.snapCore === snapCore : base.snap === snap)) {
+        if (base && base.status === 'paid-unconfirmed' && (unchanged || isRecap())) {
           if (base.confirmBody) { await confirmAndFinish(base, base.confirmBody); return; }
           const st = await ownerStatus(base.giftId, base.ownerKey).catch(() => null);
           if (st && st.status === 'active' && st.url) { finishPaid({ ...base, status: 'active', url: st.url, expiresAt: st.expiresAt, invoiceNo: st.invoiceNo || null }); return; }
@@ -909,7 +950,7 @@ function paywall({ draft, photos, config }) {
           ? Promise.all([loadRazorpay(), logoUrl()])
           : Promise.resolve([true, null]);
         // An order already made for this same gift, whatever its price, offer or coupon was then.
-        const sameGift = base && base.status === 'pending' && (base.snapCore ? base.snapCore === snapCore : base.snap === snap);
+        const sameGift = base && base.status === 'pending' && unchanged;
         let payment = sameGift ? base.payment : null;
         if (payment && (base.snap !== snap || Number(payment.amount) !== Math.round(q.amountInr * 100))) {
           // Made at another price (the price, coupon or comeback offer changed since): Razorpay would
@@ -977,7 +1018,7 @@ function paywall({ draft, photos, config }) {
           order_id: payment.orderId,
           prefill: { contact: contact.phone ? `+91${contact.phone}` : '', email: contact.email || '' },
           notes: { giftId: base.giftId },
-          theme: { color: '#c2401c' },
+          theme: { color: isMixtape() ? '#b0217a' : isRecap() ? '#9e1b2a' : '#c2401c' },
           modal: {
             confirm_close: true,
             ondismiss: () => {

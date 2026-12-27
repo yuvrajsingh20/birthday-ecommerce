@@ -199,6 +199,13 @@ export async function removeGiftMedia(giftId, files = []) {
   if (paths.size) await sb.removeObjects([...paths]);
 }
 
+/** Delete some of a gift's photos and keep the rest (the buyer of a recap can change its photos after payment). */
+export async function removeMediaFiles(giftId, files) {
+  const names = (files || []).filter((f) => PHOTO_FILE_RE.test(String(f)));
+  if (!isId(giftId) || !names.length || !sb.supabaseEnabled) return;
+  await sb.removeObjects(names.map((f) => sb.mediaPath(giftId, f)));
+}
+
 export async function saveOrderIndex(orderId, giftId) {
   if (!ORDER_ID_RE.test(String(orderId))) return;
   await prisma().orderIndex.upsert({

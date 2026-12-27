@@ -37,6 +37,7 @@ export const readGiftFile = (...a) => impl.readGiftFile(...a);
 export const purgeContent = (...a) => impl.purgeContent(...a);
 export const attachPhotos = (...a) => impl.attachPhotos(...a);
 export const removeGiftMedia = (...a) => impl.removeGiftMedia(...a);
+export const removeMediaFiles = (...a) => impl.removeMediaFiles(...a);
 export const saveOrderIndex = (...a) => impl.saveOrderIndex(...a);
 export const giftIdForOrder = (...a) => impl.giftIdForOrder(...a);
 export const deleteOrderIndex = (...a) => impl.deleteOrderIndex(...a);

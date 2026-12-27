@@ -1,0 +1,75 @@
+/* Recap scene "rwishes": three wishes for 2027. */
+
+.scene--rwishes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: calc(72px + var(--safe-top, 0px)) 18px calc(28px + var(--safe-bottom, 0px));
+  text-align: center;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 20%, rgba(255, 214, 160, 0.28), transparent 62%),
+    linear-gradient(180deg, #2a1c28 0%, #1a1420 100%);
+  color: #f6efe4;
+}
+
+.scene--rwishes .rw-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(1.45rem, 5.4vw, 2.1rem);
+}
+
+.scene--rwishes .rw-list {
+  display: grid;
+  gap: 12px;
+  width: min(100%, 420px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scene--rwishes .rw-item {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  text-align: left;
+  opacity: 0;
+  transform: translateY(16px);
+}
+
+.scene--rwishes .rw-list.is-in .rw-item {
+  animation: rw-rise 0.55s ease both;
+}
+.scene--rwishes .rw-list.is-in .rw-item:nth-child(2) { animation-delay: 0.12s; }
+.scene--rwishes .rw-list.is-in .rw-item:nth-child(3) { animation-delay: 0.24s; }
+
+.scene--rwishes .rw-num {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #c9a15b;
+  color: #1a1420;
+  font-weight: 800;
+}
+
+.scene--rwishes .rw-text {
+  font-size: 1.02rem;
+  line-height: 1.4;
+}
+
+@keyframes rw-rise {
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene--rwishes .rw-item { opacity: 1; transform: none; }
+  .scene--rwishes .rw-list.is-in .rw-item { animation: none; }
+}

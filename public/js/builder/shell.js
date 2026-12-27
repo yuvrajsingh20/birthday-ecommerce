@@ -12,7 +12,7 @@ import { h, fromHTML } from '../core/dom.js';
 import { t, mountLangSwitch } from '../core/i18n.js';
 import { mountMuteButton } from '../core/audio.js';
 import { icon } from '../core/ui.js';
-import { isChristmas } from '../core/occasion.js';
+import { isChristmas, isRecap } from '../core/occasion.js';
 import { POLICY_PATHS } from './checkout.js';
 
 const STROKE = 'fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
@@ -26,10 +26,15 @@ const DOODLES = {
   tree: (c) => `<svg viewBox="0 0 32 32" ${STROKE} stroke="${c}"><path d="M16 3.5l6 7.5h-3l5 6.5h-3.5L26 25H6l5.5-7.5H8l5-6.5h-3z"/><path d="M14 25v4h4v-4"/></svg>`,
   bauble: (c) => `<svg viewBox="0 0 32 32" ${STROKE} stroke="${c}"><circle cx="16" cy="19" r="9"/><path d="M13.5 10V7.5h5V10M16 7.5V4"/><path d="M7.5 17c4 2.6 13 2.6 17 0"/></svg>`,
   flake: (c) => `<svg viewBox="0 0 32 32" ${STROKE} stroke="${c}"><path d="M16 4v24M5.6 10l20.8 12M26.4 10L5.6 22"/><path d="M13 6.5l3 2.5 3-2.5M13 25.5l3-2.5 3 2.5"/></svg>`,
+  record: (c) => `<svg viewBox="0 0 32 32" ${STROKE} stroke="${c}"><circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="7.5"/><circle cx="16" cy="16" r="2.4"/></svg>`,
+  note: (c) => `<svg viewBox="0 0 32 32" ${STROKE} stroke="${c}"><path d="M12 24.5a3 3 0 1 1-2.2-2.9V9.2L24 6.5v12.2a3 3 0 1 1-2.2-2.9V10"/></svg>`,
+  sleeve: (c) => `<svg viewBox="0 0 32 32" ${STROKE} stroke="${c}"><rect x="6" y="5" width="20" height="22" rx="2"/><circle cx="16" cy="16" r="5.5"/><circle cx="16" cy="16" r="1.6"/></svg>`,
 };
-const COLORS = isChristmas() ? ['#ffc95c', '#ff9fb0', '#8fe0b4'] : ['#ff6f52', '#e39a2e', '#c0431c'];
+const COLORS = isRecap() ? ['#e4c27a', '#c9a15b', '#f0ddb0'] : isChristmas() ? ['#ffc95c', '#ff9fb0', '#8fe0b4'] : ['#ff6f52', '#e39a2e', '#c0431c'];
 /** What stands in for each birthday doodle on the Christmas builder. */
 const CHRISTMAS_DOODLES = { balloon: 'bauble', cake: 'tree', popper: 'flake' };
+/** What stands in for each birthday doodle on the yearly-recap builder. */
+const RECAP_DOODLES = { balloon: 'record', cake: 'sleeve', popper: 'note', gift: 'record', heart: 'note' };
 
 // [name, x%, y%, rotation, scale] — desktop panel (empty areas around the text)
 const LAYOUT_DESKTOP = [
@@ -43,7 +48,7 @@ function renderDoodles(host, mobile) {
   host.replaceChildren();
   const layout = mobile ? LAYOUT_MOBILE : LAYOUT_DESKTOP;
   layout.forEach(([name, x, y, rot, scale], i) => {
-    const drawing = DOODLES[(isChristmas() && CHRISTMAS_DOODLES[name]) || name];
+    const drawing = DOODLES[(isRecap() && RECAP_DOODLES[name]) || (isChristmas() && CHRISTMAS_DOODLES[name]) || name];
     const svg = fromHTML(drawing(COLORS[i % COLORS.length]));
     svg.setAttribute('aria-hidden', 'true');
     svg.style.left = `${x}%`;
@@ -78,7 +83,7 @@ export function createShell(root, { onBack, onCta }) {
     attrs: { src: '/img/brand/wishora-mark-128.png', alt: '', width: '22', height: '22', decoding: 'async' },
   });
   const brandName = h('span', { class: 'es-brand__name' });
-  const brand = h('a', { class: 'es-brand', attrs: { href: isChristmas() ? '/christmas' : '/' } }, brandMark, brandName);
+  const brand = h('a', { class: 'es-brand', attrs: { href: isRecap() ? '/yearly-recaps' : isChristmas() ? '/christmas' : '/' } }, brandMark, brandName);
   const big = h('span', { class: 'es-big' });
   const of = h('span', { class: 'es-of' });
   const title = h('h1', { class: 'es-title' });

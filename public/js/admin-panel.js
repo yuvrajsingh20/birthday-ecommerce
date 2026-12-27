@@ -267,7 +267,7 @@ function orderCard(p) {
         // A free-coupon order took no money: "Free" says so where "₹0" would look like a fault.
         h('strong', { class: 'admin-order__amount', text: p.free ? 'Free' : money(p.amountInr) }),
         h('span', { class: ['admin-badge', `is-${p.status}`], text: p.status }),
-        p.occasion === 'christmas' ? h('span', { class: 'admin-tag', text: 'Christmas' }) : null,
+        p.occasion === 'christmas' ? h('span', { class: 'admin-tag', text: 'Christmas' }) : p.occasion === 'recap' ? h('span', { class: 'admin-tag', text: 'Yearly recap' }) : p.occasion === 'mixtape' ? h('span', { class: 'admin-tag', text: 'Mixtape recap' }) : null,
         p.coupon && p.coupon.code ? couponTag(p.coupon.code) : null),
       h('span', { class: 'admin-order__when', text: when(p.paidAt || p.createdAt) })),
     latePay ? h('p', {

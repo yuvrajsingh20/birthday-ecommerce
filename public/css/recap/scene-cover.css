@@ -1,0 +1,183 @@
+/* The cover. The paper is a "look", because the film can fill a whole screen: red, lit from the top left,
+   with two soft creases, a dark one from top to bottom and a pale one from side to side. */
+.rf-look--cover {
+  background:
+    linear-gradient(100deg, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.14) 31.5%, rgba(0, 0, 0, 0) 34%),
+    linear-gradient(8deg, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, 0.05) 61%, rgba(255, 255, 255, 0) 64%),
+    radial-gradient(120% 90% at 40% 30%, rgb(175, 52, 61), rgb(144, 32, 45) 55%, rgb(111, 22, 33));
+}
+.rf[data-scene='cover'] .rf-look--cover { opacity: 1; }
+
+/* ---------------------------------------------------------------- the strip of film behind the record */
+.rf-cover-film {
+  --hole: rgb(38, 13, 14);
+  position: absolute;
+  left: 297.5px;
+  top: 357.1px;
+  display: grid;
+  align-content: start;
+  justify-content: center;
+  gap: 13.2px;
+  width: 132px;
+  height: 514.8px;
+  padding-top: 17.6px;
+  /* sprocket holes down both sides, then a fine grain */
+  background:
+    linear-gradient(var(--hole) 7.7px, transparent 0) 6.6px 6.6px / 7.7px 19.8px repeat-y,
+    linear-gradient(var(--hole) 7.7px, transparent 0) 118.2px 6.6px / 7.7px 19.8px repeat-y,
+    radial-gradient(circle, rgba(0, 0, 0, 0.12) 1px, transparent 1.4px) 0 0 / 4.4px 4.4px,
+    linear-gradient(rgb(139, 72, 44), rgb(114, 53, 30));
+  box-shadow: 0 11px 26px rgba(0, 0, 0, 0.45);
+  color: rgb(182, 146, 122);
+  opacity: 0.4;
+  transform: rotate(14deg);
+  animation: rf-cover-film 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.rf-cover-film span {
+  position: relative;
+  width: 88px;
+  height: 110px;
+  background: linear-gradient(160deg, rgb(34, 31, 33), rgb(17, 15, 16));
+  box-shadow: inset 0 0 0 1px #000;
+}
+.rf-cover-film b, .rf-cover-film i { position: absolute; font: 400 9.68px/1.3 var(--rk-serif); }
+.rf-cover-film b { left: -16.5px; bottom: 1.5px; }
+.rf-cover-film i { left: 3px; top: 1px; }
+@keyframes rf-cover-film { from { opacity: 0; transform: translateX(60px) rotate(14deg); } }
+
+/* ---------------------------------------------------------------- the record: its middle is at 195,368 */
+.rf-cover-record {
+  position: absolute;
+  left: -15px;
+  top: 159px;
+  width: 419px;
+  height: 419px;
+  border-radius: 50%;
+  background: rgb(27, 25, 26);
+  box-shadow: 0 14px 42px rgba(0, 0, 0, 0.64), 0 38px 88px rgba(0, 0, 0, 0.75);
+  animation: rf-cover-record 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes rf-cover-record { from { opacity: 0; transform: translateX(-40px) rotate(-60deg); } }
+
+/* The bands of the tracks with thin bright rings between them, in one gradient, so nothing can wobble when
+   it turns. The specks of dust are what shows that it does. */
+.rf-cover-disc {
+  position: absolute;
+  inset: 12px 12px 13px 13px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 24% 33%, rgba(255, 255, 255, 0.34) 0.7px, transparent 1.2px),
+    radial-gradient(circle at 71% 82%, rgba(255, 255, 255, 0.3) 0.7px, transparent 1.2px),
+    radial-gradient(circle at 83% 41%, rgba(255, 255, 255, 0.26) 0.6px, transparent 1.1px),
+    radial-gradient(circle at 38% 88%, rgba(255, 255, 255, 0.3) 0.6px, transparent 1.1px),
+    radial-gradient(circle at 57% 9%, rgba(255, 255, 255, 0.28) 0.7px, transparent 1.2px),
+    radial-gradient(circle at 12% 62%, rgba(255, 255, 255, 0.26) 0.6px, transparent 1.1px),
+    radial-gradient(circle,
+      rgb(18, 16, 18) 102px, rgb(42, 39, 42) 102.8px 104.4px, rgb(22, 22, 22) 106px 110px,
+      rgb(12, 12, 12) 112.5px 115px, rgb(31, 31, 31) 118px 119.2px, rgb(16, 16, 16) 121.4px,
+      rgb(22, 22, 22) 124px 131px, rgb(13, 13, 13) 134px 142px, rgb(30, 30, 30) 145.6px 146.4px,
+      rgb(17, 17, 17) 148.4px, rgb(21, 21, 21) 150px 152.6px, rgb(12, 12, 12) 155.6px 164px,
+      rgb(22, 22, 22) 166.4px 168px, rgb(29, 29, 29) 169.4px 170px, rgb(14, 14, 14) 173px 180.6px,
+      rgb(20, 20, 20) 182px, rgb(16, 16, 16) 183.4px);
+  box-shadow:
+    inset 0 0 0 1.6px rgb(46, 42, 44),
+    inset 0 0 0 3.8px rgb(11, 10, 11),
+    inset 0 0 0 4.9px rgba(255, 255, 255, 0.07),
+    inset 0 0 28px rgba(0, 0, 0, 0.7);
+  will-change: transform;
+}
+/* The cream label with its red ring. A box and not part of the gradient: its edge stays smooth on any screen. */
+.rf-cover-label {
+  position: absolute;
+  inset: 102px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(244, 234, 214);
+  box-shadow: inset 0 0 0 2.8px rgb(244, 234, 214), inset 0 0 0 6.1px rgb(158, 27, 42);
+  clip-path: circle(94.5px);
+}
+.rf-cover-names {
+  display: grid;
+  gap: 0.12em;
+  color: rgb(142, 21, 38);
+  font: italic 700 30.8px/1 var(--rk-serif);
+  white-space: nowrap;
+}
+.rf-cover-name, .rf-cover-name span { display: block; }
+
+/* The light on the grooves. It lies over the record and does not turn with it; the label is left out. */
+.rf-cover-light {
+  position: absolute;
+  inset: 12px 12px 13px 13px;
+  border-radius: 50%;
+  background:
+    radial-gradient(39px 83px at 70% 24%, rgba(255, 244, 228, 0.22), rgba(255, 244, 228, 0)),
+    conic-gradient(from 0deg,
+      rgba(255, 243, 228, 0.12), rgba(255, 238, 220, 0.045) 11deg, rgba(255, 238, 220, 0) 30deg 100deg,
+      rgba(255, 238, 220, 0.03) 120deg, rgba(255, 240, 224, 0.14) 144deg, rgba(255, 243, 228, 0.22) 161deg,
+      rgba(255, 240, 224, 0.145) 175deg, rgba(255, 238, 220, 0.04) 204deg, rgba(255, 238, 220, 0) 225deg 300deg,
+      rgba(255, 238, 220, 0.05) 312deg, rgba(255, 240, 224, 0.18) 330deg, rgba(255, 243, 228, 0.3) 341deg,
+      rgba(255, 243, 228, 0.2) 350deg, rgba(255, 243, 228, 0.12) 360deg);
+  -webkit-mask: radial-gradient(circle, transparent 94.6px, #000 95.6px);
+  mask: radial-gradient(circle, transparent 94.6px, #000 95.6px);
+}
+.rf-cover-press { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; }
+
+/* ---------------------------------------------------------------- the words around it */
+.rf-cover-words {
+  position: absolute;
+  left: 210px;
+  top: 209px;
+  width: 520px;
+  height: 520px;
+  margin: -260px 0 0 -260px;
+  overflow: visible;
+  pointer-events: none;
+  fill: rgb(236, 210, 140);
+  font-family: var(--rk-serif);
+}
+.rf-cover-over { font-size: 43.3px; font-weight: 700; letter-spacing: 0.66px; }
+.rf-cover-under { font-size: 28.9px; font-weight: 600; font-style: italic; letter-spacing: 0.39px; }
+
+/* ---------------------------------------------------------------- the arm: it swings about its pivot */
+.rf-cover-arm {
+  position: absolute;
+  left: 303px;
+  top: 164px;
+  width: 100px;
+  height: 245px;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(8px 14px 6px rgba(0, 0, 0, 0.5)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+  transform-origin: 72px 28.4px;
+  transition: transform 0.7s cubic-bezier(0.3, 0.8, 0.3, 1);
+  animation: rf-cover-arm 0.6s cubic-bezier(0.3, 0.8, 0.3, 1) 0.2s backwards;
+}
+.rf-cover-arm.is-off { transform: rotate(-24deg); }
+@keyframes rf-cover-arm { from { opacity: 0; transform: rotate(-24deg); } }
+
+/* ---------------------------------------------------------------- the button */
+.rf-cover-start {
+  position: absolute;
+  left: 35px;
+  top: 705px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 320px;
+  height: 56px;
+  border-radius: 999px;
+  background: var(--rf-cream);
+  color: rgb(122, 26, 43);
+  font: 800 16.32px/1 var(--rk-serif);
+  letter-spacing: 0.16px;
+  cursor: pointer;
+  box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.55), inset 0 -2px 0 rgba(122, 26, 43, 0.12);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.rf .rf-cover-start { color: rgb(122, 26, 43); }
+.rf-cover-start svg { width: 19.2px; height: 12px; transition: transform 0.2s ease; }
+.rf-cover-start:active { transform: scale(0.98); box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.55), inset 0 -2px 0 rgba(122, 26, 43, 0.12); }
+@media (hover: hover) { .rf-cover-start:hover svg { transform: translateX(4px); } }

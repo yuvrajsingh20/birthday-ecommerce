@@ -28,7 +28,7 @@ The aim is for the site to answer the questions buyers ask, plainly enough that 
 | What makes a digital birthday gift special? | `/digital-birthday-gifts` ("Making any digital gift feel personal"), home ("Why a link…") | Specific words, timing, pairing |
 | Can it open at midnight? | Home FAQ and relationship pages | It can't be scheduled. Send it at 12 yourself. |
 | Can I add my own song / video / voice note? | Home FAQ, girlfriend FAQ, `/birthday-website` FAQ | No. The music is built in. |
-| How long does it last? Is it private? | Home FAQ, privacy block | {{days}} days, then deleted. PIN, noindex, no names in previews. |
+| How long does it last? Is it private? | Home FAQ, privacy block | {{linkLife}}, then the link closes and the photos and messages are deleted. PIN, noindex, no names in previews. |
 | What to write in a birthday letter? | Article | Four-part structure, template, examples |
 | How to write reasons why I love you? | Article | Rules plus 30 examples |
 
@@ -60,7 +60,7 @@ Sources for each decision are in `evidence/official-docs-facts-2026-12-04.txt`.
 
 ## 4. Keeping answers accurate
 
-- Prices, days and limits come from config tokens (`{{price}}`, `{{days}}`, `{{photos}}`, `{{reasons}}`, `{{letterMax}}`), so they can't drift from the product.
+- Prices, days and limits come from config tokens (`{{price}}`, `{{linkLife}}`, `{{photos}}`, `{{reasons}}`, `{{letterMax}}`), so they can't drift from the product.
 - When the product changes (for example, scheduling or your own music are added), update:
   - the FAQs that say "no", which you can find with `grep -rn "can't be scheduled\|own song" content/`;
   - the brief facts in `server/site/seo.js` (`llmsTxt`, `brandDescription`).

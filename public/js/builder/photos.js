@@ -9,6 +9,7 @@
  */
 import { uploadPhoto } from '../core/api.js';
 import { clipChars } from '../core/dom.js';
+import { MAX_PHOTOS } from '../core/limits.js';
 
 const MAX_INPUT_BYTES = 20 * 1024 * 1024;
 const MAX_SIDE = 1000;
@@ -77,7 +78,7 @@ export async function compress(file) {
 
 let seq = 0;
 
-export function createPhotoManager({ max = 5, onChange = () => {}, onToast = () => {}, draftId = '' } = {}) {
+export function createPhotoManager({ max = MAX_PHOTOS, onChange = () => {}, onToast = () => {}, draftId = '' } = {}) {
   const items = [];
   const listeners = new Set();
   const notify = (item, kind) => {
@@ -120,7 +121,7 @@ export function createPhotoManager({ max = 5, onChange = () => {}, onToast = () 
     const files = Array.from(fileList || []);
     if (!files.length) return;
     const free = max - items.length;
-    if (free <= 0) { onToast('s4.full'); return; }
+    if (free <= 0) { onToast('s4.full', { max }); return; }
     if (files.length > free) onToast('s4.onlyMore', { n: free });
     for (const file of files.slice(0, free)) {
       const looksLikeImage = (file.type && file.type.startsWith('image/')) || IMAGE_EXT.test(file.name || '');
@@ -166,7 +167,7 @@ export function createPhotoManager({ max = 5, onChange = () => {}, onToast = () 
     notify(it, 'caption');
   }
 
-  /** Bring back photos from a saved draft (already uploaded). Drops the ones that expired. */
+  /** Bring back photos from a saved draft (already uploaded). Drops the ones that expired, and resolves to how many. */
   async function restore(draftPhotos) {
     const list = (draftPhotos || []).slice(0, max);
     for (const p of list) {
@@ -185,6 +186,7 @@ export function createPhotoManager({ max = 5, onChange = () => {}, onToast = () 
       onToast('s4.expired', { n: expired.length });
       emit();
     }
+    return expired.length;
   }
 
   return {

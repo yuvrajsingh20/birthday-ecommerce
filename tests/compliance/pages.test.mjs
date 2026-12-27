@@ -133,6 +133,22 @@ test('the policies follow configuration: cancellation window and link validity a
   }
 });
 
+test('every page states today\'s offer: 8 photos, open for 1 year and then deleted, the preview before the PIN, no old price', T, async () => {
+  const text = async (p) => (await live.get(p)).text.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  for (const p of ['/', '/about', '/pricing', '/terms-and-conditions', '/privacy-policy', '/birthday-website', '/llms.txt']) {
+    const page = await text(p);
+    assert.match(page, /1 year/, `${p} says how long the link stays open`);
+    assert.match(page, /up to 8 photos/i, `${p} says how many photos`);
+    // (The privacy policy also says that Meta's click cookie lasts up to 90 days: that is not the link.)
+    const old = page.match(/.{0,40}((open|valid|works?|link|for) (for )?90[ -]days?|\b(5|five) photos|never expires?).{0,20}/i);
+    assert.equal(old && old[0], null, `${p} still states an old limit`);
+    assert.ok(!/PIN,? (and )?watch the (full|whole) (preview|film)/i.test(page), `${p} puts the PIN before the preview`);
+    assert.ok(!/<s>|<del>|₹\s?(379|499)/.test((await live.get(p)).text), `${p} shows a crossed-out price`);
+  }
+  assert.match(await text('/pricing'), /After 1 year the link closes\..{0,120}photos in it are deleted/);
+  assert.match(await text('/terms-and-conditions'), /stays open for 1 year \(365 days\) from the moment your payment is confirmed/);
+});
+
 test('tax is stated truthfully: no GST line without a GSTIN; with one, the price is shown as GST-inclusive', T, async () => {
   const plain = await live.get('/pricing');
   assert.ok(/No GST is added/.test(plain.text), 'pricing says no GST is added');

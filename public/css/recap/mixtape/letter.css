@@ -1,0 +1,157 @@
+/* The mixtape's letter: a glass card with a light running along its edge, and the words that light up on it.
+   js/recap/mixtape/film/letter.js sets is-on with the first lit word, is-done with the last one, is-away while
+   it is off the screen, the size of the writing as --size and --line, and the room under it as --free. list.js
+   sets is-read once the list has come to rest under it. */
+
+/* A high stage has the card in its middle, 660 high. On a low one it gets smaller and makes room for the button
+   that lies over it: the recipient's sound button at the top right, the preview's pause button at the foot. */
+.mx-letter .mx-pin { justify-content: flex-start; padding-top: max(56px, calc((var(--H) - 737px) / 2)); transition: opacity 0.6s ease; }
+.mx-letter.is-read .mx-pin { opacity: 0; }
+.mx--preview .mx-letter .mx-pin { padding-top: clamp(0px, calc(var(--H) - 810px), calc((var(--H) - 737px) / 2)); }
+.mx-letter-card {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  height: min(660px, calc(var(--H) - 150px));
+  margin-top: 32px;
+  padding: 40px 28px 24px;
+  border-radius: 14px;
+  background: rgba(12, 6, 28, 0.28);
+  font-family: var(--mx-hand);
+}
+.mx-letter-halo {
+  position: absolute;
+  inset: -70px -50px;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 120, 190, 0.2), rgba(139, 92, 246, 0.1) 60%, transparent);
+  opacity: 0.5;
+  transition: opacity 1.6s ease;
+}
+.mx-letter.is-on .mx-letter-halo { opacity: 1; }
+
+/* ---------------------------------------------------------------- the edge and the light on it */
+.mx-letter-edge, .mx-letter-light { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.mx-letter-edge rect, .mx-letter-light rect { fill: none; }
+.mx-letter-edge { stroke-width: 1.5px; stroke-opacity: 0.57; filter: drop-shadow(0 0 2px rgba(255, 95, 180, 0.8)); }
+/* The bright piece is a tenth of the way round, its glowing tail an eighth. The strokes from wide to narrow are
+   the glow, the last one is the light. On a layer of its own, so that nothing else is painted again with it. */
+.mx-letter-light {
+  --glow: 1;
+  stroke: rgb(255, 150, 214);
+  stroke-linecap: round;
+  opacity: 0;
+  will-change: transform;
+  transition: opacity 0.8s ease;
+}
+.mx-letter.is-on .mx-letter-light { opacity: 1; }
+.mx-letter-light g:first-child { --glow: 0.5; stroke-dasharray: 12px 88px; }
+.mx-letter-light g:last-child { stroke-dasharray: 10px 90px; }
+.mx-letter-light rect:nth-child(1) { stroke-width: 14px; stroke-opacity: calc(0.04 * var(--glow)); }
+.mx-letter-light rect:nth-child(2) { stroke-width: 10px; stroke-opacity: calc(0.07 * var(--glow)); }
+.mx-letter-light rect:nth-child(3) { stroke-width: 7px; stroke-opacity: calc(0.07 * var(--glow)); }
+.mx-letter-light rect:nth-child(4) { stroke-width: 4.2px; stroke-opacity: calc(0.08 * var(--glow)); }
+.mx-letter-light rect:nth-child(5) { stroke: rgb(255, 244, 251); stroke-width: 1.7px; stroke-opacity: 0.8; stroke-linecap: butt; }
+/* It comes out from under the big heart. The bright piece is one tail ahead: 0.96 s. */
+.mx-letter.is-on .mx-letter-light g { animation: mx-letter-run 8s linear -0.3s infinite; }
+.mx-letter.is-on .mx-letter-light g:last-child { animation-delay: -1.26s; }
+@keyframes mx-letter-run { to { stroke-dashoffset: -100px; } }
+
+/* ---------------------------------------------------------------- the writing */
+.mx-letter-date { position: absolute; left: 28px; top: 12px; color: rgba(255, 220, 240, 0.55); font-size: 20px; line-height: 30px; }
+.mx-letter-to {
+  color: rgb(255, 159, 208);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  text-shadow: 0 0 14px rgba(255, 95, 180, 0.45);
+}
+/* Ruled paper: a line under every line of the writing. */
+.mx-letter-lines {
+  --size: 26px;
+  --line: 34px;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: 4px;
+  background: repeating-linear-gradient(transparent 0 calc(var(--line) - 1px), rgba(201, 167, 255, 0.16) 0 var(--line)) 0 4px no-repeat;
+}
+.mx-letter-words {
+  color: rgb(255, 243, 250);
+  font-size: var(--size);
+  font-weight: 600;
+  line-height: var(--line);
+  overflow-wrap: anywhere;
+  text-shadow: 0 0 10px rgba(255, 140, 200, 0.25);
+}
+.mx-letter-words span { opacity: 0; transition: opacity 0.6s ease; }
+.mx-letter-words .is-lit { opacity: 1; }
+.mx-letter-read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.mx-letter-from {
+  align-self: flex-end;
+  max-width: 100%;
+  color: rgba(255, 220, 240, 0.6);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.mx-letter-from b {
+  display: block;
+  margin-top: 6px;
+  color: rgb(255, 143, 200);
+  font-size: 32px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-shadow: 0 0 14px rgba(255, 95, 180, 0.6);
+}
+.mx-letter-next { margin-top: 24px; opacity: 0; transition: opacity 0.8s ease; }
+.mx-letter.is-done .mx-letter-from, .mx-letter.is-done .mx-letter-next { opacity: 1; }
+
+/* ---------------------------------------------------------------- hearts and sparkles: the outer element floats,
+   the drawing in it pops up. --r: its lean, --wait: before it pops up. */
+.mx-letter-deco { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.mx-letter-deco i { position: absolute; }
+.mx-letter-deco svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  opacity: 0;
+  transform: rotate(var(--r, 0deg)) scale(0.2);
+  transition: opacity 0.5s ease var(--wait), transform 0.9s cubic-bezier(0.3, 1.6, 0.45, 1) var(--wait);
+}
+.mx-letter.is-on .mx-letter-deco svg { opacity: 1; transform: rotate(var(--r, 0deg)); }
+.mx-letter-heart svg { filter: drop-shadow(0 10px 14px rgba(20, 0, 40, 0.55)) drop-shadow(0 0 14px rgba(255, 95, 180, 0.35)); }
+.mx-letter-star svg { filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 12px rgba(255, 140, 210, 0.8)); }
+.mx-letter-heart.is-big { --r: 14deg; --wait: 0s; --up: -6px; right: -10.7px; top: -25.3px; width: 74.4px; }
+/* It sits beside the last ruled line, and lower when the writing comes down that far (--free: what is left). */
+.mx-letter-heart.is-violet { --r: -18deg; --wait: 0.15s; --up: 5px; left: -18.9px; bottom: calc(36.3px + clamp(0px, var(--free, 30px), 30px)); width: 50px; }
+.mx-letter-heart.is-blue { --r: 12deg; --wait: 0.3s; --up: -4px; right: -8.2px; bottom: -14.9px; width: 35.5px; }
+.mx-letter-heart.is-small { --r: -10deg; --wait: 0.4s; --up: 4px; right: 69.4px; top: -15.3px; width: 22.6px; }
+.mx-letter-star:nth-child(5) { --wait: 0.2s; left: -9px; top: 48.4px; width: 14px; }
+.mx-letter-star:nth-child(6) { --wait: 0.45s; left: 227.2px; top: -28px; width: 10.4px; }
+.mx-letter-star:nth-child(7) { --wait: 0.55s; left: 55.4px; bottom: -14.7px; width: 10.4px; }
+
+.mx-letter.is-on .mx-letter-heart { animation: mx-letter-float 5s ease-in-out 1s infinite; }
+.mx-letter.is-on .mx-letter-heart.is-violet { animation-duration: 6s; }
+.mx-letter.is-on .mx-letter-heart.is-blue { animation-duration: 4.4s; }
+.mx-letter.is-on .mx-letter-heart.is-small { animation-duration: 5.6s; }
+.mx-letter.is-on .mx-letter-star { animation: mx-letter-twinkle 2.6s ease-in-out 1s infinite; }
+.mx-letter.is-on .mx-letter-star:nth-child(6) { animation-delay: 1.8s; }
+.mx-letter.is-on .mx-letter-star:nth-child(7) { animation-delay: 2.4s; }
+.mx-letter.is-done .mx-letter-heart.is-big svg { animation: mx-letter-beat 0.9s ease-in-out; } /* with the signature */
+@keyframes mx-letter-float { 50% { transform: translateY(var(--up)) rotate(4deg); } }
+@keyframes mx-letter-twinkle { 50% { opacity: 0.35; transform: rotate(45deg) scale(0.6); } }
+@keyframes mx-letter-beat {
+  22% { transform: rotate(var(--r)) scale(1.1); }
+  48% { transform: rotate(var(--r)) scale(0.98); }
+  70% { transform: rotate(var(--r)) scale(1.03); }
+}
+.mx-letter.is-away .mx-letter-light g, .mx-letter.is-away .mx-letter-deco i { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mx-letter-light g, .mx-letter-deco i, .mx-letter-deco svg { animation: none !important; }
+}

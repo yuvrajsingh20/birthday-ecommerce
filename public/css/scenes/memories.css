@@ -481,3 +481,16 @@ html[lang='hi'] .scene--memories .mm-sub { font-size: var(--fs-15); }
   .scene--memories .mm-dev { transition: opacity 0.4s ease; }
   .scene--memories .film-gesture.is-drag .film-gesture__ring { animation: none; opacity: 0.9; }
 }
+
+/* Recap: same slideshow, gold-on-black surround. Birthday and Christmas rules stay above. */
+.film[data-occasion='recap'] .scene--memories {
+  background:
+    radial-gradient(ellipse 60% 40% at 50% 45%, rgba(201, 161, 91, 0.12), transparent 72%),
+    #100e14;
+}
+.film[data-occasion='recap'] .scene--memories .mm-title { color: #f6efe4; }
+.film[data-occasion='recap'] .scene--memories .mm-sub { color: #c9a15b; }
+.film[data-occasion='recap'] .scene--memories .mm-dot[aria-current='true'] .mm-dot__pip {
+  background: #c9a15b;
+  box-shadow: 0 0 8px rgba(201, 161, 91, 0.55);
+}

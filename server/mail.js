@@ -7,21 +7,21 @@ import nodemailer from 'nodemailer';
 import { config } from './config.js';
 import { esc } from './site/html.js';
 import * as ledger from './ledger.js';
-import { detailsFor, shortName } from './occasion.js';
+import { detailsFor, isMixtape, isRecap, shortName } from './occasion.js';
+import { linkLife } from './link-life.js';
 
 function mailConfigured() {
   return Boolean(config.mail.host && config.mail.user && config.mail.pass);
 }
 
-function giftLink(gift) {
-  const origin = (config.baseUrl || config.siteUrl || '').replace(/\/+$/, '');
-  return origin ? `${origin}/g/${gift.id}` : `/g/${gift.id}`;
-}
+const siteLink = (path) => `${(config.baseUrl || config.siteUrl || '').replace(/\/+$/, '')}${path}`;
+const giftLink = (gift) => siteLink(`/g/${gift.id}`);
 
-function formatWhen(ms) {
+/** The date in India, like the share screen shows it: the server's own clock may run in UTC. */
+function formatWhen(ms, hi) {
   if (!ms) return '';
   try {
-    return new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+    return new Date(ms).toLocaleDateString(hi ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
   } catch {
     return '';
   }
@@ -30,12 +30,12 @@ function formatWhen(ms) {
 function buildPurchaseEmail(gift) {
   const brand = config.brandName || 'Wishora';
   const first = shortName(gift);
-  const { emoji } = detailsFor(gift);
+  const { emoji, builderPath } = detailsFor(gift);
   const url = giftLink(gift);
   const invoice = gift.invoiceNo || '';
-  const until = formatWhen(gift.expiresAt);
   const support = config.mail.fromEmail || config.supportEmail || config.mail.user;
   const hi = gift.lang === 'hi';
+  const until = formatWhen(gift.expiresAt, hi);
 
   const subject = hi
     ? (first ? `${brand}: ${first} के लिए सरप्राइज़ लिंक तैयार है ${emoji}` : `${brand}: आपका सरप्राइज़ लिंक तैयार है ${emoji}`)
@@ -52,12 +52,20 @@ function buildPurchaseEmail(gift) {
     : `${free ? '' : 'Payment received. '}Here is your private gift link — share it when you are ready, and tell them the PIN yourself.`;
 
   const cta = hi ? 'गिफ्ट लिंक खोलें' : 'Open gift link';
-  const pinNote = hi
+  let pinNote = hi
     ? 'सुरक्षा के लिए PIN इस ईमेल में नहीं है। जो PIN आपने चुना था, वही उन्हें बताएँ।'
     : 'For safety, the PIN is not in this email. Tell them the PIN you chose when you made the gift.';
+  if (isRecap(gift)) {
+    // A recap's PIN is made for the buyer. The browser they paid from shows it, and changes what can still change.
+    const maker = siteLink(builderPath);
+    const [what, whatHi] = isMixtape(gift) ? ['the photos and the captions', 'तस्वीरें व कैप्शन'] : ['the photos and the song', 'तस्वीरें व गाना'];
+    pinNote = hi
+      ? `सुरक्षा के लिए PIN इस ईमेल में नहीं है। जिस ब्राउज़र से भुगतान किया था, उसमें ${maker} खोलें: वहाँ PIN दिखेगा, और ${whatHi} भी वहीं बदल सकते हैं।`
+      : `For safety, the PIN is not in this email. Open ${maker} in the browser you paid from: it shows the PIN, and you can still change ${what} there.`;
+  }
   const validLine = until
-    ? (hi ? `लिंक ${until} तक खुला रहता है।` : `This link stays open until ${until}.`)
-    : (hi ? `लिंक लगभग ${config.linkExpiryDays} दिनों तक खुला रहता है।` : `This link stays open for about ${config.linkExpiryDays} days.`);
+    ? (hi ? `लिंक ${until} तक खुला रहेगा। फिर यह बंद हो जाएगा, और तस्वीरें व संदेश डिलीट हो जाएँगे।` : `This link stays open until ${until}. Then it closes, and the photos and messages are deleted.`)
+    : (hi ? `लिंक ${linkLife(config.linkExpiryDays, 'hi')} तक खुला रहता है। फिर यह बंद हो जाता है, और तस्वीरें व संदेश डिलीट हो जाते हैं।` : `This link stays open for ${linkLife(config.linkExpiryDays)}. Then it closes, and the photos and messages are deleted.`);
   const invLine = invoice ? (hi ? `इनवॉइस: ${invoice}` : `Invoice: ${invoice}`) : '';
   const help = hi
     ? `मदद चाहिए? ${support} पर लिखें।`

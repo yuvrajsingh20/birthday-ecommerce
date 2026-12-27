@@ -5,8 +5,9 @@
  *   t('key', { name })                    translate; {placeholders} are filled from vars.
  *                                         A string may also be a function (vars) => string,
  *                                         for plurals or grammar that depends on a value.
- *                                         On a Christmas page "key@christmas" is used where that
- *                                         string exists (core/occasion.js), else "key".
+ *                                         On a Christmas or recap page "key@christmas" or
+ *                                         "key@recap" is used where that string exists, else "key".
+ *                                         A mixtape page looks for "key@mixtape", then "key@recap".
  *   setLang('hi') / getLang()             switch language; persists and re-renders
  *   onLangChange(fn)                      re-render dynamic text when the language changes
  *   applyI18n(root)                       fills [data-i18n] (textContent) and
@@ -16,7 +17,7 @@
  * User-entered text (names, reasons, letters) is never translated and must always be inserted
  * with textContent, never innerHTML.
  */
-import { BIRTHDAY, getOccasion } from './occasion.js';
+import { BIRTHDAY, MIXTAPE, RECAP, getOccasion } from './occasion.js';
 
 export const LANGS = Object.freeze([
   { code: 'en', label: 'English', short: 'EN' },
@@ -75,7 +76,8 @@ export function getLang() {
 /** The string for this page's occasion when there is one, else the shared string. */
 function lookup(lang, key) {
   const occasion = getOccasion();
-  const own = occasion === BIRTHDAY ? null : dict[lang][`${key}@${occasion}`];
+  let own = occasion === BIRTHDAY ? null : dict[lang][`${key}@${occasion}`];
+  if (own == null && occasion === MIXTAPE) own = dict[lang][`${key}@${RECAP}`];
   return own != null ? own : dict[lang][key];
 }
 

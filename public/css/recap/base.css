@@ -1,0 +1,110 @@
+/* Yearly recap: the colours, fonts and small pieces shared by its screens (the maker, its preview, the
+   paid page and the film). Loaded after base.css, builder.css and commerce.css; everything here is
+   scoped to .rk- / .rf- classes, so no other page changes. */
+:root {
+  --rk-dark-rgb: 90, 15, 28;
+  --rk-red-rgb: 158, 27, 42;
+  --rk-rose-rgb: 168, 72, 90;
+  --rk-page-rgb: 251, 231, 234;
+  --rk-dark: rgb(var(--rk-dark-rgb));
+  --rk-red: rgb(var(--rk-red-rgb));
+  --rk-rose: rgb(var(--rk-rose-rgb));
+  --rk-line: rgb(241, 203, 210);
+  --rk-line-soft: rgba(241, 203, 210, 0.7);
+  --rk-page: rgb(var(--rk-page-rgb));
+  --rk-tint: rgb(253, 246, 247);
+  --rk-btn: linear-gradient(180deg, rgb(193, 44, 62), rgb(158, 27, 42));
+  --rk-btn-off: linear-gradient(180deg, rgb(214, 179, 187), rgb(197, 156, 167));
+  --rk-later: rgb(246, 208, 214);
+  --rk-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* film */
+  --rf-cream: rgb(247, 239, 225);
+  --rf-pink: rgb(243, 183, 193);
+  --rf-mute: rgb(201, 138, 146);
+
+  --rk-ui: 'Plus Jakarta Sans', 'Mukta', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --rk-display: 'Calistoga', 'Baloo 2', 'Mukta', Georgia, serif;
+  --rk-serif: 'Playfair Display', 'Mukta', Georgia, serif;
+  --rk-hand: 'Caveat', 'Kalam', 'Mukta', cursive;
+}
+
+.page-recap {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--rk-page);
+  color: var(--rk-dark);
+  font-family: var(--rk-ui);
+  line-height: 1.5;
+}
+
+/* Every recap screen sits in a .rk root: its own type and focus ring, whatever the shared sheets say. */
+.rk {
+  font-family: var(--rk-ui);
+  color: var(--rk-dark);
+  line-height: 1.5;
+  letter-spacing: normal;
+}
+.rk :focus-visible { outline: 2px solid var(--rk-red); outline-offset: 3px; }
+/* A long name without a space breaks where it must; the price beside it never does. */
+.page-recap :is(.modal, .sealed) { overflow-wrap: anywhere; }
+.page-recap .nudge-price { overflow-wrap: normal; }
+/* The comeback offer: the old price is crossed out, the discount beside it is not. */
+.page-recap .pay-mrp:has(s) { text-decoration: none; }
+/* A popup's title gets the focus only to be read out first. Safari would draw the ring around it. */
+.page-recap .modal :is(.pay-heading, .thanks-title):focus { outline: none; }
+
+/* The big pill button. .is-later is the pale "Do this later" one. */
+.rk-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 56px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--rk-btn);
+  color: #fff;
+  font: 600 16px/24px var(--rk-ui);
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 16px 40px -16px rgba(var(--rk-red-rgb), 0.6);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+.rk-btn:active:not(:disabled) { transform: scale(0.985); }
+.rk-btn:disabled { background: var(--rk-btn-off); box-shadow: none; cursor: not-allowed; }
+.rk-btn.is-later { background: var(--rk-later); color: var(--rk-dark); box-shadow: none; }
+.rk-btn.is-later:disabled { opacity: 0.6; }
+.rk-btn.is-line { background: #fff; color: var(--rk-dark); border: 1px solid var(--rk-line); box-shadow: none; }
+.rk-btn.is-busy { pointer-events: none; opacity: 0.75; }
+@media (hover: hover) { .rk-btn:hover:not(:disabled) { filter: brightness(1.04); } }
+
+/* The round buttons at the top (back, sound). */
+.rk-round {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border: 1px solid var(--rk-line-soft);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--rk-dark);
+  box-shadow: 0 1px 2px rgba(var(--rk-dark-rgb), 0.08);
+  cursor: pointer;
+}
+.rk-round svg { width: 20px; height: 20px; }
+.rk-round.is-glass {
+  background: rgba(255, 255, 255, 0.7);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: var(--rk-rose);
+}
+
+/* Toasts and sheets opened from the maker use the shared components in the recap's font and colours. */
+.page-recap .toast-host { left: 50%; }
+.page-recap .toast { font-family: var(--rk-ui); }

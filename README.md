@@ -1,9 +1,9 @@
 # mylifafa
 
 A bilingual (English / हिंदी) birthday surprise builder. The sender fills in five quick steps (the
-birthday star, a cake, five "reasons you're loved" balloons, up to five photos and a letter), locks
-the gift with a PIN, previews it, pays, and gets a private link. The recipient opens the link,
-types the PIN, and watches a short interactive film:
+birthday star, a cake, five "reasons you're loved" balloons, up to eight photos and a letter), watches
+the whole preview for free, sets a PIN, pays, and gets a private link that stays open for a year. The
+recipient opens the link, types the PIN, and watches a short interactive film:
 
 archery heart → "Happy Birthday" title card → heart tree → cake (light the candles, hold to blow,
 cut a slice) → pop the balloons → photos on fairy lights → the letter → birthday video → finale.
@@ -31,6 +31,24 @@ deletion work exactly as for a birthday.
   already sent, and the pages buyers come back to, keep working.
 - `/dev/film.html?occasion=christmas&tree=classic|rose|snow` plays the film while developing.
 
+## Yearly recap and Mixtape recap
+
+Two gifts for the end of the year. `/yearly-recaps` lets the buyer choose; the makers are
+`/yearly-recap/make` (the year as a record: three moments, a YouTube song, a letter, a camera roll, three
+wishes) and `/mixtape-recap/make` (the year as a cassette: three moments, up to twelve photos, a letter, a
+list for next year). Price, payment, links and deletion work as for a birthday. What is different:
+
+- A recap stores `occasion: 'recap'` or `'mixtape'` (`server/occasion.js`).
+- They don't use the birthday builder or film. The pages are `public/recap.html` and `public/mixtape.html`,
+  the code is `public/js/recap/` with the mixtape in `mixtape/`, the styles are `public/css/recap/`. Each
+  film is in its folder's `film/`; the comment at the top of `film/index.js` explains how it works.
+- The PIN is made for the buyer and shown with the link. There is no PIN step.
+- After paying, the buyer can still change the photos, the captions and the yearly recap's song
+  (`/api/gifts/:id/recap`), and nothing else.
+- The song plays in YouTube's own player, which has to stay visible. The mixtape plays
+  `public/audio/theme-acoustic.mp3`.
+- Both are in English only.
+
 ## Quick start
 
 ```bash
@@ -48,7 +66,7 @@ note and gifts activate without charging. Demo mode is off automatically when `N
 Useful pages while developing (not served in production):
 
 - `/dev/film.html?scene=cake&only=1&lang=hi` plays one scene with a sample gift
-  (params: `scene`, `only`, `lang`, `preview=1`, `reasons=0..5`, `photos=0..5`, `age=23|none`,
+  (params: `scene`, `only`, `lang`, `preview=1`, `reasons=0..5`, `photos=0..8`, `age=23|none`,
   `cake=chocolate|strawberry|vanilla`, `name`, `from`, `letter=short|long`, `autostart=1`).
 
 ## Configuration (`.env`)
@@ -63,7 +81,7 @@ Useful pages while developing (not served in production):
 | `BRAND_NAME` | mylifafa | Shown in the header, footer, Razorpay Checkout and legal pages |
 | `PRICE_INR` | 149 | |
 | `MRP_INR` | empty | Optional real "regular price" shown struck through |
-| `LINK_EXPIRY_DAYS` | 90 | After this the link shows "This surprise has floated away" and photos are deleted |
+| `LINK_EXPIRY_DAYS` | 365 | How long a new gift's link stays open, counted from payment. A gift keeps the closing date it was sold with. After it the link shows "This surprise has floated away" and photos are deleted |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | empty | Turns on real payments |
 | `RAZORPAY_WEBHOOK_SECRET` | empty | Enables the webhook (recommended) |
 | `MUSIC_THEME` | acoustic | The birthday film's built-in soundtrack when `MUSIC_URL` is empty: `acoustic` or `musicbox` |
@@ -185,9 +203,11 @@ its poster (`christmas-wish.jpg`, the first frame). To remove the scene, take `'
   with a key derived from `ADMIN_SESSION_SECRET` (or `CRON_SECRET`) and bound to the gift id, so the
   owner admin at `/secret` can give a lost link and PIN back to the buyer. Changing that secret makes
   the copies saved before the change unreadable in the admin; the gifts still open normally. Wrong PINs are limited to 6 tries per device per
-  10 minutes, 30 per gift per hour and 40 per gift per day, so guessing every 4-digit PIN would take
-  longer than the link stays open (choose 6 digits for more). Each device can also make at most 60
-  unlock attempts per 10 minutes.
+  10 minutes, 30 per gift per hour and 27 per gift per day (up to 40 when `LINK_EXPIRY_DAYS` is
+  shorter), so guessing every 4-digit PIN would take longer than the link stays open (choose 6 digits
+  for more). Each device can also make at most 60
+  unlock attempts per 10 minutes. These counts are kept in memory: they start again when the server
+  restarts, and on Vercel each running copy keeps its own.
 - Photo files have unguessable names and are only served while the gift is active.
 - All names and messages are rendered as text, never as HTML. The server sends a
   Content-Security-Policy. When `META_PIXEL_ID` is set it also allows inline scripts and every Meta
@@ -265,5 +285,6 @@ database-backed version; the route code doesn't change.
 - **Honest pricing:** there are no countdown timers or invented reviews. India's 2023 guidelines on
   dark patterns prohibit false urgency and fake social proof. `MRP_INR` is only for a real
   regular price.
-- **Sealed after payment:** a paid gift can't be edited. "Create another gift" starts a new one.
+- **Sealed after payment:** a paid gift can't be edited. "Create another gift" starts a new one. (Only the
+  photos, captions and song of a recap can still be changed.)
 - **No unlocked backup links:** every gift link is PIN-protected and checked on the server.

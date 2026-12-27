@@ -1,0 +1,188 @@
+/* The film's last scene (js/recap/film/scenes/wish.js). .is-wished: the heart has been tapped.
+   The heart itself is in scene-opened.css. */
+
+/* The warm light comes from the top of the screen, however big it is, so it is a look. */
+.rf-look--wish {
+  background: radial-gradient(120% 70% at 50% 0, rgba(255, 196, 160, 0.55), rgba(240, 120, 140, 0.25) 45%, transparent 75%);
+  transition-duration: 1.8s;
+}
+.rf.is-lit .rf-look--wish { opacity: 0.45; }
+
+/* The heart is already in its place from the scene before, so this one doesn't fade in. */
+.rf-scene.rf-wish.is-fade { animation: none; }
+.rf-wish-box { position: absolute; inset: 0; }
+
+/* ---------------------------------------------------------------- the two headings, in the same place */
+.rf-wish-ask, .rf-wish-head { position: absolute; left: 22px; right: 22px; top: 76px; }
+.rf-wish-box .rf-title { font-size: 41.6px; line-height: 45.76px; letter-spacing: -0.2px; }
+.rf-wish-ask { animation: rf-wish-in 2.4s cubic-bezier(0.25, 0.8, 0.3, 1) both; }
+.rf-wish-ask .rf-eyebrow { letter-spacing: 1.84px; font-variant-numeric: lining-nums; }
+.rf-wish-ask .rf-title { margin-top: 17px; }
+.rf-wish-ask .rf-sub { margin-top: 19px; font: 400 22.4px/33.6px var(--rk-hand); color: var(--rf-pink); }
+.rf-wish-head { visibility: hidden; }
+.rf-wish-head .rf-sub {
+  margin-top: 32.8px;
+  font: 400 28.8px/34.56px var(--rk-hand);
+  color: rgb(255, 243, 234);
+  text-shadow: 0 2px 8px rgba(30, 0, 8, 0.5);
+}
+.is-wished .rf-wish-ask { animation: rf-wish-out 0.5s ease-in both; }
+.is-wished .rf-wish-head { visibility: visible; animation: rf-wish-in 1.1s cubic-bezier(0.25, 0.8, 0.3, 1) 0.45s both; }
+.is-wished .rf-wish-head .rf-sub { animation: rf-up 0.7s ease 0.3s both; }
+@keyframes rf-wish-in { from { opacity: 0; filter: blur(3px); transform: translateY(8px); } }
+@keyframes rf-wish-out { to { opacity: 0; filter: blur(2px); transform: translateY(-6px); visibility: hidden; } }
+
+.rf-wish-hint {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  top: 577px;
+  font: 400 22.4px/28px var(--rk-hand);
+  color: rgb(255, 227, 232);
+  text-shadow: 0 1px 8px rgba(20, 0, 6, 0.7);
+  animation: rf-up 0.9s ease both;
+}
+.is-wished .rf-wish-hint { animation: rf-wish-out 0.3s ease-in both; }
+
+/* ---------------------------------------------------------------- the heart */
+.rf-wish-heart { z-index: 3; background: none; cursor: pointer; transition: transform 1.5s cubic-bezier(0.45, 0, 0.2, 1); }
+.rf-wish-beat { position: absolute; inset: 0; animation: rf-wish-beat 1.2s ease-in-out infinite; }
+.is-wished .rf-wish-heart { transform: translateY(197px) scale(0.325); }
+.is-wished .rf-wish-beat { animation: rf-wish-press 0.45s ease-out, rf-wish-beat 1.6s ease-in-out 2.2s infinite; }
+/* Easier to hit once it is small. */
+.is-wished .rf-wish-heart::after { content: ''; position: absolute; inset: -56px -70px; }
+.is-wished .rf-wish-heart:focus-visible { outline-width: 6px; outline-offset: 12px; }
+@keyframes rf-wish-beat {
+  0%, 100% { transform: scale(1); }
+  13% { transform: scale(1.1); }
+  26% { transform: scale(0.97); }
+  40% { transform: scale(1.055); }
+}
+@keyframes rf-wish-press { 40% { transform: scale(0.9); } }
+
+/* On its way down the outline goes dark and the red pink. Its light goes out, and is back once it has landed. */
+.rf-wish-heart rect { transition: fill 0.7s ease; }
+.is-wished .rf-heart__line { fill: rgb(78, 14, 25); }
+.is-wished .rf-heart__body { fill: rgb(233, 99, 128); }
+.is-wished .rf-heart__edge { fill: rgb(195, 64, 92); }
+.is-wished .rf-heart__light { fill: rgb(255, 209, 219); transition: fill 0.4s ease 1.3s; }
+.is-wished .rf-wish-heart::before { opacity: 0.12; transition: opacity 1s ease; }
+.is-wished .rf-heart__glow { fill: rgb(255, 150, 170); transition: fill 0s 1s; animation: rf-wish-glow 2.1s ease both; }
+@keyframes rf-wish-glow { 0% { opacity: 0.87; } 40%, 70% { opacity: 0; } 100% { opacity: 0.75; } }
+
+/* ---------------------------------------------------------------- small hearts and stars: rising before the tap, sparks after it */
+.rf-wish-rising, .rf-wish-sparks { position: absolute; left: 0; top: 0; pointer-events: none; }
+.rf-wish-rising svg, .rf-wish-sparks svg { position: absolute; opacity: 0; }
+.rf-wish-rising { z-index: 4; transition: opacity 0.3s ease; }
+.is-wished .rf-wish-rising { opacity: 0; }
+.rf-wish-rising svg {
+  top: 440px;
+  fill: rgb(255, 214, 222);
+  filter: drop-shadow(0 0 4px rgba(255, 170, 190, 0.9));
+  animation: rf-wish-float 2.6s ease-out infinite;
+}
+.rf-wish-rising svg:nth-child(1) { left: 149px; width: 12px; }
+.rf-wish-rising svg:nth-child(2) { left: 187px; width: 14px; animation-delay: 0.65s; }
+.rf-wish-rising svg:nth-child(3) { left: 221px; width: 10px; animation-delay: 1.3s; }
+.rf-wish-rising svg:nth-child(4) { left: 240px; width: 13px; animation-delay: 1.95s; }
+@keyframes rf-wish-float {
+  0% { opacity: 0; transform: scale(0.6); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-110px); }
+}
+
+/* Behind the cards, so no spark ever crosses the words. */
+.rf-wish-sparks { z-index: 1; }
+.rf-wish-sparks svg { left: 195px; top: 635px; width: 8px; fill: rgb(255, 244, 234); }
+.rf-wish-sparks svg:nth-child(even) { width: 10px; fill: var(--rf-pink); }
+.rf-wish-sparks svg:nth-child(1) { --x: -35px; --wait: 1.8s; }
+.rf-wish-sparks svg:nth-child(2) { --x: -21px; --wait: 2.35s; }
+.rf-wish-sparks svg:nth-child(3) { --x: -7px; --wait: 2.9s; }
+.rf-wish-sparks svg:nth-child(4) { --x: 7px; --wait: 3.45s; }
+.rf-wish-sparks svg:nth-child(5) { --x: 21px; --wait: 4s; }
+.rf-wish-sparks svg:nth-child(6) { --x: 35px; --wait: 4.55s; }
+.is-wished .rf-wish-sparks svg { animation: rf-wish-spark 3.2s ease-out var(--wait) infinite; }
+@keyframes rf-wish-spark {
+  0% { opacity: 0; transform: scale(0.6); }
+  15% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(var(--x), -150px) scale(1.1); }
+}
+
+/* ---------------------------------------------------------------- the wishes: a card 108px down, a cat behind it */
+.rf-wish-cards { position: absolute; inset: 0; z-index: 2; margin: 0; padding: 0; list-style: none; visibility: hidden; pointer-events: none; }
+.is-wished .rf-wish-cards { visibility: visible; }
+/* --turn: how a card hangs in the end. --x and --y: the way back to the heart it came from. */
+.rf-wish-card {
+  position: absolute;
+  width: 150px;
+  padding-top: 108px;
+  opacity: 0;
+  transform: rotate(var(--turn));
+  transition: opacity 0.25s ease;
+}
+.rf-wish-card:nth-child(1) { left: 38px; top: 214px; --turn: -3.5deg; --x: 82px; --y: 330px; --fur: rgb(248, 243, 240); --toes: rgb(160, 146, 142); }
+.rf-wish-card:nth-child(2) { left: 222px; top: 214px; --turn: 3.5deg; --x: -102px; --y: 330px; --fur: rgb(232, 172, 116); --toes: rgb(150, 88, 40); }
+.rf-wish-card:nth-child(3) { left: 130px; top: 404px; --turn: -1deg; --x: -10px; --y: 140px; --fur: rgb(240, 190, 134); --toes: rgb(160, 98, 50); }
+.rf-wish-card.is-up { opacity: 1; transition: none; animation: rf-wish-rise 1.7s cubic-bezier(0.25, 0.7, 0.25, 1) both; }
+@keyframes rf-wish-rise {
+  0% { opacity: 0; transform: translate(var(--x), var(--y)) scale(0.2); }
+  14% { opacity: 1; }
+  54% { transform: translate(calc(var(--x) * 0.4), calc(var(--y) * 0.35)) scale(0.85) rotate(-7deg); }
+  80% { transform: translateY(-8px) scale(1.06) rotate(5deg); }
+}
+
+.rf-wish-hold { position: relative; display: block; }
+/* The last one never hangs quite still. */
+.rf-wish-card.is-up:nth-child(3) .rf-wish-hold { animation: rf-wish-bob 1.8s ease-in-out 3.6s infinite; }
+@keyframes rf-wish-bob { 50% { transform: translateY(-5px); } }
+
+.rf-wish-cat { position: absolute; left: 0; right: 0; bottom: calc(100% - 22px); transform-origin: 50% 90%; }
+.rf-wish-cat img { display: block; height: 130px; margin: 0 auto; filter: drop-shadow(0 4px 6px rgba(30, 0, 8, 0.45)); }
+/* These two have their mouths open, so they sit higher. */
+.rf-wish-card:nth-child(n + 2) .rf-wish-cat { bottom: calc(100% - 14px); }
+.rf-wish-card:nth-child(2) img { height: 126px; }
+/* Leaning, so that the tip of its hat comes up between the two cards above. */
+.rf-wish-card:nth-child(3) img { height: 121px; transform: rotate(4.5deg); transform-origin: 50% 100%; }
+.rf-wish-card.is-up .rf-wish-cat { animation: rf-wish-hop 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) 1.6s both; }
+@keyframes rf-wish-hop {
+  40% { transform: translateY(-8px) rotate(-6deg); }
+  70% { transform: rotate(4deg); }
+}
+
+.rf-wish-note {
+  position: relative;
+  display: grid;
+  align-content: center;
+  min-height: 79px;
+  padding: 15px 6px 12.5px;
+  border: 1px solid rgb(236, 214, 196);
+  border-radius: 10px;
+  background: rgb(255, 250, 243);
+  box-shadow: 0 6px 12px rgba(20, 0, 6, 0.32);
+}
+.rf-wish-text { min-width: 0; font: 400 23.75px/1.04 var(--rk-hand); color: rgb(74, 13, 24); }
+.rf-wish-paw { position: absolute; top: -13px; width: 26px; height: 30px; filter: drop-shadow(0 2px 2px rgba(30, 0, 8, 0.35)); }
+.rf-wish-paw:nth-of-type(1) { left: 2px; transform: rotate(-10deg); }
+.rf-wish-paw:nth-of-type(2) { right: 2px; transform: rotate(10deg); }
+.rf-wish-fur { fill: var(--fur); stroke: rgb(255, 250, 243); stroke-width: 2; }
+.rf-wish-toes { fill: none; stroke: var(--toes); stroke-width: 1.4; stroke-linecap: round; }
+
+.rf-wish-names {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  top: 717px;
+  font: 400 20px/22px var(--rk-hand);
+  color: var(--rf-cream);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 1s ease 0.6s, transform 1s ease 0.6s;
+}
+.rf-wish-names.is-in { opacity: 0.95; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-wish-heart { transition: none; }
+  .rf-wish-card.is-up { animation: rf-fade 0.6s ease both; }
+  .rf-wish-card.is-up .rf-wish-cat { animation: none; }
+}

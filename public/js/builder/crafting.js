@@ -1,11 +1,11 @@
 /**
- * "Crafting {name}'s surprise…" loader between the wizard and the preview.
- * runCrafting(draft) resolves when the checklist is done (4.6s the first time, 1.8s after).
+ * "Crafting {name}'s surprise…", shown for a moment while the preview loads.
+ * runCrafting(draft) resolves when its checklist is ticked off: 1.2 s the first time, 0.6 s after.
  */
-import { h, sleep, prefersReducedMotion, animate } from '../core/dom.js';
+import { h, sleep, animate } from '../core/dom.js';
 import { t } from '../core/i18n.js';
 import * as audio from '../core/audio.js';
-import { isChristmas } from '../core/occasion.js';
+import { isChristmas, isRecap } from '../core/occasion.js';
 import { firstName } from './steps.js';
 
 let craftedOnce = false;
@@ -15,7 +15,12 @@ export async function runCrafting(draft, photosCount) {
   const reasons = draft.reasons.filter((r) => r.trim()).length;
   const age = Number(draft.age) || 0;
   const lines = [
-    ...(isChristmas() ? [
+    ...(isRecap() ? [
+      t('craft.record'),
+      t('craft.moments'),
+      t('craft.song'),
+      t('craft.wishes'),
+    ] : isChristmas() ? [
       t('craft.tree', { tree: t(`tree.${draft.tree || 'classic'}`) }),
       reasons ? t('craft.lights', { n: reasons }) : t('craft.star'),
       t('craft.plum'),
@@ -33,14 +38,13 @@ export async function runCrafting(draft, photosCount) {
   const fill = h('div', { class: 'craft-fill' });
   const el = h('div', { class: 'craft', attrs: { role: 'status', 'aria-live': 'polite' } },
     h('div', { class: 'craft-card' },
-      h('span', { class: 'craft-emoji', text: isChristmas() ? '🎄' : '🎂', attrs: { 'aria-hidden': 'true' } }),
+      h('span', { class: 'craft-emoji', text: isRecap() ? '◉' : isChristmas() ? '🎄' : '🎂', attrs: { 'aria-hidden': 'true' } }),
       h('h2', { class: 'craft-title', text: name ? t('craft.title', { name }) : t('craft.titleAnon') }),
       h('ul', { class: 'craft-list' }, items),
       h('div', { class: 'craft-bar' }, fill)));
   document.body.appendChild(el);
 
-  let total = craftedOnce ? 1800 : 4600;
-  if (prefersReducedMotion()) total = Math.min(total, 1200);
+  const total = craftedOnce ? 600 : 1200;
   craftedOnce = true;
   const step = total / items.length;
 

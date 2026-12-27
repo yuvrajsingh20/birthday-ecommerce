@@ -431,19 +431,6 @@ html[lang='hi'] .film-badge { letter-spacing: 0.04em; font-size: 12px; }
   align-items: center;
   text-align: center;
 }
-.lock__tag {
-  position: fixed;
-  top: calc(14px + var(--safe-top));
-  left: 14px;
-  padding: 6px 12px;
-  border-radius: var(--r-pill);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #fff;
-  background: #2b1f2a;
-}
 .lock__lang { position: fixed; top: calc(12px + var(--safe-top)); right: 14px; }
 .lock__art { width: 220px; max-width: 64vw; margin-bottom: 26px; }
 .lock__art svg { width: 100%; height: auto; overflow: visible; }
@@ -524,8 +511,6 @@ html[lang='hi'] .lock__eyebrow { letter-spacing: 0.04em; font-size: 13px; }
 .lock__hint svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--c-ink-700); }
 .lock__hint b { font-weight: 700; }
 .lock__open { width: 100%; margin-top: 18px; min-height: 56px; font-size: var(--fs-18); }
-.lock__links { display: flex; justify-content: center; gap: 36px; margin-top: 22px; }
-.lock__links .btn-link { color: var(--c-ink-900); font-size: var(--fs-14); }
 /* "{brand} · Privacy · Report a problem" (recipient lock screen and gift pages) */
 .svc-foot { margin-top: 30px; font-size: 12.5px; line-height: 1.6; color: var(--c-ink-500); text-align: center; }
 .svc-foot a { color: var(--c-ink-700); text-decoration: none; border-radius: 3px; white-space: nowrap; }
@@ -615,3 +600,60 @@ html[data-occasion='christmas'] .gate .lang-switch button[aria-pressed='true'] {
    (not the light loading page), so the film that follows comes in on burgundy too. */
 html[data-occasion='christmas'] body:has(> .gate) { background: var(--xmas-wine); }
 html[data-occasion='christmas'] body:has(> .gate) > #app { visibility: hidden; }
+
+/* Yearly recap film: warm black and gold. Birthday and Christmas films keep their own colours. */
+.film[data-occasion='recap'],
+html[data-occasion='recap'] {
+  --recap-gold: #c9a15b;
+  --recap-ivory: #f6efe4;
+  --recap-ink: #100e14;
+}
+.film[data-occasion='recap'] {
+  background: #100e14;
+  color: var(--recap-ivory);
+}
+.film[data-occasion='recap'] .film-backdrop__night,
+.film[data-occasion='recap'] .film-backdrop__dawn {
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 40%, rgba(201, 161, 91, 0.12), transparent 62%),
+    #100e14;
+}
+.film[data-occasion='recap'] .film-chrome,
+.film[data-occasion='recap'][data-chrome='light'] .film-chrome {
+  background: linear-gradient(180deg, rgba(16, 14, 20, 0.78) 0%, rgba(16, 14, 20, 0) 100%);
+}
+.film[data-occasion='recap'] .film-back,
+.film[data-occasion='recap'] .film-chrome__right .lang-switch,
+.film[data-occasion='recap'] .film-chrome__right .mute-btn {
+  color: var(--recap-ivory);
+  background: rgba(16, 14, 20, 0.5);
+  border-color: rgba(201, 161, 91, 0.4);
+}
+.film[data-occasion='recap'] .film-badge {
+  color: #1a1420;
+  background: linear-gradient(180deg, #e4c27a 0%, var(--recap-gold) 100%);
+}
+.film[data-occasion='recap'] .film-chrome__right .lang-switch button { color: rgba(246, 239, 228, 0.86); }
+.film[data-occasion='recap'] .film-chrome__right .lang-switch button[aria-pressed='true'] {
+  background: var(--recap-gold);
+  color: #1a1420;
+}
+.film[data-occasion='recap'] :focus-visible { outline-color: var(--recap-gold); }
+.film[data-occasion='recap'] .film-cta {
+  color: #1a1420;
+  background: linear-gradient(180deg, #e4c27a 0%, var(--recap-gold) 55%, #a78445 100%);
+}
+html[data-occasion='recap'] .gate {
+  background: #100e14;
+  color: var(--recap-ivory, #f6efe4);
+}
+html[data-occasion='recap'] .gate__card {
+  background: #1a1420;
+  color: #f6efe4;
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.35);
+}
+html[data-occasion='recap'] .gate__card::before { border-color: rgba(201, 161, 91, 0.4); }
+html[data-occasion='recap'] .gate__dear { color: #c9a15b; }
+html[data-occasion='recap'] .gate__text { color: rgba(246, 239, 228, 0.86); }
+html[data-occasion='recap'] .gate__from,
+html[data-occasion='recap'] .gate__sound { color: rgba(246, 239, 228, 0.62); }

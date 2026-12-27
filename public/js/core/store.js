@@ -8,16 +8,21 @@
  *   recipient: '', sender: '', age: '',           // age: '' or digits
  *   cake: null | 'chocolate' | 'strawberry' | 'vanilla',
  *   reasons: ['', '', '', '', ''],
- *   photos: [{ id, url, caption, w, h }],          // uploaded photos only
+ *   photos: [{ id, url, caption, w, h }],          // uploaded photos only, up to MAX_PHOTOS
  *   letter: '',
  *   lang: 'en' | 'hi',                             // language the gift opens in
  *   pinLength: 4 | 6, pin: '', hint: '',
  *   step: 1..6,                                    // the step the creator was on
+ *   previewed: false,                              // watched the preview to its end, so the PIN comes next
  *   createdAt, updatedAt
  * }
  * A Christmas draft also has occasion: 'christmas' and tree: null | 'classic' | 'rose' | 'snow'. It
  * has no age, and its cake is always the plum cake. It is kept under its own name, like its order,
  * so a birthday gift and a Christmas gift can be in progress in the same browser.
+ *
+ * A yearly recap's draft has occasion: 'recap', moments[3], wishes[3] and the song; a mixtape's has
+ * occasion: 'mixtape', moments[3], wishes[3] (the list for next year) and group and relation (who it is
+ * for). Their photos have a slot, the place they are shown in.
  *
  * The pending order (after "Pay") is kept separately so the share sheet can be restored:
  *   { giftId, ownerKey, recipient, pin, pinLength, url?, status, payment, createdAt }
@@ -28,15 +33,18 @@
  */
 import { debounce, uid } from './dom.js';
 import { getLang } from './i18n.js';
-import { CHRISTMAS, TREES, isChristmas } from './occasion.js';
+import { MAX_PHOTOS, MAX_MIXTAPE_PHOTOS } from './limits.js';
+import { CHRISTMAS, RECAP, MIXTAPE, TREES, isChristmas, isRecap, isMixtape } from './occasion.js';
 import { COUPON_LINK_KEY, COUPON_LINK_TTL_MS, normalizeCouponCode, isCouponCode } from './coupon-link.js';
 
 // The page's address decides the occasion, so it can't change while these are in use.
 const XMAS = isChristmas();
-const ORDER_KEYS = { birthday: 'bd.order.v1', christmas: 'bd.order.xmas.v1' };
-const DRAFT_KEY = XMAS ? 'bd.draft.xmas.v1' : 'bd.draft.v1';
-const ORDER_KEY = XMAS ? ORDER_KEYS.christmas : ORDER_KEYS.birthday;
-const LIMITS = { reasons: 5, photos: 5 };
+const RECAP_PAGE = isRecap(); // either recap
+const TAPE = isMixtape();
+const ORDER_KEYS = { birthday: 'bd.order.v1', christmas: 'bd.order.xmas.v1', recap: 'bd.order.recap.v1', mixtape: 'bd.order.mixtape.v1' };
+const DRAFT_KEY = XMAS ? 'bd.draft.xmas.v1' : TAPE ? 'bd.draft.mixtape.v1' : RECAP_PAGE ? 'bd.draft.recap.v1' : 'bd.draft.v1';
+const ORDER_KEY = XMAS ? ORDER_KEYS.christmas : TAPE ? ORDER_KEYS.mixtape : RECAP_PAGE ? ORDER_KEYS.recap : ORDER_KEYS.birthday;
+const LIMITS = { reasons: RECAP_PAGE ? 3 : 5, photos: TAPE ? MAX_MIXTAPE_PHOTOS : MAX_PHOTOS, moments: 3, wishes: 3 };
 
 export const CAKES = ['chocolate', 'strawberry', 'vanilla'];
 
@@ -57,9 +65,21 @@ export function emptyDraft() {
     pin: '',
     hint: '',
     step: 1,
+    previewed: false,
     createdAt: now,
     updatedAt: now,
     ...(XMAS ? { occasion: CHRISTMAS, cake: 'plum', tree: null } : {}),
+    ...(RECAP_PAGE ? {
+      occasion: RECAP,
+      cake: 'vinyl',
+      age: '',
+      moments: Array.from({ length: LIMITS.moments }, () => ''),
+      wishes: Array.from({ length: LIMITS.wishes }, () => ''),
+      songTitle: '',
+      songArtist: '',
+      songUrl: '',
+    } : {}),
+    ...(TAPE ? { occasion: MIXTAPE, cake: 'tape', group: '', relation: '' } : {}),
   };
 }
 
@@ -69,13 +89,28 @@ function normalise(raw) {
   d.photos = Array.isArray(d.photos)
     ? d.photos.filter((p) => p && typeof p.url === 'string' && p.id).slice(0, LIMITS.photos).map((p) => ({
       id: String(p.id), url: p.url, caption: typeof p.caption === 'string' ? p.caption : '', w: p.w || 0, h: p.h || 0,
+      // Recap: which moment the photo belongs to, or the camera's roll (recap/film/gift.js).
+      ...(RECAP_PAGE && typeof p.slot === 'string' ? { slot: p.slot } : {}),
     }))
     : [];
   if (XMAS) Object.assign(d, { occasion: CHRISTMAS, cake: 'plum', age: '', tree: TREES.includes(d.tree) ? d.tree : null });
-  else if (!CAKES.includes(d.cake)) d.cake = null;
+  else if (RECAP_PAGE) {
+    Object.assign(d, {
+      occasion: RECAP,
+      cake: 'vinyl',
+      age: '',
+      moments: Array.from({ length: LIMITS.moments }, (_, i) => (typeof d.moments?.[i] === 'string' ? d.moments[i] : '')),
+      wishes: Array.from({ length: LIMITS.wishes }, (_, i) => (typeof d.wishes?.[i] === 'string' ? d.wishes[i] : '')),
+      songTitle: typeof d.songTitle === 'string' ? d.songTitle : '',
+      songArtist: typeof d.songArtist === 'string' ? d.songArtist : '',
+      songUrl: typeof d.songUrl === 'string' ? d.songUrl : '',
+    });
+    if (TAPE) Object.assign(d, { occasion: MIXTAPE, cake: 'tape', group: typeof d.group === 'string' ? d.group : '', relation: typeof d.relation === 'string' ? d.relation : '' });
+  } else if (!CAKES.includes(d.cake)) d.cake = null;
   if (d.pinLength !== 6) d.pinLength = 4;
   if (d.lang !== 'hi') d.lang = 'en';
   d.step = Math.min(6, Math.max(1, Number(d.step) || 1));
+  d.previewed = d.previewed === true;
   for (const k of ['recipient', 'sender', 'age', 'letter', 'pin', 'hint']) if (typeof d[k] !== 'string') d[k] = '';
   return d;
 }
@@ -135,6 +170,7 @@ export function onDraftChange(fn) {
 
 /** True when the saved draft has anything worth a "welcome back" message. */
 export function draftHasContent(d = draft) {
+  if (RECAP_PAGE) return Boolean(d.recipient || d.sender || d.letter || d.photos.length || d.songTitle || d.songUrl || (d.moments || []).some(Boolean) || (d.wishes || []).some(Boolean));
   return Boolean(d.recipient || d.sender || (XMAS ? d.tree : d.cake) || d.letter || d.photos.length || d.reasons.some(Boolean));
 }
 

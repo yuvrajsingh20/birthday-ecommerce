@@ -1,0 +1,80 @@
+/* Recap scene "rsong": the song of the year on a sleeve. Wishora music plays; YouTube stays a link. */
+
+.scene--rsong {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: calc(72px + var(--safe-top, 0px)) 18px calc(28px + var(--safe-bottom, 0px));
+  text-align: center;
+  background:
+    radial-gradient(ellipse 70% 45% at 50% 36%, rgba(201, 161, 91, 0.14), transparent 62%),
+    #100e14;
+  color: #f6efe4;
+}
+
+.scene--rsong .rs-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(1.45rem, 5.4vw, 2.1rem);
+}
+
+.scene--rsong .rs-sleeve {
+  position: relative;
+  width: min(100%, 340px);
+  padding: 28px 22px 24px 78px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, #2a2230, #1a1420);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+  text-align: left;
+}
+
+.scene--rsong .rs-disc {
+  position: absolute;
+  left: -18px;
+  top: 50%;
+  width: 92px;
+  height: 92px;
+  margin-top: -46px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, #c9a15b 0 16%, #141018 16.5% 100%);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4);
+  animation: rs-spin 5s linear infinite;
+}
+
+.scene--rsong .rs-kicker {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #c9a15b;
+}
+
+.scene--rsong .rs-song {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(1.2rem, 4.6vw, 1.6rem);
+  line-height: 1.25;
+}
+
+.scene--rsong .rs-note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(246, 239, 228, 0.72);
+}
+
+.scene--rsong .rs-yt {
+  min-width: min(100%, 280px);
+}
+
+@keyframes rs-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .scene--rsong .rs-disc { animation: none; }
+}

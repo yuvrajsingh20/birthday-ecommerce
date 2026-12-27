@@ -4,7 +4,7 @@ This document extends [KEYWORD_RESEARCH.md](KEYWORD_RESEARCH.md). It does not re
 
 ## 1. Read this first: what the data can and cannot say
 
-- **Autocomplete presence is not search volume, and search volume is not purchase demand.** A suggestion shows that people type the wording. It does not show how many people do, or that any of them would pay ₹199.
+- **Autocomplete presence is not search volume, and search volume is not purchase demand.** A suggestion shows that people type the wording. It does not show how many people do, or that any of them would pay ₹149.
 - **Search volume: NOT VERIFIED for every keyword.** This session had no access to Google Keyword Planner, Search Console, Ahrefs or Semrush. No volume, keyword difficulty, CPC or domain-authority number appears in this document, and none should be added without a named source and date.
 - **Competition: NOT VERIFIED.** Where a row describes competition, it describes the *kinds* of pages seen in one WebSearch sample (a US-only tool, run on 2026-12-04). That is labelled "observed". It is not a ranking report: Google India results may differ.
 - **The country split is mostly NOT VERIFIED.** Batch 3 ran 9 seeds with `gl=us`, `gb`, `ca` or `au`; it did not re-run those seeds with `gl=in`. Compared with batch 1's `gl=in` lists for the same seeds, they were almost identical (shared suggestions: 10/10 "online birthday surprise", 10/10 "birthday surprise for girlfriend", 7/10 "birthday website", 7/10 "digital birthday gift"). For example, `gl=us`, `gl=gb`, `gl=ca` and `gl=au` "birthday surprise for girlfriend" all returned "…in mumbai / delhi / bangalore / hyderabad". So the suggest endpoint localised to the requester's Indian IP, not to `gl`. This confirms what KEYWORD_RESEARCH.md found for `gl=us`. A few differences did show up: "digital birthday cards **canada**" appeared only under `gl=ca`, but "…**uk**" appeared under gb, ca and au, and "…**australia**" under gb and au. These were observed from an Indian IP; demand in those countries is NOT VERIFIED. Treat every international row as **India-IP data** until someone re-runs it from an IP in that country (see owner actions).
@@ -26,9 +26,9 @@ This document extends [KEYWORD_RESEARCH.md](KEYWORD_RESEARCH.md). It does not re
 
 Product facts used for fit scoring (VERIFIED in the repo, `server/config.js`):
 
-- price ₹199 (`PRICE_INR`, default 199)
-- link valid `LINK_EXPIRY_DAYS` days, default 90
-- 5 reasons, 5 photos
+- price ₹149 (`PRICE_INR`, default 149)
+- link valid `LINK_EXPIRY_DAYS` days, default 365
+- 5 reasons, 8 photos
 - letter of 10–500 characters
 
 Also used: the home FAQ (`content/pages/home.html`), which says there is no custom song or video upload, the gift is sealed after payment, it works in English and Hindi, and no app or account is needed. The product has **no** reveal scheduling and **no** video upload, so any keyword that needs those features is scored low on fit.
@@ -182,7 +182,7 @@ Spelling recommendation (ESTIMATED):
 16. **online birthday surprise for girlfriend** (pillar 03): seen verbatim under "online birthday surprise for". It is the digital-only angle of the girlfriend page.
 17. **long distance birthday gift ideas** (pillar 04): a fresh B3 tail that includes "long distance birthday gift website".
 18. **personalised birthday website** (pillar 01): returned with both spellings, plus "create a personalized birthday website".
-19. **birthday website with photos** (pillar 05): the plural "birthday website with photos" was a B1 seed and was NOT returned as a suggestion; the singular "birthday website with photo" and "birthday wish website with photo" were (B1). Photos are a core feature (5 photos).
+19. **birthday website with photos** (pillar 05): the plural "birthday website with photos" was a B1 seed and was NOT returned as a suggestion; the singular "birthday website with photo" and "birthday wish website with photo" were (B1). Photos are a core feature (up to 8 photos).
 20. **long distance birthday surprise ideas** (existing post): an established page; the wording was observed in B1 and B2.
 
 ## 11. Owner actions (OWNER ACTION REQUIRED)

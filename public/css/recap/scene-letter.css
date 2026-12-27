@@ -1,0 +1,157 @@
+/* "Words I meant to say": the envelope, its wax seal and the letter that grows out of it.
+   The order of the opening is in letter.js: is-broken, is-open, is-out, is-read. */
+.rf-look--letter {
+  background:
+    url("data:image/png;base64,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"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='845' viewBox='0 0 1200 845'%3E%3ClinearGradient id='a' x2='.9' y2='.5'%3E%3Cstop stop-color='%23c0385e' stop-opacity='0.12'/%3E%3Cstop offset='1' stop-color='%23c0385e' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='1' x2='.1' y2='.8'%3E%3Cstop stop-color='%23c0385e' stop-opacity='0.09'/%3E%3Cstop offset='1' stop-color='%23c0385e' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='c' x2='.3' y2='1'%3E%3Cstop stop-color='%23140006' stop-opacity='0.17'/%3E%3Cstop offset='1' stop-color='%23140006' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='d' x1='.8' y1='1' x2='0' y2='.1'%3E%3Cstop stop-color='%23140006' stop-opacity='0.14'/%3E%3Cstop offset='1' stop-color='%23140006' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cg fill='url(%23a)'%3E%3Cpath d='M91 84L156 21L205 73L153 140z'/%3E%3Cpath d='M322 38L399 29L410 80L332 87z'/%3E%3Cpath d='M995 107L1071 -20L1142 15L1061 150z'/%3E%3Cpath d='M532 104L571 76L601 123L561 146z'/%3E%3Cpath d='M698 79L830 90L820 141L704 127z'/%3E%3Cpath d='M885 168L926 135L954 175L919 204z'/%3E%3Cpath d='M877 240L925 209L964 259L928 292z'/%3E%3Cpath d='M1143 143L1198 219L1110 282L1058 204z'/%3E%3Cpath d='M72 270L170 292L161 373L65 361z'/%3E%3Cpath d='M444 249L514 325L470 374L389 300z'/%3E%3Cpath d='M748 259L808 341L724 403L653 312z'/%3E%3Cpath d='M807 269L868 269L872 364L821 373z'/%3E%3Cpath d='M1040 315L1088 303L1095 367L1051 369z'/%3E%3Cpath d='M624 409L685 435L674 477L607 451z'/%3E%3Cpath d='M1069 443L1107 376L1186 418L1137 488z'/%3E%3Cpath d='M549 424L609 512L553 541L489 471z'/%3E%3Cpath d='M676 491L777 446L808 510L704 564z'/%3E%3Cpath d='M853 458L906 544L839 569L789 496z'/%3E%3Cpath d='M965 471L1097 511L1061 591L951 564z'/%3E%3Cpath d='M189 604L250 597L258 676L205 677z'/%3E%3Cpath d='M429 565L467 601L408 676L369 639z'/%3E%3Cpath d='M524 631L564 593L596 625L561 663z'/%3E%3Cpath d='M852 560L898 613L830 672L782 620z'/%3E%3Cpath d='M872 598L938 546L976 591L916 645z'/%3E%3Cpath d='M18 681L65 656L97 731L48 750z'/%3E%3Cpath d='M678 627L719 706L674 739L620 665z'/%3E%3Cpath d='M821 740L849 689L892 721L866 770z'/%3E%3Cpath d='M925 633L980 671L949 735L891 699z'/%3E%3Cpath d='M425 770L496 769L492 831L424 835z'/%3E%3Cpath d='M863 744L914 754L897 826L843 814z'/%3E%3Cpath d='M985 793L1020 715L1119 768L1082 853z'/%3E%3C/g%3E%3Cg fill='url(%23b)'%3E%3Cpath d='M-67 61L50 -27L94 44L-18 127z'/%3E%3Cpath d='M1133 61L1250 -27L1294 44L1182 127z'/%3E%3Cpath d='M235 -25L291 22L223 81L180 35z'/%3E%3Cpath d='M801 21L894 -9L905 45L816 73z'/%3E%3Cpath d='M432 163L476 136L507 176L464 210z'/%3E%3Cpath d='M-58 216L80 204L82 306L-35 316z'/%3E%3Cpath d='M1142 216L1280 204L1282 306L1165 316z'/%3E%3Cpath d='M96 223L164 229L161 290L83 277z'/%3E%3Cpath d='M186 256L295 225L309 269L196 300z'/%3E%3Cpath d='M361 171L388 217L323 285L290 251z'/%3E%3Cpath d='M700 178L740 147L798 239L753 267z'/%3E%3Cpath d='M816 192L865 167L898 215L856 243z'/%3E%3Cpath d='M19 236L134 318L91 371L-9 301z'/%3E%3Cpath d='M1219 236L1334 318L1291 371L1191 301z'/%3E%3Cpath d='M173 318L198 254L304 307L264 362z'/%3E%3Cpath d='M345 237L454 357L390 400L292 305z'/%3E%3Cpath d='M1164 278L1197 314L1113 379L1083 351z'/%3E%3Cpath d='M213 388L260 361L320 438L283 472z'/%3E%3Cpath d='M357 402L399 454L345 505L299 445z'/%3E%3Cpath d='M1007 431L1042 394L1101 460L1072 496z'/%3E%3Cpath d='M103 485L179 499L171 557L98 541z'/%3E%3Cpath d='M206 484L269 487L264 585L207 576z'/%3E%3Cpath d='M33 523L106 548L61 650L-7 630z'/%3E%3Cpath d='M1233 523L1306 548L1261 650L1193 630z'/%3E%3Cpath d='M559 644L631 555L675 602L614 686z'/%3E%3Cpath d='M745 561L777 605L716 664L683 620z'/%3E%3Cpath d='M978 558L1093 616L1048 675L944 615z'/%3E%3Cpath d='M1173 563L1243 627L1192 712L1108 664z'/%3E%3Cpath d='M-27 563L43 627L-8 712L-92 664z'/%3E%3Cpath d='M702 690L763 626L809 666L755 727z'/%3E%3Cpath d='M1013 669L1060 700L1027 786L972 770z'/%3E%3Cpath d='M85 738L139 740L146 836L98 836z'/%3E%3C/g%3E%3Cg fill='url(%23c)'%3E%3Cpath d='M517 -7L573 -2L567 46L519 48z'/%3E%3Cpath d='M734 2L802 31L779 94L706 56z'/%3E%3Cpath d='M933 -2L981 36L933 98L876 59z'/%3E%3Cpath d='M208 68L330 123L314 160L184 112z'/%3E%3Cpath d='M356 78L402 92L367 191L328 183z'/%3E%3Cpath d='M555 147L663 85L680 140L579 201z'/%3E%3Cpath d='M828 93L880 82L887 142L837 152z'/%3E%3Cpath d='M997 66L1065 76L1055 159L992 153z'/%3E%3Cpath d='M1100 123L1176 80L1225 159L1164 199z'/%3E%3Cpath d='M-100 123L-24 80L25 159L-36 199z'/%3E%3Cpath d='M1025 180L1069 204L1045 244L1004 219z'/%3E%3Cpath d='M34 378L90 396L62 479L3 454z'/%3E%3Cpath d='M771 390L830 342L876 395L803 443z'/%3E%3Cpath d='M389 500L414 541L358 575L329 535z'/%3E%3Cpath d='M166 652L257 649L254 720L183 729z'/%3E%3Cpath d='M354 671L393 706L341 775L303 756z'/%3E%3Cpath d='M1179 614L1229 661L1151 740L1107 693z'/%3E%3Cpath d='M-21 614L29 661L-49 740L-93 693z'/%3E%3Cpath d='M207 771L262 751L304 830L254 852z'/%3E%3Cpath d='M568 762L594 804L518 868L489 828z'/%3E%3Cpath d='M804 762L841 797L746 864L715 828z'/%3E%3Cpath d='M912 750L1046 774L1040 844L910 819z'/%3E%3Cpath d='M1138 732L1196 819L1161 851L1094 763z'/%3E%3C/g%3E%3Cg fill='url(%23d)'%3E%3Cpath d='M423 43L475 38L476 110L429 110z'/%3E%3Cpath d='M562 54L639 -31L690 21L604 101z'/%3E%3Cpath d='M1146 14L1191 71L1128 126L1089 77z'/%3E%3Cpath d='M47 111L128 125L108 222L35 218z'/%3E%3Cpath d='M61 83L159 54L184 156L92 181z'/%3E%3Cpath d='M431 202L478 226L465 269L411 253z'/%3E%3Cpath d='M533 203L613 207L606 260L523 251z'/%3E%3Cpath d='M666 187L739 251L700 293L635 228z'/%3E%3Cpath d='M528 286L591 270L619 353L555 381z'/%3E%3Cpath d='M612 281L658 265L691 329L651 358z'/%3E%3Cpath d='M947 287L1011 340L958 397L892 337z'/%3E%3Cpath d='M118 357L196 367L186 425L115 414z'/%3E%3Cpath d='M389 402L507 370L527 466L420 485z'/%3E%3Cpath d='M551 355L608 366L590 430L531 411z'/%3E%3Cpath d='M673 441L705 389L785 455L745 501z'/%3E%3Cpath d='M855 437L952 382L990 438L903 493z'/%3E%3Cpath d='M13 516L109 478L145 579L57 615z'/%3E%3Cpath d='M371 503L417 461L458 509L413 544z'/%3E%3Cpath d='M648 501L703 532L669 593L609 557z'/%3E%3Cpath d='M902 516L946 490L981 540L943 565z'/%3E%3Cpath d='M1102 475L1157 484L1162 576L1099 587z'/%3E%3Cpath d='M149 528L181 598L108 646L75 583z'/%3E%3Cpath d='M312 616L368 538L448 580L407 660z'/%3E%3Cpath d='M109 662L175 725L144 754L86 700z'/%3E%3Cpath d='M476 657L502 701L449 736L419 700z'/%3E%3Cpath d='M490 652L548 645L571 719L513 733z'/%3E%3Cpath d='M47 721L81 795L35 814L0 754z'/%3E%3Cpath d='M326 759L386 728L426 812L367 839z'/%3E%3Cpath d='M604 802L653 782L699 853L648 877z'/%3E%3C/g%3E%3C/svg%3E") 50% 0 / auto 100%,
+    linear-gradient(rgb(90, 14, 27), rgb(81, 12, 24) 26%, rgb(69, 8, 20) 60%, rgb(57, 7, 16));
+}
+.rf[data-scene='letter'] .rf-look--letter { opacity: 1; }
+
+.rf-letter .rf-head { position: absolute; left: 0; right: 0; top: 76px; }
+.rf-letter .rf-title { font-size: 32.8px; line-height: 35.42px; letter-spacing: -0.16px; }
+
+/* ---------------------------------------------------------------- the envelope, 219×341 */
+.rf-letter-post { position: absolute; left: 85.5px; top: 322px; width: 219px; height: 341px; }
+.rf-letter-inside, .rf-letter-front { position: absolute; inset: 0; transition: opacity 0.45s ease; }
+.rf-letter-inside { z-index: 1; border-radius: 4px; background: linear-gradient(rgb(206, 191, 162), rgb(228, 215, 191)); box-shadow: 0 22px 34px rgba(0, 0, 0, 0.5); }
+.rf-letter-front {
+  z-index: 3;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 219 341'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23ebe1cc'/%3E%3Cstop offset='1' stop-color='%23ddcfb4'/%3E%3C/linearGradient%3E%3Cpath fill='url(%23g)' d='M0 6L108 145.6Q109.5 147.4 111 145.6L219 6V337.5Q219 341 215.5 341H3.5Q0 341 0 337.5z'/%3E%3Cpath fill='none' stroke='%23cbbb9a' stroke-width='1.3' d='M.4 6.5L108 145.6Q109.5 147.4 111 145.6L218.6 6.5'/%3E%3C/svg%3E") 0 0 / 100% 100%;
+}
+.rf-letter-flap {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  top: 0;
+  width: 219px;
+  height: 157px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 219 157'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop stop-color='%23e8dfca'/%3E%3Cstop offset='.62' stop-color='%23efe6d5'/%3E%3Cstop offset='1' stop-color='%23e9dfcb'/%3E%3C/linearGradient%3E%3Cpath fill='url(%23g)' d='M2 0H217Q219 0 219 2V6.5L111.2 151.6Q109.5 153.6 107.8 151.6L0 6.5V2Q0 0 2 0z'/%3E%3Cpath fill='none' stroke='%23fdf8ec' stroke-opacity='.75' stroke-width='1.3' d='M.6 7L108 151Q109.5 152.9 111 151L218.4 7'/%3E%3C/svg%3E") 0 0 / 100% 100%;
+  filter: drop-shadow(0 5px 5px rgba(60, 30, 10, 0.3));
+  transform-origin: 50% 0;
+  transition: transform 0.9s cubic-bezier(0.4, 0.1, 0.2, 1), z-index 0s 0.45s, opacity 0.45s ease;
+}
+.rf-letter-flap b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 34px;
+  font: italic 700 57.6px/57.6px var(--rk-serif);
+  color: rgb(142, 27, 42);
+  opacity: 0.92;
+  transition: opacity 0.25s ease;
+}
+.is-open > .rf-letter-flap { z-index: 1; transform: rotateX(180deg); }
+.is-open > .rf-letter-flap b { opacity: 0; }
+.is-read > .rf-letter-inside, .is-read > .rf-letter-front, .is-read > .rf-letter-flap { opacity: 0; }
+
+/* ---------------------------------------------------------------- the wax: whole, then two halves that fall */
+.rf-letter-seal {
+  position: absolute;
+  z-index: 5;
+  left: 76.5px;
+  top: 117px;
+  width: 66px;
+  height: 66px;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45));
+  animation: rf-letter-glow 2.4s ease-in-out infinite;
+}
+.rf .rf-letter-seal:focus-visible { border-radius: 50%; }
+.rf-letter-seal i {
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3CradialGradient id='g' cx='.36' cy='.3' r='.78'%3E%3Cstop stop-color='%23bb2a45'/%3E%3Cstop offset='.55' stop-color='%2394182f'/%3E%3Cstop offset='1' stop-color='%235f0718'/%3E%3C/radialGradient%3E%3CradialGradient id='d' cx='.4' cy='.34' r='.75'%3E%3Cstop stop-color='%23b72841'/%3E%3Cstop offset='1' stop-color='%237f1126'/%3E%3C/radialGradient%3E%3Cpath fill='url(%23g)' d='M34.1 1.3C37.6 2.1 42.5 7.2 45.7 9.4C48.9 11.5 51.7 11.8 53.3 14.2C54.9 16.6 54.6 20.1 55.3 23.9C55.9 27.8 57.8 33.7 57.2 37.1C56.7 40.4 53.8 41.1 51.9 44C50.1 46.8 49.2 52.2 46.2 54.2C43.2 56.1 37.4 55 33.9 55.6C30.4 56.2 28.1 58.5 25.2 57.9C22.3 57.3 19.5 54.1 16.3 51.9C13.1 49.6 8 47.4 5.9 44.4C3.9 41.4 4.6 37.1 4.1 34C3.5 30.8 2 28.2 2.7 25.4C3.4 22.5 6.5 20 8.2 16.9C9.9 13.9 10.3 9.2 12.9 7.1C15.6 5.1 20.7 5.5 24.2 4.5C27.8 3.5 30.5 0.5 34.1 1.3z'/%3E%3Ccircle cx='30' cy='30' r='20.3' fill='url(%23d)' stroke='%235c0a1a' stroke-opacity='.75' stroke-width='1.1'/%3E%3Cpath fill='none' stroke='%23e9a3ad' stroke-opacity='.55' stroke-width='1.6' stroke-linecap='round' d='M12.5 13.8Q18 8.6 25.5 7.8'/%3E%3Cg fill='none' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%235c0a1a' stroke-opacity='.6' transform='translate(.7 .9)' d='M30 40.5C22 35 18.5 30.8 18.5 26.3 18.5 22.8 21.2 20.4 24.3 20.4 26.7 20.4 28.9 21.7 30 24 31.1 21.7 33.3 20.4 35.7 20.4 38.8 20.4 41.5 22.8 41.5 26.3 41.5 30.8 38 35 30 40.5z'/%3E%3Cpath stroke='%23d2475f' d='M30 40.5C22 35 18.5 30.8 18.5 26.3 18.5 22.8 21.2 20.4 24.3 20.4 26.7 20.4 28.9 21.7 30 24 31.1 21.7 33.3 20.4 35.7 20.4 38.8 20.4 41.5 22.8 41.5 26.3 41.5 30.8 38 35 30 40.5z'/%3E%3C/g%3E%3C/svg%3E") 50% 50% / 60px no-repeat;
+}
+.rf-letter-seal i + i { visibility: hidden; transition: transform 0.7s cubic-bezier(0.5, 0, 0.75, 0.4), opacity 0.7s ease; }
+.rf-letter-seal i:nth-child(2) { clip-path: polygon(0 0, 51% 0, 55% 21%, 45% 40%, 53% 61%, 47% 80%, 52% 100%, 0 100%); }
+.rf-letter-seal i:nth-child(3) { clip-path: polygon(100% 0, 51% 0, 55% 21%, 45% 40%, 53% 61%, 47% 80%, 52% 100%, 100% 100%); }
+.is-broken > .rf-letter-seal { pointer-events: none; animation: none; }
+.is-broken > .rf-letter-seal i:first-child { visibility: hidden; }
+.is-broken > .rf-letter-seal i + i { visibility: visible; opacity: 0; }
+.is-broken > .rf-letter-seal i:nth-child(2) { transform: translate(-16px, 70px) rotate(-28deg); }
+.is-broken > .rf-letter-seal i:nth-child(3) { transform: translate(16px, 74px) rotate(24deg); }
+@keyframes rf-letter-glow {
+  50% { transform: scale(1.05); filter: drop-shadow(0 0 10px rgba(255, 140, 150, 0.45)) drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45)); }
+}
+
+/* ---------------------------------------------------------------- the sheet: 338 wide, from y 194 when it is read */
+.rf-letter-sheet {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  width: 338px;
+  min-height: 453px;
+  padding: 16px 16px 12px;
+  border: 1px solid rgb(201, 181, 144);
+  border-radius: 3px;
+  background: rgb(239, 227, 204);
+  box-shadow: 0 16px 56px rgba(20, 0, 6, 0.48);
+  text-align: left;
+  outline: none;
+  transform: translate(13.1px, 23.9px) scale(0.57);
+  transform-origin: 0 0;
+  transition: transform 1.15s cubic-bezier(0.45, 0.05, 0.25, 1);
+}
+.is-out > .rf-letter-sheet { transform: translate(13.1px, -68.5px) scale(0.57); }
+.is-read > .rf-letter-sheet { z-index: 6; transform: translate(-59.5px, -128px); }
+.rf-letter-top { margin: 2px 0 8px; font: italic 600 25.5px/33.6px var(--rk-serif); color: var(--rk-red); }
+.rf-letter-names {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed rgb(176, 150, 112);
+  font: 400 11.52px/17.28px var(--rk-serif);
+  color: rgb(18, 16, 18);
+  text-transform: uppercase;
+}
+.rf-letter-names span { max-width: 100%; overflow-wrap: anywhere; }
+.rf-letter-names span + span { margin-left: auto; text-align: right; }
+.rf-letter-read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.rf-letter-ink {
+  position: relative;
+  flex: 1 0 auto; /* the rest of the sheet: 307px */
+  margin-top: 12px;
+  font: 400 25px/40px var(--rk-hand);
+  letter-spacing: 0.12px;
+  color: rgb(36, 9, 14);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.rf-letter-rest { visibility: hidden; }
+.rf-letter-ink mark {
+  padding: 0 2px;
+  font-weight: 700;
+  color: inherit;
+  background: linear-gradient(transparent 52%, rgba(232, 24, 62, 0.28) 52% 92%, transparent 92%) 0 0 / 0 100% no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.is-written mark { background-size: 100% 100%; transition: background-size 1.25s ease-in-out 0.6s; }
+.rf-letter-caret { position: absolute; left: 0; top: 0; width: 2px; height: 1.04em; margin-top: -0.52em; background: var(--rk-red); opacity: 0; }
+.is-writing .rf-letter-caret { opacity: 1; animation: rf-letter-caret 0.8s step-end infinite; }
+.is-written .rf-letter-caret { opacity: 0; animation: none; }
+@keyframes rf-letter-caret { 50% { opacity: 0; } }
+
+.rf-letter-heart {
+  display: grid;
+  place-items: center;
+  flex: none;
+  align-self: flex-end;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, rgb(193, 44, 62), rgb(158, 27, 42) 55%, rgb(110, 15, 28));
+  color: rgb(253, 240, 230);
+}
+.rf-letter-heart svg { width: 13px; height: 13px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-letter-post *, .rf-letter-seal { transition: none !important; animation: none !important; }
+}

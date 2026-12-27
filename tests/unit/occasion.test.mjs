@@ -1,6 +1,6 @@
 /**
- * The Christmas layer in the browser code: every screen gets Christmas words (in both languages),
- * the browser and the server agree on trees and names, and a birthday order is sent and
+ * The Christmas and recap layers in the browser code: every screen gets the occasion's words (in both
+ * languages), the browser and the server agree on trees and names, and a birthday order is sent and
  * fingerprinted exactly as before (checkout.js compares fingerprints so nobody is charged twice).
  * node --test tests/unit/occasion.test.mjs
  */
@@ -17,6 +17,8 @@ const strings = async (file) => (await import(pathToFileURL(path.join(ROOT, 'pub
 
 const shared = { en: {}, hi: {} };
 const christmas = { en: {}, hi: {} };
+const recap = { en: {}, hi: {} };
+const mixtape = await strings('mixtape.js');
 for (const f of ['builder.js', 'film.js', 'scenes/cake.js', 'scenes/memories.js', 'scenes/letter.js', 'scenes/video.js', 'scenes/finale.js']) {
   const s = await strings(f);
   for (const l of ['en', 'hi']) Object.assign(shared[l], s[l]);
@@ -25,11 +27,19 @@ for (const f of ['christmas.js', 'christmas-builder.js', 'scenes/xtree.js']) {
   const s = await strings(f);
   for (const l of ['en', 'hi']) Object.assign(christmas[l], s[l]);
 }
-const SAMPLE = { n: 2, total: 5, name: '{name}', from: '{from}', days: 90, age: 7, price: 99, off: 20, url: '{url}', tree: '{tree}' };
+for (const f of ['recap-builder.js', 'recap.js']) {
+  const s = await strings(f);
+  for (const l of ['en', 'hi']) Object.assign(recap[l], s[l]);
+}
+const SAMPLE = { n: 2, total: 5, name: '{name}', from: '{from}', days: 365, max: 8, age: 7, price: 99, off: 20, url: '{url}', tree: '{tree}' };
 const say = (v) => String(typeof v === 'function' ? v(SAMPLE) : v);
 const BIRTHDAY = /birthday|जन्मदिन|बर्थडे|balloon|गुब्बार|🎂|🎈/i;
 /** Shared strings that only a birthday gift ever shows. */
 const BIRTHDAY_ONLY = new Set(['craft.cake', 'craft.candlesAge', 'craft.balloons', 'cake.hitBlow']);
+/** What a mixtape is not: a record with a song, or one of the other gifts. */
+const NO_TAPE = new RegExp(`${BIRTHDAY.source}|christmas|yearly|record|song|wishes|रिकॉर्ड|गाना|गाने|दुआ|साल का रिकैप`, 'i');
+/** The shop's own screens a mixtape is sold, sent and opened on. Its maker and its film have their own words. */
+const SHOP_TEXT = /^(doc|pay|nudge|sealed|share|thanks|lock|gate|page)\.|^film\.region$/;
 
 test('every shared line about birthdays or balloons has a Christmas version, in both languages', () => {
   for (const lang of ['en', 'hi']) {
@@ -52,6 +62,32 @@ test('Christmas lines replace real ones, exist in both languages, and never ment
   }
 });
 
+test('mixtape lines replace real ones, exist in both languages, and fill in only what the page knows', () => {
+  assert.deepEqual(Object.keys(mixtape.en), Object.keys(mixtape.hi));
+  const vars = (v) => [...new Set(typeof v === 'function' ? [] : v.match(/\{\w+\}/g) || [])].sort();
+  for (const lang of ['en', 'hi']) {
+    for (const [key, v] of Object.entries(mixtape[lang])) {
+      const base = key.replace(/@mixtape$/, '');
+      assert.notEqual(base, key, 'every key is for a mixtape only');
+      const replaced = recap[lang][`${base}@recap`] ?? recap[lang][base] ?? shared[lang][base];
+      assert.ok(replaced, `${key} replaces nothing`);
+      assert.deepEqual(vars(v), vars(replaced), `${lang} ${key}`);
+      assert.notEqual(say(v), say(replaced), `${lang} ${key} says the same`);
+    }
+  }
+});
+
+test('nothing in the shop calls a mixtape a record, or speaks of a song, a yearly recap or a birthday', () => {
+  for (const lang of ['en', 'hi']) {
+    const keys = [...new Set([shared, recap, mixtape].flatMap((s) => Object.keys(s[lang])).map((k) => k.replace(/@\w+$/, '')))].filter((k) => SHOP_TEXT.test(k));
+    assert.ok(keys.length > 100);
+    // As core/i18n.js looks a text up on a mixtape page.
+    const shown = (k) => say(mixtape[lang][`${k}@mixtape`] ?? recap[lang][`${k}@recap`] ?? recap[lang][k] ?? shared[lang][k]);
+    assert.deepEqual(keys.filter((k) => NO_TAPE.test(shown(k))).map((k) => `${k}: ${shown(k)}`), [], lang);
+    for (const v of Object.values(mixtape[lang])) assert.ok(!/[\u2013\u2014]|forever|हमेशा/i.test(say(v)), say(v));
+  }
+});
+
 test('suggested lines fit the boxes they are put in', () => {
   const length = (s) => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s)].length;
   for (const lang of ['en', 'hi']) {
@@ -71,7 +107,7 @@ test('the browser and the server agree on the trees and on how to shorten a name
     ['Andy', 'Andy'], ['Sandy Rao', 'Sandy'], ['Anand Rao', 'Anand'], ['Theo James', 'Theo'], ['Dior Shah', 'Dior'], ['Maya Nair', 'Maya'], ['Papa', 'Papa'], ['', ''],
   ]) {
     assert.equal(browser.giftName(full), short, full);
-    assert.equal(server.shortName({ occasion: 'christmas', content: { recipient: full } }), short, full);
+    for (const occasion of ['christmas', 'recap', 'mixtape']) assert.equal(server.shortName({ occasion, content: { recipient: full } }), short, full);
   }
   // Birthday gifts keep using the first word.
   assert.equal(server.shortName({ content: { recipient: 'Maa and Papa' } }), 'Maa');
@@ -103,6 +139,53 @@ test('a birthday order is sent exactly as before; a Christmas order adds only it
   const xmas = JSON.parse(onPage('/christmas/make', build({ age: '', cake: 'plum', occasion: 'christmas', tree: 'snow' })));
   assert.deepEqual(Object.keys(xmas), [...Object.keys(JSON.parse(birthday)), 'occasion', 'tree']);
   assert.equal(xmas.tree, 'snow');
+});
+
+test('a yearly recap order is sent exactly as before; a mixtape sends who it is for, its captions and its list', () => {
+  const moments = [' Our first trip ', 'Sunday', ''];
+  const photos = [{ id: 'p1', url: '/u/p1.webp', caption: 'Goa', w: 3, h: 4, slot: 'm1' }, { id: 'p2', url: '/u/p2.jpg', caption: '', w: 5, h: 6, slot: 'roll' }];
+  const build = (extra) => `const { buildPayload } = await load('builder/checkout.js'); return JSON.stringify(buildPayload(${JSON.stringify({ ...DRAFT, age: '', reasons: [], moments, wishes: ['A trip', ' ', 'Sleep'], ...extra })}, ${JSON.stringify(photos)}));`;
+  const start = '{"recipient":"Asha","sender":"Ravi","age":"","cake":"CAKE","reasons":[],"photos":[{"uploadId":"p1","caption":"Goa","w":3,"h":4,"ext":"webp","slot":"m1"},{"uploadId":"p2","caption":"","w":5,"h":6,"ext":"jpg","slot":"roll"}],"letter":"Happy birthday to you","pinLength":4,"pin":"4821","hint":"","lang":"en","clientRef":"draft12345",';
+  const yearly = onPage('/yearly-recap/make', build({ occasion: 'recap', cake: 'vinyl', songTitle: ' Blue ', songArtist: '', songUrl: '' }));
+  assert.equal(yearly, `${start.replace('CAKE', 'vinyl')}"occasion":"recap","moments":["Our first trip","Sunday",""],"wishes":["A trip","","Sleep"],"songTitle":"Blue","songArtist":"","songUrl":""}`);
+  const tape = { occasion: 'mixtape', cake: 'tape', relation: 'Mother', songTitle: 'Blue' };
+  assert.equal(onPage('/mixtape-recap/make', build({ ...tape, group: 'family' })), `${start.replace('CAKE', 'tape')}"occasion":"mixtape","group":"family","moments":["Our first trip","Sunday",""],"wishes":["A trip","","Sleep"]}`);
+  assert.equal(JSON.parse(onPage('/mixtape-recap/make', build({ ...tape, group: '' }))).group, 'partner');
+});
+
+test('a mixtape has a draft, an order and pages of its own, beside a yearly recap\'s', () => {
+  const start = `const s = await load('core/store.js'); const o = await load('core/occasion.js'); s.updateDraft({ recipient: 'Asha' }); s.saveNow(); s.setOrder({ giftId: 'gift123456', status: 'pending' }); return { keys: [...kept.keys()].sort(), draft: s.getDraft(), is: [o.isRecap(), o.isMixtape()], paths: o.paths() };`;
+  for (const page of ['/mixtape-recap/make', '/thank-you?occasion=mixtape']) {
+    const x = onPage(page, start);
+    assert.deepEqual(x.keys, ['bd.draft.mixtape.v1', 'bd.order.mixtape.v1'], page);
+    assert.deepEqual([x.draft.occasion, x.draft.cake, x.draft.moments, x.draft.wishes], ['mixtape', 'tape', ['', '', ''], ['', '', '']]);
+    assert.deepEqual(x.is, [true, true]);
+    assert.deepEqual(x.paths, { home: '/yearly-recaps', create: '/mixtape-recap/make', thanks: '/thank-you?occasion=mixtape' });
+  }
+  const yearly = onPage('/yearly-recap/make', start);
+  assert.deepEqual([yearly.keys, yearly.is], [['bd.draft.recap.v1', 'bd.order.recap.v1'], [true, false]]);
+  assert.deepEqual(yearly.paths, { home: '/yearly-recaps', create: '/yearly-recap/make', thanks: '/thank-you?occasion=recap' });
+  assert.ok(!('group' in yearly.draft));
+  const found = onPage('/invoice.html', `const s = await load('core/store.js'); localStorage.setItem('bd.order.mixtape.v1', '{"giftId":"dddddddd","ownerKey":"k"}'); return s.findOrder('dddddddd');`);
+  assert.deepEqual(found, { giftId: 'dddddddd', ownerKey: 'k' });
+});
+
+test('the server calls a mixtape by its own name in the receipt, the ads and the link preview', () => {
+  const gift = { occasion: 'mixtape', content: { recipient: 'Maa and Papa' } };
+  assert.deepEqual([server.isRecap(gift), server.isMixtape(gift), server.occasionField(gift)], [true, true, { occasion: 'mixtape' }]);
+  assert.deepEqual([server.isRecap({ occasion: 'recap' }), server.isMixtape({ occasion: 'recap' }), server.occasionField({ occasion: 'recap' })], [true, false, { occasion: 'recap' }]);
+  assert.deepEqual(server.detailsFor(gift), {
+    builderPath: browser.paths('mixtape').create,
+    product: { id: 'mixtape-recap', name: 'Mixtape recap link' },
+    invoiceItem: 'Personalised digital mixtape recap',
+    emoji: '📼',
+  });
+  assert.equal(server.detailsFor({ occasion: 'recap' }).product.id, 'yearly-recap');
+  for (const [lang, name, title] of [['en', 'Asha', 'Asha, your year is on this tape'], ['en', '', 'Your year is on this tape'], ['hi', 'आशा', 'आशा, आपका साल इस टेप पर है'], ['hi', '', 'आपका साल इस टेप पर है']]) {
+    const preview = server.linkPreview({ ...gift, lang }, name);
+    assert.equal(preview.title, title);
+    assert.ok(!NO_TAPE.test(preview.desc), preview.desc);
+  }
 });
 
 test('a birthday gift and a Christmas gift can be in progress in the same browser', () => {

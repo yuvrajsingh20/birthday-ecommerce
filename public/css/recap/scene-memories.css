@@ -1,0 +1,167 @@
+/* The memories: three polaroids in a zigzag and the one that is lifted up close. In stage pixels. */
+.rf-memories-all, .rf-memories-table { position: absolute; inset: 0; }
+.rf-memories-table { transition: filter 0.25s ease; }
+.is-up > .rf-memories-table { filter: blur(3px); }
+
+.rf-memories .rf-head { position: absolute; left: 16px; right: 16px; top: 80px; }
+.rf-memories .rf-title em::before { content: '\A'; white-space: pre; } /* the second line starts here */
+
+/* The prints and the hint share the room between the title and the buttons. */
+.rf-memories-spread {
+  position: absolute;
+  left: 16px;
+  top: 167px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 358px;
+  height: 518px;
+  padding-top: 22px;
+}
+.rf-memories-list { display: grid; grid-template-columns: 179px 179px; }
+
+/* ---------------------------------------------------------------- a print and its words
+   --w and --h are the size of the print. When a row is dealt out, both parts turn around its middle. */
+.rf-memories-item, .rf-memories-note {
+  --tilt: -2.5deg;
+  --side: -30px;
+  --turn: -12deg;
+  cursor: pointer;
+  animation: rf-memories-deal 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) var(--wait) both;
+}
+.rf-memories-item {
+  align-self: center;
+  justify-self: end;
+  margin-right: calc(20px - var(--w) * 0.06);
+  transform-origin: calc(20px + var(--w) * 0.94) 50%;
+}
+.rf-memories-note {
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 157px;
+  margin-left: 20px;
+  text-align: left;
+}
+.rf-memories-item:nth-child(1) { grid-area: 1 / 1 / 3 / 2; }
+.rf-memories-item:nth-child(3) { grid-area: 2 / 2 / 5 / 3; }
+.rf-memories-item:nth-child(5) { grid-area: 4 / 1 / 6 / 2; }
+.rf-memories-note:nth-child(2) {
+  grid-area: 1 / 2 / 2 / 3;
+  align-self: end;
+  margin-bottom: max(4px, calc(var(--h) * 0.56 - 64.5px));
+  transform-origin: -20px calc(50% + var(--h) * 0.06);
+}
+.rf-memories-note:nth-child(4) { grid-area: 3 / 1 / 4 / 2; align-self: center; position: relative; top: -2.5px; margin-left: 2px; transform-origin: 177px 50%; }
+.rf-memories-note.is-long { margin-block: 9px 10px; }
+.rf-memories-note:nth-child(6) {
+  grid-area: 5 / 2 / 6 / 3;
+  align-self: start;
+  margin-top: max(5px, calc(var(--h) * 0.577 - 64.5px));
+  transform-origin: -20px calc(50% - var(--h) * 0.077);
+}
+.rf-memories-list > :nth-child(-n + 2) { --wait: 0.25s; }
+.rf-memories-list > :nth-child(n + 3) { --wait: 0.7s; }
+.rf-memories-list > :nth-child(n + 5) { --wait: 1.15s; }
+/* The second one comes from the right and leans the other way. */
+.rf-memories-list > :nth-child(3), .rf-memories-list > :nth-child(4) { --tilt: 2.5deg; --side: 30px; --turn: 12deg; }
+.rf-memories-item:nth-child(3) { justify-self: start; margin: 0 0 0 calc(var(--w) * -0.06); transform-origin: calc(var(--w) * 0.06) 50%; }
+.rf-memories-note:nth-child(4) { align-items: flex-end; text-align: right; }
+@keyframes rf-memories-deal { from { opacity: 0; transform: translate(var(--side), 20px) rotate(var(--turn)); } }
+
+.rf-memories-note b {
+  font: italic 600 15.2px/15.2px var(--rk-serif);
+  letter-spacing: 0.6px;
+  color: var(--rf-pink);
+  text-shadow: 0 2px 10px rgba(30, 4, 10, 0.45);
+  opacity: 0.75;
+}
+.rf-memories-note span {
+  max-width: 100%;
+  padding: 0 6px 0 2px;
+  font: 400 20px/23px var(--rk-hand);
+  text-shadow: 0 1px 6px rgba(30, 4, 10, 0.5);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* ---------------------------------------------------------------- the print itself */
+.rf-memories-print {
+  position: relative;
+  display: block;
+  padding: 8px 8px 25.8px;
+  border-radius: 2px;
+  background: radial-gradient(circle at 30% 20%, rgba(0, 0, 0, 0.02) 1px, transparent 1.5px) 0 0 / 4px 4px, rgb(251, 251, 248);
+  box-shadow: 0 18px 34px -12px rgba(10, 0, 4, 0.75), 0 2px 6px rgba(10, 0, 4, 0.25);
+  transform: rotate(var(--tilt));
+  transition: transform 0.15s ease;
+}
+.rf-memories-item:active .rf-memories-print { transform: rotate(var(--tilt)) scale(0.97); }
+.rf-memories-photo { display: block; overflow: hidden; background: rgb(12, 11, 12); }
+.rf-memories-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rf-memories-heart { position: absolute; right: 9.8px; bottom: 5.9px; width: 18px; height: 18px; color: rgb(192, 22, 42); }
+
+.rf-memories-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 18px;
+  font: 500 13.12px/17.05px var(--rk-serif);
+  letter-spacing: 0.13px;
+}
+.rf-memories-hint i { margin-right: 4px; font: normal 14.4px/18.72px var(--rk-serif); animation: rf-memories-tap 1.4s ease-in-out 2.4s infinite; }
+@keyframes rf-memories-tap { 45% { transform: translateY(-3px) scale(0.9); } }
+
+/* ---------------------------------------------------------------- up close
+   One big button: a tap anywhere puts the photo back. Its dark layer reaches past the stage, because
+   the film may fill a whole screen; the back and next buttons stay above it. */
+.rf-memories-up {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 56px 0 92px;
+  cursor: pointer;
+  animation: rf-fade 0.25s ease both;
+}
+.rf-memories-up::before { content: ''; position: absolute; inset: -1200px -2400px; background: rgba(30, 11, 15, 0.72); }
+.rf-memories-up.is-leaving { pointer-events: none; animation: rf-memories-away 0.2s ease both; }
+@keyframes rf-memories-away { to { opacity: 0; } }
+.rf .rf-memories-up:focus-visible { outline: 0; }
+.rf-memories-up:focus-visible .rf-memories-print { outline: 2px solid var(--rf-cream); outline-offset: 3px; }
+
+.rf-memories-near {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 342px;
+  animation: rf-memories-lift 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+@keyframes rf-memories-lift { from { opacity: 0; transform: translateY(60px) scale(0.6) rotate(-8deg); } }
+.rf-memories-print.is-big {
+  --tilt: -3deg;
+  padding-bottom: 30.3px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.05), 2px 4px 10px rgba(60, 10, 20, 0.22);
+}
+.rf-memories-no { margin-top: 18px; font: 400 13.76px/20.64px var(--rk-serif); letter-spacing: 2.2px; color: var(--rf-pink); }
+.rf-memories-caption {
+  max-width: 100%;
+  margin-top: 6px;
+  font: 400 32px/36.8px var(--rk-hand);
+  color: rgb(255, 248, 240);
+  text-shadow: 0 2px 12px rgba(20, 0, 6, 0.7);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  opacity: 0.95;
+}
+.rf-memories-back { margin-top: 20px; font: 500 13.12px/17.05px var(--rk-serif); letter-spacing: 0.39px; color: var(--rf-mute); opacity: 0.7; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-memories-item, .rf-memories-note, .rf-memories-near { animation-name: rf-fade; }
+}

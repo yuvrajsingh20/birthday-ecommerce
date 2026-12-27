@@ -1,5 +1,5 @@
 /**
- * End-to-end: builder -> photos upload -> letter -> PIN -> crafting -> preview lock -> film start
+ * End-to-end: builder -> 8 photos -> letter -> crafting -> film (no PIN asked) -> its last button -> PIN
  * -> (demo) checkout -> /thank-you (popup) -> sealed page -> share sheet -> recipient page (lock -> gate -> film).
  *
  * node tests/e2e.mjs --base http://localhost:3000 --lang en|hi [--mobile] --out <dir> [--skipfilm] [--gacheck]
@@ -76,9 +76,11 @@ const step = async (label, fn) => {
   try { await fn(); console.log(`ok   ${label} (${Date.now() - t0}ms)`); }
   catch (e) { console.log(`FAIL ${label}: ${String(e.message).split('\n')[0]}`); logs.push(`[fail] ${label}`); }
 };
-// The CTA uses aria-disabled (it stays pressable to explain what's missing), which Playwright's
-// page.click() treats as disabled, so press it with the mouse.
-const cta = async () => { await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur()); await sleep(250); const b = await (await page.waitForSelector('.es-cta')).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
+/** Press with the mouse: Playwright's page.click() waits for ever on a button that never holds still. */
+const press = async (sel) => { const b = await (await page.waitForSelector(sel, { timeout: 40000 })).boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
+// The CTA uses aria-disabled (it stays pressable to explain what's missing), which page.click()
+// treats as disabled too.
+const cta = async () => { await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur()); await sleep(250); await press('.es-cta'); };
 
 await page.goto(`${BASE}${XMAS ? '/christmas/make' : '/birthday'}?lang=${LANG}`, { waitUntil: 'load' });
 const names = LANG === 'hi' ? ['अनन्या शर्मा', 'राहुल'] : ['Ananya Sharma', 'Rahul'];
@@ -120,10 +122,14 @@ await step('step3', async () => {
   await page.waitForSelector('.photo-zone');
 });
 await step('step4 upload', async () => {
-  await page.setInputFiles('input[type=file]', [1, 2, 3].map((i) => `${SAMPLES}/photo-${i}.jpg`));
+  await page.setInputFiles('input[type=file]', [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `${SAMPLES}/photo-${i}.jpg`));
   await sleep(300);
   await shot('s4-uploading');
-  await page.waitForFunction(() => window.__builder.state.photos.items.length === 3 && window.__builder.state.photos.items.every((i) => i.status === 'done'), null, { timeout: 20000 });
+  await page.waitForFunction(() => window.__builder.state.photos.items.length === 8 && window.__builder.state.photos.items.every((i) => i.status === 'done'), null, { timeout: 20000 });
+  if (!(await page.textContent('.photo-zone-title')).includes('8/8')) throw new Error('the counter does not say 8/8');
+  await page.setInputFiles('input[type=file]', `${SAMPLES}/photo-1.jpg`); // a ninth
+  await page.waitForSelector('.toast');
+  if (await page.evaluate(() => window.__builder.state.photos.items.length) !== 8) throw new Error('a ninth photo was accepted');
   const caps = await page.$$('.photo-caption');
   await caps[0].fill(LANG === 'hi' ? 'गोवा, 2023' : 'Goa, 2023');
   await caps[1].fill(LANG === 'hi' ? 'दिवाली की रात' : 'Diwali night');
@@ -136,12 +142,50 @@ await step('step5', async () => {
   await sleep(200);
   await shot('s5');
   await cta();
-  await page.waitForSelector('.pin-input');
+  await page.waitForSelector('.craft', { timeout: 5000 });
+  await shot('crafting');
 });
-await step('step6', async () => {
+await step('the preview starts straight after the letter, with no PIN asked', async () => {
+  const next = await page.waitForSelector('.film, .pin-input, .lock', { timeout: 12000 });
+  if (!(await next.evaluate((el) => el.classList.contains('film')))) throw new Error('a PIN was asked for before the preview');
+  await sleep(2000);
+  await shot('film-start');
+  await page.goBack(); // the phone's Back closes the preview
+  await page.waitForSelector('.field-textarea');
+});
+await step('the film\'s last button leads to the PIN, not to checkout', async () => {
+  // The same preview cut down to its last scene, so its own button can be pressed without a two-minute film.
+  await page.route('**/js/film/scenes/index.js', async (r) => {
+    const response = await r.fetch();
+    await r.fulfill({ response, body: (await response.text()).replace(/(export const (?:SCENE|CHRISTMAS)_IDS = )\[[^\]]*\]/g, "$1['finale']") });
+  });
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForSelector('.field-textarea');
+  await cta();
+  await page.waitForSelector('.fn-cta.is-pulse', { timeout: 40000 });
+  await shot('finale');
+  await press('.fn-cta');
+  await page.waitForSelector('.pin-input');
+  await sleep(600); // the film fades out
+  if (await page.$('.film, .pay-modal')) throw new Error('something is open over the PIN step');
   await shot('s6-empty');
+});
+await step('a draft that lost its photos goes back to the photos, not on to the PIN', async () => {
+  // Uploads are kept for a week. The same draft opened later, when the server has deleted its photos:
+  const later = await browser.newContext({ ...ctxOpts, storageState: await context.storageState() });
+  const p = await later.newPage();
+  await p.route('**/*', (r) => (r.request().method() === 'HEAD' ? r.fulfill({ status: 404, body: '' }) : r.continue()));
+  await p.goto(page.url(), { waitUntil: 'load' });
+  await p.waitForSelector('.photo-zone', { timeout: 10000 });
+  const draft = await p.evaluate(() => window.__builder.getDraft());
+  if (draft.photos.length || draft.previewed) throw new Error('the draft still counts as previewed');
+  await later.close();
+});
+await step('no PIN, no checkout', async () => {
   await cta();
   await sleep(300);
+  if (await page.$('.pay-modal')) throw new Error('checkout opened without a PIN');
+  if (!(await page.textContent('.pin-msg')).trim()) throw new Error('nothing says that the PIN is missing');
   await shot('s6-error');
   await page.focus('.pin-input');
   await page.keyboard.type('1234');
@@ -149,28 +193,7 @@ await step('step6', async () => {
   await shot('s6-filled');
   await cta();
 });
-await step('crafting', async () => {
-  await page.waitForSelector('.craft', { timeout: 5000 });
-  await sleep(1500);
-  await shot('crafting');
-});
-await step('preview lock', async () => {
-  await page.waitForSelector('.lock', { timeout: 12000 });
-  await sleep(500);
-  await shot('lock');
-  await page.focus('.lock__input');
-  await page.keyboard.type('1111');
-  await sleep(900);
-  await shot('lock-wrong');
-  await page.keyboard.type('1234');
-  await page.waitForSelector('.film', { timeout: 8000 });
-  await sleep(2000);
-  await shot('film-start');
-});
 await step('checkout (demo)', async () => {
-  await page.evaluate(() => { window.__builder.state.player && window.__builder.state.player.destroy(); window.__builder.state.player = null; });
-  await sleep(400);
-  await page.evaluate(() => { window.__builder.checkout(); });
   await page.waitForSelector('.pay-modal', { timeout: 5000 });
   await sleep(400);
   await shot('paywall');

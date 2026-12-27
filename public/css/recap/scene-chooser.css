@@ -1,0 +1,72 @@
+/* The three surprises. The dark red behind them is the film's own background (.rf-back). */
+.rf-chooser-head { position: absolute; left: 0; right: 0; top: 175.6px; }
+.rf-chooser-head .rf-eyebrow { letter-spacing: 1.84px; opacity: 0.85; }
+.rf-chooser-head .rf-title { margin-top: 4px; font-size: 38.4px; line-height: 41.5px; letter-spacing: -0.19px; }
+
+/* The blink is a hard one, like a tiny lamp: rf-blink in two steps. */
+.rf-chooser-spark {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  fill: var(--rf-mute);
+  opacity: 0.7;
+  animation: rf-blink 2.4s steps(2) infinite;
+}
+.rf-chooser-spark:nth-child(1) { left: 39px; top: 110px; }
+.rf-chooser-spark:nth-child(2) { left: 340px; top: 156px; }
+.rf-chooser-spark:nth-child(3) { left: 63px; top: 666px; }
+
+/* ---------------------------------------------------------------- the cards */
+.rf-chooser-cards {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  top: 298.3px;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.rf-chooser-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 107.33px;
+  height: 190px;
+  padding: 8px 2px;
+  border-radius: 16px;
+  cursor: pointer;
+  animation: rf-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.rf-chooser-card:nth-child(2) { animation-delay: 0.12s; }
+.rf-chooser-card:nth-child(3) { animation-delay: 0.24s; }
+
+.rf-chooser-icon { flex: none; width: 94px; height: 94px; transition: transform 0.2s ease; }
+.rf-chooser-icon svg { width: 100%; height: 100%; overflow: visible; }
+.rf-chooser-name { font: 400 21.12px/23.23px var(--rk-hand); color: var(--rf-cream); }
+.rf-chooser-name i { margin-right: 2px; font: 400 11.52px/1 var(--rk-serif); font-variant-numeric: lining-nums; opacity: 0.7; }
+.rf-chooser-state { min-height: 17.6px; font: 400 11.2px/16.8px var(--rk-serif); color: var(--rf-mute); }
+
+.rf-chooser-card.is-next .rf-chooser-icon {
+  filter: drop-shadow(0 0 12px rgba(255, 170, 190, 0.5));
+  animation: rf-chooser-lift 1.6s ease-in-out 0.8s infinite;
+}
+.rf-chooser-card.is-opened .rf-chooser-icon { opacity: 0.55; }
+.rf-chooser-card.is-later { filter: saturate(0.6); cursor: default; }
+.rf-chooser-card.is-later .rf-chooser-icon { opacity: 0.5; filter: saturate(0.75); }
+.rf-chooser-card:active:not(.is-later) .rf-chooser-icon { transform: scale(0.94); animation: none; }
+
+@keyframes rf-chooser-lift {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(255, 200, 210, 0)); transform: none; }
+  50% { filter: drop-shadow(0 0 14px rgba(255, 200, 210, 0.55)); transform: translateY(-5px) scale(1.06); }
+}
+
+.rf-chooser-count {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 540.3px;
+  font: 500 13.12px/17.05px var(--rk-serif);
+  letter-spacing: 0.39px;
+  color: rgba(247, 239, 225, 0.8);
+}

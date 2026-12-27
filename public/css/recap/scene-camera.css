@@ -1,0 +1,178 @@
+/* The camera and its screen. In stage pixels; everything on the camera is placed from its top left corner. */
+.rf-camera .rf-head { position: absolute; left: 32px; right: 32px; top: 80px; }
+.rf-camera .rf-title { font-size: 32.8px; line-height: 35.42px; letter-spacing: -0.16px; }
+
+.rf-camera-body {
+  position: absolute;
+  left: 32px;
+  top: 285px;
+  width: 338px;
+  height: 302px;
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgb(163, 36, 58), rgb(94, 16, 32));
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), inset 0 -5px 10px rgba(0, 0, 0, 0.18),
+    inset 0 0 0 1.5px rgb(62, 10, 20), 0 16px 34px rgba(0, 0, 0, 0.35);
+}
+.rf-camera-body > i { position: absolute; }
+.rf-camera-shutter {
+  left: 250px;
+  top: -14px;
+  width: 47px;
+  height: 15px;
+  border-radius: 6px 6px 0 0;
+  background: rgb(227, 196, 196);
+  box-shadow: inset 0 0 0 1px rgb(62, 10, 20);
+}
+.rf-camera-finder {
+  left: 142px;
+  top: 13px;
+  width: 34px;
+  height: 26px;
+  border-radius: 4px;
+  background: rgb(26, 20, 22);
+  box-shadow: inset 0 0 0 2px rgb(62, 10, 20);
+}
+.rf-camera-light {
+  left: 183px;
+  top: 21px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(89, 211, 107);
+  box-shadow: 0 0 6px rgb(89, 211, 107);
+}
+
+/* ---------------------------------------------------------------- the screen */
+.rf-camera-lcd {
+  position: absolute;
+  left: 12px;
+  top: 33px;
+  width: 250px;
+  height: 232px;
+  padding: 6px;
+  border-radius: 10px;
+  background: rgb(20, 17, 19);
+  box-shadow: inset 0 0 0 2px rgb(62, 10, 20), 0 1px 0 rgba(255, 255, 255, 0.4);
+  font-variant-numeric: lining-nums;
+}
+.rf-camera-screen { position: relative; width: 238px; height: 220px; border-radius: 4px; overflow: hidden; background: #000; }
+.rf-camera-page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  animation: rf-camera-flash 0.38s ease both;
+}
+@keyframes rf-camera-flash {
+  from { opacity: 0; filter: brightness(2.4); }
+  40% { opacity: 1; }
+  to { filter: brightness(1); }
+}
+.rf-camera-page img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.rf-camera-page.is-start { background: linear-gradient(rgb(90, 15, 28), rgb(30, 11, 15)); font: italic 600 32.7px/43.2px var(--rk-serif); font-variant-numeric: lining-nums; }
+.rf-camera-page.is-end { font: 400 16px/24px var(--rk-serif); font-variant-numeric: lining-nums; letter-spacing: 0.64px; color: rgb(255, 246, 236); }
+.rf-camera-page.is-end b { margin-bottom: 8px; font-size: 24px; font-weight: 400; line-height: 36px; color: rgb(255, 154, 60); text-shadow: 0 0 10px rgba(255, 140, 50, 0.55); }
+
+.rf-camera-info { position: absolute; inset: 6px; color: #fff; }
+.rf-camera-info.is-off { display: none; }
+.rf-camera-file { position: absolute; left: 6px; top: 5px; display: flex; align-items: center; gap: 4px; font: 400 10px/15px var(--rk-serif); font-variant-numeric: lining-nums; text-shadow: 0 1px 2px #000; }
+.rf-camera-file svg { width: 7.6px; height: 8.8px; filter: drop-shadow(0 1px 1px #000); }
+.rf-camera-battery { position: absolute; right: 6px; top: 4px; width: 16px; height: 9px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
+
+.rf-camera-half { position: absolute; top: 6px; width: 119px; height: 220px; }
+.rf-camera-half.is-left { left: 6px; }
+.rf-camera-half.is-right { right: 6px; }
+.rf .rf-camera-half:focus-visible { outline-offset: -4px; }
+
+/* ---------------------------------------------------------------- W/T, the round pad and MENU */
+.rf-camera-zoom {
+  position: absolute;
+  left: 270px;
+  top: 45px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 57.5px;
+  height: 30px;
+  border-radius: 999px;
+  background: rgb(227, 196, 196);
+  box-shadow: inset 0 0 0 1px rgb(62, 10, 20), inset 0 -2px 3px rgba(0, 0, 0, 0.12);
+  font: 700 9px/12px var(--rk-serif);
+  color: var(--rk-dark);
+}
+.rf-camera-pad {
+  position: absolute;
+  left: 270px;
+  top: 117px;
+  width: 57.5px;
+  height: 57.5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #fff 0%, rgb(227, 196, 196) 45%, rgb(158, 135, 135) 100%);
+  box-shadow: inset 0 0 0 1.5px rgb(62, 10, 20), 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+.rf .rf-camera-key, .rf .rf-camera-ok { position: absolute; border-radius: 50%; color: var(--rk-dark); transition: transform 0.1s ease; }
+.rf-camera-key { display: grid; place-items: center; }
+.rf-camera-key::after { content: ''; position: absolute; inset: -9px; } /* a finger needs more than the arrow */
+.rf-camera-key svg { width: 6.3px; height: 8.4px; }
+.rf-camera-key.is-up, .rf-camera-key.is-down { left: 18.75px; width: 20px; height: 17px; }
+.rf-camera-key.is-left, .rf-camera-key.is-right { top: 19px; width: 17px; height: 20px; }
+.rf-camera-key.is-up { top: 0; }
+.rf-camera-key.is-down { bottom: 0; }
+.rf-camera-key.is-left { left: 0; }
+.rf-camera-key.is-right { right: -1px; animation: rf-camera-nudge 1.5s ease-in-out infinite; }
+.rf-camera-key.is-up svg { width: 7.2px; height: 7.6px; transform: rotate(-90deg); }
+.rf-camera-key.is-down svg { width: 7.2px; height: 7.6px; transform: rotate(90deg); }
+.rf-camera-key.is-left svg { transform: rotate(180deg); }
+.rf-camera-ok {
+  left: 16.75px;
+  top: 17px;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  background: rgb(182, 157, 157);
+  box-shadow: inset 0 0 0 1.5px rgb(62, 10, 20), inset 0 2px 3px rgba(255, 255, 255, 0.4);
+  font: 800 8px/11px var(--rk-serif);
+}
+.rf-camera-key:active, .rf-camera-ok:active { transform: scale(0.88); }
+.rf .rf-camera-key:focus-visible, .rf .rf-camera-ok:focus-visible { outline-color: var(--rk-red); outline-offset: 0; }
+@keyframes rf-camera-nudge {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+  50% { background: rgba(255, 255, 255, 0.35); box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.55); }
+}
+.rf-camera-menu {
+  position: absolute;
+  left: 273px;
+  top: 241px;
+  width: 52px;
+  height: 18px;
+  border-radius: 999px;
+  background: rgb(227, 196, 196);
+  box-shadow: inset 0 0 0 1px rgb(62, 10, 20);
+  font: 700 8px/18px var(--rk-serif);
+  letter-spacing: 0.48px;
+  color: var(--rk-dark);
+}
+
+/* ---------------------------------------------------------------- the shine, the bow and the charm */
+.rf-camera-gloss {
+  left: 3px;
+  right: 3px;
+  top: 3px;
+  height: 121px;
+  border-radius: 17px 17px 50% 50% / 17px 17px 44.5px 44.5px;
+  background: linear-gradient(rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+.rf-camera-bow, .rf-camera-charm { position: absolute; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3)); }
+.rf-camera-bow { left: -19.8px; top: -42.6px; width: 67.6px; height: 42.25px; transform: rotate(-14deg); }
+.rf-camera-bow path, .rf-camera-bow rect { fill: rgb(247, 240, 226); stroke: rgba(150, 120, 95, 0.35); stroke-width: 0.8; }
+.rf-camera-charm { left: -19px; top: 132px; width: 37px; height: 37px; }
+.rf-camera-charm path:first-child { fill: rgb(209, 210, 214); stroke: rgb(136, 135, 142); stroke-width: 1.2; }
+.rf-camera-charm path:last-child { fill: rgb(247, 247, 248); }
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-camera-page { animation-name: rf-fade; }
+}

@@ -85,7 +85,7 @@ test('the sample invoice is clearly marked, priced at 19900 paise, carries the s
   assert.equal(inv.item.unitPaise, PRICE_PAISE);
   assert.equal(inv.item.amountPaise, PRICE_PAISE);
   assert.equal(inv.item.sac, GST.GST_SAC);
-  assert.match(inv.item.description, /90 days/);
+  assert.match(inv.item.description, /valid 1 year/);
   assert.deepEqual(inv.seller, {
     legalName: BUSINESS.BUSINESS_LEGAL_NAME,
     brandName: BUSINESS.BUSINESS_BRAND_NAME,

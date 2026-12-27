@@ -5,6 +5,8 @@
  * Hindi notes: the recipient's and sender's gender is unknown, so Hindi copy avoids gendered
  * verb endings (uses noun phrases, imperatives with आप, or the honorific plural).
  */
+import { linkLife } from '../core/limits.js';
+
 export default {
   en: {
     'common.mute': 'Mute sound',
@@ -26,9 +28,6 @@ export default {
     'lock.askAnon': 'Ask the person who sent it if you do not have it.',
     'lock.hint': 'Hint from {from}:',
     'lock.open': 'Open the gift',
-    'lock.backToEdit': 'Back to edit',
-    'lock.changePin': 'Change PIN',
-    'lock.previewTag': 'Preview',
     'lock.typeAll': 'Type the {n}-digit PIN.',
     'lock.wrong': 'That PIN is not right. Try again.',
     'lock.wrongLeft': (v) => (v.n === 1 ? 'That PIN is not right. 1 try left for now.' : `That PIN is not right. ${v.n} tries left for now.`),
@@ -49,7 +48,7 @@ export default {
 
     'page.loading': 'Getting your surprise ready…',
     'page.expiredTitle': 'This surprise has floated away',
-    'page.expiredText': (v) => `Birthday surprises stay open for ${v.days ? `${v.days} days` : 'a limited time'}, and this one has ended. The love behind it hasn’t 💛`,
+    'page.expiredText': (v) => `This birthday surprise was open for ${v.days ? linkLife(v.days) : 'a limited time'}, and now it has ended. The love behind it hasn’t 💛`,
     'page.brokenTitle': 'This link seems broken',
     'page.brokenText': 'Check that the whole link was copied, or ask the person who sent it to share it again.',
     'page.pendingTitle': 'This surprise isn’t ready yet',
@@ -82,9 +81,6 @@ export default {
     'lock.askAnon': 'PIN नहीं पता? भेजने वाले से पूछ लीजिए।',
     'lock.hint': '{from} का इशारा:',
     'lock.open': 'तोहफ़ा खोलें',
-    'lock.backToEdit': 'एडिट पर वापस',
-    'lock.changePin': 'PIN बदलें',
-    'lock.previewTag': 'प्रीव्यू',
     'lock.typeAll': 'पूरा {n} अंकों का PIN डालें।',
     'lock.wrong': 'यह PIN सही नहीं है। फिर से कोशिश करें।',
     'lock.wrongLeft': (v) => `यह PIN सही नहीं है। अभी ${v.n} कोशिश${v.n === 1 ? '' : 'ें'} और बाकी हैं।`,
@@ -105,7 +101,7 @@ export default {
 
     'page.loading': 'आपका सरप्राइज़ तैयार हो रहा है…',
     'page.expiredTitle': 'यह सरप्राइज़ अब उड़ चुका है',
-    'page.expiredText': (v) => `जन्मदिन के सरप्राइज़ ${v.days ? `${v.days} दिनों तक` : 'कुछ समय तक ही'} खुले रहते हैं, और यह वाला अब बंद हो गया है। पर इसके पीछे का प्यार नहीं 💛`,
+    'page.expiredText': (v) => `यह जन्मदिन का सरप्राइज़ ${v.days ? `${linkLife(v.days, 'hi')} तक` : 'कुछ समय तक ही'} खुला था, और अब बंद हो गया है। पर इसके पीछे का प्यार नहीं 💛`,
     'page.brokenTitle': 'यह लिंक ठीक नहीं लग रहा',
     'page.brokenText': 'देख लीजिए कि पूरा लिंक कॉपी हुआ है, या भेजने वाले से इसे दोबारा भेजने को कहिए।',
     'page.pendingTitle': 'यह सरप्राइज़ अभी तैयार नहीं है',

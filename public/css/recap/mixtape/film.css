@@ -1,0 +1,188 @@
+/* The mixtape film: the stage, its six skies, the scrolled page and the type its parts share. Each part
+   has its own sheet (opening, heart, side-a, flip, letter, list, ending; tape: the cassette) with .mx-<part>…
+   classes. Everything is drawn in stage pixels: js/recap/mixtape/film/index.js scales the stage and sets
+   its size as --W and --H. */
+.mx {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: rgb(7, 5, 13);
+  color: #fff;
+  font: 400 16px/1.5 var(--mx-ui);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.mx svg, .mx img, .mx canvas { max-width: none; }
+.mx button { font-family: inherit; color: inherit; touch-action: manipulation; }
+.mx :focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.mx-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+/* Between two rounds of the preview the picture fades. The pause button stays: a pause may fall into it. */
+.mx-skies, .mx-scroll { transition: opacity 0.4s ease; }
+.mx-stage.is-fading :is(.mx-skies, .mx-scroll) { opacity: 0; }
+
+/* ---------------------------------------------------------------- the skies */
+.mx-skies, .mx-skies i { position: absolute; inset: 0; }
+/* A pixel over the edge, where a scaled stage may end in the middle of a pixel. */
+.mx-skies { right: -1px; bottom: -1px; overflow: hidden; }
+.mx-sky { opacity: 0; transition: opacity 1.4s ease; }
+.mx-sky.is-on { opacity: 1; }
+.mx-sky--ink {
+  background:
+    radial-gradient(60% 40% at 80% 30%, rgba(110, 195, 255, 0.22), transparent 70%),
+    radial-gradient(70% 45% at 15% 70%, rgba(255, 95, 180, 0.24), transparent 70%),
+    rgb(7, 5, 13);
+}
+.mx-sky--rose {
+  background:
+    radial-gradient(60% 42% at 50% 42%, rgba(255, 95, 180, 0.34), transparent 72%),
+    radial-gradient(50% 35% at 50% 100%, rgba(139, 92, 246, 0.25), transparent 70%),
+    rgb(10, 6, 18);
+}
+.mx-sky--violet {
+  background:
+    radial-gradient(70% 45% at 50% 20%, rgba(139, 92, 246, 0.4), transparent 70%),
+    radial-gradient(60% 40% at 50% 100%, rgba(110, 195, 255, 0.25), transparent 70%),
+    rgb(11, 8, 32);
+}
+.mx-sky--dusk {
+  background:
+    radial-gradient(90% 50% at 50% 105%, rgba(255, 120, 170, 0.45), transparent 65%),
+    radial-gradient(70% 45% at 85% 0, rgba(110, 195, 255, 0.25), transparent 70%),
+    linear-gradient(rgb(20, 13, 51), rgb(29, 18, 64));
+}
+.mx-sky--night {
+  background:
+    radial-gradient(70% 45% at 50% 0, rgb(44, 33, 112), transparent 65%),
+    linear-gradient(rgb(18, 14, 51), rgb(7, 5, 13));
+}
+.mx-sky--dawn {
+  background:
+    radial-gradient(80% 50% at 50% 100%, rgb(255, 198, 163), transparent 60%),
+    radial-gradient(70% 50% at 0 0, rgb(199, 180, 255), transparent 60%),
+    linear-gradient(rgb(111, 95, 214), rgb(197, 138, 216) 55%, rgb(255, 179, 167));
+}
+.mx-stars {
+  opacity: 0;
+  background-image:
+    radial-gradient(1.2px 1.2px at 14% 19%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 33% 7%, #fff 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 57% 23%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 78% 11%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 91% 31%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 8% 44%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 69% 47%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 24% 63%, #fff 50%, transparent 51%),
+    radial-gradient(1.3px 1.3px at 86% 68%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 46% 81%, #fff 50%, transparent 51%);
+  transition: opacity 1.4s ease;
+}
+.mx-stars.is-on { opacity: 0.55; }
+/* A fine grain over every sky, from a small picture of noise. */
+.mx-grain {
+  opacity: 0.12;
+  mix-blend-mode: overlay;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -.4'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ---------------------------------------------------------------- what scrolls: the opening's hub, then the page */
+.mx-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.mx-scroll::-webkit-scrollbar { display: none; }
+.mx-scroll:focus { outline: none; } /* only so that the arrow keys scroll it */
+.mx-scroll.is-locked { overflow: hidden; }
+.mx-hub { position: relative; width: 100%; height: var(--H); }
+/* It begins right under the heart, and the first part a little lower. The empty strip over the hub lets
+   taps through to the heart. Its sides are cut: a halo or a block that swings in or leans is wider than a phone. */
+.mx-page {
+  position: relative;
+  overflow-x: clip;
+  margin-top: -192px;
+  padding: 113px 0 48px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.8s ease;
+}
+.mx-page.is-on { opacity: 1; visibility: visible; }
+.mx-page > * { pointer-events: auto; }
+
+.mx-part { position: relative; }
+/* A part's content is 390 wide in the middle of whatever width there is. */
+.mx-col { position: relative; width: 390px; margin-inline: auto; }
+/* A part that stands still while the page moves on: .mx-pinned is as long as that takes (--run). */
+.mx-pinned { height: calc(var(--H) + var(--run)); }
+.mx-pin {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 390px;
+  height: var(--H);
+  margin-inline: auto;
+  padding: 0 24px;
+}
+
+/* A block that swings up from the floor when it is scrolled to (f.reveal). Its parent may have a
+   perspective; --rv-x lets it come from the side. */
+.mx-rv {
+  opacity: 0;
+  transform: translate3d(var(--rv-x, 0px), 64px, 160px) rotateX(-38deg);
+  transition: opacity 0.5s ease, transform 1s cubic-bezier(0.2, 1.2, 0.35, 1);
+}
+.mx-rv.is-in { opacity: 1; transform: none; }
+
+/* ---------------------------------------------------------------- the type all parts share */
+.mx-kicker {
+  display: block;
+  color: var(--mx-pink);
+  font: 700 12px/18px var(--mx-ui);
+  letter-spacing: 2.16px;
+  text-transform: uppercase;
+  text-shadow: 0 0 10px rgba(255, 95, 180, 0.6);
+}
+.mx-h {
+  margin: 8px 0 0;
+  color: #fff;
+  font: 400 44px/44.88px var(--mx-serif);
+  letter-spacing: -0.44px;
+  overflow-wrap: anywhere;
+}
+.mx-h.is-mid { font-size: 40px; line-height: 41.6px; letter-spacing: normal; text-align: center; }
+.mx-h i { color: rgba(255, 255, 255, 0.5); font-style: italic; }
+.mx-sub { color: rgba(255, 255, 255, 0.7); font: 500 14px/21px var(--mx-ui); text-align: center; }
+
+/* ---------------------------------------------------------------- pause (the maker's preview only) */
+.mx-pause {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-left: -24px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  background: rgba(60, 60, 64, 0.55);
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.4);
+}
+.mx-pause svg { width: 20px; height: 20px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mx-rv { transform: none; }
+  .mx *, .mx *::before, .mx *::after { animation-iteration-count: 1 !important; }
+}

@@ -1,0 +1,156 @@
+/* The recap film: a 390×845 stage scaled to the box it is given, the headings, the back and next
+   buttons and the pause button. Each scene has its own sheet (scene-<id>.css) with .rf-<id>- classes.
+
+   Scenes are drawn in stage pixels. A scene never paints a full background itself: the film may fill a
+   whole screen, so backgrounds are "looks" behind the stage (.rf-look--<id>), shown by data-scene. */
+.rf {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: rgb(62, 10, 20);
+  color: var(--rf-cream);
+  font-family: var(--rk-serif);
+  font-size: 16px;
+  line-height: 1.5;
+  text-align: center;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.rf svg, .rf img { max-width: none; }
+.rf button { font-family: inherit; color: inherit; touch-action: manipulation; }
+.rf :focus-visible { outline: 2px solid var(--rf-cream); outline-offset: 3px; }
+.rf .rf-scene:focus { outline: none; border-radius: 0; } /* only the place a screen reader starts from */
+
+.rf-back, .rf-look { position: absolute; inset: 0; }
+.rf-back { background: radial-gradient(94% 60% at 50% 30%, rgb(127, 27, 44) 0%, rgb(94, 16, 29) 55%, rgb(65, 10, 21) 100%); }
+.rf-back::after { /* the corners are a little darker, in every scene */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(127% 88% at 50% 44.5%, transparent 56%, rgba(0, 0, 0, 0.5) 100%);
+}
+.rf-look { opacity: 0; transition: opacity 0.38s ease; }
+
+.rf-stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 390px;
+  height: 845px;
+  margin: -422.5px 0 0 -195px;
+  transform-origin: 50% 50%;
+}
+.rf-scene { position: absolute; inset: 0; outline: none; }
+.rf-scene.is-fwd { animation: rf-fwd 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.rf-scene.is-back { animation: rf-bwd 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.rf-scene.is-fade { animation: rf-fade 0.6s ease both; }
+@keyframes rf-fwd { from { opacity: 0; transform: translateX(28px); } }
+@keyframes rf-bwd { from { opacity: 0; transform: translateX(-28px); } }
+@keyframes rf-fade { from { opacity: 0; } }
+/* Shared movements for the scenes. */
+@keyframes rf-up { from { opacity: 0; transform: translateY(10px); } }
+@keyframes rf-pop { from { opacity: 0; transform: scale(0.3); } }
+@keyframes rf-spin { to { transform: rotate(360deg); } }
+@keyframes rf-blink { 50% { opacity: 0.15; } }
+
+/* ---------------------------------------------------------------- headings */
+.rf-eyebrow {
+  font: 600 11.52px/17.28px var(--rk-serif);
+  letter-spacing: 1.38px;
+  text-transform: uppercase;
+  font-variant-numeric: lining-nums;
+  color: var(--rf-cream);
+  opacity: 0.75;
+}
+.rf-title {
+  margin: 6px 0 0;
+  font: 700 29.35px/31.7px var(--rk-serif);
+  letter-spacing: -0.14px;
+  color: var(--rf-cream);
+  text-shadow: 0 2px 10px rgba(30, 4, 10, 0.45);
+}
+.rf-title em { font-style: italic; font-weight: 600; color: var(--rf-pink); }
+
+/* ---------------------------------------------------------------- back + next, 709px down the stage */
+.rf-nav {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 709px;
+  z-index: 41;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.rf-nav__back {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid rgba(247, 239, 225, 0.55);
+  border-radius: 50%;
+  background: rgba(30, 8, 14, 0.35);
+  color: var(--rf-cream);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+}
+.rf-nav__back svg { width: 20px; height: 20px; }
+.rf-nav__next {
+  min-width: 200px;
+  height: 52px;
+  padding: 0 28px;
+  border-radius: 999px;
+  background: var(--rk-red);
+  color: var(--rf-cream);
+  font: 700 15.2px/15.2px var(--rk-ui) !important;
+  letter-spacing: 0.15px;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+.rf-nav__next:active, .rf-nav__back:active { transform: scale(0.97); }
+
+/* ---------------------------------------------------------------- pause (the maker's preview only) */
+.rf-pause {
+  position: absolute;
+  left: 171px;
+  top: 773px;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  background: rgba(60, 60, 64, 0.55);
+  color: #fff;
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.4);
+}
+.rf-pause svg { width: 20px; height: 20px; }
+
+/* ---------------------------------------------------------------- the YouTube player
+   YouTube asks for a player of at least 200×200 with nothing drawn over it, so it is never scaled with
+   the stage: it sits in a layer above the film, and its close button is beside it, not on it. */
+.rf-yt { position: absolute; z-index: 60; }
+.rf-yt iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: 10px; background: #000; }
+.rf-yt__close {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  background: rgb(60, 14, 24);
+  color: #fff;
+  cursor: pointer;
+}
+.rf-yt__close svg { width: 16px; height: 16px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-scene.is-fwd, .rf-scene.is-back { animation-name: rf-fade; }
+  .rf *, .rf *::before, .rf *::after { animation-iteration-count: 1 !important; }
+}

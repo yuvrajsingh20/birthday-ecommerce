@@ -445,6 +445,17 @@ export async function removeGiftMedia(giftId, files = []) {
   await fsp.rm(path.join(DIRS.media, giftId), { recursive: true, force: true });
 }
 
+/**
+ * Delete some of a gift's photos (on disk and in Supabase Storage) and keep the rest: the buyer of a
+ * recap can change its photos after payment. Throws when a file can't be deleted, like removeUploads.
+ */
+export async function removeMediaFiles(giftId, files) {
+  const names = (files || []).filter((f) => PHOTO_FILE_RE.test(String(f)));
+  if (!isId(giftId) || !names.length) return;
+  for (const f of names) await fsp.rm(path.join(DIRS.media, giftId, f), { force: true });
+  if (sb.supabaseEnabled) await sb.removeObjects(names.map((f) => sb.mediaPath(giftId, f)));
+}
+
 /* ------------------------------------------------------------------ orders + payments index */
 export async function saveOrderIndex(orderId, giftId) {
   if (!ORDER_ID_RE.test(String(orderId))) return;

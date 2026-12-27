@@ -5,7 +5,7 @@
  *   &only=1                              play just that scene
  *   &lang=hi                             Hindi UI
  *   &preview=1                           creator preview chrome (badge + Back) and finale CTA
- *   &reasons=0..5  &photos=0..5  &age=23|none  &cake=chocolate|strawberry|vanilla
+ *   &reasons=0..5  &photos=0..8  &age=23|none  &cake=chocolate|strawberry|vanilla
  *   &name=...  &from=...  &letter=short|long
  *   &occasion=christmas                  the Christmas film, with &tree=classic|rose|snow
  *   &autostart=1                         skip the "Start" button (no audio until a tap)
@@ -16,23 +16,27 @@
 import * as i18n from '../js/core/i18n.js';
 import * as audio from '../js/core/audio.js';
 import { setOccasion } from '../js/core/occasion.js';
+import { MAX_PHOTOS } from '../js/core/limits.js';
 import { createPlayer, normaliseGift } from '../js/film/player.js';
 import { getConfig } from '../js/core/api.js';
-import { loadScenes, useChristmasMusic, SCENE_IDS as BIRTHDAY_IDS, CHRISTMAS_IDS } from '../js/film/scenes/index.js';
+import { loadScenes, useChristmasMusic, useRecapMusic, SCENE_IDS as BIRTHDAY_IDS, CHRISTMAS_IDS, RECAP_IDS } from '../js/film/scenes/index.js';
 
 const q = new URLSearchParams(location.search);
-const xmas = setOccasion(q.get('occasion')) === 'christmas';
+const occasion = setOccasion(q.get('occasion'));
+const xmas = occasion === 'christmas';
+const recap = occasion === 'recap';
 // As on a real Christmas page: the song buffers from now on, before the Start tap.
 if (xmas) useChristmasMusic();
-const SCENE_IDS = xmas ? CHRISTMAS_IDS : BIRTHDAY_IDS;
-const num = (k, d) => (q.has(k) ? Math.max(0, Math.min(5, Number(q.get(k)) || 0)) : d);
+else if (recap) useRecapMusic();
+const SCENE_IDS = recap ? RECAP_IDS : xmas ? CHRISTMAS_IDS : BIRTHDAY_IDS;
+const num = (k, d, max) => (q.has(k) ? Math.max(0, Math.min(max, Number(q.get(k)) || 0)) : d);
 if (q.get('lang') === 'hi' || q.get('lang') === 'en') i18n.setLang(q.get('lang'), { persist: false });
 
 const hi = i18n.getLang() === 'hi';
 const REASONS = hi
   ? ['तुम्हारी हँसी मेरी पसंदीदा आवाज़ है', 'तुम्हारे साथ हर दिन त्योहार लगता है', 'तुम मेरी हर बात ध्यान से सुनते हो', 'मुश्किल दिनों में तुम्हारा फ़ोन सब ठीक कर देता है', 'तुमसे दुनिया थोड़ी और प्यारी है']
   : ['Your laugh fixes my worst days', 'You remember every little thing', 'You make Mondays feel like Fridays', 'You never let me give up', 'The world is softer with you in it'];
-const CAPTIONS = hi ? ['गोवा, 2023', 'दिवाली की रात', 'पिकनिक', '', 'समंदर किनारे'] : ['Goa, 2023', 'Diwali night', 'That picnic', '', 'Beach day'];
+const CAPTIONS = hi ? ['गोवा, 2023', 'दिवाली की रात', 'पिकनिक', '', 'समंदर किनारे', 'बारिश वाली शाम', 'पहली बाइक राइड', 'छत पर चाय'] : ['Goa, 2023', 'Diwali night', 'That picnic', '', 'Beach day', 'That rainy evening', 'First bike ride', 'Chai on the terrace'];
 const LETTER_SHORT = hi
   ? 'जन्मदिन मुबारक! तुम्हारे साथ बिताया हर पल मेरे लिए ख़ास है। इस साल तुम्हें ढेर सारी ख़ुशियाँ मिलें।'
   : 'Happy birthday! Every moment with you is a gift. I hope this year is gentle and full of good surprises.';
@@ -40,8 +44,8 @@ const LETTER_LONG = hi
   ? 'जन्मदिन मुबारक हो! सोचता रहता हूँ कि तुम्हारे जैसा दोस्त मिलना कितनी बड़ी किस्मत है। तुमने मुझे मेरे सबसे बुरे दिनों में भी संभाला, और मैं शायद ही कभी शुक्रिया कह पाया। इस साल तुम्हारी हर छोटी-बड़ी ख़्वाहिश पूरी हो, और हर सुबह तुम्हें थोड़ी और मुस्कान दे। तुम हो तो सब कुछ आसान लगता है। ढेर सारा प्यार।'
   : 'Happy birthday! I keep thinking about how lucky I am to know you. You have been there on my worst days and somehow made them lighter, and I never say thank you enough. This year I hope every small wish comes true, every morning gives you a reason to smile, and every plan you keep postponing finally happens. Thank you for being exactly who you are.';
 
-const nR = num('reasons', 5);
-const nP = num('photos', 3);
+const nR = num('reasons', 5, REASONS.length);
+const nP = num('photos', 3, MAX_PHOTOS);
 const draft = {
   recipient: q.get('name') || (hi ? 'अनन्या' : 'Ananya'),
   sender: q.get('from') || (hi ? 'राहुल' : 'Rahul'),
@@ -56,8 +60,12 @@ const draft = {
     : 'This year had its hard days, and somehow you were in all of the good ones. I still think about that rainy evening when everything was shut and we ate cake on the steps and laughed until the guard came. I hope these days are slow and warm, with good food, long calls and no alarms. Thank you for being the person I come home to.')
     : q.get('letter') === 'short' ? LETTER_SHORT : LETTER_LONG,
   lang: i18n.getLang(),
-  occasion: xmas ? 'christmas' : 'birthday',
+  occasion: recap ? 'recap' : xmas ? 'christmas' : 'birthday',
   tree: q.get('tree') || 'classic',
+  moments: recap ? (hi ? ['पहली यात्रा', 'आलसी रविवार', 'देर रात की हँसी'] : ['Our first trip', 'That lazy Sunday', 'Laughing until 2']) : undefined,
+  wishes: recap ? (hi ? ['सुस्त सुबहें', 'एक नई यात्रा', 'शुक्रिया ज़ोर से'] : ['Slow mornings', 'One new trip', 'Saying thank you out loud']) : undefined,
+  songTitle: recap ? (hi ? 'रात की ड्राइव वाला गाना' : 'The night-drive song') : '',
+  songUrl: '',
 };
 const gift = normaliseGift(draft);
 const state = { ready: false, scene: null, log: [], player: null, gift };
@@ -115,7 +123,7 @@ else {
   btn.textContent = 'Start ▶';
   btn.addEventListener('click', () => {
     audio.unlock();
-    if (xmas) audio.playMusic('theme'); // in this tap, like the gift's "Unwrap it"
+    if (xmas || recap) audio.playMusic('theme'); // in this tap, like the gift's "Unwrap it"
     wrap.remove();
     boot();
   });

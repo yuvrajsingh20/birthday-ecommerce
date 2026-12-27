@@ -8,33 +8,37 @@
   "intro": "One payment of {{polPrice}}, in Indian rupees, covers everything in a surprise. Making it and watching the complete preview cost nothing, so you only pay once you have seen exactly what the recipient will get.",
   "breadcrumb": "Pricing",
   "navLabel": "Pricing",
-  "hero": { "cta": false },
+  "hero": { "tone": "peach", "cta": false },
   "closingTitle": "See the full preview before you pay",
-  "updated": "2026-12-15",
+  "updated": "2026-12-27",
   "status": "published",
   "faqs": [
     { "q": "Can I try it before paying?", "a": "<p>Yes. Making a surprise and watching all of it in the preview cost nothing. You pay {{polPrice}} only when you want the private link to send.</p>" },
     { "q": "Does the recipient pay anything?", "a": "<p>No. Opening the surprise costs them nothing, and they don't need an app or an account. All they need is the link and the PIN.</p>" },
-    { "q": "Do I pay again if they watch it many times?", "a": "<p>No. For {{days}} days from payment they can open it as often as they like.</p>" },
+    { "q": "Do I pay again if they watch it many times?", "a": "<p>No. For {{linkLife}} from payment they can open it as often as they like.</p>" },
     { "q": "Can I change a surprise after paying?", "a": "<p>No. A paid surprise is sealed, so what they open is what you previewed. If you spot a mistake within {{polCancelHours}} hours of paying and the surprise hasn't been opened yet, write to us: we cancel it and refund you, so you can make a corrected one. After that there is no refund for mistakes, but you can make a new surprise at any time.</p>" },
     { "q": "Will I get an invoice?", "a": "<p>Yes. You can open your invoice from the share screen in the browser you paid with. {{polTaxNote}}</p>" }
   ]
 }
 -->
-<section class="band">
+<section class="band band--blue">
   <div class="wrap narrow">
     <h2>The price</h2>
-    <div class="price-card">
-      <p class="eyebrow">Personalised digital birthday or Christmas surprise</p>
-      <p class="price"><span class="price__amount">{{polPrice}}</span><span class="price__per">per surprise, paid once</span></p>
-      <ul>
-        <li>One-time payment for one surprise, in Indian rupees (INR)</li>
-        <li>{{polTaxNote}}</li>
-        <li>No convenience fee, delivery charge or other extra added by us</li>
-        <li>No subscription and no automatic renewal</li>
-      </ul>
-      <a class="btn btn--primary btn--block" href="{{createUrl}}" data-track="cta_click" data-cta="pricing-card">Start making one</a>
-      <!--christmas--><p class="cta-note">Making one for Christmas? <a href="/christmas">Start with a tree</a></p><!--/christmas-->
+    <div class="price-card price-card--ticket">
+      <div class="price-card__stub">
+        <p class="price"><span class="price__amount">{{polPrice}}</span><span class="price__per">per surprise, paid once</span></p>
+        <a class="btn btn--primary btn--block" href="{{createUrl}}" data-track="cta_click" data-cta="pricing-card">Start making one</a>
+      </div>
+      <div class="price-card__body">
+        <h3>A personalised digital birthday or Christmas surprise</h3>
+        <ul class="ticks">
+          <li>One-time payment for one surprise, in Indian rupees (INR)</li>
+          <li>{{polTaxNote}}</li>
+          <li>No convenience fee, delivery charge or other extra added by us</li>
+          <li>No subscription and no automatic renewal</li>
+        </ul>
+        <!--christmas--><p class="price-card__more">Making one for Christmas? <a href="/christmas">Start with a tree</a></p><!--/christmas-->
+      </div>
     </div>
   </div>
 </section>
@@ -50,7 +54,7 @@
       <li>Up to {{reasons}} short reasons you love them, one on each balloon or string of lights</li>
       <li>Up to {{photos}} photos with captions (optional)</li>
       <li>A letter of up to {{letterMax}} characters</li>
-      <li>A 4- or 6-digit PIN that you choose, with an optional hint</li>
+      <li>A 4- or 6-digit PIN that you choose after the preview, with an optional hint</li>
     </ul>
     <h3>What they see</h3>
     <p>A short interactive film in their web browser. For a birthday, they shoot an arrow into a heart and "Happy Birthday" appears; a tree grows into a heart around their name; they light the candles on your cake, blow them out and cut it; they pop balloons to read your reasons; your photos hang on fairy lights; your letter opens; then comes a short birthday clip or fireworks, and a finale. For Christmas, they launch a star to the top of a tree, Merry Christmas fills the screen and the lights come on; then come a plum cake, Santa with a sleigh of gifts (each holding one of your reasons), your photos on coloured bulbs, your letter in a red envelope, and a finale. Both have music and sound effects, and both also work with the sound off.</p>
@@ -58,7 +62,7 @@
     <ul>
       <li>A free, complete preview before you pay</li>
       <li>Instant delivery: the private link and the PIN appear on your screen as soon as your payment is confirmed</li>
-      <li>A private link that works for {{days}} days from payment, with unlimited views</li>
+      <li>A private link that stays open for {{linkLife}} from payment, with unlimited views</li>
       <li>English or Hindi: you choose the language it opens in, and the recipient can switch between the two</li>
       <li>Works in the web browser on phones and computers, with no app or account for you or them</li>
       <li>An invoice for your payment</li>
@@ -96,8 +100,8 @@
 <section class="band">
   <div class="wrap narrow">
     <h2>How long the surprise lasts</h2>
-    <p>The link works for {{days}} days from the moment your payment is confirmed. In that time the recipient can open it as often as they like, always with the PIN.</p>
-    <p>When the {{days}} days are up, the link shows that the surprise has ended, and the names, messages and photos in it are deleted by our regular clean-up, which runs every 6 hours. Nothing is charged when it ends, and nothing renews. You can still open your invoice from the browser you paid with.</p>
+    <p>The link stays open for {{linkLife}} from the moment your payment is confirmed. In that time the recipient can open it as often as they like, always with the PIN.</p>
+    <p>After {{linkLife}} the link closes. It then shows that the surprise has ended, and the names, messages and photos in it are deleted by our regular clean-up, which runs every 6 hours. Nothing is charged when it ends, and nothing renews. You can still open your invoice from the browser you paid with.</p>
     <p>A paid surprise can't be edited, so check the preview carefully before you pay. You can delete a surprise at any time with "Delete this gift" in the share screen of the browser you bought it with; deleting does not by itself lead to a refund.</p>
   </div>
 </section>
@@ -109,10 +113,10 @@
       <li><strong>You changed your mind:</strong> full refund if you ask within {{polCancelHours}} hours of payment and the surprise hasn't been opened yet (nobody has entered the correct PIN on its link). The link is then closed and its content deleted. After that window, or once it has been opened, the surprise counts as delivered and can't be cancelled for a refund.</li>
       <li><strong>It doesn't work properly:</strong> if a fault on our side stops the surprise from opening or playing properly, we fix it, or refund you in full if we can't fix it within 3 working days of your report.</li>
       <li><strong>Paid twice, or paid without getting a surprise:</strong> if you paid twice for the same surprise, the extra payment is refunded in full. If no surprise was created or activated for your payment (for example because it arrived after the unpaid surprise had already been removed), the whole payment is refunded. We spot both cases ourselves and refund without waiting to be asked.</li>
-      <li><strong>Payment failed but money was debited:</strong> your bank or Razorpay normally reverses it automatically, usually within 5-7 working days. If not, write to us with the details and we will follow it up with Razorpay.</li>
-      <li><strong>No refund</strong> for a surprise removed because its content breaks our <a href="/terms-and-conditions">Terms and Conditions</a>, or after its {{days}} days have ended.</li>
+      <li><strong>Payment failed but money was debited:</strong> your bank or Razorpay normally reverses it automatically, usually within 5 to 7 working days. If not, write to us with the details and we will follow it up with Razorpay.</li>
+      <li><strong>No refund</strong> for a surprise removed because its content breaks our <a href="/terms-and-conditions">Terms and Conditions</a>, or once its link has closed after {{linkLife}}.</li>
     </ul>
-    <p>Approved refunds go back only to the original payment method. We start them through Razorpay within 2 working days, and they usually arrive within 5-7 working days, depending on your bank. There are no cancellation fees. Every case, and how to ask, is in the <a href="/terms-and-conditions#refunds">Terms and Conditions</a>. None of this limits your rights under consumer law.</p>
+    <p>Approved refunds go back only to the original payment method. We start them through Razorpay within 2 working days, and they usually arrive within 5 to 7 working days, depending on your bank. There are no cancellation fees. Every case, and how to ask, is in the <a href="/terms-and-conditions#refunds">Terms and Conditions</a>. None of this limits your rights under consumer law.</p>
   </div>
 </section>
 

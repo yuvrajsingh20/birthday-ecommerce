@@ -1,0 +1,30 @@
+/*
+ * /yearly-recaps: pick one of the two recaps, a record or a cassette. Loaded after site.css.
+ */
+.is-recaps .hero__in { padding-bottom: 36px; }
+.recaps { padding-bottom: var(--band); background: var(--lavender); }
+.recaps__cards { display: grid; gap: var(--gutter); padding: 0; list-style: none; }
+.recap-card { display: flex; flex-direction: column; margin: 0; padding: 24px 22px 28px; border-radius: var(--r); }
+.recap-card--record { background: var(--peach); }
+.recap-card--tape { background: var(--blue); }
+.recap-card__title { margin-top: 30px; font-size: 2.35rem; }
+.recap-card__title::after { content: ''; display: block; width: 40px; height: 2px; margin: 20px 0 18px; background: currentColor; }
+.recap-card__text { max-width: 28em; margin-bottom: 24px; }
+.recap-card__foot { margin-top: auto; }
+.recap-card__go { width: 100%; }
+.recap-card__price { margin: 12px 0 0; }
+
+@media (min-width: 700px) {
+  .recaps__cards { grid-template-columns: 1fr 1fr; }
+  .recap-card { padding: clamp(24px, 2.8vw, 40px); }
+  .recap-card__title { font-size: clamp(2.1rem, 3.4vw, 3rem); }
+}
+@media (min-width: 1000px) {
+  .is-recaps .hero__in { padding-block: 40px 44px; }
+  .is-recaps .hero__in > .crumbs { margin-bottom: 28px; }
+  .recap-card .art { width: min(100%, 460px); }
+  .recap-card__foot { display: flex; align-items: center; gap: 22px; }
+  .recap-card__go { flex: none; width: auto; }
+  .recap-card__price { max-width: 11em; margin: 0; font-size: 1rem; line-height: 1.35; }
+}
+@media (hover: hover) { .recap-card:hover .art__record { transform: translateX(14px); } }

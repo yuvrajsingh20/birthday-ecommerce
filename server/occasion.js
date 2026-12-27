@@ -1,20 +1,35 @@
 /**
- * Occasions a gift can be made for: a birthday, or Christmas (made at /christmas/make).
+ * Occasions a gift can be made for: a birthday, Christmas (made at /christmas/make), a yearly
+ * recap (made at /yearly-recap/make), or a mixtape recap (made at /mixtape-recap/make).
  *
  * A Christmas gift stores `occasion: 'christmas'` beside its language, and its tree with the rest of
- * its content. A birthday gift stores nothing, like every gift made before Christmas existed, so old
- * links, answers and records are unchanged. The browser's side of this is public/js/core/occasion.js.
+ * its content. A recap stores `occasion: 'recap'` and its moments, song and wishes. A mixtape stores
+ * `occasion: 'mixtape'`, who it is for (group), its moments and wishes. A birthday gift stores nothing,
+ * like every gift made before Christmas existed, so old links, answers and records are unchanged.
+ * The browser's side of this is public/js/core/occasion.js.
  */
 export const CHRISTMAS = 'christmas';
+export const RECAP = 'recap';
+export const MIXTAPE = 'mixtape';
 /** The three trees a buyer can choose (the film picks the lights that go with each). */
 export const TREES = new Set(['classic', 'rose', 'snow']);
 /** The Christmas film always has the plum cake; it is stored so the content has the same shape. */
 export const CHRISTMAS_CAKE = 'plum';
+/** The recap film's record; stored so content still has a cake-shaped field. */
+export const RECAP_CAKE = 'vinyl';
+export const MIXTAPE_CAKE = 'tape';
 
 export const isChristmas = (gift) => Boolean(gift && gift.occasion === CHRISTMAS);
+export const isMixtape = (gift) => Boolean(gift && gift.occasion === MIXTAPE);
+/** Either recap: the yearly one or the mixtape. */
+export const isRecap = (gift) => Boolean(gift && (gift.occasion === RECAP || gift.occasion === MIXTAPE));
 
-/** { occasion: 'christmas' } for a Christmas gift, {} for a birthday: spread into records and answers. */
-export const occasionField = (gift) => (isChristmas(gift) ? { occasion: CHRISTMAS } : {});
+/** { occasion } for Christmas or a recap, {} for a birthday: spread into records and answers. */
+export const occasionField = (gift) => {
+  if (isChristmas(gift)) return { occasion: CHRISTMAS };
+  if (isRecap(gift)) return { occasion: gift.occasion };
+  return {};
+};
 
 const BIRTHDAY_DETAILS = {
   builderPath: '/birthday',
@@ -28,8 +43,25 @@ const CHRISTMAS_DETAILS = {
   invoiceItem: 'Personalised digital Christmas surprise',
   emoji: '🎄',
 };
+const RECAP_DETAILS = {
+  builderPath: '/yearly-recap/make',
+  product: { id: 'yearly-recap', name: 'Yearly recap link' },
+  invoiceItem: 'Personalised digital yearly recap',
+  emoji: '💿',
+};
+const MIXTAPE_DETAILS = {
+  builderPath: '/mixtape-recap/make',
+  product: { id: 'mixtape-recap', name: 'Mixtape recap link' },
+  invoiceItem: 'Personalised digital mixtape recap',
+  emoji: '📼',
+};
 /** What invoices, emails and the ad and analytics events call this gift. */
-export const detailsFor = (gift) => (isChristmas(gift) ? CHRISTMAS_DETAILS : BIRTHDAY_DETAILS);
+export const detailsFor = (gift) => {
+  if (isChristmas(gift)) return CHRISTMAS_DETAILS;
+  if (isMixtape(gift)) return MIXTAPE_DETAILS;
+  if (isRecap(gift)) return RECAP_DETAILS;
+  return BIRTHDAY_DETAILS;
+};
 
 /**
  * Words that mean a name is two people, a relation, a title or a group, so it is never cut to its
@@ -48,11 +80,11 @@ export const WHOLE_NAME_WORDS = new Set(`
   टीम परिवार मेरी मेरे मेरा हमारी हमारे आपकी
 `.trim().split(/\s+/));
 
-/** How to address the recipient in short: the first word, but "Maa and Papa" stays whole on a Christmas gift. */
+/** How to address the recipient in short: the first word, but "Maa and Papa" stays whole on Christmas and recap gifts. */
 export function shortName(gift) {
   const s = String((gift && gift.content && gift.content.recipient) || '').trim();
   const words = s.toLowerCase().replace(/[.'’]/g, '').split(/\s+/);
-  const whole = isChristmas(gift) && (/[&+,/]/.test(s) || words.some((w) => WHOLE_NAME_WORDS.has(w)));
+  const whole = (isChristmas(gift) || isRecap(gift)) && (/[&+,/]/.test(s) || words.some((w) => WHOLE_NAME_WORDS.has(w)));
   return whole ? s : s.split(/\s+/)[0];
 }
 
@@ -68,6 +100,28 @@ export function linkPreview(gift, name) {
       desc: hi
         ? 'किसी ने आपके लिए यह पेड़ सजाया है। आराम से, आवाज़ चालू करके खोलिए।'
         : 'Someone made this tree for you. Open it when you have a quiet minute, with sound on.',
+    };
+  }
+  if (isMixtape(gift)) {
+    return {
+      image: '/img/og-gift.jpg',
+      title: hi
+        ? (name ? `${name}, आपका साल इस टेप पर है` : 'आपका साल इस टेप पर है')
+        : (name ? `${name}, your year is on this tape` : 'Your year is on this tape'),
+      desc: hi
+        ? 'किसी ने आपका साल एक मिक्सटेप पर रखा है: तस्वीरें, पल और एक चिट्ठी। आराम से, आवाज़ चालू करके खोलिए।'
+        : 'Someone put your year on a mixtape: the photos, the moments and a letter. Open it when you have a quiet minute, with sound on.',
+    };
+  }
+  if (isRecap(gift)) {
+    return {
+      image: '/img/og-gift.jpg',
+      title: hi
+        ? (name ? `${name}, यह साल आपके लिए घुमाया गया है` : 'यह साल आपके लिए घुमाया गया है')
+        : (name ? `${name}, this year was spun just for you` : 'This year was spun just for you'),
+      desc: hi
+        ? 'किसी ने आपके साल की यादें, गाना और चिट्ठी एक रिकॉर्ड पर रखी है। आराम से, आवाज़ चालू करके खोलिए।'
+        : 'Someone put your year on a record: the moments, the song and a letter. Open it when you have a quiet minute, with sound on.',
     };
   }
   return {

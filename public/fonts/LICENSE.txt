@@ -12,6 +12,10 @@ Fonts in this folder (subsets), downloaded from Google Fonts / their upstream re
     Kalam — Copyright 2015 Indian Type Foundry
   bricolage-latin.woff2
     Bricolage Grotesque — Copyright 2022 The Bricolage Grotesque Project Authors
+  newsreader-display-latin.woff2
+    Newsreader (display cut, medium) — Copyright 2020 The Newsreader Project Authors — https://github.com/productiontype/Newsreader
+  schibsted-grotesk-latin.woff2
+    Schibsted Grotesk — Copyright 2023 The Schibsted-Grotesk Project Authors — https://github.com/schibsted/schibsted-grotesk
 
 All are licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org
 They may be used, embedded and redistributed with this site; they may not be sold on their own.

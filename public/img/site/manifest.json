@@ -1,154 +1,190 @@
 {
- "scene-archery": {
-  "w": 600,
-  "h": 1298,
-  "src": "/img/site/scene-archery-600.webp",
-  "variants": [
-   {
-    "w": 300,
-    "src": "/img/site/scene-archery-300.webp"
-   },
-   {
-    "w": 450,
-    "src": "/img/site/scene-archery-450.webp"
-   },
-   {
+  "scene-archery": {
     "w": 600,
-    "src": "/img/site/scene-archery-600.webp"
-   }
-  ],
-  "alt": "The opening scene: a pink heart and a bow, with the words \"a little something, for you\""
- },
- "scene-tree": {
-  "w": 600,
-  "h": 1298,
-  "src": "/img/site/scene-tree-600.webp",
-  "variants": [
-   {
-    "w": 300,
-    "src": "/img/site/scene-tree-300.webp"
-   },
-   {
-    "w": 450,
-    "src": "/img/site/scene-tree-450.webp"
-   },
-   {
+    "h": 1298,
+    "src": "/img/site/scene-archery-600.webp",
+    "variants": [
+      {
+        "w": 300,
+        "src": "/img/site/scene-archery-300.webp"
+      },
+      {
+        "w": 450,
+        "src": "/img/site/scene-archery-450.webp"
+      },
+      {
+        "w": 600,
+        "src": "/img/site/scene-archery-600.webp"
+      }
+    ],
+    "alt": "The opening scene: a pink heart and a bow, with the words \"a little something, for you\""
+  },
+  "scene-tree": {
     "w": 600,
-    "src": "/img/site/scene-tree-600.webp"
-   }
-  ],
-  "alt": "A tree whose crown is a heart of tiny hearts, above \"Happy Birthday, Ananya\" and \"23 looks lovely on you\""
- },
- "scene-cake": {
-  "w": 600,
-  "h": 1298,
-  "src": "/img/site/scene-cake-600.webp",
-  "variants": [
-   {
-    "w": 300,
-    "src": "/img/site/scene-cake-300.webp"
-   },
-   {
-    "w": 450,
-    "src": "/img/site/scene-cake-450.webp"
-   },
-   {
+    "h": 1298,
+    "src": "/img/site/scene-tree-600.webp",
+    "variants": [
+      {
+        "w": 300,
+        "src": "/img/site/scene-tree-300.webp"
+      },
+      {
+        "w": 450,
+        "src": "/img/site/scene-tree-450.webp"
+      },
+      {
+        "w": 600,
+        "src": "/img/site/scene-tree-600.webp"
+      }
+    ],
+    "alt": "A tree whose crown is a heart of tiny hearts, above \"Happy Birthday, Ananya\" and \"23 looks lovely on you\""
+  },
+  "scene-cake": {
     "w": 600,
-    "src": "/img/site/scene-cake-600.webp"
-   }
-  ],
-  "alt": "A chocolate birthday cake with lit number candles 2 and 3, and the words \"All lit! Close your eyes and make a wish\""
- },
- "scene-balloons": {
-  "w": 600,
-  "h": 1298,
-  "src": "/img/site/scene-balloons-600.webp",
-  "variants": [
-   {
-    "w": 300,
-    "src": "/img/site/scene-balloons-300.webp"
-   },
-   {
-    "w": 450,
-    "src": "/img/site/scene-balloons-450.webp"
-   },
-   {
+    "h": 1298,
+    "src": "/img/site/scene-cake-600.webp",
+    "variants": [
+      {
+        "w": 300,
+        "src": "/img/site/scene-cake-300.webp"
+      },
+      {
+        "w": 450,
+        "src": "/img/site/scene-cake-450.webp"
+      },
+      {
+        "w": 600,
+        "src": "/img/site/scene-cake-600.webp"
+      }
+    ],
+    "alt": "A chocolate birthday cake with lit number candles 2 and 3, and the words \"All lit! Close your eyes and make a wish\""
+  },
+  "scene-balloons": {
     "w": 600,
-    "src": "/img/site/scene-balloons-600.webp"
-   }
-  ],
-  "alt": "Four balloons on a night sky and a card reading \"Reason No.1: Your laugh fixes my worst days\""
- },
- "scene-letter": {
-  "w": 600,
-  "h": 1298,
-  "src": "/img/site/scene-letter-600.webp",
-  "variants": [
-   {
-    "w": 300,
-    "src": "/img/site/scene-letter-300.webp"
-   },
-   {
-    "w": 450,
-    "src": "/img/site/scene-letter-450.webp"
-   },
-   {
+    "h": 1298,
+    "src": "/img/site/scene-balloons-600.webp",
+    "variants": [
+      {
+        "w": 300,
+        "src": "/img/site/scene-balloons-300.webp"
+      },
+      {
+        "w": 450,
+        "src": "/img/site/scene-balloons-450.webp"
+      },
+      {
+        "w": 600,
+        "src": "/img/site/scene-balloons-600.webp"
+      }
+    ],
+    "alt": "Four balloons on a night sky and a card reading \"Reason No.1: Your laugh fixes my worst days\""
+  },
+  "scene-letter": {
     "w": 600,
-    "src": "/img/site/scene-letter-600.webp"
-   }
-  ],
-  "alt": "A handwritten-style letter on lined paper beginning \"Dear Ananya,\" and signed \"With all my love, Rahul\""
- },
- "scene-finale": {
-  "w": 600,
-  "h": 1298,
-  "src": "/img/site/scene-finale-600.webp",
-  "variants": [
-   {
-    "w": 300,
-    "src": "/img/site/scene-finale-300.webp"
-   },
-   {
-    "w": 450,
-    "src": "/img/site/scene-finale-450.webp"
-   },
-   {
+    "h": 1298,
+    "src": "/img/site/scene-letter-600.webp",
+    "variants": [
+      {
+        "w": 300,
+        "src": "/img/site/scene-letter-300.webp"
+      },
+      {
+        "w": 450,
+        "src": "/img/site/scene-letter-450.webp"
+      },
+      {
+        "w": 600,
+        "src": "/img/site/scene-letter-600.webp"
+      }
+    ],
+    "alt": "A handwritten-style letter on lined paper beginning \"Dear Ananya,\" and signed \"With all my love, Rahul\""
+  },
+  "scene-finale": {
     "w": 600,
-    "src": "/img/site/scene-finale-600.webp"
-   }
-  ],
-  "alt": "The finale: \"Happy Birthday Ananya!\" in large letters with confetti and a party cat in a hat"
- },
- "scene-memories": {
-  "w": 600,
-  "h": 1298,
-  "src": "/img/site/scene-memories-600.webp",
-  "variants": [
-   {
-    "w": 300,
-    "src": "/img/site/scene-memories-300.webp"
-   },
-   {
-    "w": 450,
-    "src": "/img/site/scene-memories-450.webp"
-   },
-   {
+    "h": 1298,
+    "src": "/img/site/scene-finale-600.webp",
+    "variants": [
+      {
+        "w": 300,
+        "src": "/img/site/scene-finale-300.webp"
+      },
+      {
+        "w": 450,
+        "src": "/img/site/scene-finale-450.webp"
+      },
+      {
+        "w": 600,
+        "src": "/img/site/scene-finale-600.webp"
+      }
+    ],
+    "alt": "The finale: \"Happy Birthday Ananya!\" in large letters with confetti and a party cat in a hat"
+  },
+  "scene-memories": {
     "w": 600,
-    "src": "/img/site/scene-memories-600.webp"
-   }
-  ],
-  "alt": "Photos hanging from a string of fairy lights like polaroids, the middle one captioned \"Goa, 2023\""
- },
- "og-default": {
-  "w": 1200,
-  "h": 630,
-  "src": "/img/site/og-default.jpg",
-  "variants": [
-   {
+    "h": 1298,
+    "src": "/img/site/scene-memories-600.webp",
+    "variants": [
+      {
+        "w": 300,
+        "src": "/img/site/scene-memories-300.webp"
+      },
+      {
+        "w": 450,
+        "src": "/img/site/scene-memories-450.webp"
+      },
+      {
+        "w": 600,
+        "src": "/img/site/scene-memories-600.webp"
+      }
+    ],
+    "alt": "Photos hanging from a string of fairy lights like polaroids, the middle one captioned \"Goa, 2023\""
+  },
+  "og-default": {
     "w": 1200,
-    "src": "/img/site/og-default.jpg"
-   }
-  ],
-  "alt": "A birthday surprise film on a phone: a cake with lit candles and a handwritten letter"
- }
+    "h": 630,
+    "src": "/img/site/og-default.jpg",
+    "variants": [
+      {
+        "w": 1200,
+        "src": "/img/site/og-default.jpg"
+      }
+    ],
+    "alt": "A birthday surprise film on a phone: a cake with lit candles and a handwritten letter"
+  },
+  "scene-recap": {
+    "w": 600,
+    "h": 1300,
+    "src": "/img/site/scene-recap-600.webp",
+    "variants": [
+      {
+        "w": 300,
+        "src": "/img/site/scene-recap-300.webp"
+      },
+      {
+        "w": 450,
+        "src": "/img/site/scene-recap-450.webp"
+      },
+      {
+        "w": 600,
+        "src": "/img/site/scene-recap-600.webp"
+      }
+    ],
+    "alt": "Three instant photos on deep red, captioned Our first trip, That lazy Sunday and Laughing until 2"
+  },
+  "scene-christmas": {
+    "w": 450,
+    "h": 974,
+    "src": "/img/site/scene-christmas-450.webp",
+    "variants": [
+      {
+        "w": 300,
+        "src": "/img/site/scene-christmas-300.webp"
+      },
+      {
+        "w": 450,
+        "src": "/img/site/scene-christmas-450.webp"
+      }
+    ],
+    "alt": "A Christmas tree of green hearts with lights on, above the words Merry Christmas, Ananya and six paper tags with reasons"
+  }
 }

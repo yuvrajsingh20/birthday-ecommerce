@@ -1,0 +1,228 @@
+/* The mixtape maker: what its six steps, its preview and its pages after payment have different from the
+   yearly recap's (css/recap/maker.css and preview.css, loaded before this one). The colours are in
+   theme.css. Sizes are a phone's first; the card, the headings and the space round them grow at 640 px. */
+
+/* ---------------------------------------------------------------- the page: small shapes that drift behind the card */
+.mt-shapes { position: fixed; inset: 0 0 auto; height: 100vh; overflow: hidden; pointer-events: none; }
+.mt-shapes svg {
+  position: absolute;
+  overflow: visible;
+  opacity: 0.32;
+  transform: translateY(0) rotate(var(--turn));
+  animation: mt-drift 9s ease-in-out infinite;
+}
+.mt-shapes__wide { display: none; }
+.page-mixtape:has(.rk-pv) .mt-shapes { display: none; } /* the preview covers them */
+@keyframes mt-drift { 50% { transform: translateY(-8px) rotate(calc(var(--turn) + 8deg)); } }
+
+/* ---------------------------------------------------------------- the top bar and the card */
+.page-mixtape .rk-round:not(.is-glass) { color: rgba(var(--rk-dark-rgb), 0.7); }
+.mt-count {
+  color: rgba(var(--rk-dark-rgb), 0.45);
+  font: 700 12px/16px var(--rk-ui);
+  letter-spacing: 1.68px;
+  text-transform: uppercase;
+}
+
+.page-mixtape .rk-wz .rk-btn:not(.is-later, .is-line) { box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1); }
+.page-mixtape .rk-btn:disabled { background: var(--rk-btn); opacity: 0.4; }
+.page-mixtape .rk-btn.is-later,
+.page-mixtape .rk-btn[form='rk-step-5'] { height: 52px; }
+
+/* The whole card comes in again with every step: two names for one movement, because an animation starts
+   again only when its name changes. */
+@media (prefers-reduced-motion: no-preference) {
+  .page-mixtape .rk-wz__card { animation-name: mt-card-odd; }
+  .page-mixtape .rk-wz__card:has(#rk-step-2, #rk-step-4, #rk-step-6) { animation-name: mt-card-even; }
+  .mt-who + .mt-who { animation: mt-card-odd 0.5s var(--rk-ease); }
+}
+@keyframes mt-card-odd { from { opacity: 0; transform: translateY(24px) scale(0.98); } }
+@keyframes mt-card-even { from { opacity: 0; transform: translateY(24px) scale(0.98); } }
+
+/* ---------------------------------------------------------------- 1: whom it is for */
+.mt-step { display: grid; gap: 24px; }
+.mt-label { color: var(--rk-red); font: 600 15px/22.5px var(--rk-ui); }
+.mt-who { display: grid; gap: 12px; }
+.mt-who__groups,
+.mt-who__relations { display: grid; gap: 8px; }
+.mt-who__groups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mt-who__relations { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mt-pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--rk-line);
+  border-radius: 14px;
+  background: #fff;
+  color: rgba(var(--rk-dark-rgb), 0.7);
+  font: 500 15px/22.5px var(--rk-ui);
+  text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.mt-who__groups .mt-pick { justify-content: center; padding: 0 8px; }
+.mt-pick[aria-pressed='true'] {
+  border-color: var(--rk-red);
+  background: rgba(var(--rk-red-rgb), 0.1);
+  color: var(--rk-dark);
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------- 2: names, and every one-line field */
+.page-mixtape .rk-names { gap: 24px; }
+.page-mixtape .rk-names .rk-field { gap: 12px; }
+.page-mixtape .rk-names .rk-input { font-size: 18px; line-height: 28px; }
+.page-mixtape .rk .rk-input:focus { border-color: var(--rk-line); box-shadow: 0 0 0 4px rgba(var(--rk-red-rgb), 0.3); }
+
+/* ---------------------------------------------------------------- 3: the three moments */
+.mt-moments,
+.page-mixtape .rk-moments { display: grid; gap: 12px; }
+.page-mixtape .rk-moment { grid-template-columns: 64px minmax(0, 1fr); align-items: end; gap: 8px 12px; }
+.page-mixtape .rk-moment__label { font: 600 11px/16.5px var(--rk-ui); letter-spacing: 0.88px; }
+.page-mixtape .rk-moment .rk-input { height: 44px; padding: 0 12px; }
+.mt-later { color: rgba(var(--rk-dark-rgb), 0.45); font: 400 12.5px/18.75px var(--rk-ui); text-align: center; }
+
+.page-mixtape .rk-tile { width: 64px; height: 64px; }
+.page-mixtape .rk-tile__face { border-color: rgba(var(--rk-red-rgb), 0.4); background: rgba(249, 215, 234, 0.2); }
+.page-mixtape .rk-tile__face:has(> img:not([hidden])) { border: 1px solid var(--rk-line); }
+.page-mixtape .rk-tile__face img { object-fit: cover; }
+.page-mixtape .rk-tile__add { font: 500 10px/10px var(--rk-ui); }
+.page-mixtape .rk-tile__add svg { width: 22px; height: 22px; margin: -1px; stroke-width: 2; }
+.page-mixtape .rk-tile__add path:last-child { display: none; } /* only the camera: the words say "add" */
+.page-mixtape .rk-tile__add circle { r: 2.8px; }
+.page-mixtape .rk-tile__x { width: 24px; height: 24px; border: 1px solid var(--rk-line); background: #fff; color: rgba(var(--rk-dark-rgb), 0.6); }
+.page-mixtape .rk-tile__x::before { content: ''; position: absolute; inset: -6px; } /* a finger needs more than 24 px */
+.page-mixtape .rk-tile__x svg { width: 12px; height: 12px; }
+
+.page-mixtape .rk-chips { gap: 8px; }
+.page-mixtape .rk-chip { min-height: 0; padding: 4px 10px; color: rgba(var(--rk-dark-rgb), 0.7); line-height: 19.5px; }
+.page-mixtape .rk-chip[aria-pressed='true'],
+.page-mixtape .rk-pick[aria-pressed='true'] {
+  border-color: var(--rk-red);
+  background: rgba(var(--rk-red-rgb), 0.1);
+  color: var(--rk-dark);
+}
+.page-mixtape .rk-chip[aria-pressed='true'] { font-weight: 600; }
+
+/* ---------------------------------------------------------------- 4: the letter */
+.mt-note { display: grid; gap: 16px; }
+.mt-letter {
+  display: block;
+  min-width: 0;
+  padding: 12px 16px 8px;
+  border: 1px solid var(--rk-line);
+  border-radius: 18px;
+  background: #fff;
+  cursor: text;
+  transition: border-color 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.mt-letter:focus-within { border-color: rgba(var(--rk-red-rgb), 0.6); box-shadow: 0 0 0 2px rgba(var(--rk-red-rgb), 0.2); }
+/* The field is as high as its text: a hidden copy of the text (data-text) stretches the cell both are in. */
+.mt-letter__lines { display: grid; }
+.mt-letter__area,
+.mt-letter__lines::after { grid-area: 1 / 1; min-width: 0; font: 400 16px/26px var(--rk-ui); overflow-wrap: break-word; white-space: pre-wrap; }
+.mt-letter__area {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 130px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  border: 0;
+  background: none;
+  color: var(--rk-dark);
+  resize: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.rk .mt-letter__area:focus { outline: 2px solid transparent; border-radius: 0; } /* the box shows it */
+.mt-letter__lines::after { content: attr(data-text) ' '; visibility: hidden; }
+/* An iPhone insets a text area's lines by 3 px on each side. */
+@supports (-webkit-touch-callout: none) { .mt-letter__lines::after { padding-inline: 3px; } }
+.mt-letter__count { display: block; margin-top: 6px; color: var(--rk-rose); font: 400 11px/16.5px var(--rk-ui); text-align: right; }
+
+.page-mixtape .rk-tones { justify-self: start; }
+.page-mixtape .rk-pick.is-letter { border-radius: 18px; color: rgba(var(--rk-dark-rgb), 0.55); overflow-wrap: anywhere; } /* the name in it can be one long word */
+.page-mixtape .rk-pick.is-letter[aria-pressed='true'] {
+  background: rgba(var(--rk-red-rgb), 0.15);
+  color: var(--rk-dark);
+  box-shadow: 0 0 0 1px var(--rk-red), 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
+}
+
+/* ---------------------------------------------------------------- 5: the year's photos, each beside its caption */
+.page-mixtape .rk-roll,
+.page-mixtape .rk-roll__list { gap: 16px; }
+.page-mixtape .rk-drop { border-color: rgb(249, 215, 234); }
+.page-mixtape .rk-drop.is-over { border-color: var(--rk-red); }
+.page-mixtape .rk-drop__ask { color: var(--rk-red); }
+.page-mixtape .rk-drop__small,
+.page-mixtape .rk-roll__added { color: var(--rk-rose); }
+.page-mixtape .rk-shots.is-rows { grid-template-columns: minmax(0, 1fr); }
+.rk-shots__row { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 12px; }
+.mt-track { display: grid; gap: 4px; }
+.mt-track__label { color: rgba(var(--rk-dark-rgb), 0.6); font: 600 12px/16px var(--rk-ui); }
+.page-mixtape .mt-track .rk-input { padding: 10px 14px; }
+
+/* ---------------------------------------------------------------- 6: the list for next year */
+.mt-list { display: grid; gap: 10px; }
+.page-mixtape .mt-list .rk-input { padding: 14px 16px; }
+.page-mixtape .rk-picks .rk-pick { min-height: 0; padding: 8px 16px; border-radius: 999px; font: 500 13px/19.5px var(--rk-ui); }
+.page-mixtape .rk-picks .rk-pick:not([aria-pressed='true']) { color: rgba(var(--rk-dark-rgb), 0.7); }
+
+/* ---------------------------------------------------------------- the preview: the same page in plum */
+.page-mixtape .rk-pv__dark {
+  background:
+    radial-gradient(120% 80% at 50% 110%, rgb(58, 16, 66) 0%, transparent 60%),
+    linear-gradient(160deg, rgb(8, 2, 9) 0%, rgb(13, 4, 15) 45%, rgb(19, 5, 21) 100%);
+}
+.page-mixtape .rk-pv__phone { background: linear-gradient(165deg, rgb(13, 4, 15), rgb(6, 2, 7)); }
+.page-mixtape .rk-pv__screen { background: rgb(8, 2, 9); }
+.page-mixtape .rk-pv__pay { background: linear-gradient(160deg, #fff 0%, rgb(253, 238, 246) 100%); }
+.page-mixtape .rk-pv__go { overflow: hidden; }
+/* a band of light that crosses the button again and again */
+.page-mixtape .rk-pv__go::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: translateX(-120%) skewX(-20deg);
+  animation: mt-shine 2.6s ease-in-out infinite;
+}
+.page-mixtape .rk-pv__go.is-busy::before { display: none; }
+@keyframes mt-shine { to { transform: translateX(260%) skewX(-20deg); } }
+
+/* ---------------------------------------------------------------- larger and lower screens */
+@media (min-width: 640px) {
+  .mt-shapes__wide { display: block; }
+  .mt-shapes__phone { display: none; }
+}
+/* On a low screen the card needs the room that is left free under it here. */
+@media (min-height: 701px) {
+  .page-mixtape .rk-wz__card:not(.rk-af__ready) { max-height: calc(100vh - 200px); max-height: calc(100dvh - 200px); }
+}
+@media (min-height: 701px) and (min-width: 640px) {
+  .page-mixtape .rk-wz__card:not(.rk-af__ready) { max-height: calc(100vh - 216px); max-height: calc(100dvh - 216px); }
+}
+/* Three groups side by side get narrow: smaller, then the sign over the word. */
+@media (max-width: 379px) {
+  .mt-who__groups .mt-pick { gap: 4px; padding: 0 2px; font-size: 14px; }
+}
+@media (max-width: 339px) {
+  .mt-who__groups .mt-pick { flex-direction: column; justify-content: center; gap: 0; height: 60px; line-height: 20px; }
+}
+
+@media (hover: hover) {
+  .mt-pick:hover:not([aria-pressed='true']),
+  .page-mixtape .rk-chip:hover:not([aria-pressed='true']),
+  .page-mixtape .rk-pick:hover:not([aria-pressed='true']) { border-color: rgba(var(--rk-red-rgb), 0.5); }
+  .page-mixtape .rk-drop:hover { border-color: rgba(var(--rk-red-rgb), 0.6); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mt-shapes svg { animation: none; }
+  .page-mixtape .rk-pv__go::before { display: none; }
+}

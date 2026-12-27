@@ -7,6 +7,9 @@
  *   /thank-you                post-payment thank-you (same shell; Meta ads conversion URL)
  *   /christmas                a quiet Christmas page (content/pages/christmas.html)
  *   /christmas/make           the same builder, for a Christmas surprise
+ *   /yearly-recaps            pick one of the two recaps (content/pages/yearly-recaps.html)
+ *   /yearly-recap/make        the yearly recap maker, an app of its own (public/recap.html)
+ *   /mixtape-recap/make       the mixtape recap maker, on the same flow (public/mixtape.html)
  *   /demo                     a sample surprise anyone can watch (public/demo.html)
  *   /sitemap.xml /robots.txt /llms.txt  /<INDEXNOW_KEY>.txt
  *
@@ -16,11 +19,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { config, ROOT } from '../config.js';
-import { sendText } from '../http.js';
+import { sendText, allowFrame, YOUTUBE_PLAYER } from '../http.js';
 import { esc } from './html.js';
 import { getPage } from './content.js';
-import { renderPage, renderBlogIndex, renderNotFound, asset, CREATE_PATH, THANKS_PATH, CHRISTMAS_PATH, CHRISTMAS_MAKER_PATH, CHRISTMAS_CREATE_PATH, christmasIsOn, fillTokens } from './layout.js';
+import { renderPage, renderBlogIndex, renderNotFound, asset, CREATE_PATH, THANKS_PATH, CHRISTMAS_PATH, CHRISTMAS_MAKER_PATH, CHRISTMAS_CREATE_PATH, christmasIsOn, RECAPS_PATH, RECAP_CREATE_PATH, MIXTAPE_CREATE_PATH, fillTokens } from './layout.js';
 import { renderChristmas } from './christmas.js';
+import { renderRecaps } from './recaps.js';
 import { siteOrigin, absUrl, robotsFor, isIndexable, sitemapEntries, sitemapFiles, sitemapXml, robotsTxt, llmsTxt, OG_IMAGE, analyticsMetaTags } from './seo.js';
 
 const PUBLIC = path.join(ROOT, 'public');
@@ -148,6 +152,27 @@ function serveBuilder(req, res, origin) {
   sendText(req, res, 200, html, { cache: SHELL_CACHE, headers: { ...noindexHeaders(), ...cacheHeaders(SHELL_CDN_CACHE) }, memo: memo('builder') });
 }
 
+/** The yearly recap maker. Its preview plays the buyer's song in YouTube's own player. */
+function serveRecapBuilder(req, res, origin) {
+  const html = shellHead(readShell('recap.html'), {
+    origin,
+    pathName: RECAP_CREATE_PATH,
+    title: `Create a yearly recap | ${config.brandName}`,
+  });
+  allowFrame(res, YOUTUBE_PLAYER);
+  sendText(req, res, 200, html, { cache: SHELL_CACHE, headers: { ...noindexHeaders(), ...cacheHeaders(SHELL_CDN_CACHE) }, memo: memo('recap-builder') });
+}
+
+/** The mixtape recap maker. */
+function serveMixtapeBuilder(req, res, origin) {
+  const html = shellHead(readShell('mixtape.html'), {
+    origin,
+    pathName: MIXTAPE_CREATE_PATH,
+    title: `Create a mixtape recap | ${config.brandName}`,
+  });
+  sendText(req, res, 200, html, { cache: SHELL_CACHE, headers: { ...noindexHeaders(), ...cacheHeaders(SHELL_CDN_CACHE) }, memo: memo('mixtape-builder') });
+}
+
 /** The builder again, for a Christmas surprise: the page's address tells the app (core/occasion.js). */
 function serveChristmasBuilder(req, res, origin) {
   const html = shellHead(readShell('birthday.html'), {
@@ -160,16 +185,24 @@ function serveChristmasBuilder(req, res, origin) {
   sendText(req, res, 200, html, { cache: SHELL_CACHE, headers: { ...noindexHeaders(), ...cacheHeaders(SHELL_CDN_CACHE) }, memo: memo('christmas-builder') });
 }
 
+/** A recap's colours and type on the shop's own page: its sheets, and the classes they hang off. */
+const recapLook = (html, mixtape) => html
+  .replace('</head>', `${['fonts', 'base', 'maker', 'preview', ...(mixtape ? ['mixtape/theme'] : [])].map((file) => `  <link rel="stylesheet" href="/css/recap/${file}.css">\n`).join('')}</head>`)
+  .replace('<body class="page-builder">', `<body class="page-builder page-recap${mixtape ? ' page-mixtape' : ''}">`);
+
 /** Same builder shell at /thank-you so Meta can track the conversion URL after payment. */
-function serveThanks(req, res, origin) {
-  const html = shellHead(readShell('birthday.html'), {
+function serveThanks(req, res, origin, occasion) {
+  const mixtape = occasion === 'mixtape';
+  const recap = occasion === 'recap' || mixtape;
+  const shell = readShell('birthday.html');
+  const html = shellHead(recap ? recapLook(shell, mixtape) : shell, {
     origin,
     pathName: THANKS_PATH,
     title: `Thank you for your order | ${config.brandName}`,
-    // Birthday and Christmas orders both land here.
+    // Orders of every occasion land here.
     description: 'Your surprise is ready. Copy the link, note the PIN, and send it.',
   });
-  sendText(req, res, 200, html, { cache: SHELL_CACHE, headers: { ...noindexHeaders(), ...cacheHeaders(SHELL_CDN_CACHE) }, memo: memo('thanks') });
+  sendText(req, res, 200, html, { cache: SHELL_CACHE, headers: { ...noindexHeaders(), ...cacheHeaders(SHELL_CDN_CACHE) }, memo: memo(recap ? `thanks-${occasion}` : 'thanks') });
 }
 
 function serveDemo(req, res, origin) {
@@ -212,6 +245,8 @@ export function handleSite(req, res, url) {
   if (p === '/index.html' || p === '/birthday.html' || p === '/birthday/' || p === '/birthday/index.html') { redirect(res, 301, `${CREATE_PATH}${url.search}`); return true; }
   if (p === '/demo.html' || p === '/demo/') { redirect(res, 301, `/demo${url.search}`); return true; }
   if (p === '/gift.html') { redirect(res, 301, '/'); return true; }
+  if (p === '/recap.html') { redirect(res, 301, `${RECAP_CREATE_PATH}${url.search}`); return true; }
+  if (p === '/mixtape.html') { redirect(res, 301, `${MIXTAPE_CREATE_PATH}${url.search}`); return true; }
   if (p.length > 1 && p.endsWith('/') && !p.startsWith('/g/')) {
     const trimmed = p.replace(/\/+$/, '');
     if (trimmed === '/blog' || getPage(trimmed)) { redirect(res, 301, `${trimmed}${url.search}`); return true; }
@@ -225,10 +260,16 @@ export function handleSite(req, res, url) {
   if (p === CHRISTMAS_MAKER_PATH || p === `${CHRISTMAS_MAKER_PATH}/`) { redirect(res, 301, `${CHRISTMAS_CREATE_PATH}${url.search}`); return true; }
   if (p === `${CHRISTMAS_CREATE_PATH}/`) { redirect(res, 301, `${CHRISTMAS_CREATE_PATH}${url.search}`); return true; }
   if (p === CHRISTMAS_CREATE_PATH) { serveChristmasBuilder(req, res, origin); return true; }
+  if (p === `${RECAP_CREATE_PATH}/`) { redirect(res, 301, `${RECAP_CREATE_PATH}${url.search}`); return true; }
+  if (p === RECAP_CREATE_PATH) { serveRecapBuilder(req, res, origin); return true; }
+  if (p === `${MIXTAPE_CREATE_PATH}/`) { redirect(res, 301, `${MIXTAPE_CREATE_PATH}${url.search}`); return true; }
+  if (p === MIXTAPE_CREATE_PATH) { serveMixtapeBuilder(req, res, origin); return true; }
+  // The mixtape has no page of its own: the one that lists both recaps presents it.
+  if (p === '/mixtape-recap' || p === '/mixtape-recap/') { redirect(res, 302, `${RECAPS_PATH}${url.search}`); return true; }
 
   if (p === CREATE_PATH) { serveBuilder(req, res, origin); return true; }
   if (p === `${THANKS_PATH}/` || p === `${THANKS_PATH}/index.html`) { redirect(res, 301, `${THANKS_PATH}${url.search}`); return true; }
-  if (p === THANKS_PATH) { serveThanks(req, res, origin); return true; }
+  if (p === THANKS_PATH) { serveThanks(req, res, origin, url.searchParams.get('occasion')); return true; }
   if (p === '/demo') { serveDemo(req, res, origin); return true; }
   if (p === '/secrete' || p === '/secrete/' || p === '/secret/') { redirect(res, 301, `/secret${url.search}`); return true; }
   if (p === '/secret.html') { redirect(res, 301, `/secret${url.search}`); return true; }
@@ -268,7 +309,9 @@ export function handleSite(req, res, url) {
 
   const page = getPage(p);
   if (!page) return false;
-  const html = page.template === 'christmas' ? renderChristmas(page, { origin }) : renderPage(page, { origin });
+  const html = page.template === 'christmas' ? renderChristmas(page, { origin })
+    : page.template === 'recaps' ? renderRecaps(page, { origin })
+      : renderPage(page, { origin });
   const indexable = isIndexable(page) && config.indexing;
   const headers = { ...(indexable ? {} : noindexHeaders()), ...(page.status === 'draft' ? {} : cacheHeaders(PAGE_CDN_CACHE)) };
   sendText(req, res, 200, html, { cache: page.status === 'draft' ? 'no-store' : PAGE_CACHE, headers, memo: memo(p) });

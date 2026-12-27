@@ -885,3 +885,10 @@ html[lang='hi'] .scene--letter.is-christmas .lt-sub { font-style: normal; font-s
   .scene--letter.is-christmas .lt-x-divider { animation: none; }
   .scene--letter.is-christmas .lt-x-foot { transition: none; }
 }
+
+/* Recap letter sits on the same dark room as the rest of the film. */
+.film[data-occasion='recap'] .scene--letter {
+  background: #100e14;
+}
+.film[data-occasion='recap'] .scene--letter .lt-title { color: #f6efe4; }
+.film[data-occasion='recap'] .scene--letter .lt-sub { color: #c9a15b; }
