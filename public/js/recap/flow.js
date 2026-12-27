@@ -24,7 +24,6 @@ import { initAnalytics, track, trackOnce, trackMeta, trackMetaOnce } from '../co
 import { openCheckout } from '../builder/checkout.js';
 import { openShare, openThanks } from '../builder/share.js';
 import { useRecapMusic } from '../film/scenes/index.js';
-
 /** How long after a screen has changed a click still belongs to the tap that changed it. */
 const DOUBLE_TAP_MS = 400;
 
@@ -71,7 +70,7 @@ export function runMaker(maker) {
     updateDraft({ pin, pinLength: 4, hint: '' });
   }
 
-  /* ---------------------------------------------------------------- the preview */
+  /* ---------------------------------------------------------------- the preview, then the pay sheet */
   function openPreview() {
     if (preview) return;
     changedAt = performance.now();

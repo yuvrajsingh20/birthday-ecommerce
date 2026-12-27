@@ -112,7 +112,7 @@ async function recapBuyer(occasion) {
     const openSheet = async () => {
       await page.click('.rk-wz__foot .rk-btn');
       await page.waitForTimeout(500); // a second click right after the first counts as a double tap
-      await page.getByRole('button', { name: /Unlock your private link/ }).click();
+      await page.click('.rk-pv__next');
       await page.waitForSelector('.pay-btn');
       await page.waitForTimeout(500);
       if (!(await page.inputValue('.pay-input input[type=tel]'))) await page.fill('.pay-input input[type=tel]', '9876543210');

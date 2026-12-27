@@ -1,8 +1,8 @@
 /**
- * The mixtape maker (/mixtape-recap/make): six short steps, a preview that plays itself in a phone, then
- * payment. It works like the yearly recap's (../main.js), with its own steps and film. A mixtape that is
- * already paid for shows its link instead, and its photos and their captions can still be changed
- * (?edit=1 opens that straight away: the thank-you page links to it).
+ * The mixtape maker (/mixtape-recap/make): six short steps, a full-screen preview that plays itself in a
+ * phone, then the shop's pay sheet. It works like the yearly recap's (../main.js), with its own steps and
+ * film. A mixtape that is already paid for shows its link instead, and its photos and their captions can
+ * still be changed (?edit=1 opens that straight away: the thank-you page links to it).
  */
 import builderStrings from '../../i18n/builder.js';
 import filmStrings from '../../i18n/film.js';
@@ -49,8 +49,6 @@ runMaker({
     const gift = mixtapeGift({ ...draft, photos }, { preview: true });
     return createPreview({
       ...options,
-      sign: '📼',
-      ready: `${gift.recipient ? `${gift.recipient}'s` : 'Your'} mixtape recap is ready`,
       film: ({ host }) => createFilm({ host, gift, mode: 'preview' }),
     });
   },

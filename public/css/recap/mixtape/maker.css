@@ -180,10 +180,9 @@
 }
 .page-mixtape .rk-pv__phone { background: linear-gradient(165deg, rgb(13, 4, 15), rgb(6, 2, 7)); }
 .page-mixtape .rk-pv__screen { background: rgb(8, 2, 9); }
-.page-mixtape .rk-pv__pay { background: linear-gradient(160deg, #fff 0%, rgb(253, 238, 246) 100%); }
-.page-mixtape .rk-pv__go { overflow: hidden; }
+.page-mixtape .rk-pv__next { overflow: hidden; }
 /* a band of light that crosses the button again and again */
-.page-mixtape .rk-pv__go::before {
+.page-mixtape .rk-pv__next::before {
   content: '';
   position: absolute;
   inset: 0 auto 0 0;
@@ -192,7 +191,7 @@
   transform: translateX(-120%) skewX(-20deg);
   animation: mt-shine 2.6s ease-in-out infinite;
 }
-.page-mixtape .rk-pv__go.is-busy::before { display: none; }
+.page-mixtape .rk-pv__next.is-busy::before { display: none; }
 @keyframes mt-shine { to { transform: translateX(260%) skewX(-20deg); } }
 
 /* ---------------------------------------------------------------- larger and lower screens */
@@ -224,5 +223,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .mt-shapes svg { animation: none; }
-  .page-mixtape .rk-pv__go::before { display: none; }
+  .page-mixtape .rk-pv__next::before { display: none; }
 }

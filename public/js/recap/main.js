@@ -1,7 +1,8 @@
 /**
- * The yearly recap maker (/yearly-recap/make): six short steps, a preview that plays itself in a
- * phone, then payment. A recap that is already paid for shows its link instead, and its photos and
- * song can still be changed (?edit=1 opens that straight away: the thank-you page links to it).
+ * The yearly recap maker (/yearly-recap/make): six short steps, a full-screen preview that plays
+ * itself in a phone, then the shop's pay sheet. A recap that is already paid for shows its link
+ * instead, and its photos and song can still be changed (?edit=1 opens that straight away: the
+ * thank-you page links to it).
  */
 import builderStrings from '../i18n/builder.js';
 import filmStrings from '../i18n/film.js';
@@ -56,8 +57,6 @@ runMaker({
     const gift = recapGift({ ...draft, photos }, { preview: true });
     return createPreview({
       ...options,
-      sign: '📸',
-      ready: `${gift.recipient ? `${gift.recipient}'s` : 'Your'} ${YEAR} recap is ready`,
       film: (places) => createFilm({ ...places, gift, mode: 'preview' }),
     });
   },
