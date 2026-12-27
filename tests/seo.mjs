@@ -222,7 +222,7 @@ ok(/noindex/.test(api.headers.get('x-robots-tag') || ''), '/api/*: should send X
 const nf = await get('/this-page-does-not-exist');
 ok(nf.status === 404 && /noindex/.test(nf.headers.get('x-robots-tag') || ''), 'unknown page: should be a real 404 with noindex (not a redirect)');
 
-for (const [from, to] of [['/birthday/', '/birthday'], ['/index.html', '/birthday'], ['/birthday.html', '/birthday'], ['/demo.html', '/demo'], ['/gift.html', '/'], ['/demo/', '/demo'], ['/birthday-website/', '/birthday-website'], ['/Birthday-Website', '/birthday-website'], ['/blog/', '/blog'], ['/yearly-recap', '/yearly-recaps']]) {
+for (const [from, to] of [['/birthday/', '/birthday'], ['/index.html', '/birthday'], ['/birthday.html', '/birthday'], ['/demo.html', '/demo'], ['/gift.html', '/'], ['/demo/', '/demo'], ['/birthday-website', '/'], ['/birthday-website/', '/'], ['/Birthday-Website', '/'], ['/blog/', '/blog'], ['/yearly-recap', '/yearly-recaps']]) {
   const r = await get(from);
   ok(r.status === 301 && new URL(r.headers.get('location'), BASE).pathname === to, `redirect ${from} -> ${to} (got ${r.status} ${r.headers.get('location')})`);
 }

@@ -154,13 +154,11 @@ export function fillTokens(text, { html = true } = {}) {
 const fillText = (text) => fillTokens(text, { html: false });
 
 /* ------------------------------------------------------------------ links */
-/** The page about the birthday surprise (its builder is CREATE_PATH). */
-const BIRTHDAY_PAGE = '/birthday-website';
 const RELATIONSHIP_PREFIX = '/birthday-surprise-for-';
 
 function navLinks() {
   return [
-    ...(getPage(BIRTHDAY_PAGE) ? [{ href: BIRTHDAY_PAGE, label: 'Birthday' }] : []),
+    { href: CREATE_PATH, label: 'Birthday' },
     ...(recapIsOn() ? [{ href: RECAPS_PATH, label: 'Yearly recap' }] : []),
     ...(christmasIsOn() ? [{ href: CHRISTMAS_PATH, label: 'Christmas' }] : []),
     { href: '/#how-it-works', label: 'How it works' },

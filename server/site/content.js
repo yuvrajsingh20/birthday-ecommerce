@@ -8,7 +8,7 @@
  * Each file starts with a JSON front-matter block inside an HTML comment, then the body HTML:
  *
  *   <!--
- *   { "title": "…", "description": "…", "h1": "…", "path": "/birthday-website", … }
+ *   { "title": "…", "description": "…", "h1": "…", "path": "/digital-birthday-gifts", … }
  *   -->
  *   <section>…</section>
  *

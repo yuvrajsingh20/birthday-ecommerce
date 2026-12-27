@@ -135,7 +135,7 @@ test('the policies follow configuration: cancellation window and link validity a
 
 test('every page states today\'s offer: 8 photos, open for 1 year and then deleted, the preview before the PIN, no old price', T, async () => {
   const text = async (p) => (await live.get(p)).text.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  for (const p of ['/', '/about', '/pricing', '/terms-and-conditions', '/privacy-policy', '/birthday-website', '/llms.txt']) {
+  for (const p of ['/', '/about', '/pricing', '/terms-and-conditions', '/privacy-policy', '/llms.txt']) {
     const page = await text(p);
     assert.match(page, /1 year/, `${p} says how long the link stays open`);
     assert.match(page, /up to 8 photos/i, `${p} says how many photos`);

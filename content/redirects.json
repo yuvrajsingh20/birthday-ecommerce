@@ -2,6 +2,7 @@
   "_comment": "Permanent (301) redirects for retired or renamed public URLs: \"/old-path\": \"/new-path\". Lowercase paths, no trailing slash, no query strings.",
   "redirects": {
     "/cancellation-and-refund-policy": "/terms-and-conditions#refunds",
-    "/yearly-recap": "/yearly-recaps"
+    "/yearly-recap": "/yearly-recaps",
+    "/birthday-website": "/"
   }
 }

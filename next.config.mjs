@@ -45,6 +45,8 @@ const nextConfig = {
   async redirects() {
     return [
       { source: '/birthday.html', destination: '/birthday', permanent: true },
+      { source: '/birthday-website', destination: '/', permanent: true },
+      { source: '/birthday-website/', destination: '/', permanent: true },
       { source: '/demo.html', destination: '/demo', permanent: true },
       { source: '/gift.html', destination: '/', permanent: true },
       { source: '/recap.html', destination: '/yearly-recap/make', permanent: true },
