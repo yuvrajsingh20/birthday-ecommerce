@@ -114,13 +114,13 @@
 /* ---------------------------------------------------------------- pause (the maker's preview only) */
 .rf-pause {
   position: absolute;
-  left: 171px;
-  top: 773px;
+  right: 16px;
+  top: calc(16px + env(safe-area-inset-top, 0px));
   z-index: 45;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 50%;
   background: rgba(60, 60, 64, 0.55);

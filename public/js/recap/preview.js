@@ -1,11 +1,12 @@
 /**
- * The preview: the recap plays itself in a phone on a full dark page. The button under it opens the
- * shop's pay sheet, the same checkout birthday uses, with no empty page in between.
+ * The preview: the film fills the screen, the same way the recipient sees it, with no pay button on
+ * it. When it has played through, the button appears and opens the shop's pay sheet — the same
+ * checkout birthday uses, with no empty page in between.
  *
  *   createPreview({ root, config, film, onBack, onUnlock })
  *     config   the answer of /api/config (price)
- *     film({ host, playerLayer })  makes the film: { play(), pause(), destroy() }. A video player may lie
- *              in playerLayer, over the dark area
+ *     film({ host, playerLayer, onEnded })  makes the film: { play(), pause(), destroy() }. A video
+ *              player may lie in playerLayer, over the film. onEnded() once the preview is over.
  *   returns { el, play(), pause(), busy(on), error(text), destroy() }
  */
 import { h, fromHTML } from '../core/dom.js';
@@ -15,13 +16,12 @@ export function createPreview({ root, config, film: makeFilm, onBack, onUnlock }
   const amount = Number(config && config.price && config.price.amount) || 149;
   const screen = h('div', { class: 'rk-pv__screen' });
   const back = h('button', { class: 'rk-pv__back', type: 'button', attrs: { 'aria-label': 'Back to editing' }, on: { click: () => onBack() } }, fromHTML(BACK));
-  const next = h('button', { class: 'rk-btn rk-pv__next', type: 'button' }, h('span', { text: `Pay ₹${amount} & get the link →` }));
+  const next = h('button', { class: 'rk-btn rk-pv__next', type: 'button', hidden: true }, h('span', { text: `Pay ₹${amount} & get the link →` }));
   const problem = h('p', { class: 'rk-pv__error', attrs: { role: 'alert' } });
-  // The song's player is at least 200 px (YouTube's rule), wider than a small phone's screen: it may use the
-  // dark area, except where the back button is.
+  // The song's player is at least 200 px (YouTube's rule): it may use the whole screen, except where the back button is.
   const player = h('div', { class: 'rk-pv__player' });
   const dark = h('div', { class: 'rk-pv__dark' },
-    h('div', { class: 'rk-pv__room' }, h('div', { class: 'rk-pv__phone' }, screen)),
+    screen,
     player,
     back,
     next,
@@ -30,9 +30,17 @@ export function createPreview({ root, config, film: makeFilm, onBack, onUnlock }
   const el = h('main', { class: 'rk rk-pv', attrs: { 'aria-label': 'Preview', tabindex: '-1' } }, dark);
   root.appendChild(el);
 
-  const film = makeFilm({ host: screen, playerLayer: player });
+  let over = false;
   let working = false;
-  next.addEventListener('click', () => { if (!working) onUnlock(); });
+  /** The film has played through: it leaves the pay button its place, and the button comes in. */
+  const ended = () => {
+    if (over) return;
+    over = true;
+    el.classList.add('is-ready');
+    next.hidden = false;
+  };
+  const film = makeFilm({ host: screen, playerLayer: player, onEnded: ended });
+  next.addEventListener('click', () => { if (!working && over) onUnlock(); });
   el.focus({ preventScroll: true });
 
   return {
@@ -50,7 +58,7 @@ export function createPreview({ root, config, film: makeFilm, onBack, onUnlock }
       next.classList.toggle('is-busy', working);
       next.setAttribute('aria-busy', String(working));
       next.setAttribute('aria-disabled', String(working));
-      if (!working) next.focus({ preventScroll: true });
+      if (!working && over) next.focus({ preventScroll: true });
     },
     error(text) { problem.textContent = text || ''; },
     destroy() {

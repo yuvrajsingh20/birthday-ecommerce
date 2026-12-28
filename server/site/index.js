@@ -10,6 +10,7 @@
  *   /yearly-recaps            pick one of the two recaps (content/pages/yearly-recaps.html)
  *   /yearly-recap/make        the yearly recap maker, an app of its own (public/recap.html)
  *   /mixtape-recap/make       the mixtape recap maker, on the same flow (public/mixtape.html)
+ *   /apology-card/make …      the makers of the four cards, each an app of its own (../cards.js)
  *   /demo                     a sample surprise anyone can watch (public/demo.html)
  *   /sitemap.xml /robots.txt /llms.txt  /<INDEXNOW_KEY>.txt
  *
@@ -25,6 +26,7 @@ import { getPage } from './content.js';
 import { renderPage, renderBlogIndex, renderNotFound, asset, CREATE_PATH, THANKS_PATH, CHRISTMAS_PATH, CHRISTMAS_MAKER_PATH, CHRISTMAS_CREATE_PATH, christmasIsOn, RECAPS_PATH, RECAP_CREATE_PATH, MIXTAPE_CREATE_PATH, fillTokens } from './layout.js';
 import { renderChristmas } from './christmas.js';
 import { renderRecaps } from './recaps.js';
+import { cardAt, cardOf } from '../cards.js';
 import { siteOrigin, absUrl, robotsFor, isIndexable, sitemapEntries, sitemapFiles, sitemapXml, robotsTxt, llmsTxt, OG_IMAGE, analyticsMetaTags } from './seo.js';
 
 const PUBLIC = path.join(ROOT, 'public');
@@ -173,6 +175,17 @@ function serveMixtapeBuilder(req, res, origin) {
   sendText(req, res, 200, html, { cache: SHELL_CACHE, headers: { ...noindexHeaders(), ...cacheHeaders(SHELL_CDN_CACHE) }, memo: memo('mixtape-builder') });
 }
 
+/** The maker of a card, or the same page as its thank-you page: it knows by its address. */
+function serveCardMaker(req, res, origin, { id, card }, { thanks = false } = {}) {
+  const html = shellHead(readShell(card.shell), {
+    origin,
+    pathName: thanks ? THANKS_PATH : card.builderPath,
+    title: `${thanks ? 'Thank you for your order' : card.makerTitle} | ${config.brandName}`,
+    image: { path: `/img/og-${id}.jpg`, width: 1200, height: 630 },
+  });
+  sendText(req, res, 200, html, { cache: SHELL_CACHE, headers: { ...noindexHeaders(), ...cacheHeaders(SHELL_CDN_CACHE) }, memo: memo(`${thanks ? 'thanks' : 'card'}-${id}`) });
+}
+
 /** The builder again, for a Christmas surprise: the page's address tells the app (core/occasion.js). */
 function serveChristmasBuilder(req, res, origin) {
   const html = shellHead(readShell('birthday.html'), {
@@ -192,6 +205,8 @@ const recapLook = (html, mixtape) => html
 
 /** Same builder shell at /thank-you so Meta can track the conversion URL after payment. */
 function serveThanks(req, res, origin, occasion) {
+  const card = cardOf({ occasion });
+  if (card) { serveCardMaker(req, res, origin, { id: occasion, card }, { thanks: true }); return; }
   const mixtape = occasion === 'mixtape';
   const recap = occasion === 'recap' || mixtape;
   const shell = readShell('birthday.html');
@@ -266,6 +281,14 @@ export function handleSite(req, res, url) {
   if (p === MIXTAPE_CREATE_PATH) { serveMixtapeBuilder(req, res, origin); return true; }
   // The mixtape has no page of its own: the one that lists both recaps presents it.
   if (p === '/mixtape-recap' || p === '/mixtape-recap/') { redirect(res, 302, `${RECAPS_PATH}${url.search}`); return true; }
+
+  const made = cardAt(p);
+  if (made) {
+    if (made.at === 'make') serveCardMaker(req, res, origin, made);
+    // 302: the short address may get a page of its own one day.
+    else redirect(res, made.at === 'short' ? 302 : 301, `${made.card.builderPath}${url.search}`);
+    return true;
+  }
 
   if (p === CREATE_PATH) { serveBuilder(req, res, origin); return true; }
   if (p === `${THANKS_PATH}/` || p === `${THANKS_PATH}/index.html`) { redirect(res, 301, `${THANKS_PATH}${url.search}`); return true; }

@@ -7,7 +7,8 @@
  *                                         for plurals or grammar that depends on a value.
  *                                         On a Christmas or recap page "key@christmas" or
  *                                         "key@recap" is used where that string exists, else "key".
- *                                         A mixtape page looks for "key@mixtape", then "key@recap".
+ *                                         A mixtape page looks for "key@mixtape", then "key@recap",
+ *                                         and a card's page for "key@apology" (…), then "key@card".
  *   setLang('hi') / getLang()             switch language; persists and re-renders
  *   onLangChange(fn)                      re-render dynamic text when the language changes
  *   applyI18n(root)                       fills [data-i18n] (textContent) and
@@ -17,7 +18,7 @@
  * User-entered text (names, reasons, letters) is never translated and must always be inserted
  * with textContent, never innerHTML.
  */
-import { BIRTHDAY, MIXTAPE, RECAP, getOccasion } from './occasion.js';
+import { BIRTHDAY, MIXTAPE, RECAP, getOccasion, isCard } from './occasion.js';
 
 export const LANGS = Object.freeze([
   { code: 'en', label: 'English', short: 'EN' },
@@ -78,6 +79,7 @@ function lookup(lang, key) {
   const occasion = getOccasion();
   let own = occasion === BIRTHDAY ? null : dict[lang][`${key}@${occasion}`];
   if (own == null && occasion === MIXTAPE) own = dict[lang][`${key}@${RECAP}`];
+  if (own == null && isCard()) own = dict[lang][`${key}@card`];
   return own != null ? own : dict[lang][key];
 }
 

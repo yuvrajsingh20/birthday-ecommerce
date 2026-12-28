@@ -8,7 +8,7 @@ import { LIMITS } from './copy.js';
 import { SLOTS, ROLL } from './film/gift.js';
 
 /** What can go wrong with a photo, in the maker's own words (the keys are builder/photos.js's). */
-const NOTES = {
+export const NOTES = {
   's4.full': () => 'That\'s all the photos that fit here.',
   's4.onlyMore': ({ n }) => (n === 1 ? 'Only 1 photo fits here.' : `Only ${n} more photos fit.`),
   's4.notPhoto': () => 'That file isn\'t a photo.',
@@ -36,6 +36,7 @@ export function createRecapPhotos({ draftId = '', onToast = () => {}, rollMax = 
     /** One manager per moment (at most one photo each) and one for the roll. */
     slots,
     roll,
+    all,
     /** Called on every change: a photo added, uploaded, failed or removed, and upload progress. */
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     busy: () => all.some((m) => m.busy()),

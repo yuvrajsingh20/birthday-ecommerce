@@ -9,7 +9,7 @@ import * as audio from '../core/audio.js';
 import { icon, toast } from '../core/ui.js';
 import { getDraft, updateDraft, CAKES } from '../core/store.js';
 import { MAX_PHOTOS } from '../core/limits.js';
-import { isChristmas, isRecap, giftName, TREES } from '../core/occasion.js';
+import { isCard, isChristmas, isRecap, giftName, TREES } from '../core/occasion.js';
 import { youtubeWatchUrl } from '../core/youtube.js';
 import { cakeThumb } from '../art/cakes.js';
 import { treeThumb } from '../art/trees.js';
@@ -22,7 +22,7 @@ const unitCap = (n) => String(n * 4);
 
 export function firstName(name) {
   const s = cleanName(name);
-  return isChristmas() || isRecap() ? giftName(s) : s.split(' ')[0] || s;
+  return isChristmas() || isRecap() || isCard() ? giftName(s) : s.split(' ')[0] || s;
 }
 
 /* ------------------------------------------------------------------ small builders */

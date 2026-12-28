@@ -1,0 +1,523 @@
+/* The wedding invitation's maker, its preview and the pages after payment (.wm-…): a sheet of good paper with a
+   gold line, on cloth with a woven trellis. What is not said here is as in the recaps (css/recap/maker.css and
+   preview.css) and the other cards (css/cards/maker.css). */
+.page-wedding {
+  --wm-paper: rgb(255, 253, 249);
+  --wm-gold: rgb(181, 136, 58);
+  --wm-gold-deep: rgb(125, 90, 31);
+  --wm-gold-pale: rgb(236, 216, 166);
+  --wm-line: rgb(226, 200, 196);
+  --wm-soft: rgba(var(--rk-dark-rgb), 0.74);
+  --wm-title: 'Marcellus', 'Tiro Devanagari Hindi', 'Mukta', Georgia, serif;
+  --wm-script: 'Pinyon Script', 'Tiro Devanagari Hindi', 'Kalam', cursive;
+  --wm-trellis: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='108' fill='none' stroke='%23b0566b' stroke-width='1' stroke-linejoin='round'%3E%3Cpath stroke-opacity='.17' d='M36 0C36 27 0 27 0 54S36 81 36 108C36 81 72 81 72 54S36 27 36 0'/%3E%3Cg stroke-opacity='.26'%3E%3Cpath id='l' d='M36 61.5c-3.6-4-3.6-9.5 0-14.5 3.6 5 3.6 10.5 0 14.5zM34.5 61.5c-6 .5-9.5-3-10-9 4 .3 7 1.8 8.6 4.6M37.5 61.5c6 .5 9.5-3 10-9-4 .3-7 1.8-8.6 4.6M29 65h14'/%3E%3Cuse href='%23l' x='-36' y='54'/%3E%3Cuse href='%23l' x='36' y='54'/%3E%3Cuse href='%23l' x='-36' y='-54'/%3E%3Cuse href='%23l' x='36' y='-54'/%3E%3C/g%3E%3C/svg%3E");
+  --wm-frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='none' stroke='%23b5883a'%3E%3Cpath d='M16.5 1h39a15.5 15.5 0 0015.5 15.5v39A15.5 15.5 0 0055.5 71h-39A15.5 15.5 0 001 55.5v-39A15.5 15.5 0 0016.5 1z'/%3E%3Cpath stroke-opacity='.5' d='M19 4h34a18 18 0 0015 15v34a18 18 0 00-15 15H19A18 18 0 004 53V19A18 18 0 0019 4z'/%3E%3Cg fill='%23b5883a' stroke='none'%3E%3Ccircle cx='5' cy='5' r='2'/%3E%3Ccircle cx='67' cy='5' r='2'/%3E%3Ccircle cx='5' cy='67' r='2'/%3E%3Ccircle cx='67' cy='67' r='2'/%3E%3C/g%3E%3C/svg%3E");
+  --wm-lotus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 20'%3E%3Cpath fill='%23b5883a' d='M20 17c-5 1.8-10 .2-12.6-4.6 4.6-1 9.4.6 12.6 4.6zM24 17c5 1.8 10 .2 12.6-4.6-4.6-1-9.4.6-12.6 4.6z'/%3E%3Cpath fill='%23c9a052' d='M21 15.8c-5.2-.6-8-4.2-7.8-9.2 4 .8 7 3.8 7.8 9.2zM23 15.8c5.2-.6 8-4.2 7.8-9.2-4 .8-7 3.8-7.8 9.2z'/%3E%3Cpath fill='%23e0c07a' d='M22 2c3.4 3.4 4.2 8 0 13.4C17.8 10 18.6 5.4 22 2z'/%3E%3C/svg%3E");
+  background: var(--rk-page) var(--wm-trellis) 50% 0 / 72px 108px;
+}
+
+/* ---------------------------------------------------------------- the page and its paper */
+.page-wedding .rk-wz__top { background: linear-gradient(rgb(var(--rk-page-rgb)) 62%, rgba(var(--rk-page-rgb), 0)); }
+.page-wedding .rk-round { border-color: var(--wm-line); background: var(--wm-paper); box-shadow: 0 1px 2px rgba(var(--rk-dark-rgb), 0.12); }
+.page-wedding .rk-round.is-glass { -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--rk-dark); }
+
+.page-wedding .rk-wz__room {
+  padding: 22px 12px 12px;
+  border-radius: 3px;
+  background: var(--wm-paper);
+  box-shadow: 0 1px 2px rgba(var(--rk-dark-rgb), 0.16), 0 20px 30px -24px rgba(var(--rk-dark-rgb), 0.55);
+  animation: rk-wz-card 0.5s var(--rk-ease);
+}
+.page-wedding .rk-wz__room::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  z-index: 11;
+  border: 24px solid transparent;
+  border-image: var(--wm-frame) 24;
+  pointer-events: none;
+}
+.page-wedding .rk-wz__room::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  z-index: 12;
+  width: 64px;
+  height: 21px;
+  margin-left: -32px;
+  background: var(--wm-paper) var(--wm-lotus) 50% 0 / 46px 21px no-repeat;
+  pointer-events: none;
+}
+.page-wedding .rk-wz__card {
+  max-height: calc(100vh - 140px);
+  max-height: calc(100dvh - 140px);
+  padding: 10px 12px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  animation: none;
+}
+.page-wedding .rk-wz__title { font: 400 25px/31px var(--wm-title); letter-spacing: 0; font-synthesis: none; }
+.page-wedding .rk-wz__sub { margin-top: 4px; color: var(--wm-soft); font-size: 13.5px; line-height: 19px; text-wrap: balance; }
+.page-wedding .rk-wz__form { margin-top: 14px; }
+
+/* ---------- what stays in sight: what is missing, the button, and that nothing is final */
+.page-wedding .rk-wz__card .rk-wz__foot {
+  display: grid;
+  gap: 7px;
+  margin: 18px -12px 0;
+  padding: 11px 12px 9px;
+  border-top: 1px solid var(--wm-gold-pale);
+  background: var(--wm-paper); /* no fade: what scrolls under it ends at the gold line */
+  pointer-events: auto;
+}
+.page-wedding .rk-wz__foot :is(.rk-wz__note, .rk-wz__hint) { margin: 0; color: var(--wm-soft); font: 400 12.5px/17px var(--rk-ui); text-wrap: balance; }
+.page-wedding .rk-wz__foot .rk-wz__note { order: -1; color: var(--rk-red); font-weight: 600; }
+.page-wedding .rk-wz__foot .rk-wz__note.is-calm { color: var(--wm-soft); font-weight: 400; }
+.page-wedding .rk-wz__foot p:empty { display: none; }
+
+.page-wedding .rk-btn {
+  position: relative;
+  height: 50px;
+  border-radius: 4px;
+  background: var(--card-600);
+  box-shadow: none;
+}
+.page-wedding .rk-btn::before { content: ''; position: absolute; inset: 3px; border: 1px solid rgba(236, 216, 166, 0.55); border-radius: 2px; pointer-events: none; }
+.page-wedding .rk-btn:disabled { background: rgb(243, 226, 228); color: rgb(128, 70, 84); }
+.page-wedding .rk-btn:disabled::before { border-color: rgba(181, 136, 58, 0.35); }
+.page-wedding .rk-btn:is(.is-later, .is-line) { background: #fff; border: 1px solid var(--wm-gold); color: var(--rk-dark); }
+.page-wedding .rk-btn:is(.is-later, .is-line)::before { border-color: rgba(181, 136, 58, 0.3); }
+.page-wedding .rk-wz__foot .rk-btn { font-family: var(--rk-ui); }
+.page-wedding .rk :focus-visible { border-radius: 4px; }
+
+.wm-quiet {
+  justify-self: center;
+  min-height: 40px;
+  padding: 0 10px;
+  color: var(--rk-dark);
+  font: 500 14px/20px var(--rk-ui);
+  text-decoration: underline;
+  text-decoration-color: var(--wm-gold);
+  text-underline-offset: 4px;
+}
+.wm-plain { color: var(--wm-soft); font: 400 13px/19px var(--rk-ui); text-align: center; text-wrap: balance; }
+
+/* ---------------------------------------------------------------- the garland that says how far it is */
+.wm-progress { display: grid; justify-items: center; }
+.wm-garland { display: block; width: 166px; height: 34px; overflow: visible; }
+.wm-garland :is(.wm-garland__bud, .wm-garland__open) { transition: transform 0.4s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.wm-garland__open { transform: scale(0); }
+.wm-garland__one.is-open .wm-garland__bud { transform: scale(0); }
+.wm-garland__one.is-open .wm-garland__open { transform: scale(0.8); }
+.wm-garland__one.is-now .wm-garland__open { transform: scale(1.18); }
+.wm-steps { color: var(--wm-soft); font: 500 12.5px/16px var(--rk-ui); }
+
+/* ---------------------------------------------------------------- fields */
+.wm-step { display: grid; gap: 15px; }
+.wm-step [hidden] { display: none; }
+.wm-group { display: grid; gap: 6px; }
+.wm-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.wm-pair.is-when { grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr); }
+.page-wedding .rk-field { gap: 5px; }
+.page-wedding .rk-label { color: var(--rk-dark); font: 600 13.5px/18px var(--rk-ui); }
+.page-wedding .ck-optional { margin-left: 5px; color: rgba(var(--rk-dark-rgb), 0.66); font-size: 12.5px; line-height: 18px; }
+.page-wedding .rk-input { height: 48px; padding: 0 13px; border-color: var(--wm-line); border-radius: 4px; }
+.page-wedding .rk-input::placeholder { color: rgba(var(--rk-rose-rgb), 0.95); }
+.page-wedding .rk .rk-input:focus { border-color: var(--rk-red); border-radius: 4px; }
+.page-wedding .rk-input[aria-invalid='true'] { border-color: rgb(187, 77, 0); }
+/* A hidden copy of the text (data-text) stretches the cell both are in. */
+.wm-grow { display: grid; }
+.wm-grow > *, .wm-grow::after { grid-area: 1 / 1; }
+.page-wedding .wm-grow__input, .wm-grow::after { padding: 12px 13px; font: 400 16px/22px var(--rk-ui); overflow-wrap: anywhere; }
+.page-wedding .wm-grow__input { height: auto; min-height: 48px; resize: none; overflow: hidden; }
+.wm-grow::after { content: attr(data-text) ' '; min-width: 0; border: 1px solid transparent; white-space: pre-wrap; visibility: hidden; }
+@supports (-webkit-touch-callout: none) { .wm-grow::after { padding-inline: 16px; } } /* an iPhone insets a text area's lines by 3 px more */
+.wm-remark { color: var(--wm-soft); font: 400 12.5px/17px var(--rk-ui); }
+.wm-remark:empty { display: none; }
+.wm-group:has([aria-invalid='true']) .wm-remark { color: rgb(163, 56, 0); }
+
+/* The browser's date field and list, with our words and our sign over them. While somebody types into the date
+   field with a keyboard, its own digits have to be seen. */
+.wm-when { position: relative; display: block; min-width: 0; }
+.wm-when svg { position: absolute; right: 11px; top: 50%; width: 19px; height: 19px; margin-top: -9.5px; color: var(--wm-gold-deep); pointer-events: none; }
+.wm-when__words {
+  position: absolute;
+  inset: 1px 32px 1px 13px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  font: 400 15.5px/20px var(--rk-ui);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.wm-when.is-empty .wm-when__words,
+.wm-when.is-empty select { color: rgba(var(--rk-rose-rgb), 0.95); }
+.wm-when select { padding-right: 30px; text-overflow: ellipsis; }
+.wm-when select :is(option, optgroup) { color: var(--rk-dark); }
+.wm-when input { min-width: 0; color: transparent; text-align: left; }
+.wm-when input::-webkit-date-and-time-value { text-align: left; }
+.wm-when input::-webkit-datetime-edit { opacity: 0; }
+.wm-when input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+@media (pointer: fine) {
+  .wm-when input:focus { color: var(--rk-dark); }
+  .wm-when input:focus::-webkit-datetime-edit { opacity: 1; }
+  .wm-when input:focus + .wm-when__words { visibility: hidden; }
+}
+
+.wm-switch { position: relative; display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.wm-switch__input { position: absolute; width: 42px; height: 44px; margin: 0; opacity: 0; cursor: pointer; }
+.wm-switch__track { width: 42px; height: 25px; padding: 3px; border-radius: 13px; background: rgb(206, 178, 180); transition: background-color 0.2s; }
+.wm-switch__track::after { content: ''; display: block; width: 19px; height: 19px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(var(--rk-dark-rgb), 0.35); transition: transform 0.22s var(--rk-ease); }
+.wm-switch__input:checked + .wm-switch__track { background: var(--card-600); }
+.wm-switch__input:checked + .wm-switch__track::after { transform: translateX(17px); }
+.wm-switch__input:focus-visible + .wm-switch__track { outline: 2px solid var(--rk-red); outline-offset: 3px; }
+.wm-switch__words { font: 500 14.5px/19px var(--rk-ui); overflow-wrap: anywhere; }
+.wm-switch__input:not(:checked) ~ .wm-switch__words .wm-switch__small { display: none; }
+.wm-switch__small { display: block; color: var(--wm-soft); font-size: 12.5px; line-height: 17px; font-weight: 400; }
+
+/* ---------------------------------------------------------------- step 1: the names as printed */
+.wm-proof, .wm-proof__and { display: flex; align-items: baseline; justify-content: center; gap: 0 10px; }
+.wm-proof {
+  flex-wrap: wrap;
+  min-height: 48px;
+  color: var(--rk-red);
+  font: 400 38px/48px var(--wm-script);
+  text-align: center;
+}
+.wm-proof[data-size='m'] { font-size: 32px; }
+.wm-proof[data-size='s'] { font-size: 26px; line-height: 38px; }
+.wm-proof[data-size='xs'] { font-size: 20px; line-height: 30px; }
+.wm-proof__and { max-width: 100%; }
+.wm-proof__and > i { color: var(--wm-gold); font: italic 600 0.62em/1 'Cormorant Garamond', serif; } /* the script's own looks like a knot */
+.wm-proof__name { min-width: 0; max-width: 100%; padding: 0 3px; overflow-wrap: anywhere; }
+/* Names this long take more than a line: the "&" goes in front of the second one like a word. */
+.wm-proof[data-size='xs'] .wm-proof__and { display: block; }
+.wm-proof[data-size='xs'] .wm-proof__and > i { margin-right: 6px; }
+.wm-proof[data-size='xs'] .wm-proof__name:not(.is-blank) { display: inline; }
+.wm-proof__name.is-blank { display: inline-block; width: 92px; height: 0.72em; border-bottom: 2px dotted var(--wm-gold); }
+.page-wedding .rk-ours { gap: 6px; }
+.page-wedding .rk-letters { gap: 6px; }
+.page-wedding .rk-pick { min-height: 38px; padding: 8px 12px; border-color: var(--wm-line); border-radius: 4px; color: var(--rk-dark); font: 400 14px/19px var(--rk-ui); text-wrap: balance; }
+.page-wedding .rk-pick[aria-pressed='true'] { border-color: var(--wm-gold); background: rgb(252, 243, 226); }
+
+/* ---------------------------------------------------------------- step 3: the celebrations */
+.wm-sign { flex: none; display: block; }
+.wm-sign svg { display: block; width: 100%; height: 100%; }
+.wm-adds { display: flex; flex-wrap: wrap; gap: 7px 6px; }
+.wm-add {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 42px;
+  padding: 0 9px 0 5px;
+  border: 1px solid var(--wm-line);
+  border-radius: 4px;
+  background: #fff;
+  font: 500 14px/20px var(--rk-ui);
+}
+.wm-add .wm-sign { width: 26px; height: 26px; }
+/* over the drawing, so that a word never moves when it is chosen */
+.wm-add__tick { position: absolute; left: 20px; bottom: 4px; display: none; width: 16px; height: 16px; border: 1.5px solid var(--wm-paper); border-radius: 50%; background: var(--card-600); color: #fff; }
+.wm-add__tick svg { display: block; width: 100%; height: 100%; stroke-width: 3.4; }
+.wm-add.is-used { border-color: var(--wm-gold); background: rgb(252, 243, 226); }
+.wm-add.is-used .wm-add__tick { display: block; }
+.wm-add:disabled { opacity: 0.5; }
+.wm-undo { font: 400 13.5px/20px var(--rk-ui); }
+.wm-undo:empty { display: none; }
+
+.wm-events { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.wm-events:empty { display: none; }
+.wm-event { border: 1px solid var(--wm-line); border-radius: 4px; background: #fff; scroll-margin-top: 6px; }
+.wm-event.is-open { border-color: var(--wm-gold); }
+.wm-event__head { display: grid; grid-template-columns: 34px minmax(0, 1fr) 20px; align-items: center; gap: 10px; width: 100%; min-height: 58px; padding: 7px 12px 7px 9px; text-align: left; }
+.wm-event__head > svg { width: 20px; height: 20px; color: var(--wm-gold-deep); transition: transform 0.25s var(--rk-ease); }
+.wm-event__head[aria-expanded='true'] > svg { transform: rotate(180deg); }
+.wm-event__name { display: block; font: 400 17px/22px var(--wm-title); font-synthesis: none; overflow-wrap: anywhere; }
+.wm-event__name.is-blank { color: rgba(var(--rk-rose-rgb), 1); }
+.wm-event__when { display: block; color: var(--wm-soft); font: 400 13px/18px var(--rk-ui); text-wrap: balance; }
+.wm-event__fields { display: grid; gap: 13px; padding: 4px 11px 5px; }
+.wm-event__fields .wm-pair.is-when { grid-template-columns: minmax(0, 1.58fr) minmax(0, 1fr); gap: 8px; }
+.wm-event__foot { display: flex; justify-content: space-between; margin: -4px -8px 0; }
+.wm-quiet.is-strong { font-weight: 700; }
+
+/* ---------------------------------------------------------------- step 4: the message a guest sends */
+.wm-slip { padding: 11px 13px 13px; border: 1px solid var(--wm-line); border-radius: 4px; background: rgb(252, 246, 236); }
+.wm-slip__head { color: var(--wm-soft); font: 500 12.5px/17px var(--rk-ui); }
+.wm-slip__words { margin-top: 4px; font: 500 italic 17px/22px 'Cormorant Garamond', 'Tiro Devanagari Hindi', 'Mukta', serif; overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- step 5: the photo in its arch */
+.wm-arch { justify-items: center; padding-top: 8px; }
+.wm-arch .ck-photo.is-tall .rk-tile { width: 186px; height: 236px; }
+.wm-arch .rk-tile::before { content: ''; position: absolute; inset: -7px; border: 1px solid var(--wm-gold); border-radius: 100px 100px 5px 5px; }
+.wm-arch .rk-tile__face { border: 1px solid var(--wm-gold); border-radius: 93px 93px 2px 2px; background: rgb(252, 243, 226); }
+.wm-arch .rk-tile:not(.has-photo) .rk-tile__face { border-style: dashed; }
+.wm-arch .ck-photo.is-tall .rk-tile__add { color: var(--rk-dark); }
+.wm-arch .rk-tile__add svg { color: var(--wm-gold-deep); }
+.wm-arch .rk-tile__x { top: 12px; right: 4px; width: 32px; height: 32px; }
+.wm-arch .rk-tile__file:focus-visible + .rk-tile__face { border-radius: 93px 93px 2px 2px; }
+
+/* ---------------------------------------------------------------- the look: silk and small pictures */
+.wm-look { display: grid; justify-items: center; gap: 6px; }
+.wm-look__head { display: grid; justify-items: center; font: 400 12.5px/16px var(--rk-ui); }
+.wm-look__row { display: grid; justify-items: center; }
+.wm-look__one { position: relative; display: grid; place-items: center; min-width: 46px; min-height: 44px; cursor: pointer; }
+.wm-look__input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.wm-look__now { font-weight: 700; }
+.wm-silk { display: block; width: 32px; height: 32px; overflow: hidden; border-radius: 50%; box-shadow: 0 0 0 1px rgba(125, 90, 31, 0.7), 0 1px 3px 1px rgba(0, 0, 0, 0.3); transition: transform 0.25s var(--rk-ease); }
+.wm-silk svg { display: block; width: 100%; height: 100%; }
+.wm-look__input:checked + .wm-silk { transform: scale(1.12); box-shadow: 0 0 0 2px var(--wm-ring, var(--wm-paper)), 0 0 0 4px var(--wm-gold); }
+.wm-look__input:focus-visible + :is(.wm-silk, .wm-thumb) { outline: 2px solid var(--wm-focus, var(--rk-red)); outline-offset: 5px; }
+.wm-thumb { display: grid; justify-items: center; gap: 5px; padding: 5px 0; }
+.wm-thumb__face { display: block; padding: 2px; border: 1px solid rgba(181, 136, 58, 0.55); border-radius: 3px; background: var(--wm-paper); }
+.wm-thumb__face img { display: block; width: 46px; height: auto; border-radius: 1px; }
+.wm-thumb__name { font: 500 13px/16px var(--rk-ui); }
+.wm-look__input:checked + .wm-thumb .wm-thumb__face { box-shadow: 0 0 0 2px var(--wm-gold); }
+.wm-look.is-styles .wm-look__now { display: none; }
+
+/* ---------------------------------------------------------------- the preview: a room hung with cloth */
+.wm-pv {
+  --wm-side: 74px;
+  --wm-sheet: 0px;
+  --wm-focus: #fff;
+  --wm-ring: rgb(var(--wm-night));
+  --wm-zari: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath fill='%23c59a49' d='M0 0h12v12H0z'/%3E%3Cpath fill='%237d5a1f' d='M6 1.4L10.6 6 6 10.6 1.4 6z'/%3E%3Cpath fill='%23ecd8a6' d='M6 3.6L8.4 6 6 8.4 3.6 6z'/%3E%3C/svg%3E");
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  overflow: hidden;
+  background: rgb(var(--wm-night));
+  outline: none;
+}
+.wm-pv[data-colour='maroon'] { --wm-night: 52, 8, 19; }
+.wm-pv[data-colour='pink'] { --wm-night: 60, 8, 38; }
+.wm-pv[data-colour='saffron'] { --wm-night: 72, 30, 6; }
+.wm-pv[data-colour='peacock'] { --wm-night: 5, 35, 45; }
+.wm-pv[data-colour='lotus'] { --wm-night: 70, 24, 42; }
+.page-wedding .rk.wm-pv:focus-visible { border-radius: 0; }
+
+.wm-room { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; color: rgb(252, 238, 226); }
+.wm-room::before { content: ''; position: absolute; inset: 0; background: var(--wm-trellis) 50% 0 / 72px 108px; filter: brightness(0) invert(1); opacity: 0.38; }
+.wm-room > * { position: relative; }
+.wm-top { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 8px; }
+.wm-back { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid rgba(236, 216, 166, 0.5); border-radius: 50%; color: inherit; }
+.wm-back svg { width: 20px; height: 20px; }
+.wm-tabs { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; max-width: 320px; padding: 3px; border: 1px solid rgba(236, 216, 166, 0.5); border-radius: 5px; background: rgb(var(--wm-night)); }
+.wm-tab { min-height: 38px; border-radius: 3px; color: inherit; font: 600 14.5px/20px var(--rk-ui); }
+.wm-tab[aria-selected='true'] { background: var(--wm-paper); color: var(--rk-dark); }
+.wm-pv :is(.wm-back, .wm-tab):focus-visible { outline-color: #fff; outline-offset: 2px; }
+
+/* ---------- the phone: as high as the room lets it be, 6 wide by 13 high */
+.wm-stand { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: center; min-height: 0; padding: 6px 0 20px; }
+.wm-side { display: grid; justify-items: center; }
+.wm-phone {
+  position: relative;
+  height: min(100%, 820px, (100vw - var(--wm-sheet) - 2 * var(--wm-side)) * 13 / 6);
+  aspect-ratio: 6 / 13;
+  padding: 5px;
+  border-radius: 24px;
+  background: rgb(27, 15, 18);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24), 0 16px 20px -14px rgba(0, 0, 0, 0.75);
+}
+.wm-phone::before { content: ''; position: absolute; right: -3px; top: 21%; width: 3px; height: 9%; border-radius: 0 2px 2px 0; background: rgb(70, 52, 56); }
+.wm-phone__screen { position: relative; height: 100%; overflow: hidden; border-radius: 19px; background: rgb(var(--wm-night)); isolation: isolate; }
+.wm-phone__screen .wd { transition: opacity 0.25s ease; }
+.wm-phone__screen.is-changing .wd { opacity: 0.66; transition: opacity 0.4s ease 0.35s; } /* the new colour is on its way */
+.wm-wait { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 14px; text-align: center; font: 400 14px/20px var(--rk-ui); }
+.wm-wait::before { content: ''; width: 66px; height: 30px; background: var(--wm-lotus) center / contain no-repeat; }
+.wm-wait .wm-quiet { color: inherit; }
+/* The film keeps its upper corners free: 64 of its 390 units each way. */
+.wm-disc {
+  position: absolute;
+  top: 1.3%;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: clamp(23px, 13%, 38px);
+  aspect-ratio: 1;
+  border: 1px solid var(--wm-gold);
+  border-radius: 50%;
+  background: var(--wm-paper);
+  color: var(--rk-dark);
+}
+.wm-disc::before { content: ''; position: absolute; inset: -9px; border-radius: 50%; }
+.wm-disc[hidden] { display: none; }
+.wm-disc.is-again { left: 2.8%; }
+.wm-disc.is-pause { right: 2.8%; }
+.wm-disc svg { width: 60%; height: 60%; }
+
+/* ---------- the sheet below it, or beside it */
+.wm-sheet { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; padding: 15px 18px calc(4px + env(safe-area-inset-bottom, 0px)); background: var(--wm-paper); }
+.wm-sheet::before { content: ''; position: absolute; inset: -12px 0 auto; height: 12px; background: var(--wm-zari) 50% 0; box-shadow: 0 -1px 0 var(--wm-gold-deep), 0 1px 0 var(--wm-gold-deep); }
+.wm-sheet__title { font: 400 22px/27px var(--wm-title); font-synthesis: none; text-wrap: balance; }
+.wm-things { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; width: 100%; max-width: 380px; margin: 0; padding: 0; list-style: none; }
+.wm-thing { display: grid; justify-items: center; align-content: start; text-align: center; }
+.wm-thing svg { width: 36px; height: 36px; }
+.wm-thing__name { font: 600 14px/19px var(--rk-ui); }
+.wm-thing__use { color: var(--wm-soft); font: 400 12.5px/16px var(--rk-ui); text-wrap: balance; }
+.wm-sheet__later { font: 400 13.5px/19px var(--rk-ui); text-wrap: balance; }
+@media (max-width: 559.98px) { .wm-sheet__later { text-align: center; } }
+.wm-pay { min-width: 0; max-width: 380px; padding: 0 8px; font-weight: 700; }
+.wm-pay.is-busy span { opacity: 0; }
+.wm-pay.is-busy::after { content: ''; position: absolute; width: 22px; height: 22px; border: 2.5px solid rgba(255, 255, 255, 0.45); border-top-color: #fff; border-radius: 50%; animation: rk-pv-turn 0.8s linear infinite; }
+.wm-problem { color: rgb(163, 56, 0); font: 500 13px/18px var(--rk-ui); }
+.wm-problem:empty { display: none; }
+.wm-sheet .wm-quiet { margin-top: -5px; }
+
+@media (max-height: 760px) and (max-width: 559.98px) {
+  .wm-sheet { gap: 6px; padding-top: 11px; }
+  .wm-sheet__title { font-size: 20px; line-height: 25px; }
+  .wm-things { max-width: 320px; }
+  .wm-thing { display: flex; align-items: center; justify-content: center; gap: 5px; }
+  .wm-thing svg { width: 24px; height: 24px; }
+  .wm-thing__use { display: none; }
+  .wm-look__one { min-height: 41px; }
+}
+@media (min-width: 560px) {
+  .wm-pv { --wm-sheet: clamp(256px, 34vw, 420px); grid-template: minmax(0, 1fr) / minmax(0, 1fr) var(--wm-sheet); }
+  .wm-top { padding-inline: 18px; }
+  .wm-side.is-left { justify-self: end; margin-right: min(20px, 1.6vw); }
+  .wm-side.is-right { justify-self: start; margin-left: min(20px, 1.6vw); }
+  .wm-sheet { align-content: center; justify-items: start; gap: 12px; padding: 18px 16px 18px 28px; overflow: hidden auto; }
+  .wm-sheet::before { inset: 0 auto 0 0; width: 12px; height: auto; background-position: 0 50%; box-shadow: 1px 0 0 var(--wm-gold-deep); }
+  .wm-sheet .wm-quiet { justify-self: start; padding-inline: 0; }
+  .wm-things { grid-template-columns: minmax(0, 1fr); gap: 7px; width: auto; }
+  .wm-thing { grid-template-columns: 36px minmax(0, 1fr); column-gap: 11px; justify-items: start; align-content: center; text-align: left; }
+  .wm-thing svg { grid-row: 1 / 3; }
+}
+@media (min-width: 900px) {
+  .wm-top { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; }
+  .wm-tabs { justify-self: center; width: 320px; }
+  .wm-side.is-left { margin-right: 30px; }
+  .wm-side.is-right { margin-left: 30px; }
+  .wm-sheet { gap: 16px; padding: 30px 52px 30px 64px; }
+  .wm-sheet::after { content: ''; position: absolute; inset: 22px 22px 22px 34px; border: 24px solid transparent; border-image: var(--wm-frame) 24; pointer-events: none; }
+  .wm-sheet__title { font-size: 30px; line-height: 37px; }
+  .wm-things { gap: 14px; }
+  .wm-thing { grid-template-columns: 48px minmax(0, 1fr); column-gap: 14px; }
+  .wm-thing svg { width: 48px; height: 48px; }
+  .wm-thing__name { font-size: 16px; line-height: 22px; }
+  .wm-thing__use { font-size: 14px; line-height: 19px; }
+  .wm-thumb__face img { width: 64px; }
+  .wm-silk { width: 38px; height: 38px; }
+  .wm-look__one { min-height: 52px; }
+}
+
+/* ---------------------------------------------------------------- after payment: link, poster, video */
+.page-wedding .wm-ready .rk-wz__card { max-height: none; padding-bottom: 14px; overflow: visible; }
+.wm-parts { margin-top: 14px; }
+.wm-part { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: start; gap: 14px; padding: 16px 0; border-top: 1px solid var(--wm-gold-pale); }
+.wm-part__face { display: grid; }
+.wm-part__face > * { grid-area: 1 / 1; }
+.wm-part__sign { display: grid; place-items: center; }
+.wm-part__sign svg { width: 76px; height: 76px; }
+.wm-part__picture { display: block; width: 88px; height: auto; aspect-ratio: 9 / 16; padding: 3px; border: 1px solid var(--wm-gold); border-radius: 2px; background: #fff; box-shadow: 0 8px 10px -8px rgba(var(--rk-dark-rgb), 0.6); }
+.wm-part__open { display: block; }
+.wm-part__open.is-coming { opacity: 0; }
+.wm-large.modal { width: auto; max-width: none; max-height: none; padding: 0; overflow: visible; border-radius: 3px; background: none; }
+.wm-large__picture { display: block; width: auto; aspect-ratio: 9 / 16; height: min(100vh - 40px, (100vw - 40px) * 16 / 9); height: min(100dvh - 40px, (100vw - 40px) * 16 / 9); border-radius: 3px; background: rgb(52, 8, 19); }
+.wm-large .modal-close { top: 8px; right: 8px; border: 1px solid var(--wm-gold); border-radius: 50%; background: var(--wm-paper); }
+.wm-part__side { display: grid; gap: 4px; min-width: 0; }
+.wm-part__title { font: 400 20px/26px var(--wm-title); font-synthesis: none; }
+.wm-part__text { color: var(--wm-soft); font: 400 13.5px/19px var(--rk-ui); text-wrap: balance; }
+.wm-part__room { display: grid; gap: 8px; margin-top: 7px; }
+.wm-part__room:empty { display: none; }
+.wm-part__room .wm-quiet { justify-self: start; margin-left: -10px; }
+.wm-part__wait { font: 500 13.5px/19px var(--rk-ui); overflow-wrap: anywhere; }
+.wm-part__wait:empty { display: none; }
+.page-wedding .wm-files .rk-wz__top { visibility: hidden; } /* nothing plays on this page */
+.page-wedding .wm-act { height: 44px; padding: 0 10px; font-size: 15px; }
+.wm-acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 8px; }
+.wm-address { padding: 8px 9px; border: 1px dashed var(--wm-gold); border-radius: 3px; background: rgb(252, 246, 236); font: 500 13px/20px var(--rk-ui); overflow-wrap: anywhere; }
+.wm-making { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 8px; }
+.wm-making__n { font: 700 15px/20px var(--rk-ui); font-variant-numeric: tabular-nums; text-align: right; }
+.wm-strand { display: block; width: 100%; overflow: visible; }
+.wm-strand__one { transform: scale(0); transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.wm-strand__one.is-on { transform: scale(1); }
+.wm-ready__foot { display: grid; gap: 9px; padding-top: 16px; border-top: 1px solid var(--wm-gold-pale); }
+
+/* ---------------------------------------------------------------- changing it later: a row for every step */
+.wm-rows { margin-top: 12px; }
+.wm-edit .rk-wz__card { scroll-padding-top: 0; }
+.wm-row { border-top: 1px solid var(--wm-gold-pale); }
+.wm-row__head { display: grid; grid-template-columns: minmax(0, 1fr) auto 20px; align-items: center; gap: 8px; width: 100%; min-height: 60px; padding: 8px 2px; text-align: left; }
+.wm-row__head > svg { grid-column: 3; width: 20px; height: 20px; color: var(--wm-gold-deep); transition: transform 0.25s var(--rk-ease); }
+.wm-row.is-open .wm-row__head > svg { transform: rotate(180deg); }
+.wm-row__title { display: block; font: 400 17.5px/23px var(--wm-title); font-synthesis: none; }
+.wm-row__now { display: block; color: var(--wm-soft); font: 400 13.5px/18px var(--rk-ui); overflow-wrap: anywhere; text-wrap: balance; }
+.wm-row.is-bad .wm-row__now { color: rgb(163, 56, 0); font-weight: 500; }
+.wm-row__new { display: none; color: var(--rk-red); font: 600 12.5px/18px var(--rk-ui); }
+.wm-row.is-new .wm-row__new { display: block; }
+.wm-row__room { padding: 4px 0 18px; }
+.wm-row__room:empty { display: none; }
+.wm-looks { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.wm-looks__styles { min-height: 155px; } /* the pictures come a moment later */
+.wm-looks .wm-look__row { grid-auto-flow: column; }
+.wm-looks .is-styles .wm-look__row { gap: 14px; }
+.wm-looks .wm-thumb__face img { width: 72px; }
+
+/* ---------------------------------------------------------------- the shop's sheets (pay, share, thank-you) on this page */
+.page-wedding { --rk-display: var(--wm-title); }
+.page-wedding .modal { font-synthesis: none; }
+.page-wedding .modal .btn { border-radius: 4px; }
+
+/* ---------------------------------------------------------------- larger windows, and no movement */
+@media (min-width: 640px) {
+  .page-wedding .rk-wz__room { max-width: 540px; padding: 26px 18px 14px; }
+  .page-wedding .rk-wz__card { max-height: calc(100vh - 170px); max-height: calc(100dvh - 170px); padding: 12px 22px 0; }
+  .page-wedding .rk-wz__title { font-size: 31px; line-height: 38px; }
+  .page-wedding .rk-wz__sub { font-size: 15px; line-height: 22px; }
+  .page-wedding .rk-wz__card .rk-wz__foot { margin: 20px -22px 0; padding: 14px 22px 12px; }
+}
+/* A low window: the room is for the fields. */
+@media (max-height: 560px) {
+  .page-wedding .rk-wz__card .rk-wz__foot { gap: 5px; margin-top: 12px; padding-block: 8px 5px; }
+  .page-wedding .rk-wz__foot .rk-btn { height: 46px; }
+  .page-wedding .wm-arch .ck-photo.is-tall .rk-tile { width: 150px; height: 184px; }
+}
+@media (max-height: 430px) {
+  .page-wedding .rk-wz__card { max-height: none; }
+}
+/* A narrow phone, and on every phone a slip: the whole date or time is worth more than the sign beside it. */
+@media (max-width: 430px) {
+  .wm-event .wm-when:not(.is-empty) svg { display: none; }
+  .wm-event .wm-when:not(.is-time, .is-empty) .wm-when__words { right: 4px; }
+  .page-wedding .wm-event .wm-when.is-time select { padding-right: 4px; }
+}
+@media (max-width: 399.98px) {
+  .wm-when:not(.is-time, .is-empty) svg { display: none; }
+  .wm-when:not(.is-time, .is-empty) .wm-when__words { right: 4px; }
+}
+@media (max-width: 379.98px) {
+  .wm-when.is-time:not(.is-empty) svg { display: none; }
+  .page-wedding .wm-when.is-time:not(.is-empty) select { padding-right: 4px; }
+}
+@media (max-width: 359.98px) {
+  .page-wedding .rk-wz { padding-inline: 10px; }
+  .wm-proof { font-size: 33px; }
+  .wm-pair { grid-template-columns: minmax(0, 1fr); }
+  .wm-pair.is-when { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 8px; }
+  .wm-when__words { left: 9px; font-size: 14.5px; }
+  .page-wedding .wm-when select { padding: 0 4px 0 9px; }
+  .wm-when.is-time svg { right: 6px; width: 16px; }
+  .wm-adds { gap: 6px 5px; }
+  .wm-add { padding: 0 7px 0 4px; font-size: 13.5px; }
+  .wm-add .wm-sign { width: 24px; height: 24px; }
+  .wm-pv { --wm-side: 66px; }
+  .wm-part { grid-template-columns: 72px minmax(0, 1fr); }
+  .wm-part__picture { width: 72px; }
+  .wm-part__sign svg { width: 64px; height: 64px; }
+}
+@media (hover: hover) {
+  .wm-add:hover:not(:disabled), .wm-event__head:hover, .page-wedding .rk-pick:hover:not([aria-pressed='true']) { background: rgb(254, 249, 241); }
+  .wm-tab:hover:not([aria-selected='true']) { background: rgba(236, 216, 166, 0.14); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-wedding .rk-wz__room { animation: none; }
+  .wm-garland *, .wm-strand__one, .wm-silk, .wm-switch__track, .wm-switch__track::after, .wm-event__head > svg, .wm-row__head > svg { transition: none; }
+}

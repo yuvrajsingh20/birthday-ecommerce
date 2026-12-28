@@ -13,8 +13,13 @@
  *     captions        true when every photo has a caption of its own
  *     onDone()        saved, or left without saving
  *     onToast(text)
+ *   The cards (js/cards/kit/edit.js) hand over more of their own:
+ *     what            what the page calls it, instead of 'recap'
+ *     read, save      (giftId, ownerKey[, body]) like readRecap and saveRecap (api.js)
+ *     createPhotos    ({ onToast }) like createRecapPhotos (photos.js)
  */
 import { h } from '../core/dom.js';
+import { paths } from '../core/occasion.js';
 import { createRecapPhotos } from './photos.js';
 import { readRecap, saveRecap } from './api.js';
 import { paidPage } from './ready.js';
@@ -25,18 +30,21 @@ const isSaved = (photo) => photo.url.startsWith('/m/');
 /** Another tab or phone changed the recap: the server doesn't know one of these photos any more. */
 const isChanged = (err) => err.code === 'changed' || (err.reason === 'unknown' && /^photos\.\d+\.file$/.test(err.field));
 
-function explain(err) {
+function explain(err, what) {
   if (err.code === 'timeout') return 'That took too long. Please try again.';
   if (err.code === 'network') return 'No internet. Check your connection and try again.';
   if (err.code === 'photo_missing') return 'A new photo has expired. Please add it again.';
-  if (isChanged(err)) return 'This recap was changed somewhere else. Load it again, then make your changes.';
-  if (err.status === 410) return 'This link has closed, so the recap can\'t be changed any more.';
-  if (err.status === 403 || err.status === 404) return 'This recap can\'t be changed from this browser.';
+  if (isChanged(err)) return `This ${what} was changed somewhere else. Load it again, then make your changes.`;
+  if (err.status === 410) return `This link has closed, so the ${what} can't be changed any more.`;
+  if (err.status === 403 || err.status === 404) return `This ${what} can't be changed from this browser.`;
   if (err.status === 429) return 'Too many tries. Wait a few minutes and try again.';
   return 'Something went wrong. Please try again.';
 }
 
-export function createEdit({ root, order, title, form: makeForm, rollMax, captions = false, onDone, onToast }) {
+export function createEdit({
+  root, order, title, form: makeForm, rollMax, captions = false, onDone, onToast,
+  what: called = 'recap', read = readRecap, save: send = saveRecap, createPhotos = createRecapPhotos,
+}) {
   const page = paidPage(root, {
     title,
     sub: 'The link and the PIN stay the same.',
@@ -64,17 +72,17 @@ export function createEdit({ root, order, title, form: makeForm, rollMax, captio
     for (const [, field] of form.parts) field.destroy();
     form = null;
     // Also ends the uploads that are still running.
-    for (const m of [...photos.slots, photos.roll]) for (const it of [...m.items]) m.remove(it.localId);
+    for (const m of photos.all) for (const it of [...m.items]) m.remove(it.localId);
   }
 
   async function load() {
     clearFields();
     recap = null;
     problem = null;
-    content.replaceChildren(h('p', { class: 'rk-af__wait', text: 'Loading your recap…' }));
+    content.replaceChildren(h('p', { class: 'rk-af__wait', text: `Loading your ${called}…` }));
     show();
     try {
-      recap = await readRecap(order.giftId, order.ownerKey);
+      recap = await read(order.giftId, order.ownerKey);
     } catch (err) {
       if (!alive) return;
       problem = err;
@@ -83,7 +91,7 @@ export function createEdit({ root, order, title, form: makeForm, rollMax, captio
       return;
     }
     if (!alive) return;
-    photos = createRecapPhotos({ onToast, rollMax });
+    photos = createPhotos({ onToast, rollMax });
     photos.restore(recap.photos.map(({ file, url, w, h: high, slot, caption }) => ({ id: file, url, w, h: high, slot, caption })));
     form = makeForm({ recap, photos, onChange });
     before = what();
@@ -118,7 +126,7 @@ export function createEdit({ root, order, title, form: makeForm, rollMax, captio
     save.setAttribute('aria-busy', String(Boolean(working)));
     // Loading again helps when nothing was loaded, or when what was loaded is out of date.
     again.hidden = !problem || (form ? !isChanged(problem) : [403, 404, 410].includes(problem.status));
-    note.textContent = lack || (problem ? explain(problem) : '');
+    note.textContent = lack || (problem ? explain(problem, called) : '');
     foot.hidden = !form && !problem;
   }
 
@@ -146,7 +154,7 @@ export function createEdit({ root, order, title, form: makeForm, rollMax, captio
     try {
       await form.ready();
       if (!alive) return;
-      await saveRecap(order.giftId, order.ownerKey, body());
+      await send(order.giftId, order.ownerKey, body());
     } catch (err) {
       if (alive && err.code === 'photo_missing') await dropExpired();
       if (!alive) return;
@@ -172,7 +180,7 @@ export function createEdit({ root, order, title, form: makeForm, rollMax, captio
 
   /** Uploads are kept for some days only. Takes out the ones that are gone, so that saving works again. */
   function dropExpired() {
-    return Promise.all([...photos.slots, photos.roll].flatMap((m) => m.items.filter((it) => !isSaved(it)).map(async (it) => {
+    return Promise.all(photos.all.flatMap((m) => m.items.filter((it) => !isSaved(it)).map(async (it) => {
       const res = await fetch(it.url, { method: 'HEAD', cache: 'no-store' }).catch(() => null);
       if (res && (res.status === 404 || res.status === 410)) m.remove(it.localId);
     })));
@@ -200,10 +208,10 @@ export function createEdit({ root, order, title, form: makeForm, rollMax, captio
   const mayLeave = () => !unsaved() || window.confirm('Leave without saving your changes?');
 
   // The page has its own history entry, so the phone's Back closes it and asks the same question.
-  // ?edit=1 in its address brings it back after a reload.
-  const addEntry = () => { try { history.pushState({ recapEdit: true }, '', `${location.pathname}?edit=1`); } catch { /* Back leaves the page */ } };
+  // The maker's address with ?edit=1 brings it back after a reload, also when a card's thank-you page has opened it.
+  const addEntry = () => { try { history.pushState({ recapEdit: true }, '', `${paths().create}?edit=1`); } catch { /* Back leaves the page */ } };
   if (!(history.state && history.state.recapEdit)) {
-    if (location.search) history.replaceState(history.state, '', location.pathname);
+    if (location.search && location.pathname !== '/thank-you') history.replaceState(history.state, '', location.pathname);
     addEntry();
   }
 

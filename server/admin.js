@@ -8,6 +8,7 @@ import { hmacHex, safeEqual, secretToken, sealPin, openPin } from './security.js
 import * as store from './store.js';
 import { giftStatus } from './orders.js';
 import { occasionField } from './occasion.js';
+import { isOpen } from './cards.js';
 import { buildAnalytics, parseAnalyticsQuery } from './admin-analytics.js';
 import { retention } from './business.js';
 
@@ -76,8 +77,10 @@ export function pinCopy(giftId, pin) {
  *   not_saved  { state, length }         made before PIN copies were kept: only the hash exists
  *   unreadable { state, length }         a copy exists but this server's secret can't open it
  *   gone       { state }                 the link no longer opens (expired, deleted, refunded)
+ *   none       { state }                 an invitation: it opens without a PIN
  */
 function pinView(g, status) {
+  if (status === 'active' && isOpen(g)) return { state: 'none' };
   if (status !== 'active' || !g.pin) return { state: 'gone' };
   const length = g.pin.len === 6 ? 6 : 4;
   if (!g.pin.sealed) return { state: 'not_saved', length };

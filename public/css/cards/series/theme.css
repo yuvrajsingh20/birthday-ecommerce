@@ -1,0 +1,39 @@
+/* The series card's colours and type, for its maker, its preview, the PIN screen and the pages after payment: a
+   dark room and a red light. The shop's sheets stay white. --rk-…: css/recap/base.css and maker.css; --card-…:
+   css/cards/maker.css and gift.css. */
+:root {
+  --rk-dark-rgb: 247, 241, 240;
+  --rk-red-rgb: 214, 26, 44;
+  --rk-rose-rgb: 168, 158, 160;
+  --rk-page-rgb: 11, 9, 11;
+  --rk-line: rgba(255, 255, 255, 0.14);
+  --rk-line-soft: rgba(255, 255, 255, 0.1);
+  --rk-tint: rgba(255, 255, 255, 0.04);
+  --rk-btn: rgb(214, 26, 44);
+  --rk-btn-off: rgb(98, 24, 33);
+  --rk-later: rgb(214, 26, 44);
+  --rk-display: 'League Gothic', 'Mukta', 'Arial Narrow', sans-serif;
+
+  --card-500: rgb(214, 26, 44);
+  --card-600: rgb(184, 18, 36);
+  --card-700: rgb(140, 10, 26);
+  --card-hover: rgb(228, 40, 58);
+  --card-soft: rgb(250, 236, 238);
+  --card-tint: rgb(253, 248, 248);
+  --card-sheet: rgb(249, 245, 245);
+  --card-line: rgb(233, 224, 225);
+  --card-line-strong: rgb(214, 200, 202);
+  --card-ink-900: rgb(28, 20, 22);
+  --card-ink-700: rgb(74, 60, 63);
+  --card-ink-500: rgb(108, 93, 96);
+  --card-ink-400: rgb(141, 126, 129);
+  --card-veil-rgb: 0, 0, 0;
+  --card-mute: rgba(30, 26, 28, 0.6);
+  --card-mute-ink: #fff;
+  --card-mute-line: rgba(255, 255, 255, 0.2);
+
+  /* the preview: the room, the light in it, the phone */
+  --card-night-rgb: 8, 6, 8;
+  --card-lamp: rgb(58, 8, 16);
+  --card-phone: rgb(22, 19, 21);
+}

@@ -1,0 +1,329 @@
+/* The period card's film (js/cards/period/film/): printed stickers on dotted paper. One dark ink, thick outlines, flat
+   colours, hard shadows to the lower right. All sizes are stage pixels (390 wide, css/cards/stage.css). */
+.pc {
+  --ink: #2b1023;
+  --paper: #fffdf7;
+  --paper-2: #e6dcd2;
+  --cream: #fff4dc;
+  --red: #d3264a;
+  --red-2: #a5163a;
+  --pink: #ff9db5;
+  --sky: #7cc6f2;
+  --blue: #2f6db5;
+  --butter: #ffd84f;
+  --gold: #ffb53c;
+  --mint: #86d6b4;
+  --lilac: #b79cf0;
+  --big: 'Titan One', 'Baloo 2', 'Mukta', sans-serif;
+  --hand: 'Shantell Sans', 'Kalam', 'Mukta', cursive;
+  --text: 'Plus Jakarta Sans', 'Mukta', system-ui, sans-serif;
+  --lands: cubic-bezier(0.3, 1.4, 0.5, 1);
+  --cs-ring: var(--ink);
+  color: var(--ink);
+  font-family: var(--text);
+  font-synthesis: none; /* Titan One has one weight; the 800 is Baloo 2's, for Hindi */
+}
+.pc-b { display: block; width: 100%; height: auto; overflow: visible; }
+
+/* ---------------------------------------------------------------- the paper behind every scene */
+.pc .cs-look {
+  --dot: rgba(var(--dot-rgb), 0.9);
+  background-image: radial-gradient(circle, var(--dot) 0 calc(var(--scale) * 1.7px), transparent calc(var(--scale) * 2.1px));
+  background-position: 50% 0;
+  background-size: calc(var(--scale) * 18px) calc(var(--scale) * 18px);
+}
+.pc-look--seal, .pc-look--mood { --dot-rgb: 243, 220, 178; background-color: #fff3dc; }
+.pc-look--hello, .pc-look--warm { --dot-rgb: 251, 172, 191; background-color: #ffc6d3; }
+.pc-look--pictures, .pc-look--chat { --dot-rgb: 153, 203, 240; background-color: #bde0fb; }
+.pc-look--prizes { --dot-rgb: 248, 204, 92; background-color: #ffe08a; }
+.pc-look--bye { --dot-rgb: 176, 22, 54; background-color: #c81f42; }
+
+/* ---------------------------------------------------------------- over every scene */
+.pc-top { position: absolute; inset: 0 0 auto; height: 0; }
+.pc-top [hidden] { display: none; }
+.pc-drops { position: absolute; left: 0; right: 0; top: 17px; display: flex; justify-content: center; gap: 5px; }
+.pc-drop { width: 17px; height: 22px; overflow: visible; }
+.pc-drop__skin { fill: rgba(255, 253, 247, 0.75); stroke: var(--ink); stroke-width: 2.8; stroke-linejoin: round; transition: fill 0.3s ease 0.15s; }
+.pc-drop__shine { fill: none; stroke: #ff9fb0; stroke-width: 2.2; stroke-linecap: round; opacity: 0; }
+.pc-drop.is-full .pc-drop__skin { fill: #dd2f50; }
+.pc-drop.is-full .pc-drop__shine { opacity: 1; }
+.pc[data-scene='bye'] .pc-drop__skin { fill: #ffd84f; }
+.pc[data-scene='bye'] .pc-drop__shine { stroke: #fff3c0; }
+.pc-drop.is-now { animation: pc-drip 0.6s var(--lands) 0.1s backwards; }
+.pc-back {
+  position: absolute;
+  left: 11px;
+  top: 9px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink) !important;
+  box-shadow: 2px 3px 0 var(--ink);
+}
+.pc-back::before { content: ''; position: absolute; inset: -7px; }
+.pc-back svg { width: 18px; height: 18px; margin-left: -2px; }
+.pc-back:active { transform: translate(2px, 3px); box-shadow: none; }
+.cs-gift--period .mute-btn { border: 2.5px solid #2b1023; background: #fffdf7; color: #2b1023; }
+
+/* ---------------------------------------------------------------- what the scenes share */
+.pc-page {
+  position: absolute;
+  inset: 56px 24px 90px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.pc-title { font: 800 32px/1.12 var(--big); text-wrap: balance; overflow-wrap: anywhere; }
+.pc-sub { margin-top: -6px; font: 500 16px/22px var(--text); text-wrap: balance; }
+
+/* The button that leads on; .is-later is the quiet second way while there is something to do. */
+.pc-go {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex: none;
+  min-height: 50px;
+  padding: 0 22px;
+  border: 3px solid var(--ink);
+  border-radius: 15px;
+  background: var(--red);
+  color: #fff !important;
+  font: 700 17px/22px var(--text);
+  box-shadow: 3px 4px 0 var(--ink);
+}
+.pc-go svg { width: 20px; height: 16px; flex: none; }
+.pc-go:active { transform: translate(3px, 4px); box-shadow: none; }
+.pc-go.is-later {
+  border-color: transparent;
+  background: none;
+  color: var(--ink) !important;
+  font-weight: 600;
+  font-size: 16px;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+  box-shadow: none;
+}
+/* Pictures and tickets land first: they come from below and would cross it. */
+:is(.pc-page--pictures, .pc-page--prizes) .pc-go.is-later { animation: pc-late 0.25s ease-out 0.8s backwards; }
+
+/* A word as a sticker: its fill, the ink round it, the white rim and the shadow. */
+.pc-words { text-align: center; text-wrap: balance; word-spacing: 0.1em; line-height: 1.26; }
+.pc-word { position: relative; z-index: 0; display: inline-block; max-width: 100%; color: #dd2f50; font: 800 1em/1.08 var(--big); overflow-wrap: anywhere; }
+.pc-word::before,
+.pc-word::after { content: attr(data-text); position: absolute; inset: 0; z-index: -1; color: var(--ink); -webkit-text-stroke: 0.17em var(--ink); }
+.pc-word::after { z-index: -2; color: var(--paper); -webkit-text-stroke: 0.36em var(--paper); filter: drop-shadow(0.07em 0.1em 0 var(--ink)); } /* in Chromium a text-shadow leaves out the stroke */
+
+/* ---------------------------------------------------------------- 1. the envelope */
+.pc-page--seal { gap: 20px; }
+.pc-mail { position: relative; width: 320px; height: 424px; flex: none; animation: pc-arrive 0.8s var(--lands) backwards; }
+.pc-mail.is-large { margin: 14px 0; scale: 1.07; }
+.pc-mail > * { position: absolute; }
+.pc-mail__bottle { left: 42px; top: 0; width: 236px; }
+.pc-mail__back, .pc-mail__pocket, .pc-mail__flap { left: 0; top: 218px; width: 320px; }
+.pc-mail svg { display: block; overflow: visible; }
+.pc-mail__flap { transform-origin: 50% 7.2%; }
+.pc-mail__card {
+  left: 48px;
+  top: 172px;
+  display: grid;
+  align-content: start;
+  width: 224px;
+  height: 150px;
+  padding: 5px 12px;
+  border: 4px solid var(--ink);
+  border-radius: 10px;
+  background: var(--paper);
+  font: 600 30px/1.2 var(--hand);
+}
+.pc-mail__card span { display: grid; place-content: center; min-height: 46px; text-wrap: balance; overflow-wrap: anywhere; }
+.pc-mail__grip { left: 14px; top: 212px; width: 44px; }
+.pc-mail__grip:nth-of-type(2) { left: 262px; }
+.pc-mail__seal { left: 105px; top: 281px; width: 110px; height: 110px; padding: 0; border-radius: 50%; }
+.pc-mail__seal > svg { animation: pc-breathe 2.4s ease-in-out infinite; }
+.pc-mail__seal.is-held > svg { animation: none; }
+.pc-mail__seal.is-gone { opacity: 0; transform: scale(0.3); pointer-events: none; }
+.pc-crack { opacity: 0; }
+.pc-mail__hint { min-height: 28px; font: 600 21px/28px var(--hand); text-wrap: balance; }
+.pc-mail.is-open .pc-mail__flap { z-index: -1; transform: scaleY(-0.62); animation: pc-flap 0.4s ease-in-out; }
+.pc-mail.is-open .pc-mail__bottle { z-index: -2; transform: translateY(-52px); animation: pc-jump 0.7s ease-out 0.1s backwards; }
+.pc-mail.is-open .pc-mail__back { z-index: -1; }
+.pc-mail.is-open .pc-mail__card { transform: translateY(-44px); animation: pc-rise 0.6s var(--lands) 0.36s backwards; }
+.pc-mail.is-open .pc-mail__grip { opacity: 0; }
+.pc-mail.is-open { z-index: 0; }
+
+/* ---------------------------------------------------------------- 2. the opening line and the badge */
+.pc-page--hello { gap: 30px; }
+.pc-page--hello .pc-go { margin-top: 6px; }
+.pc-hello__line { width: 336px; font-family: var(--big); }
+.pc-badge { width: 250px; flex: none; overflow: hidden; border: 4px solid var(--ink); border-radius: 18px; background: var(--paper); box-shadow: 0 0 0 5px var(--paper), 4px 6px 0 5px var(--ink); }
+.pc-badge__top { padding: 8px 12px 9px; border-bottom: 4px solid var(--ink); background: var(--red); color: #fff; font: 800 18px/22px var(--big); }
+.pc-badge__name { display: grid; place-content: center; min-height: 72px; padding: 6px 14px; font: 600 40px/1.15 var(--hand); text-wrap: balance; overflow-wrap: anywhere; }
+.pc-hello__peek { position: absolute; left: -6px; bottom: clamp(-66px, calc(var(--h) * 0.31 - 302px), -32px); width: clamp(146px, calc(var(--h) * 0.17 + 17px), 160px); transform: rotate(7deg); animation: pc-peek 0.7s var(--lands) backwards; }
+
+/* ---------------------------------------------------------------- 3. the moods */
+.pc-page--mood { gap: 13px; }
+.pc-page--mood .pc-title { font-size: 31px; }
+.pc-moods { position: relative; width: 342px; height: clamp(226px, calc(var(--h) - 464px), 336px); flex: none; border: 3px dashed var(--ink); border-radius: 20px; }
+.pc-feel { position: absolute; left: 0; top: 0; padding: 0; border-radius: 18px; }
+.pc-feel__print { display: flex; align-items: center; gap: 5px; width: 146px; min-height: 52px; padding: 2px 5px 2px 4px; border: 3px solid var(--ink); border-radius: 17px; box-shadow: 2px 3px 0 var(--ink); font: 600 15px/17px var(--hand); text-align: left; }
+.pc-feel__print > span { flex: 1; text-wrap: balance; }
+.pc-feel .pc-f { display: block; width: 42px; height: 42px; flex: none; overflow: visible; }
+.pc-moods.is-caught .pc-feel { opacity: 0.75; transition: opacity 0.35s ease; }
+.pc-moods.is-caught .pc-feel.is-caught { z-index: 1; opacity: 1; }
+.pc-answer { display: flex; align-items: center; gap: 14px; width: 342px; height: 138px; flex: none; }
+.pc-answer__bottle { width: 106px; flex: none; }
+.pc-answer .pc-b--regal { position: relative; left: -8px; } /* room for its cup */
+.pc-bubble { position: relative; flex: 1; min-width: 0; padding: 13px 14px; border: 3px solid var(--ink); border-radius: 18px; background: var(--paper); box-shadow: 3px 4px 0 var(--ink); font: 600 16px/21px var(--text); text-align: left; text-wrap: balance; }
+.pc-bubble::before { content: ''; position: absolute; left: -11px; top: 50%; width: 16px; height: 16px; margin-top: -10px; border: solid var(--ink); border-width: 0 0 3px 3px; background: var(--paper); transform: rotate(45deg) skew(-8deg, -8deg); }
+.pc-who { display: grid; place-items: center; width: 36px; height: 36px; border: 3px solid var(--ink); border-radius: 50%; background: var(--red); color: #fff; font: 800 18px/1 var(--big); }
+.pc-who[hidden] { display: none; }
+.pc-bubble .pc-who { position: absolute; right: -9px; top: -20px; }
+
+/* ---------------------------------------------------------------- 4. the pictures and their stickers */
+.pc-page--pictures { gap: 13px; }
+.pc-page--pictures .pc-title { font-size: 29px; }
+.pc-prints { display: grid; grid-template-columns: repeat(2, 164px); gap: 12px 14px; flex: none; }
+.pc-print { position: relative; padding: 0; border: 3px solid var(--ink); border-radius: 8px; background: var(--paper); box-shadow: 3px 4px 0 var(--ink); }
+.pc-print.is-off { cursor: default; }
+.pc-print__paper { position: absolute; inset: 7px 7px 5px; display: flex; flex-direction: column; gap: 5px; }
+/* A small room behind each drawn bottle: a floor, its edge, and wallpaper. */
+.pc-print__shot { --floor: #e98fa6; --wall: repeating-linear-gradient(90deg, #ffc6d3 0 11px, #ffb4c6 11px 22px); position: relative; flex: 1; min-height: 0; overflow: hidden; border: 2.5px solid var(--ink); border-radius: 4px; background: linear-gradient(0deg, var(--floor) 0 24%, var(--ink) 24% 25.8%, transparent 25.8%), var(--wall); }
+.pc-print__shot.is-2 { --floor: #eeb23c; --wall: linear-gradient(#fff0b5 2px, transparent 2px) 0 5px / 100% 20px, linear-gradient(90deg, #fff0b5 2px, transparent 2px) 9px 0 / 20px 100%, #ffe08a; }
+.pc-print__shot.is-3 { --floor: #62bb9a; --wall: radial-gradient(circle, #8fd6b9 0 3px, transparent 3.5px) 0 0 / 18px 18px, #b5e8d3; }
+.pc-print__shot.is-4 { --floor: #9f86dd; --wall: repeating-linear-gradient(45deg, #d9c9f9 0 8px, #cbb6f4 8px 16px); }
+.pc-print__shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; } /* heads are high up in an upright photo */
+.pc-print__drawn { display: flex; justify-content: center; align-items: flex-end; height: 100%; padding: 5px 0 6px; }
+.pc-print__drawn .pc-b { width: auto; height: 100%; }
+.pc-print__drawn.is-two .pc-b { height: 82%; margin: 0 -12px; }
+.pc-print__words { display: grid; place-content: center; flex: none; min-height: 46px; font: 600 15px/1.14 var(--hand); text-wrap: balance; overflow-wrap: anywhere; }
+.pc-print__words:empty { min-height: 12px; }
+
+.pc-peel { position: absolute; left: 4px; top: 4px; pointer-events: none; }
+.pc-print:nth-child(even) :is(.pc-peel, .pc-cover) { scale: -1 1; } /* on the right they come off to the right; the number is turned back */
+.pc-peel__room { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; pointer-events: none; }
+.pc-peel__front, .pc-peel__back { position: absolute; left: 0; top: 0; border: 3px solid var(--ink); border-radius: 8px; overflow: hidden; transform-origin: 0 0; }
+.pc-peel__back { background: #efe6dc; }
+.pc-peel__crease { position: absolute; left: 0; top: -1.5px; width: 100px; height: 3px; background: var(--ink); transform-origin: 0 1.5px; }
+.pc-peel.is-gone { opacity: 0; transform: translate(-130px, -24px) rotate(-14deg); transition: transform 0.32s ease-out, opacity 0.26s linear 0.04s; }
+.pc-cover { display: grid; place-items: center; width: 100%; height: 100%; background: repeating-linear-gradient(45deg, #d3264a 0 12px, #e04663 12px 24px); color: var(--paper); font: 800 76px/1 var(--big); }
+.pc-cover b { font-weight: inherit; text-shadow: -3px 0 0 var(--ink), 3px 0 0 var(--ink), 0 -3px 0 var(--ink), 0 3px 0 var(--ink), 2px 2px 0 var(--ink), -2px 2px 0 var(--ink), 2px -2px 0 var(--ink), -2px -2px 0 var(--ink), 5px 6px 0 var(--ink); }
+.pc-cover.is-2 { background: radial-gradient(circle, #ffd84f 0 4.5px, transparent 5px) 0 0 / 22px 22px, radial-gradient(circle, #ffd84f 0 4.5px, transparent 5px) 11px 11px / 22px 22px, #f39a2d; }
+.pc-cover.is-3 { background: repeating-linear-gradient(0deg, #2f6db5 0 11px, #4a8fd6 11px 22px); }
+.pc-cover.is-4 { background: conic-gradient(#46a583 25%, #63bd9c 0 50%, #46a583 0 75%, #63bd9c 0) 0 0 / 30px 30px; }
+
+/* ---------------------------------------------------------------- 5. the tickets and their silver */
+.pc-page--prizes { gap: 14px; }
+.pc-page--prizes .pc-title { font-size: 40px; }
+.pc-page--prizes .pc-go { margin-top: 6px; }
+.pc-host { flex: none; }
+.pc-host .pc-b { width: auto; height: 100%; }
+.pc-tickets { display: grid; gap: 14px; flex: none; }
+.pc-ticket { position: relative; width: 342px; padding: 0; }
+.pc-ticket__art { position: absolute; left: 0; top: 0; overflow: visible; }
+.pc-ticket__face { position: absolute; left: 8px; top: 50%; width: 50px; margin-top: -25px; }
+.pc-ticket__face .pc-f { display: block; overflow: visible; }
+.pc-ticket__panel { position: absolute; left: 74px; right: 8px; top: 8px; bottom: 8px; overflow: hidden; border: 2.5px solid var(--ink); border-radius: 7px; background: var(--paper); }
+.pc-ticket__prize { display: grid; align-content: center; height: 100%; padding: 0 78px 0 14px; font: 600 18px/1.2 var(--hand); text-align: left; text-wrap: balance; overflow-wrap: anywhere; }
+.pc-silver { position: absolute; left: -2px; top: -2px; width: calc(100% + 4px); height: calc(100% + 4px); }
+.pc-silver.is-gone { opacity: 0; transition: opacity 0.25s ease; }
+.pc-ticket__stamp { position: absolute; right: 15px; top: 50%; width: 66px; height: 66px; margin-top: -33px; }
+.pc-ticket__stamp[hidden] { display: none; }
+.pc-ticket__stamp b { display: grid; place-items: center; width: 66px; height: 66px; border: 3.5px solid var(--red); border-radius: 50%; box-shadow: inset 0 0 0 2.5px var(--paper), inset 0 0 0 4px var(--red); color: var(--red); font: 800 14px/1 var(--big); }
+
+/* ---------------------------------------------------------------- 6. the cold bottle and the frozen note */
+.pc-page--warm { gap: clamp(10px, calc(var(--h) * 0.05 - 24px), 18px); }
+.pc-warm__row { position: relative; left: -22px; flex: none; }
+.pc-warm__bottle { position: relative; display: block; width: calc(var(--row) * 0.8075); height: var(--row); padding: 0; --row: clamp(190px, calc(var(--h) * 0.46 - 127px), 262px); }
+.pc-warm__colour { position: absolute; inset: 0; overflow: hidden; }
+.pc-glass { position: absolute; left: calc(100% + 2px); top: 6%; height: 88%; overflow: visible; }
+.pc-glass__level { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0.06); }
+.pc-note { position: relative; width: 330px; height: clamp(204px, calc(var(--h) * 0.24 + 38px), 246px); flex: none; margin-top: 6px; border: 3px solid var(--ink); border-radius: 6px; background: var(--paper); box-shadow: 3px 4px 0 var(--ink); font: 600 20px/1.32 var(--hand); }
+.pc-note > svg { position: absolute; left: 50%; top: -17px; width: 84px; margin-left: -42px; transform: rotate(-3deg); }
+.pc-note__frozen, .pc-note__written { position: absolute; inset: 0; }
+.pc-note__written[hidden] { display: none; }
+.pc-note__frozen { display: grid; place-items: center; padding: 14px 44px; border-radius: 3px; background: #dcebf8; color: #33587c; transition: opacity 0.5s ease; }
+.pc-note__frozen p { text-wrap: balance; overflow-wrap: anywhere; }
+.pc-note__frozen svg { position: absolute; width: 46px; }
+.pc-note__frozen svg:nth-of-type(1) { left: 12px; top: 14px; }
+.pc-note__frozen svg:nth-of-type(2) { right: 14px; bottom: 12px; }
+.pc-note__frozen svg:nth-of-type(3) { right: 12px; top: 20px; width: 30px; }
+.pc-note__frozen svg:nth-of-type(4) { left: 18px; bottom: 18px; width: 30px; }
+.pc-note.is-thawed .pc-note__frozen { opacity: 0; }
+.pc-note__written { display: flex; flex-direction: column; padding: 20px 20px 8px; text-align: left; }
+.pc-note__words { flex: 1 1 0; min-height: 0; white-space: pre-line; }
+.pc-note__from { display: grid; align-content: center; flex: none; height: 32px; text-align: right; opacity: 0; transition: opacity 0.4s ease; }
+.pc-note__from.is-on { opacity: 1; }
+.pc-note__from span { display: block; font-size: 24px; line-height: 1.2; color: var(--red); overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- 7. the chat */
+.pc-page--chat { gap: 16px; padding-top: 32px; }
+.pc-phone { position: relative; display: flex; flex-direction: column; flex: 1 1 0; width: 342px; min-height: 0; max-height: 520px; border: 3px solid var(--ink); border-radius: 18px; background: #eef7ff; box-shadow: 3px 4px 0 var(--ink); }
+.pc-phone__top { display: flex; align-items: center; gap: 10px; flex: none; height: 54px; padding: 0 112px 0 10px; border-bottom: 3px solid var(--ink); border-radius: 14px 14px 0 0; background: var(--red); color: #fff; text-align: left; }
+.pc-phone__top .pc-who { flex: none; background: var(--paper); color: var(--red); font-style: normal; }
+.pc-phone__top div { min-width: 0; }
+.pc-phone__top b { display: block; font: 700 18px/1.15 var(--text); overflow-wrap: anywhere; }
+.pc-phone__top span { display: block; font: 500 14px/16px var(--text); }
+.pc-phone__bottle { position: absolute; right: 8px; top: -38px; z-index: 1; width: 106px; height: 89px; overflow: hidden; }
+.pc-phone__talk { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.pc-phone__talk::-webkit-scrollbar { display: none; }
+.pc-phone__line { display: flex; flex-direction: column; gap: 9px; padding: 14px 12px; }
+.pc-said { max-width: 250px; padding: 9px 13px; border: 2.5px solid var(--ink); border-radius: 16px; background: var(--paper); font: 500 16px/21px var(--text); text-align: left; text-wrap: balance; overflow-wrap: anywhere; }
+.pc-said.is-theirs { align-self: flex-start; border-bottom-left-radius: 4px; transform-origin: 0 100%; }
+.pc-said.is-mine { align-self: flex-end; border-bottom-right-radius: 4px; background: #ffc6d3; transform-origin: 100% 100%; }
+.pc-dots { display: flex; gap: 5px; padding: 7px 2px; }
+.pc-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); animation: pc-dot 0.9s ease-in-out infinite; }
+.pc-dots i:nth-child(2) { animation-delay: 0.15s; }
+.pc-dots i:nth-child(3) { animation-delay: 0.3s; }
+.pc-phone__asks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; flex: none; padding: 11px 8px 13px; border-top: 3px solid var(--ink); border-radius: 0 0 14px 14px; background: #ffe08a; }
+.pc-ask { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px 0 8px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--paper); box-shadow: 2px 2.5px 0 var(--ink); font: 600 15px/20px var(--text); }
+.pc-ask svg { width: 24px; height: 24px; flex: none; }
+.pc-ask:active, .pc-ask.is-sent { transform: translate(2px, 2.5px); box-shadow: none; }
+.pc-ask.is-sent { background: #fff0c2; }
+
+/* ---------------------------------------------------------------- 8. the last line */
+.pc-page--bye { gap: 16px; }
+.pc-bye__line { width: 352px; color: #fff; font: 800 46px/1.12 var(--big); white-space: pre; text-shadow: 3px 4px 0 var(--ink); }
+.pc-bye__from { max-width: 300px; padding: 4px 18px; border: 3px solid var(--ink); border-radius: 5px; background: var(--paper); box-shadow: 2px 3px 0 var(--ink); font: 600 28px/1.25 var(--hand); }
+.pc-bye__from span { display: block; overflow-wrap: anywhere; }
+.pc-bye__bottle { width: clamp(150px, calc(var(--h) * 0.4 - 118px), 220px); flex: none; }
+.pc-page--bye .pc-go { background: var(--butter); color: var(--ink) !important; }
+
+/* ---------------------------------------------------------------- how the bottle moves. In the four pictures it only blinks and waves */
+.pc-b__eyes { transform-box: fill-box; transform-origin: 50% 50%; animation: pc-blink 4.6s linear 1.2s infinite; }
+.pc-b--asleep .pc-b__eyes, .pc-b--warm .pc-b__eyes { animation: none; }
+.pc-b__wave { transform-origin: 62px 146px; animation: pc-wave 1.5s ease-in-out infinite; }
+.pc-b__steam, .pc-b__zzz { animation: pc-float 1.6s ease-in-out infinite alternate; }
+.pc-b__tears { transform-origin: 0 150px; animation: pc-run 1.2s ease-in-out infinite alternate; }
+.pc-b--furious .pc-b__lid { transform-origin: 0 44px; animation: pc-rattle 0.9s ease-in-out infinite; }
+.pc-print :is(.pc-b__steam, .pc-b__zzz, .pc-b__tears, .pc-b__lid) { animation: none; }
+
+/* ---------------------------------------------------------------- movements */
+@keyframes pc-drip { from { transform: translateY(-12px) scale(0.6); } 55% { transform: translateY(2px) scale(1.25, 1.1); } }
+@keyframes pc-arrive { from { opacity: 0; transform: translateY(-40px) rotate(-3deg) scale(0.94); } }
+@keyframes pc-late { from { opacity: 0; visibility: hidden; } }
+@keyframes pc-breathe { 50% { transform: scale(1.06); } }
+@keyframes pc-flap { from { z-index: 2; transform: scaleY(1); } 49% { z-index: 2; } 50% { z-index: -1; transform: scaleY(0); } }
+@keyframes pc-jump { from { transform: none; } 25% { transform: translateY(8px) scale(1.04, 0.95); } 62% { transform: translateY(-72px) scale(0.98, 1.03); } }
+@keyframes pc-rise { from { transform: none; } }
+@keyframes pc-peek { from { transform: translateY(90%) rotate(0deg); } }
+@keyframes pc-dot { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-5px); } }
+@keyframes pc-blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(0.12); } }
+@keyframes pc-wave { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(13deg); } }
+@keyframes pc-float { from { transform: translateY(2px); } to { transform: translateY(-7px); } }
+@keyframes pc-run { from { transform: scaleY(0.9); } to { transform: scaleY(1.08); } }
+@keyframes pc-rattle { 0%, 40%, 80%, 100% { transform: none; } 20% { transform: translateY(-6px) rotate(5deg); } 60% { transform: translateY(-4px) rotate(-4deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pc :not(.cs-scene), .pc *::before, .pc *::after { animation: none !important; }
+  .pc * { transition: none !important; } /* base.css leaves a moment of it: in Safari fit() would then measure the size before */
+}

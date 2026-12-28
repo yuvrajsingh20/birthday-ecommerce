@@ -12,6 +12,7 @@ import { business, businessInfo, taxInfo, policy, retention } from './business.j
 import { supabaseEnabled } from './supabase.js';
 import { registerTokenProvider } from './site/layout.js';
 import { linkLifeExact } from './link-life.js';
+import { SERIES_NAME } from './cards.js';
 
 const DAY = 24 * 3600 * 1000;
 const todo = (label) => `[To be added by the business owner: ${label}]`;
@@ -144,6 +145,7 @@ export function policyTokens() {
     polPhotosMax: String(config.limits.photos),
     polUploadMb: String(Math.round(config.limits.uploadBytes / (1024 * 1024))),
     polUpdated: longDate(policy.lastUpdated),
+    polSeriesName: SERIES_NAME,
     polTaxNote: taxNote(),
     polAnalyticsNote: analyticsNote(),
     ...adsTokens(),

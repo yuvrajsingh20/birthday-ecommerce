@@ -1,16 +1,18 @@
 /**
- * Closing the Razorpay window must never lose a gift or charge twice, for birthday and Christmas gifts and
- * for the two recaps.
+ * Closing the Razorpay window must never lose a gift or charge twice, for birthday and Christmas gifts, for
+ * the two recaps and for the four cards.
  * A real browser, the real app, and the test suite's fake Razorpay: nothing leaves this machine.
  *
- *   node tests/pay-recovery.mjs
+ *   node tests/pay-recovery.mjs [birthday christmas recap mixtape apology series period wedding]
  *
+ * Without a list it takes them all.
  * The buyer presses Pay, then closes the payment window (which unlocks the comeback offer):
  *   1. their UPI payment went through after all, and they press Pay again  -> that gift, no new order
  *   2. the same, but they reload the page instead                          -> that gift is shown
  *   3. they really hadn't paid, and press Pay again                        -> one new order at the lower price
  *
- * A recap's PIN is made for the buyer and kept only in the order, so a paid one is never replaced either when
+ * The PIN of a recap or a card is made for the buyer and kept only in the order (an invitation has none, and it
+ * is kept the same way), so a paid one is never replaced either when
  *   4. they change the text after closing the window, and the payment went through after all
  *   5. the answer to their payment got lost on the way, and they change the text and press Pay again
  *   6. they paid in another tab while the pay sheet was open in this one
@@ -20,10 +22,13 @@
 import { chromium } from 'playwright-core';
 import { startMockRazorpay } from './compliance/helpers/mock-razorpay.mjs';
 import { startApp, checkoutSignature, KEYS, PRICE_PAISE } from './compliance/helpers/app.mjs';
+import { CARDS, MAKERS } from './compliance/helpers/cards.mjs';
 
 const rzp = await startMockRazorpay({ keyId: KEYS.keyId, keySecret: KEYS.keySecret });
 const app = await startApp({ mock: rzp });
 const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), headless: true });
+const only = process.argv.slice(2);
+const chosen = (list) => Object.keys(list).filter((occasion) => !only.length || only.includes(occasion));
 let failed = 0;
 const check = (what, ok) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failed++; };
 /** Razorpay's script, replaced by one that only remembers how it was opened. */
@@ -59,7 +64,7 @@ async function buyer(occasion) {
   return { page, context, order, ordersMade, first };
 }
 
-for (const occasion of Object.keys(OCCASIONS)) {
+for (const occasion of chosen(OCCASIONS)) {
   console.log(`\n${occasion}`);
   {
     const b = await buyer(occasion);
@@ -91,14 +96,16 @@ for (const occasion of Object.keys(OCCASIONS)) {
   }
 }
 
+/** The makers that share recap/flow.js. A card's last step has no text in it: `textStep` is the one before. */
 const RECAPS = {
   recap: { path: '/yearly-recap/make', extra: { songUrl: '', songTitle: '', songArtist: '' } },
   mixtape: { path: '/mixtape-recap/make', extra: { group: 'partner', relation: '' } },
+  ...Object.fromEntries(Object.keys(CARDS).map((id) => [id, { path: MAKERS[id], textStep: true, open: id === 'wedding', extra: { ...structuredClone(CARDS[id]), step: 99, moments: [], wishes: [] } }])),
 };
 
-/** A buyer at the last step of a recap maker. tab() is one more tab of the same browser. */
+/** A buyer at the last step of a recap or card maker. tab() is one more tab of the same browser. */
 async function recapBuyer(occasion) {
-  const { path, extra } = RECAPS[occasion];
+  const { path, extra, textStep, open } = RECAPS[occasion];
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => (/checkout\.razorpay\.com/.test(r.request().url()) ? r.fulfill({ contentType: 'text/javascript', body: FAKE_CHECKOUT }) : r.abort()));
   const draft = { v: 1, id: 'draftdraft123456', occasion, started: true, step: 6, recipient: 'Asha', sender: 'Ravi', age: '', reasons: [], photos: [], moments: ['One', 'Two', 'Three'], wishes: ['Travel', 'Dance', 'Rest'], letter: 'A letter that is long enough.', lang: 'en', pinLength: 4, pin: '', hint: '', createdAt: Date.now(), updatedAt: Date.now(), ...extra };
@@ -112,7 +119,8 @@ async function recapBuyer(occasion) {
     const openSheet = async () => {
       await page.click('.rk-wz__foot .rk-btn');
       await page.waitForTimeout(500); // a second click right after the first counts as a double tap
-      await page.click('.rk-pv__next');
+      if (!(await page.locator('.wm-pay').count())) await page.waitForSelector('.rk-pv.is-ready', { timeout: 120_000 });
+      await page.click('.rk-pv__next, .wm-pay'); // the invitation has a preview of its own
       await page.waitForSelector('.pay-btn');
       await page.waitForTimeout(500);
       if (!(await page.inputValue('.pay-input input[type=tel]'))) await page.fill('.pay-input input[type=tel]', '9876543210');
@@ -128,12 +136,14 @@ async function recapBuyer(occasion) {
       /** Back to the last step, change a line there, and open the pay sheet again. */
       async change() {
         for (let i = 0; i < 3 && await page.locator('.modal-root:not(.is-leaving)').count(); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); }
-        await page.click('.rk-pv__back');
+        await page.click('.rk-pv__back, .wm-back');
         await page.waitForTimeout(500);
-        await page.locator('input[type=text]:visible, input:not([type]):visible').first().fill('Something else');
+        if (textStep) { await page.click('.rk-wz__top .rk-round'); await page.waitForTimeout(500); }
+        await page.locator('input[type=text]:visible, input:not([type]):visible, textarea:visible').first().fill('Something else');
+        if (textStep) { await page.click('.rk-wz__foot .rk-btn'); await page.waitForTimeout(500); }
         await openSheet();
       },
-      shown: () => page.waitForURL(/\/thank-you/, { timeout: 15000 }),
+      shown: () => page.waitForURL(/\/thank-you/, { timeout: 15000, waitUntil: 'commit' }),
     };
   }
   const first = await tab();
@@ -143,11 +153,11 @@ async function recapBuyer(occasion) {
     const { id } = rzp.createPayment({ orderId: payment.orderId, status: 'captured' });
     await page.evaluate(([o, p, sign]) => window.__rzp[0].handler({ razorpay_order_id: o, razorpay_payment_id: p, razorpay_signature: sign }), [payment.orderId, id, checkoutSignature(payment.orderId, id)]);
   };
-  const kept = async (before) => { const now = await order(); return made === 1 && now.giftId === before.giftId && now.status === 'active' && now.pin === before.pin && /^\d{4}$/.test(now.pin); };
+  const kept = async (before) => { const now = await order(); return made === 1 && now.giftId === before.giftId && now.status === 'active' && now.pin === before.pin && (open ? !now.pin : /^\d{4}$/.test(now.pin)); };
   return { context, first, tab, order, paid, kept };
 }
 
-const results = await Promise.all(Object.keys(RECAPS).map(async (occasion) => {
+const results = await Promise.all(chosen(RECAPS).map(async (occasion) => {
   const lines = [];
   {
     const b = await recapBuyer(occasion);
@@ -159,7 +169,7 @@ const results = await Promise.all(Object.keys(RECAPS).map(async (occasion) => {
     rzp.createPayment({ orderId: before.payment.orderId, status: 'captured' });
     await b.first.page.click('.pay-btn');
     await b.first.shown();
-    lines.push(['text changed, paid after all: Pay shows that gift and its PIN', await b.kept(before)]);
+    lines.push([`text changed, paid after all: Pay shows that gift${RECAPS[occasion].open ? '' : ' and its PIN'}`, await b.kept(before)]);
     await b.context.close();
   }
   {

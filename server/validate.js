@@ -1,6 +1,7 @@
 /**
  * Validates and normalises the gift payload sent by the builder. Text is stored exactly as typed
  * (minus control characters) and is always rendered with textContent on the client.
+ * The cards (cards.js) have their own validator, validate-cards.js, which uses the helpers exported here.
  */
 import { config } from './config.js';
 import { isId } from './security.js';
@@ -30,7 +31,7 @@ function graphemes(s) {
   return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s)].length;
 }
 
-function text(value, field, { max, min = 0, required = false, multiline = false }) {
+export function text(value, field, { max, min = 0, required = false, multiline = false }) {
   if (value == null) value = '';
   if (typeof value !== 'string') throw new ValidationError(field, 'type');
   // strip control chars (keep newlines in multiline fields), normalise
@@ -80,7 +81,7 @@ function recapSong(body) {
 const photoCaption = (p, i) => text(p.caption, `photos.${i}.caption`, { max: L.captionMax });
 
 /** A photo that was uploaded and is not part of a gift yet. */
-function uploadedPhoto(p, i) {
+export function uploadedPhoto(p, i) {
   if (!p || !isId(p.uploadId, 12, 32)) throw new ValidationError(`photos.${i}`, 'id');
   // Optional ext from the upload URL: speeds Pay (one Storage lookup instead of probing three).
   const rawExt = typeof p.ext === 'string' ? p.ext.toLowerCase().replace(/^jpeg$/, 'jpg') : '';
@@ -94,8 +95,8 @@ function uploadedPhoto(p, i) {
   };
 }
 
-/** Give photo i its place in a recap's film. `free` starts as a copy of that film's places: a full one is refused. */
-function takeSlot(free, slot, i) {
+/** Give photo i its place in a recap's or a card's film. `free` starts as a copy of that film's places: a full one is refused. */
+export function takeSlot(free, slot, i) {
   if (!free.has(slot)) throw new ValidationError(`photos.${i}.slot`, slot === undefined ? 'required' : 'unknown');
   if (!free.get(slot)) throw new ValidationError('photos', 'slot');
   free.set(slot, free.get(slot) - 1);
@@ -110,6 +111,36 @@ export function photoSlots(photos) {
   const marked = photos.some((p) => p.slot);
   return photos.map((p, i) => p.slot || (!marked && MOMENT_SLOTS[i]) || ROLL);
 }
+
+/** The PIN the buyer chose, or the one made for them, and its hint. */
+export function giftPin(body) {
+  const pinLength = body.pinLength === 6 ? 6 : 4;
+  const pin = String(body.pin || '');
+  if (!new RegExp(`^\\d{${pinLength}}$`).test(pin)) throw new ValidationError('pin', 'format');
+  const hint = text(body.hint, 'hint', { max: L.hintMax });
+  if (hint && hint.replace(/\D/g, '').includes(pin)) throw new ValidationError('hint', 'contains_pin');
+  return { pin, pinLength, hint };
+}
+
+/** The buyer's own phone number and email. Both are optional. */
+export function buyerContact(body) {
+  const contact = { phone: '', email: '' };
+  if (body.contact && typeof body.contact === 'object') {
+    const phone = String(body.contact.phone || '').replace(/[\s-]/g, '').replace(/^(\+91|0)/, '');
+    if (phone) {
+      if (!/^[6-9]\d{9}$/.test(phone)) throw new ValidationError('phone', 'format');
+      contact.phone = phone;
+    }
+    const email = String(body.contact.email || '').trim();
+    if (email) {
+      if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new ValidationError('email', 'format');
+      contact.email = email;
+    }
+  }
+  return contact;
+}
+
+export const clientRefOf = (body) => (typeof body.clientRef === 'string' && /^[A-Za-z0-9]{8,40}$/.test(body.clientRef) ? body.clientRef : '');
 
 export function validateGiftPayload(body) {
   if (!body || typeof body !== 'object') throw new ValidationError('body', 'type');
@@ -171,29 +202,10 @@ export function validateGiftPayload(body) {
   // A mixtape can go without a letter: its photos and captions carry it.
   const letter = text(body.letter, 'letter', { max: L.letterMax, min: recap || mixtape ? 1 : L.letterMin, required: !mixtape, multiline: true });
 
-  const pinLength = body.pinLength === 6 ? 6 : 4;
-  const pin = String(body.pin || '');
-  if (!new RegExp(`^\\d{${pinLength}}$`).test(pin)) throw new ValidationError('pin', 'format');
-  const hint = text(body.hint, 'hint', { max: L.hintMax });
-  if (hint && hint.replace(/\D/g, '').includes(pin)) throw new ValidationError('hint', 'contains_pin');
-
+  const { pin, pinLength, hint } = giftPin(body);
   const lang = body.lang === 'hi' ? 'hi' : 'en';
-
-  const contact = { phone: '', email: '' };
-  if (body.contact && typeof body.contact === 'object') {
-    const phone = String(body.contact.phone || '').replace(/[\s-]/g, '').replace(/^(\+91|0)/, '');
-    if (phone) {
-      if (!/^[6-9]\d{9}$/.test(phone)) throw new ValidationError('phone', 'format');
-      contact.phone = phone;
-    }
-    const email = String(body.contact.email || '').trim();
-    if (email) {
-      if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new ValidationError('email', 'format');
-      contact.email = email;
-    }
-  }
-
-  const clientRef = typeof body.clientRef === 'string' && /^[A-Za-z0-9]{8,40}$/.test(body.clientRef) ? body.clientRef : '';
+  const contact = buyerContact(body);
+  const clientRef = clientRefOf(body);
 
   return {
     content: {
@@ -209,20 +221,16 @@ export function validateGiftPayload(body) {
 }
 
 /**
- * What a buyer can change in a recap that is already paid for (POST /api/gifts/:id/recap): the captions,
- * the song and the photos. Each photo is one of `currentPhotos` ({ file, slot }) or a new upload
- * ({ uploadId, ext, w, h, slot }), and the list replaces the old one. More than 8 never fit: see PLACES.
- * A mixtape has no song and up to 15 photos, and the caption of each one can change too.
+ * The new list of photos of a gift that is already paid for. Each photo is one of `currentPhotos`
+ * ({ file, slot }) or a new upload ({ uploadId, ext, w, h, slot }), and the list replaces the old one.
+ * places: the places for photos and how many fit in each; captions: each photo's caption can change too.
  */
-export function validateRecapEdit(body, currentPhotos, { mixtape = false } = {}) {
-  if (!body || typeof body !== 'object') throw new ValidationError('body', 'type');
-  const moments = mixtape ? mixtapeMoments(body) : recapMoments(body);
-  const song = mixtape ? {} : recapSong(body);
+export function editedPhotos(body, currentPhotos, places, { captions = false } = {}) {
   // Not "no photos", as in a new gift: that would delete the ones the buyer has paid for.
   if (!Array.isArray(body.photos)) throw new ValidationError('photos', 'type');
-  const free = new Map(mixtape ? MIXTAPE_PLACES : PLACES);
+  const free = new Map(places);
   const seen = new Set();
-  const photos = body.photos.map((p, i) => {
+  return body.photos.map((p, i) => {
     const isNew = !p || p.file === undefined;
     const photo = isNew ? uploadedPhoto(p, i) : { file: p.file };
     // An upload that is in the gift already: the same save again, because its answer got lost.
@@ -233,9 +241,21 @@ export function validateRecapEdit(body, currentPhotos, { mixtape = false } = {})
     seen.add(key);
     return {
       ...(current ? { file: current.file } : photo),
-      ...(mixtape && p.caption !== undefined ? { caption: photoCaption(p, i) } : {}),
+      ...(captions && p.caption !== undefined ? { caption: photoCaption(p, i) } : {}),
       slot: takeSlot(free, p.slot, i),
     };
   });
+}
+
+/**
+ * What a buyer can change in a recap that is already paid for (POST /api/gifts/:id/recap): the captions,
+ * the song and the photos (editedPhotos). More than 8 photos never fit: see PLACES.
+ * A mixtape has no song and up to 15 photos, and the caption of each one can change too.
+ */
+export function validateRecapEdit(body, currentPhotos, { mixtape = false } = {}) {
+  if (!body || typeof body !== 'object') throw new ValidationError('body', 'type');
+  const moments = mixtape ? mixtapeMoments(body) : recapMoments(body);
+  const song = mixtape ? {} : recapSong(body);
+  const photos = editedPhotos(body, currentPhotos, mixtape ? MIXTAPE_PLACES : PLACES, { captions: mixtape });
   return { moments, ...song, photos };
 }

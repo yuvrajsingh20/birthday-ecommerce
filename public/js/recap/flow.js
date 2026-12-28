@@ -8,6 +8,11 @@
  *     strings           i18n bundles for the shop's own sheets (pay, share, thank you)
  *     startDraft()      fills a new draft, and repairs one an older version of the page saved
  *     create…           the maker's own screens; recap/main.js and recap/mixtape/main.js show how they are called
+ *   The cards (js/cards/) use it too, with more of their own:
+ *     music()           sets their music (the recaps have the shop's own guitar)
+ *     pin: false        the link opens without a PIN
+ *     forPay(draft)     the draft as it is sent and shown in the pay sheet
+ *     onThanks(order)   this page is also where a buyer lands after paying (/thank-you): called there once
  *
  * This file only switches between those screens. The draft, the order, the pay sheet, the thank-you
  * page and the share sheet are the shop's own (core/store.js, builder/checkout.js, builder/share.js).
@@ -45,6 +50,8 @@ export function runMaker(maker) {
 
   const root = document.getElementById('app');
   const { home, create, thanks } = paths();
+  /** The address after paying. The recaps' is the shop's own page, which never runs this file. */
+  const isThanks = location.pathname.replace(/\/+$/, '') === '/thank-you';
 
   /** Used until /api/config answers, and if it can't be reached (the pay sheet asks again). */
   let config = { price: { amount: 149, mrp: 0, currency: 'INR' }, linkExpiryDays: LINK_DAYS };
@@ -63,6 +70,7 @@ export function runMaker(maker) {
    * second try pays for the same order, and shown with the link after payment.
    */
   function ensurePin() {
+    if (maker.pin === false) return;
     if (/^\d{4}$/.test(getDraft().pin)) return;
     const easy = /^(\d)\1{3}$|^(0123|1234|2345|3456|4567|5678|6789|9876|8765|7654|6543|5432|4321|3210)$|^(19|20)\d\d$/;
     let pin = '';
@@ -127,7 +135,8 @@ export function runMaker(maker) {
     trackMeta('InitiateCheckout', { value: price(), currency: 'INR', num_items: 1 });
     let result = null;
     try {
-      result = await openCheckout({ draft: getDraft(), photos: photos.toDraft(), config });
+      const draft = getDraft();
+      result = await openCheckout({ draft: maker.forPay ? maker.forPay(draft) : draft, photos: photos.toDraft(), config });
     } catch (err) {
       console.error(err);
       if (preview) preview.error('Couldn\'t open checkout. Please try again.');
@@ -144,6 +153,13 @@ export function runMaker(maker) {
     if (isFreeOrder(result.order)) {
       // A free order must not load /thank-you: that address counts as a sale in Meta.
       showReady(result.order);
+      openThanks({ order: result.order });
+      return;
+    }
+    if (maker.onThanks && !getOrder()) {
+      // A browser that keeps nothing: the thank-you page would know of no order. Link and PIN are shown right here.
+      showReady(result.order);
+      maker.onThanks(result.order);
       openThanks({ order: result.order });
       return;
     }
@@ -175,10 +191,11 @@ export function runMaker(maker) {
 
   /** The share sheet. "Delete this gift" is in it too, and after that nothing on the page behind it is true. */
   async function share(order) {
-    const how = await openShare({ order: getOrder() || order, config, onAnother: startOver });
+    // This page's own order, not the stored one: another gift may have been paid for in a second tab meanwhile.
+    const how = await openShare({ order, config, onAnother: startOver });
     if (how !== 'deleted') return;
     clearScreens();
-    screen = maker.createDeleted({ root, order: getOrder() || order, onAnother: startOver });
+    screen = maker.createDeleted({ root, order, onAnother: startOver });
   }
 
   function showEdit(order) {
@@ -214,8 +231,8 @@ export function runMaker(maker) {
   /* ---------------------------------------------------------------- boot */
   async function boot() {
     captureCouponParam(); // a ?coupon= link, before analytics reads the address
-    initAnalytics({ pageType: maker.pageType, title: maker.title });
-    useRecapMusic();
+    initAnalytics(isThanks ? { pageType: `${maker.pageType}_thanks`, title: 'Thank you for your order' } : { pageType: maker.pageType, title: maker.title });
+    (maker.music || useRecapMusic)();
     // Browsers allow sound only after a tap.
     const firstTap = () => { audio.unlock(); if (!audio.currentMusic()) audio.playMusic('theme'); };
     window.addEventListener('pointerdown', firstTap, { capture: true, once: true });
@@ -229,6 +246,15 @@ export function runMaker(maker) {
 
     const loaded = getConfig().then((c) => { config = { ...config, ...c }; }, () => {});
     const order = await paidOrder();
+    if (isThanks) {
+      // Without a paid order there is nothing to thank for: a bookmark, or another browser.
+      if (!order) { location.replace(create); return; }
+      await loaded;
+      showReady(order);
+      maker.onThanks(order);
+      openThanks({ order });
+      return;
+    }
     if (order) {
       await loaded;
       if (new URLSearchParams(location.search).get('edit') === '1') { showEdit(order); return; }

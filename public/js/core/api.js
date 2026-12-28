@@ -8,6 +8,7 @@
  *   ownerStatus(giftId, ownerKey)       GET  /api/gifts/:id/owner        (X-Owner-Key header)
  *   giftMeta(giftId)                    GET  /api/gifts/:id           -> public lock-screen info
  *   unlockGift(giftId, pin)             POST /api/gifts/:id/unlock    -> { gift }
+ *   openGift(giftId)                    POST /api/gifts/:id/open      -> { gift }  (an invitation: no PIN)
  *   checkCoupon(code)                   POST /api/coupons/check       -> { coupon: { code, kind, offInr, finalInr, priceInr } }
  *
  * Errors throw ApiError { status, code, data }. code is the server's `error` field
@@ -112,6 +113,10 @@ export function giftMeta(giftId) {
 
 export function unlockGift(giftId, pin) {
   return request('POST', `/api/gifts/${encodeURIComponent(giftId)}/unlock`, { body: { pin } });
+}
+
+export function openGift(giftId) {
+  return request('POST', `/api/gifts/${encodeURIComponent(giftId)}/open`, { body: {} });
 }
 
 /** Is this coupon code usable? 404 'coupon_invalid' carries `reason`: 'not_found' | 'expired' | 'used_up'. */

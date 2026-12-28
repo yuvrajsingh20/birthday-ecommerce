@@ -19,6 +19,7 @@ node tests/film-walk.mjs --url "http://localhost:3000/dev/film.html?autostart=1&
 
 ```bash
 node tests/pay-recovery.mjs               # closing the Razorpay window never loses a gift or charges twice
+node tests/pay-recovery.mjs series period # the same, for some of the products only
 ```
 
 That one starts its own copy of the app with the test suite's fake Razorpay, so it needs no server and
@@ -30,6 +31,13 @@ node tests/photos.mjs                     # the photo scene with 1 to 8 photos, 
 
 That one starts its own copy too. Run it after any change to `public/js/film/scenes/memories.js` or its
 stylesheet.
+
+```bash
+node tests/cards.mjs                      # the four cards: maker → photos → preview → payment → link → change it later
+node tests/cards.mjs wedding              # one of them
+```
+
+It starts its own copy too. Meanwhile each film plays through by itself once.
 
 Each run prints `ok` / `FAIL` per stage (or the scene order and timings) plus any console errors,
 and writes screenshots to `tests/output/`. The film walker uses the dev harness, which is not

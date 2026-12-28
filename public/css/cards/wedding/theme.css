@@ -1,0 +1,35 @@
+/* The wedding invitation's colours and type, for its maker, its preview and the pages after payment. The film has
+   five colours of its own (js/cards/wedding/film/). --rk-…: css/recap/base.css and maker.css; --card-…:
+   css/cards/maker.css and gift.css. */
+:root {
+  --rk-dark-rgb: 74, 13, 32;
+  --rk-red-rgb: 128, 21, 48;
+  --rk-rose-rgb: 146, 86, 100;
+  --rk-page-rgb: 252, 236, 236;
+  --rk-line: rgb(233, 206, 210);
+  --rk-line-soft: rgba(233, 206, 210, 0.7);
+  --rk-tint: rgb(253, 248, 247);
+  --rk-btn: linear-gradient(180deg, rgb(150, 44, 66), rgb(108, 14, 38));
+  --rk-btn-off: linear-gradient(180deg, rgb(219, 186, 193), rgb(201, 162, 171));
+  --rk-later: rgb(247, 223, 226);
+
+  --card-500: rgb(150, 38, 62);
+  --card-600: rgb(125, 21, 48);
+  --card-700: rgb(94, 11, 33);
+  --card-hover: linear-gradient(180deg, rgb(162, 52, 76), rgb(120, 20, 46));
+  --card-soft: rgb(251, 238, 239);
+  --card-tint: rgb(254, 249, 248);
+  --card-sheet: rgb(253, 243, 242);
+  --card-line: rgb(238, 215, 217);
+  --card-line-strong: rgb(222, 188, 194);
+  --card-ink-900: rgb(68, 11, 29);
+  --card-ink-700: rgb(106, 42, 58);
+  --card-ink-500: rgb(134, 74, 88);
+  --card-ink-400: rgb(164, 110, 122);
+  --card-veil-rgb: 46, 6, 18;
+
+  /* the preview: the room, the light in it, the phone */
+  --card-night-rgb: 22, 4, 10;
+  --card-lamp: rgb(88, 14, 34);
+  --card-phone: rgb(28, 6, 13);
+}

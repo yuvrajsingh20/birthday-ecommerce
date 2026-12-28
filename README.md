@@ -49,6 +49,42 @@ list for next year). Price, payment, links and deletion work as for a birthday. 
   `public/audio/theme-acoustic.mp3`.
 - Both are in English only.
 
+## The four cards
+
+| Card | Its maker | `occasion` |
+|---|---|---|
+| Apology card | `/apology-card/make` | `apology` |
+| Wishflix card (the two of you as a series) | `/wishflix/make` | `series` |
+| Period card | `/period-card/make` | `period` |
+| Wedding invitation (link, poster and video) | `/wedding-invitation/make` | `wedding` |
+
+Price, payment, links and deletion work as for a birthday. What is different:
+
+- What a card is, its limits and its places for photos are in `server/cards.js`; what a buyer may send is
+  checked in `server/validate-cards.js`. The browser's copy is `public/js/core/cards.js`
+  (`tests/unit/cards.test.mjs` keeps the two the same). A gift stores what the buyer wrote in `content.card`.
+- Each card is an app of its own on the recaps' flow: `public/<card>.html`, `public/js/cards/<card>/` and
+  `public/css/cards/<card>/`. What they share is in `public/js/cards/kit/`: `flow.js` (maker, payment, link),
+  `stage.js` (the films' scenes), `fields.js`, `photos.js`, `edit.js`, `music.js`. The top comment of each file
+  explains it. `/dev/card.html?card=apology` plays a film while developing.
+- **A wedding invitation opens without a PIN**, because it goes to every guest: `POST /api/gifts/:id/open` answers
+  for it, and for no other gift. The link stays random and out of search engines.
+- After paying, the photos of a card can still be changed, and everything in an invitation
+  (`/api/gifts/:id/card`).
+- The invitation's film is drawn on a canvas from its time alone (`public/js/cards/wedding/film/movie.js`), so the
+  link, the poster and the video are the same drawings. The video is made in the buyer's browser
+  (`public/js/cards/wedding/files/video.js`); nothing is uploaded.
+- Many guests open an invitation on a slow line. Its page names the files of the first picture in its head
+  (`early` in `server/cards.js`, `server/preload.js`), so they load side by side; the film follows while the envelope
+  is there. No other page does this.
+- The browser inside another app (Instagram, for one) can't save a file. So an invitation's link has a second page
+  with its poster and its video, `/g/<id>#files`: whoever paid in such an app opens that address in Chrome or Safari.
+- The music is ours: `npm run music:cards` renders it again. So are the pictures chats show with a link
+  (`public/img/og-<occasion>.jpg`): `npm run images:cards`, with a local server running.
+- "Wishflix" is `SERIES_NAME` in `server/cards.js` and `public/js/core/cards.js`, and the title in
+  `public/series.html`. Those three places change the name everywhere but its address.
+- The makers and films are in English only; buyers can write in any script.
+
 ## Quick start
 
 ```bash
@@ -208,6 +244,7 @@ its poster (`christmas-wish.jpg`, the first frame). To remove the scene, take `'
   for more). Each device can also make at most 60
   unlock attempts per 10 minutes. These counts are kept in memory: they start again when the server
   restarts, and on Vercel each running copy keeps its own.
+- A wedding invitation is the exception: it has no PIN, so anyone with its link sees all of it. Its maker says so.
 - Photo files have unguessable names and are only served while the gift is active.
 - All names and messages are rendered as text, never as HTML. The server sends a
   Content-Security-Policy. When `META_PIXEL_ID` is set it also allows inline scripts and every Meta
@@ -257,6 +294,8 @@ public/
   js/film/         the film player, lock screen and scenes (scenes/<id>.js + css/scenes/<id>.css)
   js/core/         i18n, audio engine, effects, DOM helpers, draft store, API client
   js/i18n/         English + Hindi strings (scene strings in js/i18n/scenes/)
+  js/recap/        the two recaps
+  js/cards/        the four cards
 scripts/make-music.mjs   renders the birthday soundtrack
 scripts/christmas-music.mjs   trims and normalises the Christmas song (npm run music:christmas)
 ```
@@ -286,5 +325,7 @@ database-backed version; the route code doesn't change.
   dark patterns prohibit false urgency and fake social proof. `MRP_INR` is only for a real
   regular price.
 - **Sealed after payment:** a paid gift can't be edited. "Create another gift" starts a new one. (Only the
-  photos, captions and song of a recap can still be changed.)
-- **No unlocked backup links:** every gift link is PIN-protected and checked on the server.
+  photos, captions and song of a recap, the photos of a card and the details of a wedding invitation can still be
+  changed.)
+- **No unlocked backup links:** every gift link is PIN-protected and checked on the server. Only a wedding
+  invitation is made to be open.

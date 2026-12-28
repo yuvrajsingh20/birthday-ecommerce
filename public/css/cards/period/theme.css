@@ -1,0 +1,35 @@
+/* The period card's colours and type, for its maker, its preview, the PIN screen and the pages after payment.
+   --rk-…: css/recap/base.css and maker.css; --card-…: css/cards/maker.css and gift.css. */
+:root {
+  --rk-dark-rgb: 86, 14, 40;
+  --rk-red-rgb: 200, 37, 79;
+  --rk-rose-rgb: 170, 84, 110;
+  --rk-page-rgb: 253, 230, 235;
+  --rk-line: rgb(244, 203, 214);
+  --rk-line-soft: rgba(244, 203, 214, 0.7);
+  --rk-tint: rgb(255, 247, 249);
+  --rk-btn: rgb(211, 38, 74);
+  --rk-btn-off: rgb(232, 170, 188);
+  --rk-later: rgb(249, 210, 221);
+  --rk-display: 'Titan One', 'Baloo 2', 'Mukta', sans-serif;
+
+  --card-500: rgb(214, 52, 93);
+  --card-600: rgb(192, 32, 73);
+  --card-700: rgb(150, 20, 55);
+  --card-hover: rgb(212, 50, 92);
+  --card-soft: rgb(253, 235, 240);
+  --card-tint: rgb(255, 248, 250);
+  --card-sheet: rgb(255, 242, 245);
+  --card-line: rgb(244, 210, 219);
+  --card-line-strong: rgb(233, 184, 198);
+  --card-ink-900: rgb(74, 12, 35);
+  --card-ink-700: rgb(116, 42, 67);
+  --card-ink-500: rgb(142, 72, 96);
+  --card-ink-400: rgb(172, 108, 130);
+  --card-veil-rgb: 60, 8, 28;
+
+  /* the preview: the room, the light in it, the phone */
+  --card-night-rgb: 24, 4, 12;
+  --card-lamp: rgb(102, 16, 44);
+  --card-phone: rgb(30, 7, 16);
+}

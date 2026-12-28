@@ -1,0 +1,55 @@
+/* The recipient's page of a card (/g/<id>): the film on the whole window, and the shop's PIN screen in the card's
+   colours. js/cards/kit/gift.js loads it, on the links of cards only. The colours are in css/cards/<id>/theme.css. */
+.cs-gift {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-film);
+  height: 100vh;
+  height: 100dvh;
+  background: var(--rk-page);
+}
+.cs-gift .mute-btn {
+  position: absolute;
+  top: calc(8px + var(--safe-top));
+  right: calc(8px + env(safe-area-inset-right, 0px));
+  z-index: 70;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--card-mute-line, rgba(0, 0, 0, 0.12));
+  background: var(--card-mute, rgba(255, 255, 255, 0.72));
+  color: var(--card-mute-ink, var(--rk-dark));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.cs-gift .mute-btn svg { width: 18px; height: 18px; }
+
+/* Between the PIN screen and the film the page is empty for a moment: no white flash before a dark film. */
+html[data-occasion] .gift-page:empty { background: var(--rk-page); }
+
+/* The PIN screen: the same layout, the card's colours and type. */
+html[data-occasion] .lock {
+  --c-brand-500: var(--card-500);
+  --c-brand-600: var(--card-600);
+  --c-brand-700: var(--card-700);
+  --c-brand-grad: var(--rk-btn);
+  --c-brand-grad-hover: var(--card-hover);
+  --c-ink-900: var(--rk-dark);
+  --c-ink-700: var(--card-ink-700);
+  --c-ink-500: var(--card-ink-500);
+  --c-line: var(--rk-line);
+  --c-line-strong: var(--rk-line);
+  --font-display: var(--rk-display);
+  --font-ui: var(--rk-ui);
+  --sh-btn: 0 16px 40px -16px rgba(var(--rk-red-rgb), 0.6);
+  --sh-btn-hover: 0 18px 42px -16px rgba(var(--rk-red-rgb), 0.68);
+  background: var(--rk-page);
+  font-family: var(--rk-ui);
+}
+html[data-occasion] .lock .btn-primary { border-radius: 999px; }
+html[data-occasion] .lock__title { font-weight: 400; letter-spacing: -0.5px; }
+html[data-occasion] .lock__cell { border-color: var(--rk-line); }
+html[data-occasion] .lock__cell.is-current { box-shadow: 0 0 0 3px rgba(var(--rk-red-rgb), 0.15); }
+/* The envelope's wax seal, orange on a birthday. */
+html[data-occasion] #lk-seal stop:first-child { stop-color: var(--card-500); }
+html[data-occasion] #lk-seal stop:last-child { stop-color: var(--card-700); }

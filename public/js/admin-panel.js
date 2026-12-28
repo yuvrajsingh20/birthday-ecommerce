@@ -7,6 +7,7 @@
  * Credentials never live in this file; the server checks them and works out every price itself.
  */
 import { h, fromHTML } from './core/dom.js';
+import { CARDS } from './core/cards.js';
 import { setBusy, toast } from './core/ui.js';
 import { analyticsView } from './admin-analytics.js';
 
@@ -218,6 +219,7 @@ function pinValue(p) {
   const pin = p.pin || { state: 'gone' };
   if (pin.state === 'not_saved') return [h('span', { class: 'admin-muted', text: 'Not saved (ordered before PIN saving started)' })];
   if (pin.state === 'unreadable') return [h('span', { class: 'admin-muted', text: 'Saved, but this server can’t read it (the admin session secret was changed)' })];
+  if (pin.state === 'none') return [h('span', { class: 'admin-muted', text: 'No PIN: every guest opens it with the link' })];
   if (pin.state !== 'saved') return [dash()];
 
   const masked = '•'.repeat(pin.length || pin.value.length);
@@ -267,7 +269,7 @@ function orderCard(p) {
         // A free-coupon order took no money: "Free" says so where "₹0" would look like a fault.
         h('strong', { class: 'admin-order__amount', text: p.free ? 'Free' : money(p.amountInr) }),
         h('span', { class: ['admin-badge', `is-${p.status}`], text: p.status }),
-        p.occasion === 'christmas' ? h('span', { class: 'admin-tag', text: 'Christmas' }) : p.occasion === 'recap' ? h('span', { class: 'admin-tag', text: 'Yearly recap' }) : p.occasion === 'mixtape' ? h('span', { class: 'admin-tag', text: 'Mixtape recap' }) : null,
+        p.occasion === 'christmas' ? h('span', { class: 'admin-tag', text: 'Christmas' }) : p.occasion === 'recap' ? h('span', { class: 'admin-tag', text: 'Yearly recap' }) : p.occasion === 'mixtape' ? h('span', { class: 'admin-tag', text: 'Mixtape recap' }) : CARDS[p.occasion] ? h('span', { class: 'admin-tag', text: CARDS[p.occasion].name }) : null,
         p.coupon && p.coupon.code ? couponTag(p.coupon.code) : null),
       h('span', { class: 'admin-order__when', text: when(p.paidAt || p.createdAt) })),
     latePay ? h('p', {

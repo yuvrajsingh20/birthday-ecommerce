@@ -2,13 +2,14 @@
  * The yearly recap film: names on a spinning record, then three surprises (the memories, our song, a
  * message in words and in photos) and three wishes for next year.
  *
- *   createFilm({ host, gift, mode, playerLayer, start, opened })
+ *   createFilm({ host, gift, mode, playerLayer, start, opened, onEnded })
  *     host         the element to fill (its size decides the scale)
  *     gift         recapGift() from ./gift.js
- *     mode         'preview': plays itself in the maker's phone, with a pause button. Taps work too.
+ *     mode         'preview': plays itself on the whole screen, with a pause button. Taps work too.
  *                  'gift': the recipient taps through it, on the whole screen
  *     playerLayer  where the YouTube player may be drawn (default: the film itself)
  *     start        scene to begin with, and opened: surprises already opened (tests)
+ *     onEnded      preview only: the last scene has been seen
  *   returns { el, play(), pause(), playing(), go(id), destroy() }
  *
  * Scenes are ./scenes/<id>.js: export default { id, create(f) } and create returns
@@ -57,7 +58,7 @@ export function loadFilmCss(extra = []) {
 const PAUSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="5" height="17" rx="1"/><rect x="14" y="3.5" width="5" height="17" rx="1"/></svg>';
 const PLAY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>';
 
-export function createFilm({ host, gift, mode = 'gift', playerLayer = null, start = 'cover', opened: openedBefore = 0 }) {
+export function createFilm({ host, gift, mode = 'gift', playerLayer = null, start = 'cover', opened: openedBefore = 0, onEnded = null }) {
   const preview = mode === 'preview';
   const items = gift.song ? ['memories', 'song', 'message'] : ['memories', 'message'];
   const done = new Set(items.slice(0, openedBefore));
@@ -76,7 +77,7 @@ export function createFilm({ host, gift, mode = 'gift', playerLayer = null, star
     const w = el.clientWidth;
     const height = el.clientHeight;
     if (!w || !height) return;
-    const scale = preview ? height / STAGE_H : Math.min(w / STAGE_W, height / GIFT_H, 1.4);
+    const scale = Math.min(w / STAGE_W, height / GIFT_H, 1.4);
     stage.style.transform = `scale(${scale})`;
     if (tube) tube.place();
   }
@@ -105,7 +106,7 @@ export function createFilm({ host, gift, mode = 'gift', playerLayer = null, star
   if (pauseBtn) {
     paintPause();
     pauseBtn.addEventListener('click', () => (playing ? api.pause() : api.play()));
-    stage.appendChild(pauseBtn);
+    el.appendChild(pauseBtn);
   }
 
   /* ---------- scenes */
@@ -131,7 +132,7 @@ export function createFilm({ host, gift, mode = 'gift', playerLayer = null, star
     const view = SCENES[id].create(f);
     current.view = view;
     root.append(...[view.el].flat());
-    stage.insertBefore(root, pauseBtn);
+    stage.appendChild(root);
     // The second tap of a double tap would hit whatever the new scene has in the same place.
     root.style.pointerEvents = 'none';
     f.after(TAP_REST, () => { root.style.pointerEvents = ''; });
@@ -159,6 +160,7 @@ export function createFilm({ host, gift, mode = 'gift', playerLayer = null, star
    *   openSong(anchor, onClose)  the YouTube player over `anchor`; null when the song has no link
    *   sfx(name)                a soft sound (core/audio.js), silent when the page is muted
    *   music()                  start the film's music (call it inside a tap)
+   *   ended()                  the preview has played through: the maker may show the pay button
    */
   const f = {
     gift,
@@ -201,6 +203,7 @@ export function createFilm({ host, gift, mode = 'gift', playerLayer = null, star
     },
     sfx: (name) => audio.sfx(name),
     music: () => { audio.unlock(); if (!audio.currentMusic()) audio.playMusic('theme'); },
+    ended() { if (preview && !dead && typeof onEnded === 'function') onEnded(); },
   };
 
   const api = {

@@ -1,0 +1,48 @@
+/* What the cards' makers share on top of the recaps' (css/recap/base.css, maker.css and preview.css, loaded before
+   this one): the shop's sheets in the card's colours, and the few fields the recaps don't have (.ck-…). Every card
+   sets its colours in css/cards/<id>/theme.css and says what is different in its own maker.css. */
+
+/* ---------------------------------------------------------------- the shop's sheets (pay, share, thank-you) */
+.page-card {
+  --c-brand-500: var(--card-500);
+  --c-brand-600: var(--card-600);
+  --c-brand-700: var(--card-700);
+  --c-brand-grad-hover: var(--card-hover);
+  --c-brand-soft: var(--card-soft);
+  --c-brand-tint: var(--card-tint);
+  --c-peach-50: var(--card-tint);
+  --c-peach-100: var(--card-soft);
+  --c-peach-400: var(--card-line-strong);
+  --c-line: var(--card-line);
+  --c-line-strong: var(--card-line-strong);
+  --c-ink-900: var(--card-ink-900);
+  --c-ink-700: var(--card-ink-700);
+  --c-ink-500: var(--card-ink-500);
+  --c-ink-400: var(--card-ink-400);
+  --c-disabled-bg: var(--card-line-strong);
+  --rk-sheet: var(--card-sheet);
+}
+.page-card .modal-root { background: rgba(var(--card-veil-rgb), 0.5); }
+
+/* ---------------------------------------------------------------- fields */
+.ck-optional { margin-left: 6px; color: rgba(var(--rk-dark-rgb), 0.5); font: 400 13px/20px var(--rk-ui); font-style: normal; }
+.ck-step { display: grid; gap: 20px; }
+.ck-caption { display: grid; gap: 6px; min-width: 0; }
+.ck-caption__label { color: rgba(var(--rk-dark-rgb), 0.6); font: 600 13px/18px var(--rk-ui); }
+
+/* Photos in rows, each with something beside it. */
+.page-card .rk-shots.is-rows { grid-template-columns: minmax(0, 1fr); }
+.page-card .rk-shots__row { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 14px; }
+
+/* A place for one photo; tall for a portrait. */
+.ck-photo { display: grid; gap: 8px; justify-items: start; }
+.ck-photo.is-tall { justify-items: center; }
+.ck-photo.is-tall .rk-tile { width: 168px; height: 210px; }
+.ck-photo.is-tall .rk-tile__face img { object-fit: cover; object-position: 50% 30%; }
+.ck-photo.is-tall .rk-tile__add { font-size: 14px; line-height: 20px; }
+.ck-photo.is-tall .rk-tile__add svg { width: 30px; height: 30px; }
+
+/* ---------------------------------------------------------------- the preview's dark room */
+.page-card .rk-pv,
+.page-card .rk-pv__screen,
+.page-card .rk-pv__dark { background: rgb(var(--card-night-rgb)); }

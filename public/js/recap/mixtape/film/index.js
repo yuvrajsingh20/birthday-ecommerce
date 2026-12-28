@@ -3,13 +3,14 @@
  * there on it scrolls: Side A (the photos, one after the other), the tape turning over, the letter, the
  * list for next year and the last night of the year.
  *
- *   createFilm({ host, gift, mode, start })
+ *   createFilm({ host, gift, mode, start, onEnded })
  *     host    the element to fill (its size decides the scale)
  *     gift    mixtapeGift() from ./gift.js
- *     mode    'preview': plays and scrolls itself in the maker's phone, with a pause button, and starts
+ *     mode    'preview': plays and scrolls itself on the whole screen, with a pause button, and starts
  *             again at the end. Scrolling and tapping work too.
  *             'gift': the recipient taps the tape and scrolls, on the whole screen
  *     start   the part to begin with, instead of the tape (tests)
+ *     onEnded preview only: the film has played through once
  *   returns { el, play(), pause(), playing(), destroy() }
  *
  * Everything is drawn in stage pixels: a stage is 390 wide (or wider, on a wide screen) and as high as
@@ -89,7 +90,7 @@ export function loadFilmCss(extra = []) {
 const PAUSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="5" height="17" rx="1"/><rect x="14" y="3.5" width="5" height="17" rx="1"/></svg>';
 const PLAY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>';
 
-export function createFilm({ host, gift, mode = 'gift', start = '' }) {
+export function createFilm({ host, gift, mode = 'gift', start = '', onEnded = null }) {
   const preview = mode === 'preview';
   const skies = Object.fromEntries(SKIES.map((name) => [name, h('i', { class: `mx-sky mx-sky--${name}` })]));
   const stars = h('i', { class: 'mx-stars' });
@@ -121,7 +122,7 @@ export function createFilm({ host, gift, mode = 'gift', start = '' }) {
     const w = el.clientWidth;
     const height = el.clientHeight;
     if (!w || !height) return;
-    const scale = preview ? w / STAGE_W : Math.min(w / STAGE_W, height / GIFT_H, 1.5);
+    const scale = Math.min(w / STAGE_W, height / GIFT_H, 1.5);
     const [W, H] = [w / scale, height / scale];
     if (W === stageSize.W && H === stageSize.H && stageSize.scale === scale && stage.style.width) return;
     Object.assign(stageSize, { W, H, scale });
@@ -261,6 +262,7 @@ export function createFilm({ host, gift, mode = 'gift', start = '' }) {
     if (over()) return;
     await wait(REST_MS);
     if (over()) return;
+    if (typeof onEnded === 'function') onEnded();
     stage.classList.add('is-fading');
     await wait(FADE_MS);
     if (over()) return;

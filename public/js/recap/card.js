@@ -50,7 +50,7 @@ export function createCard({ root, steps, progress, backLabel = () => 'Back', on
 
   function paintFoot() {
     const { label, later, off, note: missing, hint: more } = views[at].foot();
-    button.textContent = label;
+    if (button.textContent !== label) button.textContent = label; // new text under a finger, and Safari forgets the tap
     button.disabled = Boolean(off);
     button.classList.toggle('is-later', Boolean(later));
     if (note.textContent !== (missing || '')) note.textContent = missing || '';

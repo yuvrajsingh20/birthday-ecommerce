@@ -1,6 +1,6 @@
 /**
  * The yearly recap maker (/yearly-recap/make): six short steps, a full-screen preview that plays
- * itself in a phone, then the shop's pay sheet. A recap that is already paid for shows its link
+ * itself as the recipient will see it, and the pay sheet once that preview is over. A recap that is already paid for shows its link
  * instead, and its photos and song can still be changed (?edit=1 opens that straight away: the
  * thank-you page links to it).
  */

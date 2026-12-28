@@ -80,7 +80,11 @@ export default {
       waiting = cards.map((card, i) => f.after(first + i * STEP, () => {
         card.classList.add('is-up');
         f.sfx('pop');
-        if (i === cards.length - 1) names.classList.add('is-in');
+        if (i === cards.length - 1) {
+          names.classList.add('is-in');
+          // Long enough to read the three wishes, then the preview is over.
+          if (f.preview) f.after(1800, () => f.ended());
+        }
       }));
     };
     const open = () => {

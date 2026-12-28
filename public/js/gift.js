@@ -1,6 +1,7 @@
 /**
  * Recipient entry (/g/:id): lock screen -> "Dear you" gate -> the film. A recap goes from the lock
- * screen straight to its own film (recap/gift.js, recap/mixtape/gift.js).
+ * screen straight to its own film (recap/gift.js, recap/mixtape/gift.js), and so does a card
+ * (cards/<id>/gift.js). A wedding invitation has no lock: every guest opens it with the link.
  *
  * The server marks a Christmas gift's page with <meta name="occasion">, so core/occasion.js knows
  * before anything is drawn; the gift's own answer from the API settles it.
@@ -9,28 +10,34 @@ import { register, t, setLang, hasExplicitLang, mountLangSwitch, onLangChange } 
 import filmStrings from './i18n/film.js';
 import * as audio from './core/audio.js';
 import { h, sleep } from './core/dom.js';
-import { giftMeta, unlockGift, getConfig } from './core/api.js';
+import { giftMeta, unlockGift, openGift, getConfig } from './core/api.js';
 import { showLock, showGate, serviceFooter } from './film/lock.js';
 import { createPlayer, normaliseGift, firstName } from './film/player.js';
 import { loadScenes, useConfiguredMusic, useChristmasMusic, useRecapMusic, CHRISTMAS_IDS } from './film/scenes/index.js';
 import { initAnalytics, track } from './core/analytics.js';
-import { giftName, isChristmas, isMixtape, isRecap, paths, setOccasion } from './core/occasion.js';
+import { getOccasion, giftName, isCard, isChristmas, isMixtape, isRecap, paths, setOccasion } from './core/occasion.js';
+import { CARDS } from './core/cards.js';
 import recapStrings from './i18n/recap.js';
 import mixtapeStrings from './i18n/mixtape.js';
+import cardStrings from './i18n/cards.js';
 
 register(filmStrings);
 register(recapStrings);
 register(mixtapeStrings);
+register(cardStrings);
 
 const app = document.getElementById('app');
 const giftId = (location.pathname.match(/^\/g\/([A-Za-z0-9]{8,32})\/?$/) || [])[1] || '';
 
+/** The page for a gift that no longer opens, by the server's word for it. */
+const CLOSED = { expired: 'expired', removed: 'removed', not_ready: 'pending', not_found: 'broken' };
+
 /** Simple full-page message (expired / broken / pending / removed / offline). days: how long an expired link was open for. */
 function showPage(kind, { onRetry, days = 0 } = {}) {
-  const emoji = { expired: isMixtape() ? '📼' : isRecap() ? '💿' : isChristmas() ? '🎄' : '🎈', broken: '🔗', pending: '🎁', removed: '🎁', network: '📶' }[kind] || '🎁';
+  const emoji = { expired: isCard() ? '💌' : isMixtape() ? '📼' : isRecap() ? '💿' : isChristmas() ? '🎄' : '🎈', broken: '🔗', pending: '🎁', removed: '🎁', network: '📶' }[kind] || '🎁';
   const title = h('h1', { class: 'gift-page__title' });
   const text = h('p', { class: 'gift-page__text' });
-  const cta = h('a', { class: 'btn btn-primary gift-page__cta', attrs: { href: paths().home, rel: 'noreferrer' } });
+  const cta = h('a', { class: 'btn btn-primary gift-page__cta', attrs: { href: isCard() ? paths().create : paths().home, rel: 'noreferrer' } });
   const retry = onRetry ? h('button', { class: 'btn btn-secondary gift-page__cta', type: 'button' }) : null;
   const langHost = h('div', { class: 'gift-page__lang' });
   const paint = () => {
@@ -51,10 +58,13 @@ function showPage(kind, { onRetry, days = 0 } = {}) {
 async function boot() {
   // Fixed title and a masked URL (/g/[gift]): nothing that identifies the gift or its people.
   initAnalytics({
-    pageType: isMixtape() ? 'mixtape_gift' : isRecap() ? 'recap_gift' : isChristmas() ? 'christmas_gift' : 'gift',
-    title: isMixtape() ? 'Mixtape recap' : isRecap() ? 'Yearly recap' : isChristmas() ? 'Christmas surprise' : 'Birthday surprise',
+    pageType: isCard() ? `${getOccasion()}_gift` : isMixtape() ? 'mixtape_gift' : isRecap() ? 'recap_gift' : isChristmas() ? 'christmas_gift' : 'gift',
+    title: isCard() ? CARDS[getOccasion()].name : isMixtape() ? 'Mixtape recap' : isRecap() ? 'Yearly recap' : isChristmas() ? 'Christmas surprise' : 'Birthday surprise',
   });
   if (!giftId) { showPage('broken'); return; }
+  // Nobody has to type anything for an invitation: what is in it comes along with the first answer.
+  const opened = isCard() && CARDS[getOccasion()].open ? openGift(giftId) : null;
+  if (opened) opened.catch(() => {}); // looked at below
   let meta;
   try {
     meta = await giftMeta(giftId);
@@ -74,16 +84,29 @@ async function boot() {
   // download it.
   if (isChristmas()) useChristmasMusic();
   else if (isRecap()) useRecapMusic();
-  getConfig().then(useConfiguredMusic).catch(() => {});
-  const shortName = isChristmas() || isRecap() ? giftName : firstName;
+  if (!isCard()) getConfig().then(useConfiguredMusic).catch(() => {}); // a card's film brings its own
+  const shortName = isChristmas() || isRecap() || isCard() ? giftName : firstName;
   const names = { to: meta.recipient, toFirst: shortName(meta.recipient), from: meta.sender, fromFirst: shortName(meta.sender) };
-  document.title = `🎁 ${names.toFirst}`;
-  // A recap has its own film, whose colours the lock screen wears too: wait for them, but not for long.
-  const recap = isMixtape() ? import('./recap/mixtape/gift.js') : isRecap() ? import('./recap/gift.js') : null;
+  document.title = meta.open ? `${names.from} & ${names.to}` : `🎁 ${names.toFirst}`;
+  // A recap or a card has its own film, whose colours the lock screen wears too: wait for them, but not for long.
+  const recap = isCard() ? import(`./cards/${getOccasion()}/gift.js`) : isMixtape() ? import('./recap/mixtape/gift.js') : isRecap() ? import('./recap/gift.js') : null;
   if (recap) await Promise.race([recap.then((m) => m.styles).catch(() => {}), sleep(3000)]);
   const scenesReady = recap || loadScenes(isChristmas() ? CHRISTMAS_IDS : undefined);
 
   let gift = null;
+  if (meta.open) {
+    try {
+      gift = (await (opened || openGift(giftId))).gift;
+    } catch (err) {
+      const page = CLOSED[err && err.code];
+      if (page) showPage(page, { days: err.data.openDays });
+      else showPage('network', { onRetry: () => location.reload() });
+      return;
+    }
+    app.replaceChildren();
+    await startFilm(gift, names, scenesReady);
+    return;
+  }
   app.replaceChildren();
   // A reload in the same tab shouldn't ask for the PIN again.
   const memoKey = `bd.unlocked.${giftId}`;
@@ -111,7 +134,7 @@ async function boot() {
         if (err && err.code === 'wrong_pin') return { ok: false, error: 'wrong', attemptsLeft: err.data.attemptsLeft };
         if (err && err.code === 'locked') return { ok: false, error: 'locked', retryAfter: err.data.retryAfter };
         // The gift changed since the page loaded: show its page instead of "check your internet".
-        const page = { expired: 'expired', removed: 'removed', not_ready: 'pending', not_found: 'broken' }[err && err.code];
+        const page = CLOSED[err && err.code];
         if (page) { lock.destroy(); showPage(page, { days: err.data.openDays }); return { ok: false, error: 'network' }; }
         return { ok: false, error: 'network' };
       }
@@ -125,11 +148,12 @@ async function startFilm(gift, names, scenesReady) {
   track('birthday_experience_opened', { lang: gift.lang === 'hi' ? 'hi' : 'en', photo_count: (gift.photos || []).length });
   // Warm the photos and the music while the gate is showing (a Christmas song: since the page opened).
   for (const p of gift.photos || []) { const img = new Image(); img.decoding = 'async'; img.src = p.url; }
-  if (isRecap()) {
+  if (isRecap() || isCard()) {
     // Its first scene has the start button, so there is no gate.
-    audio.preload('theme');
+    if (!isCard()) audio.preload('theme'); // a card says which track first (cards/kit/gift.js)
     try {
-      await (await scenesReady).playRecap(gift);
+      const film = await scenesReady;
+      await (film.playCard || film.playRecap)(gift);
     } catch (err) {
       console.error(err);
       showPage('network', { onRetry: () => location.reload() });

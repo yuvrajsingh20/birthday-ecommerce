@@ -1,6 +1,6 @@
 /**
- * The mixtape maker (/mixtape-recap/make): six short steps, a full-screen preview that plays itself in a
- * phone, then the shop's pay sheet. It works like the yearly recap's (../main.js), with its own steps and
+ * The mixtape maker (/mixtape-recap/make): six short steps, a full-screen preview that plays itself as
+ * the recipient will see it, and the pay sheet once that preview is over. It works like the yearly recap's (../main.js), with its own steps and
  * film. A mixtape that is already paid for shows its link instead, and its photos and their captions can
  * still be changed (?edit=1 opens that straight away: the thank-you page links to it).
  */
@@ -49,7 +49,7 @@ runMaker({
     const gift = mixtapeGift({ ...draft, photos }, { preview: true });
     return createPreview({
       ...options,
-      film: ({ host }) => createFilm({ host, gift, mode: 'preview' }),
+      film: ({ host, onEnded }) => createFilm({ host, gift, mode: 'preview', onEnded }),
     });
   },
   createReady: (options) => createReady({

@@ -31,6 +31,22 @@ export const recapTicket = () => svg('art--ticket', 400, 352, `<path class="b" d
 /** A gift tag on a string, with a little tree. `whole`: with its bottom edge, where no card text follows. */
 export const treeTag = ({ whole = false } = {}) => svg('art--tag', 400, whole ? 396 : 352, `<path class="w" d="M92 0h216l92 92v${whole ? 304 : 261}H0V92z"/><circle class="p" cx="200" cy="44" r="19"/><circle class="hole" cx="200" cy="44" r="10"/><path class="string" d="M200 44C190 22 178 0 162-15M200 44C200 20 205-4 216-19"/><path class="i" d="M189 318h22v30h-22z"/><path class="b" d="M200 200l96 120H104z"/><path class="b cut" d="M200 140l74 108H126z"/><path class="b cut" d="M200 98l52 78H148z"/><g class="p"><circle cx="148" cy="176" r="7"/><circle cx="252" cy="176" r="7"/><circle cx="126" cy="248" r="7"/><circle cx="274" cy="248" r="7"/><circle cx="104" cy="320" r="7"/><circle cx="296" cy="320" r="7"/><circle cx="200" cy="98" r="11"/></g>`);
 
+/* ------------------------------------------------------------------ the four cards (400 × 300), drawn like the products */
+/** A folded sheet of paper with a flower that hangs its head, and the water it needs. */
+export const wiltedFlower = () => svg('art--flower', 400, 300, '<path class="w" d="M3 0h311l86 86v215H0V3q0-3 3-3z"/><path class="b" d="M314 0v83q0 3 3 3h83z"/><path class="i" d="M84 270h232v4H84z"/><path class="p" d="M136 214h100l-12 56h-76z"/><path class="p" d="M126 188h120v22H126z"/><g class="art__bloom"><path class="stem" d="M186 188v-58C186 62 274 58 282 116"/><path class="b" d="M186 172c-20-28-54-26-68 4 24 12 50 10 68-4z"/><path class="b" d="M282 112c30 2 44 26 38 64l-19-15-19 22-19-22-19 15c-6-38 8-62 38-64z"/><circle class="i" cx="282" cy="112" r="8"/></g><path class="b" d="M62 96c12 15 9 27 0 27s-12-12 0-27zM96 52c12 15 9 27 0 27s-12-12 0-27zM52 34c10 12 8 22 0 22s-10-10 0-22z"/>');
+
+/** A clapperboard. The card's text stands on its slate. */
+export const clapperboard = () => svg('art--clapper', 400, 300, '<path class="i" d="M3 132h394q3 0 3 3v166H0V135q0-3 3-3z"/><path class="w" d="M44 132h50l-36 50H8zM144 132h50l-36 50h-50zM244 132h50l-36 50h-50zM344 132h50l-36 50h-50z"/><g class="art__clap"><path class="i" d="M13 80h384q3 0 3 3v49H10V83q0-3 3-3z"/><path class="w" d="M18 80h40l36 52H54zM108 80h50l36 52h-50zM208 80h50l36 52h-50zM308 80h50l36 52h-50z"/></g><circle class="p" cx="17" cy="132" r="9"/><text class="w" x="30" y="252" font-size="47">Season 1</text><path class="p" d="M330 214l44 24-44 24z"/>');
+
+/** A hot-water bottle that is asleep. Its lower half is the card. */
+export const waterBottle = () => svg('art--bottle', 400, 300, '<path class="steam" d="M66 92c-15-17 15-27 0-46M334 92c-15-17 15-27 0-46"/><circle class="ring" cx="200" cy="20" r="13"/><path class="i" d="M177 32h46v30h-46z"/><path class="p" d="M0 301V198c0-46 27-72 72-77l62-7q9-1 9-10V84h114v20q0 9 9 10l62 7c45 5 72 31 72 77v103z"/><path class="b" d="M124 58h152q5 0 5 5v24q0 5-5 5H124q-5 0-5-5V63q0-5 5-5z"/><path class="face" d="M134 206q15 13 30 0M236 206q15 13 30 0M184 228q16 15 32 0"/><circle class="w" cx="118" cy="232" r="13"/><circle class="w" cx="282" cy="232" r="13"/>');
+
+/** A folded card with an arch cut into it, a string of marigolds, and the sign between two names. */
+export const archCard = () => {
+  const beads = Array.from({ length: 13 }, (_, i) => { const t = i / 12; return `<circle class="${i % 3 === 1 ? 'b' : 'p'}" cx="${(92 + 216 * t).toFixed(1)}" cy="${(134 + 132 * t * (1 - t)).toFixed(1)}" r="9.500"/>`; }).join('');
+  return svg('art--arch', 400, 300, `<path class="b" d="M3 0h394q3 0 3 3v298H0V3q0-3 3-3z"/><path class="w" d="M56 276V178A29 29 0 0 1 70 130A29 29 0 0 1 108 95A30 30 0 0 1 157 72C178 64 193 52 200 30C207 52 222 64 243 72A30 30 0 0 1 292 95A29 29 0 0 1 330 130A29 29 0 0 1 344 178V276z"/><path class="i" d="M36 276h328v5H36z"/><g class="art__garland">${beads}</g><text class="i" x="200" y="261" font-size="92" text-anchor="middle">&amp;</text>`);
+};
+
 /* ------------------------------------------------------------------ envelopes */
 /** A sealed envelope, seen from the back, closed with a padlock instead of wax. */
 export const sealedLetter = () => svg('art--sealed', 400, 268, '<rect class="l" width="400" height="268" rx="3"/><path class="w" d="M0 265L172 128h56l172 137q0 3-3 3H3q-3 0-3-3z"/><path class="b" d="M3 0h394q3 0 3 3L216 153q-16 13-32 0L0 3q0-3 3-3z"/><circle class="p" cx="200" cy="152" r="40"/><path class="lock" d="M190 148v-7a10 10 0 0 1 20 0v7"/><path class="i" d="M182 147h36v25h-36z"/>');

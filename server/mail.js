@@ -8,6 +8,7 @@ import { config } from './config.js';
 import { esc } from './site/html.js';
 import * as ledger from './ledger.js';
 import { detailsFor, isMixtape, isRecap, shortName } from './occasion.js';
+import { cardOf, isOpen } from './cards.js';
 import { linkLife } from './link-life.js';
 
 function mailConfigured() {
@@ -36,22 +37,25 @@ function buildPurchaseEmail(gift) {
   const support = config.mail.fromEmail || config.supportEmail || config.mail.user;
   const hi = gift.lang === 'hi';
   const until = formatWhen(gift.expiresAt, hi);
+  // A card says what it is: "your apology card for Riya is ready".
+  const card = cardOf(gift);
+  const ready = card ? card.mail(first)[hi ? 'hi' : 'en'] : '';
 
-  const subject = hi
+  const subject = ready ? `${brand}: ${ready} ${emoji}` : hi
     ? (first ? `${brand}: ${first} के लिए सरप्राइज़ लिंक तैयार है ${emoji}` : `${brand}: आपका सरप्राइज़ लिंक तैयार है ${emoji}`)
     : (first ? `${brand}: your surprise for ${first} is ready ${emoji}` : `${brand}: your surprise link is ready ${emoji}`);
 
-  const heading = hi
+  const heading = ready ? ready[0].toUpperCase() + ready.slice(1) : hi
     ? (first ? `${first} के लिए सरप्राइज़ तैयार है` : 'आपका सरप्राइज़ तैयार है')
     : (first ? `Your surprise for ${first} is ready` : 'Your surprise is ready');
 
   // A free coupon order had no payment, so it doesn't say "payment received".
   const free = gift.payment && gift.payment.provider === 'free';
-  const lead = hi
+  let lead = hi
     ? `${free ? '' : 'भुगतान मिल गया। '}नीचे आपके गिफ्ट का निजी लिंक है — इसे और PIN अलग से शेयर करें।`
     : `${free ? '' : 'Payment received. '}Here is your private gift link — share it when you are ready, and tell them the PIN yourself.`;
 
-  const cta = hi ? 'गिफ्ट लिंक खोलें' : 'Open gift link';
+  const cta = isOpen(gift) ? (hi ? 'न्योता खोलें' : 'Open the invitation') : hi ? 'गिफ्ट लिंक खोलें' : 'Open gift link';
   let pinNote = hi
     ? 'सुरक्षा के लिए PIN इस ईमेल में नहीं है। जो PIN आपने चुना था, वही उन्हें बताएँ।'
     : 'For safety, the PIN is not in this email. Tell them the PIN you chose when you made the gift.';
@@ -62,6 +66,22 @@ function buildPurchaseEmail(gift) {
     pinNote = hi
       ? `सुरक्षा के लिए PIN इस ईमेल में नहीं है। जिस ब्राउज़र से भुगतान किया था, उसमें ${maker} खोलें: वहाँ PIN दिखेगा, और ${whatHi} भी वहीं बदल सकते हैं।`
       : `For safety, the PIN is not in this email. Open ${maker} in the browser you paid from: it shows the PIN, and you can still change ${what} there.`;
+  }
+  if (card) {
+    // Its PIN is made for the buyer too. An invitation has none: it goes to every guest.
+    const maker = siteLink(builderPath);
+    if (isOpen(gift)) {
+      lead = hi
+        ? `${free ? '' : 'भुगतान मिल गया। '}नीचे आपके न्योते का लिंक है। जिसके पास यह लिंक होगा वह इसे खोल सकता है, इसलिए इसे अपने मेहमानों को भेजिए।`
+        : `${free ? '' : 'Payment received. '}Here is the link to your invitation. Anyone who has it can open it, so send it to your guests.`;
+      pinNote = hi
+        ? `मेहमानों को PIN नहीं चाहिए। तारीख़, जगह या डिज़ाइन बदलना हो या पोस्टर और वीडियो चाहिए, तो जिस ब्राउज़र से भुगतान किया था उसमें ${maker} खोलें।`
+        : `Guests don't need a PIN. To change the date, the venue or the design, or to save the poster and the video, open ${maker} in the browser you paid from.`;
+    } else {
+      pinNote = hi
+        ? `सुरक्षा के लिए PIN इस ईमेल में नहीं है। जिस ब्राउज़र से भुगतान किया था, उसमें ${maker} खोलें: वहाँ PIN दिखेगा, और तस्वीरें भी वहीं बदल सकते हैं।`
+        : `For safety, the PIN is not in this email. Open ${maker} in the browser you paid from: it shows the PIN, and you can still change the photos there.`;
+    }
   }
   const validLine = until
     ? (hi ? `लिंक ${until} तक खुला रहेगा। फिर यह बंद हो जाएगा, और तस्वीरें व संदेश डिलीट हो जाएँगे।` : `This link stays open until ${until}. Then it closes, and the photos and messages are deleted.`)

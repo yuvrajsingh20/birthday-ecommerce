@@ -9,6 +9,7 @@ import { RateLimiter, randomId, secretToken, sha256, hashPin, verifyPin, safeEqu
 import * as store from './store.js';
 import * as payments from './payments.js';
 import { validateGiftPayload, validateRecapEdit, photoSlots, ValidationError } from './validate.js';
+import { validateCardPayload, validateCardEdit } from './validate-cards.js';
 import { handleSite, notFoundPage, canonicalRedirect } from './site/index.js';
 import { analyticsMetaTags } from './site/seo.js';
 import { cleanAttribution } from './analytics.js';
@@ -17,6 +18,8 @@ import { runAfterResponse } from './background.js';
 import * as orders from './orders.js';
 import * as ledger from './ledger.js';
 import { isChristmas, isMixtape, isRecap, linkPreview, occasionField, shortName } from './occasion.js';
+import { cardOf, isCard, isOpen } from './cards.js';
+import { preloadTags } from './preload.js';
 import { publicBusinessConfig, policy } from './business.js';
 import { sampleInvoice, invoiceView } from './invoices.js';
 import * as admin from './admin.js';
@@ -174,7 +177,8 @@ async function postGift(req, res) {
   limit(req, 'gift', 20, 3600 * 1000);
   if (payments.provider() === 'none') throw new HttpError(503, 'payments_unavailable');
   const body = await readJson(req);
-  const data = validated(() => validateGiftPayload(body));
+  const data = validated(() => (isCard(body) ? validateCardPayload(body) : validateGiftPayload(body)));
+  const open = isOpen(data); // an invitation: anyone with the link opens it, so there is no PIN to keep
   // The amount is always computed here: the browser can only name a coupon code and ask for the
   // comeback offer. The coupon is checked before anything is stored or copied, so a refused code
   // leaves nothing behind; a code that ended since the buyer applied it is refused (409), never
@@ -200,7 +204,7 @@ async function postGift(req, res) {
       .catch((err) => ({ ok: false, err }));
   const [photos, pinHash, orderResult] = await Promise.all([
     store.attachPhotos(id, data.photos),
-    hashPin(data.pin),
+    open ? null : hashPin(data.pin),
     orderAttempt,
   ]);
   if (photos.length < data.photos.length) {
@@ -208,7 +212,7 @@ async function postGift(req, res) {
     await store.removeGiftMedia(id).catch((err) => console.error('[gift] media cleanup failed', orders.logId(id), err.message || err));
     throw new HttpError(409, 'photo_missing', { missing: data.photos.length - photos.length });
   }
-  // attachPhotos answers in the same order but doesn't know a recap's slots.
+  // attachPhotos answers in the same order but doesn't know a recap's or a card's slots.
   data.photos.forEach((p, i) => { if (p.slot) photos[i].slot = p.slot; });
   if (!free && !orderResult.ok) {
     const err = orderResult.err || {};
@@ -225,7 +229,7 @@ async function postGift(req, res) {
     createdAt: Date.now(),
     ownerKeyHash: sha256(ownerKey),
     // The hash opens the gift; the sealed copy lets the owner admin give a lost PIN back to the buyer.
-    pin: { len: data.pinLength, ...pinHash, ...admin.pinCopy(id, data.pin) },
+    pin: open ? null : { len: data.pinLength, ...pinHash, ...admin.pinCopy(id, data.pin) },
     hint: data.hint,
     lang: data.lang,
     ...occasionField(data),
@@ -250,7 +254,7 @@ async function postGift(req, res) {
     consent: { policiesVersion: policy.lastUpdated, at: Date.now() },
   };
 
-  const notes = `policies ${policy.lastUpdated}${offer ? `; offer ${offer}` : ''}${usedCoupon ? `; coupon ${usedCoupon.code}` : ''}${isChristmas(gift) ? '; christmas' : ''}${isMixtape(gift) ? '; mixtape' : isRecap(gift) ? '; recap' : ''}`;
+  const notes = `policies ${policy.lastUpdated}${offer ? `; offer ${offer}` : ''}${usedCoupon ? `; coupon ${usedCoupon.code}` : ''}${isChristmas(gift) ? '; christmas' : ''}${isMixtape(gift) ? '; mixtape' : isRecap(gift) ? '; recap' : ''}${isCard(gift) ? `; ${gift.occasion}` : ''}`;
   if (free) {
     // No order, no order index, no Meta event: confirmation activates the gift and takes the
     // coupon's use then (refused if the coupon ended meanwhile).
@@ -417,11 +421,46 @@ async function getGiftMeta(req, res, { id }) {
     recipient: gift.content.recipient,
     sender: gift.content.sender,
     hint: gift.hint || '',
-    pinLength: gift.pin.len,
+    pinLength: gift.pin ? gift.pin.len : 0,
+    ...(isOpen(gift) ? { open: true } : {}),
     lang: gift.lang,
     ...occasionField(gift),
     expiresAt: gift.expiresAt,
   });
+}
+
+/** Everything the film shows: the answer to the right PIN, or to opening an invitation. */
+function filmAnswer(gift) {
+  const c = gift.content;
+  return {
+    id: gift.id,
+    recipient: c.recipient,
+    sender: c.sender,
+    age: c.age,
+    cake: c.cake,
+    reasons: c.reasons,
+    letter: c.letter,
+    lang: gift.lang,
+    ...(isChristmas(gift) ? { ...occasionField(gift), tree: c.tree } : {}),
+    ...(isMixtape(gift) ? { ...occasionField(gift), group: c.group, moments: c.moments, wishes: c.wishes }
+      : isRecap(gift) ? { ...occasionField(gift), moments: c.moments, wishes: c.wishes, songTitle: c.songTitle, songArtist: c.songArtist || '', songUrl: c.songUrl || '' } : {}),
+    ...(isCard(gift) ? { ...occasionField(gift), card: c.card } : {}),
+    photos: c.photos.map((p) => ({ url: `/m/${gift.id}/${p.file}`, caption: p.caption, w: p.w, h: p.h, ...(p.slot ? { slot: p.slot } : {}) })),
+    expiresAt: gift.expiresAt,
+  };
+}
+
+/**
+ * Open a gift that has no PIN: a wedding invitation, which goes to every guest. A gift with a PIN is refused
+ * here, whatever its state. It is a POST, like unlock, so a link preview or a crawler never reads the names.
+ */
+async function postOpen(req, res, { id }) {
+  limit(req, 'open', 240, 600 * 1000);
+  const gift = await store.getGift(id);
+  requireActive(gift);
+  if (!isOpen(gift)) throw new HttpError(403, 'pin_required');
+  if (!gift.firstOpenedAt) orders.markOpened(id);
+  sendJson(res, 200, { gift: filmAnswer(gift) });
 }
 
 const PIN_PER_IP = 6;           // wrong tries per device per 10 minutes
@@ -438,6 +477,7 @@ async function postUnlock(req, res, { id }) {
   if (!any.ok) throw new HttpError(429, 'locked', { retryAfter: any.retryAfter });
   const gift = await store.getGift(id);
   requireActive(gift);
+  if (!gift.pin) throw new HttpError(409, 'no_pin'); // an invitation opens at postOpen
 
   const body = await readJson(req, 4096);
   const pin = String(body.pin || '');
@@ -474,24 +514,7 @@ async function postUnlock(req, res, { id }) {
   // When the gift was first opened (support uses it for cancellation requests). In the background:
   // it must never slow down or fail the unlock.
   if (!gift.firstOpenedAt) orders.markOpened(id);
-  const c = gift.content;
-  sendJson(res, 200, {
-    gift: {
-      id,
-      recipient: c.recipient,
-      sender: c.sender,
-      age: c.age,
-      cake: c.cake,
-      reasons: c.reasons,
-      letter: c.letter,
-      lang: gift.lang,
-      ...(isChristmas(gift) ? { ...occasionField(gift), tree: c.tree } : {}),
-      ...(isMixtape(gift) ? { ...occasionField(gift), group: c.group, moments: c.moments, wishes: c.wishes }
-        : isRecap(gift) ? { ...occasionField(gift), moments: c.moments, wishes: c.wishes, songTitle: c.songTitle, songArtist: c.songArtist || '', songUrl: c.songUrl || '' } : {}),
-      photos: c.photos.map((p) => ({ url: `/m/${id}/${p.file}`, caption: p.caption, w: p.w, h: p.h, ...(p.slot ? { slot: p.slot } : {}) })),
-      expiresAt: gift.expiresAt,
-    },
-  });
+  sendJson(res, 200, { gift: filmAnswer(gift) });
 }
 
 async function postWebhook(req, res) {
@@ -631,7 +654,15 @@ async function postRecap(req, res, { id }) {
   if (!ownerOk(gift, body.ownerKey)) throw new HttpError(403, 'forbidden');
   requireActive(gift);
   const edit = validated(() => validateRecapEdit(body, gift.content.photos, { mixtape: isMixtape(gift) }));
+  sendJson(res, 200, recapView(await saveEdit(id, edit, body.had)));
+}
 
+/**
+ * Put a checked edit (validateRecapEdit, validateCardEdit) over a paid gift's content, photos and all.
+ * had: the photos the buyer's page knew about. fits(content) says whether the edit may go over the content as it
+ * is by then. Answers the gift as it is now.
+ */
+async function saveEdit(id, edit, had, fits = () => true) {
   // New photos go into the gift's folder first, so the gift never names a file that isn't there. Each has
   // a try of its own: when the storage fails for one of them, the clean-up below takes the others out too.
   const added = edit.photos.filter((p) => p.uploadId);
@@ -648,7 +679,7 @@ async function postRecap(req, res, { id }) {
     const uploaded = new Map(added.map((p, i) => [p.uploadId, attached[i]]));
     saved = await store.updateGift(id, (g) => {
       // A fresh read: the gift may have closed meanwhile, or another save may have taken a photo away.
-      if (giftStatus(g) !== 'active') return false;
+      if (giftStatus(g) !== 'active' || !fits(g.content)) return false;
       const current = new Map(g.content.photos.map((p) => [p.file, p]));
       if (edit.photos.some((p) => p.file && !current.has(p.file))) return false;
       const photos = edit.photos.map((p) => ({
@@ -657,7 +688,7 @@ async function postRecap(req, res, { id }) {
         slot: p.slot,
       }));
       // A photo this page never showed was added in another tab: the buyer hasn't asked to delete it.
-      const known = new Set([...photos.map((p) => p.file), ...(Array.isArray(body.had) ? body.had : current.keys())]);
+      const known = new Set([...photos.map((p) => p.file), ...(Array.isArray(had) ? had : current.keys())]);
       if ([...current.keys()].some((file) => !known.has(file))) return false;
       Object.assign(g.content, edit, { photos });
       oldFiles = [...current.keys()];
@@ -669,7 +700,7 @@ async function postRecap(req, res, { id }) {
     throw err;
   }
   await Promise.all([tidy(id, removeUnusedPhotos(id, oldFiles)), tidy(id, store.removeUploads(newFiles))]);
-  sendJson(res, 200, recapView(saved));
+  return saved;
 }
 
 /**
@@ -694,6 +725,53 @@ async function tidy(id, work) {
   }
 }
 
+/* ------------------------------------------------------------------ a paid card: its photos, or all of an invitation */
+
+const sorted = (v) => {
+  if (Array.isArray(v)) return v.map(sorted);
+  return v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v;
+};
+/** Stands for what the buyer wrote. Its keys are sorted, because the database hands them back in an order of its own. */
+const textsRev = ({ recipient, sender, card }) => sha256(JSON.stringify(sorted([recipient, sender, card]))).slice(0, 16);
+
+/** What the buyer wrote, for the page that changes it. rev: for an invitation, whose texts can change (postCard). */
+function cardView(gift) {
+  const c = gift.content;
+  return {
+    ...occasionField(gift),
+    recipient: c.recipient,
+    sender: c.sender,
+    letter: c.letter,
+    card: c.card,
+    photos: c.photos.map((p) => ({ file: p.file, url: `/m/${gift.id}/${p.file}`, w: p.w, h: p.h, slot: p.slot, caption: p.caption })),
+    ...(isOpen(gift) ? { rev: textsRev(c) } : {}),
+  };
+}
+
+async function getCard(req, res, { id }) {
+  limit(req, 'card', 120, 600 * 1000);
+  const gift = await store.getGift(id);
+  if (!isCard(gift)) throw new HttpError(404, 'not_found');
+  if (!ownerOk(gift, req.headers['x-owner-key'])) throw new HttpError(403, 'forbidden');
+  requireActive(gift);
+  sendJson(res, 200, cardView(gift));
+}
+
+/** The buyer changes a card after payment (validateCardEdit): never its PIN, the payment or the day it closes. */
+async function postCard(req, res, { id }) {
+  limit(req, 'card-save', 60, 600 * 1000);
+  const gift = await store.getGift(id);
+  if (!isCard(gift)) throw new HttpError(404, 'not_found');
+  const body = await readJson(req);
+  if (!ownerOk(gift, body.ownerKey)) throw new HttpError(403, 'forbidden');
+  requireActive(gift);
+  const edit = validated(() => validateCardEdit(gift, body));
+  // An invitation open in two tabs: the older one must not put yesterday's venue back. The same save may come
+  // twice, when the answer to the first got lost.
+  const fits = (c) => typeof body.rev !== 'string' || [body.rev, textsRev({ ...c, ...edit })].includes(textsRev(c));
+  sendJson(res, 200, cardView(await saveEdit(id, edit, body.had, fits)));
+}
+
 /** Which song is behind a YouTube link? Both answers are '' when YouTube can't tell. */
 async function getSongMeta(req, res, params, url) {
   limit(req, 'song-meta', 60, 600 * 1000);
@@ -713,6 +791,8 @@ async function giftPage(req, res, { id }) {
     const christmas = isChristmas(gift);
     const mixtape = isMixtape(gift);
     const recap = isRecap(gift) && !mixtape;
+    const card = cardOf(gift);
+    const guests = isOpen(gift) && giftStatus(gift) === 'active';
     // Only the yearly recap's film plays a YouTube song.
     if (recap) allowFrame(res, YOUTUBE_PLAYER);
     const name = config.ogShowRecipientName && gift && gift.content && giftStatus(gift) === 'active' ? shortName(gift) : '';
@@ -733,14 +813,22 @@ async function giftPage(req, res, { id }) {
       christmas ? '<meta name="occasion" content="christmas">' : '',
       recap ? '<meta name="occasion" content="recap">' : '',
       mixtape ? '<meta name="occasion" content="mixtape">' : '',
+      card ? `<meta name="occasion" content="${gift.occasion}">` : '',
+      guests ? preloadTags(card.early) : '',
     ].filter(Boolean).join('\n  ');
     // A function replacer: with a string, "$`" or "$&" in a name would splice template markup in.
     const template = christmas
       ? giftTemplate.replace('<title>A birthday surprise 🎂</title>', '<title>A Christmas surprise 🎄</title>')
       : recap || mixtape
         ? giftTemplate.replace('<title>A birthday surprise 🎂</title>', `<title>A ${mixtape ? 'mixtape' : 'yearly'} recap</title>`)
-        : giftTemplate;
-    const html = template.replace('<!--OG-->', () => og);
+        : card
+          ? giftTemplate.replace('<title>A birthday surprise 🎂</title>', `<title>${card.pageTitle}</title>`)
+          : giftTemplate;
+    // Guests don't need the birthday's letters, nor the Hindi ones for a line that is gone in a moment.
+    const page = guests
+      ? template.replace(/\n *<link rel="preload"[^>]*>/g, '').replace(/<p class="gift-page__text">[^<]*<\/p>/, () => `<p class="gift-page__text" style="font-family: Georgia, serif">${escapeHtml(card.waiting)}</p>`)
+      : template;
+    const html = page.replace('<!--OG-->', () => og);
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' });
     res.end(html);
   } catch (err) {
@@ -806,10 +894,13 @@ const ROUTES = [
   ['GET', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/owner$/, getOwner],
   ['GET', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})$/, getGiftMeta],
   ['POST', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/unlock$/, postUnlock],
+  ['POST', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/open$/, postOpen],
   ['GET', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/invoice$/, getInvoice],
   ['POST', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/delete$/, postDeleteGift],
   ['GET', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/recap$/, getRecap],
   ['POST', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/recap$/, postRecap],
+  ['GET', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/card$/, getCard],
+  ['POST', /^\/api\/gifts\/(?<id>[A-Za-z0-9]{8,32})\/card$/, postCard],
   ['GET', /^\/api\/song-meta$/, getSongMeta],
   ['GET', /^\/api\/invoices\/sample$/, getSampleInvoice],
   ['POST', /^\/api\/payments\/razorpay\/webhook$/, postWebhook],

@@ -24,8 +24,13 @@ import { getConfig, ownerStatus } from '../core/api.js';
 import { LINK_DAYS } from '../core/limits.js';
 import { deleteGift } from '../core/orders.js';
 import { track } from '../core/analytics.js';
+import { getOccasion } from '../core/occasion.js';
+import { CARDS } from '../core/cards.js';
 import { firstName } from './steps.js';
 import { pageLink, policyPath, contactLinks, joinDots, richText } from './checkout.js';
+
+/** An invitation opens without a PIN: there is none to show or to miss. */
+const hasPin = () => !(CARDS[getOccasion()] && CARDS[getOccasion()].open);
 
 let notSentShown = false;
 
@@ -80,7 +85,7 @@ export function openShare({ order, config, onAnother }) {
         audio.sfx('tap');
         setTimeout(() => { pinBtn.textContent = t('share.copyPin'); }, 2200);
       });
-    } else {
+    } else if (hasPin()) {
       pinBlock = h('p', { class: 'share-note', text: t(free ? 'share.pinUnknownFree' : 'share.pinUnknown') });
     }
 

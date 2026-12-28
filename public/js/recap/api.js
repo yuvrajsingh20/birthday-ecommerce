@@ -13,11 +13,12 @@
  */
 import { ApiError } from '../core/api.js';
 
-async function request(giftId, { method, headers, body, timeout }) {
+/** part: 'recap', or 'card' for the cards (js/cards/kit/api.js). */
+export async function ownerRequest(giftId, part, { method, headers, body, timeout }) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeout);
   try {
-    const res = await fetch(`/api/gifts/${encodeURIComponent(giftId)}/recap`, { method, headers, body, signal: ctrl.signal, credentials: 'same-origin', cache: 'no-store' });
+    const res = await fetch(`/api/gifts/${encodeURIComponent(giftId)}/${part}`, { method, headers, body, signal: ctrl.signal, credentials: 'same-origin', cache: 'no-store' });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new ApiError(res.status, data.error || 'error', data);
     return data;
@@ -30,9 +31,9 @@ async function request(giftId, { method, headers, body, timeout }) {
 }
 
 export function readRecap(giftId, ownerKey) {
-  return request(giftId, { method: 'GET', headers: { 'X-Owner-Key': ownerKey }, timeout: 20000 });
+  return ownerRequest(giftId, 'recap', { method: 'GET', headers: { 'X-Owner-Key': ownerKey }, timeout: 20000 });
 }
 
 export function saveRecap(giftId, ownerKey, body) {
-  return request(giftId, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, ownerKey }), timeout: 30000 });
+  return ownerRequest(giftId, 'recap', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, ownerKey }), timeout: 30000 });
 }

@@ -1,0 +1,109 @@
+/* The stage of the cards' films (js/cards/kit/stage.js): 390 wide, scaled as a whole. It sets --h (the stage's
+   height), --side (the room beside it in a wide window) and --scale on .cs. What the scenes look like is in
+   each card's own film.css, under the film's class (.ap, .sr, .pc, .wd). */
+.cs {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overflow: clip; /* a screen reader that brings a button into view would scroll what is only hidden */
+  font-size: 16px;
+  line-height: 1.5;
+  text-align: center;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.cs svg, .cs img, .cs canvas { max-width: none; }
+.cs button { font-family: inherit; color: inherit; touch-action: manipulation; }
+.cs :focus-visible { outline: 2px solid var(--cs-ring, currentColor); outline-offset: 3px; }
+.cs .cs-scene:focus { outline: none; border-radius: 0; } /* only the place a screen reader starts from */
+
+/* Behind the stage: a background for every scene, over the whole window. */
+.cs-looks, .cs-look { position: absolute; inset: 0; }
+.cs-look { opacity: 0; transition: opacity 0.45s ease; }
+.cs-look.is-on { opacity: 1; }
+
+.cs-stage { position: absolute; left: 0; top: 0; width: 390px; height: var(--h); transform-origin: 0 0; }
+.cs-scenes { position: absolute; inset: 0; }
+.cs-scenes, .cs-looks { transition: opacity 0.4s ease; }
+.cs.is-fading .cs-scenes { opacity: 0; }
+.cs-scene { position: absolute; inset: 0; }
+.cs-scene.is-new, .cs-scene.is-out { pointer-events: none; }
+/* A scene leaves before the next one comes: their words never lie on each other. The one that leaves still has the class
+   it came with, so .is-out has to come last. */
+.cs-scene.is-fwd { animation: cs-fwd 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) 0.14s backwards; }
+.cs-scene.is-back { animation: cs-bwd 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) 0.14s backwards; }
+.cs-scene.is-fade { animation: cs-in 0.5s ease 0.14s backwards; }
+.cs-scene.is-out { animation: cs-out 0.14s ease forwards; }
+@keyframes cs-fwd { from { opacity: 0; transform: translateX(28px); } }
+@keyframes cs-bwd { from { opacity: 0; transform: translateX(-28px); } }
+@keyframes cs-in { from { opacity: 0; } }
+@keyframes cs-out { to { opacity: 0; } }
+
+/* Small things that fly up from a tap (f.burst). */
+.cs-fx { position: absolute; inset: 0; pointer-events: none; }
+.cs-piece { position: absolute; left: 0; top: 0; width: 24px; height: 24px; margin: -12px 0 0 -12px; }
+.cs-piece svg { display: block; width: 100%; height: 100%; }
+
+/* Text that writes itself (f.type): what is still to come keeps its place. */
+.cs-type { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cs-type__rest { opacity: 0; }
+.cs-caret { margin-right: -2px; border-left: 2px solid currentColor; animation: cs-blink 0.9s steps(1) infinite; }
+.cs-caret.is-gone { visibility: hidden; }
+@keyframes cs-blink { 50% { opacity: 0; } }
+
+/* Stronger than .cs button above: otherwise a finger that pulls counts as scrolling, and the browser takes it away. */
+.cs .cs-hold { touch-action: none; -webkit-touch-callout: none; }
+.cs .cs-drag { touch-action: none; }
+
+/* The preview's fingertip. */
+.cs-finger {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 50;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+.cs-finger::before {
+  content: '';
+  position: absolute;
+  left: -21px;
+  top: -21px;
+  width: 42px;
+  height: 42px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  background: rgba(40, 30, 50, 0.22);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+  transition: transform 0.14s ease, background-color 0.14s ease;
+}
+.cs-finger.is-on { opacity: 1; }
+.cs-finger.is-down::before { transform: scale(0.76); background: rgba(40, 30, 50, 0.4); }
+
+/* The pause button of the maker's preview. */
+.cs-pause {
+  position: absolute;
+  left: 171px;
+  bottom: 22px;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  background: rgba(60, 60, 64, 0.55);
+  color: #fff !important;
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.4);
+}
+.cs-pause svg { width: 20px; height: 20px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-scene:is(.is-fwd, .is-back):not(.is-out) { animation-name: cs-in; }
+  .cs-caret { animation: none; }
+}

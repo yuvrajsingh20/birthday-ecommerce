@@ -173,12 +173,7 @@
 .page-mixtape .rk-picks .rk-pick:not([aria-pressed='true']) { color: rgba(var(--rk-dark-rgb), 0.7); }
 
 /* ---------------------------------------------------------------- the preview: the same page in plum */
-.page-mixtape .rk-pv__dark {
-  background:
-    radial-gradient(120% 80% at 50% 110%, rgb(58, 16, 66) 0%, transparent 60%),
-    linear-gradient(160deg, rgb(8, 2, 9) 0%, rgb(13, 4, 15) 45%, rgb(19, 5, 21) 100%);
-}
-.page-mixtape .rk-pv__phone { background: linear-gradient(165deg, rgb(13, 4, 15), rgb(6, 2, 7)); }
+.page-mixtape .rk-pv__dark,
 .page-mixtape .rk-pv__screen { background: rgb(8, 2, 9); }
 .page-mixtape .rk-pv__next { overflow: hidden; }
 /* a band of light that crosses the button again and again */

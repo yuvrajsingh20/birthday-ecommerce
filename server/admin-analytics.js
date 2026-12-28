@@ -11,6 +11,7 @@
  *   conversion   the day checkout started, because unpaid gifts are deleted after a few days
  */
 import { giftStatus, isFreeOrder } from './orders.js';
+import { cardOf } from './cards.js';
 
 export const IST_OFFSET_MS = 330 * 60 * 1000;
 const DAY_MS = 24 * 3600 * 1000;
@@ -258,7 +259,7 @@ export function buildAnalytics(gifts, opts = {}) {
     bump(maps.hour, String(istHour(when)).padStart(2, '0'), row);
     bump(maps.weekday, WEEKDAYS[istWeekday(when)], row);
     bump(maps.lang, g.lang === 'hi' ? 'Hindi' : 'English', row);
-    bump(maps.occasion, g.occasion === 'christmas' ? 'Christmas' : g.occasion === 'recap' ? 'Yearly recap' : g.occasion === 'mixtape' ? 'Mixtape recap' : 'Birthday', row);
+    bump(maps.occasion, g.occasion === 'christmas' ? 'Christmas' : g.occasion === 'recap' ? 'Yearly recap' : g.occasion === 'mixtape' ? 'Mixtape recap' : cardOf(g) ? cardOf(g).label : 'Birthday', row);
     bump(maps.amount, freeOrder ? 'Free' : `₹${amountInr % 1 ? amountInr.toFixed(2) : amountInr}`, row);
     bump(maps.method, freeOrder ? 'free coupon' : (p.method || '(unknown)'), row);
     bump(maps.traffic, trafficKey(g), row);

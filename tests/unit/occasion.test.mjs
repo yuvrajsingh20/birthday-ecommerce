@@ -113,6 +113,14 @@ test('the browser and the server agree on the trees and on how to shorten a name
   assert.equal(server.shortName({ content: { recipient: 'Maa and Papa' } }), 'Maa');
 });
 
+test('a period card says the whole pet name, every other gift still the first word', () => {
+  const said = (page) => onPage(page, "const { giftName } = await load('core/occasion.js'); return giftName(' Meri Jaan ');");
+  assert.equal(said('/period-card/make'), 'Meri Jaan');
+  assert.equal(server.shortName({ occasion: 'period', content: { recipient: ' Meri Jaan ' } }), 'Meri Jaan');
+  for (const page of ['/birthday', '/christmas/make', '/yearly-recap/make', '/mixtape-recap/make', '/apology-card/make', '/wishflix/make', '/wedding-invitation/make']) assert.equal(said(page), 'Meri', page);
+  for (const occasion of [undefined, 'christmas', 'recap', 'mixtape', 'apology', 'series', 'wedding']) assert.equal(server.shortName({ occasion, content: { recipient: 'Meri Jaan' } }), 'Meri', occasion);
+});
+
 /** Run a snippet with the browser modules loaded as if the page were at `page`. */
 function onPage(page, code) {
   const script = `

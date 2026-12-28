@@ -6,8 +6,11 @@
  * its content. A recap stores `occasion: 'recap'` and its moments, song and wishes. A mixtape stores
  * `occasion: 'mixtape'`, who it is for (group), its moments and wishes. A birthday gift stores nothing,
  * like every gift made before Christmas existed, so old links, answers and records are unchanged.
+ * The cards (an apology, a series, a period card, a wedding invitation) are occasions too: cards.js.
  * The browser's side of this is public/js/core/occasion.js.
  */
+import { cardOf, cardPreview, isCard } from './cards.js';
+
 export const CHRISTMAS = 'christmas';
 export const RECAP = 'recap';
 export const MIXTAPE = 'mixtape';
@@ -24,10 +27,10 @@ export const isMixtape = (gift) => Boolean(gift && gift.occasion === MIXTAPE);
 /** Either recap: the yearly one or the mixtape. */
 export const isRecap = (gift) => Boolean(gift && (gift.occasion === RECAP || gift.occasion === MIXTAPE));
 
-/** { occasion } for Christmas or a recap, {} for a birthday: spread into records and answers. */
+/** { occasion } for Christmas, a recap or a card, {} for a birthday: spread into records and answers. */
 export const occasionField = (gift) => {
   if (isChristmas(gift)) return { occasion: CHRISTMAS };
-  if (isRecap(gift)) return { occasion: gift.occasion };
+  if (isRecap(gift) || isCard(gift)) return { occasion: gift.occasion };
   return {};
 };
 
@@ -60,7 +63,7 @@ export const detailsFor = (gift) => {
   if (isChristmas(gift)) return CHRISTMAS_DETAILS;
   if (isMixtape(gift)) return MIXTAPE_DETAILS;
   if (isRecap(gift)) return RECAP_DETAILS;
-  return BIRTHDAY_DETAILS;
+  return cardOf(gift) || BIRTHDAY_DETAILS;
 };
 
 /**
@@ -80,16 +83,18 @@ export const WHOLE_NAME_WORDS = new Set(`
   टीम परिवार मेरी मेरे मेरा हमारी हमारे आपकी
 `.trim().split(/\s+/));
 
-/** How to address the recipient in short: the first word, but "Maa and Papa" stays whole on Christmas and recap gifts. */
+/** How to address the recipient in short: the first word, but "Maa and Papa" stays whole on every gift but a birthday one. */
 export function shortName(gift) {
   const s = String((gift && gift.content && gift.content.recipient) || '').trim();
+  if (gift && gift.occasion === 'period') return s; // its maker asks what they call each other: "Meri Jaan" is no first name
   const words = s.toLowerCase().replace(/[.'’]/g, '').split(/\s+/);
-  const whole = (isChristmas(gift) || isRecap(gift)) && (/[&+,/]/.test(s) || words.some((w) => WHOLE_NAME_WORDS.has(w)));
+  const whole = (isChristmas(gift) || isRecap(gift) || isCard(gift)) && (/[&+,/]/.test(s) || words.some((w) => WHOLE_NAME_WORDS.has(w)));
   return whole ? s : s.split(/\s+/)[0];
 }
 
 /** Title, description and picture of the gift link in chats. `name` is '' unless the owner shows names. */
 export function linkPreview(gift, name) {
+  if (isCard(gift)) return cardPreview(gift, name);
   const hi = Boolean(gift && gift.lang === 'hi');
   if (isChristmas(gift)) {
     return {

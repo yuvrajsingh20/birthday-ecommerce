@@ -4,7 +4,7 @@
   "title": "Privacy Policy",
   "description": "How {{brand}} handles personal data: what we collect when you make and share a gift, why, who receives it, how long we keep it and your rights.",
   "h1": "Privacy Policy",
-  "updated": "2026-12-27",
+  "updated": "2026-12-28",
   "status": "published",
   "navLabel": "Privacy Policy",
   "breadcrumb": "Privacy Policy"
@@ -17,7 +17,7 @@
   <ul>
     <li><strong>What we collect:</strong> what you put into a gift (names, reasons, photos, your letter, and the PIN in scrambled and encrypted form), an optional mobile number and email address at checkout, and your payment records from Razorpay. We never see your card number or bank account details.</li>
     <li><strong>Why:</strong> to make and show your gift, take your payment, issue your invoice and help you. {{polAdsSummary}}</li>
-    <li><strong>Who can see a gift:</strong> anyone with its link sees the recipient's name, your name, the PIN hint, how many digits the PIN has and when the link expires. Only someone who also has the PIN can see the rest.</li>
+    <li><strong>Who can see a gift:</strong> anyone with its link sees the recipient's name, your name, the PIN hint, how many digits the PIN has and when the link expires. Only someone who also has the PIN can see the rest. A wedding invitation has no PIN: anyone with its link sees all of it.</li>
     <li><strong>How long we keep it:</strong> a gift's content is deleted when its link closes, {{linkLife}} after payment, or sooner if you delete it. Invoices and payment records are kept for as long as tax and accounting laws require us to keep them (currently up to eight years).</li>
     <li><strong>Who else receives data:</strong> the services we use to run {{brand}}, such as {{polProviderList}}, and authorities when the law requires it.</li>
     <li><strong>Your rights:</strong> you can ask for a summary of your data, have it corrected or deleted, withdraw your consent, nominate someone to act for you, and complain. We acknowledge every request within 48 hours and resolve it within one month at the latest.</li>
@@ -71,6 +71,7 @@
     <li><strong>“Recipient”</strong> means the person the gift is for.</li>
     <li><strong>“Gift”</strong> or <strong>“surprise”</strong> means the personalised birthday or Christmas experience made with {{brand}}, together with its private link.</li>
     <li><strong>“PIN”</strong> means the 4- or 6-digit code that opens a gift.</li>
+    <li><strong>“Card”</strong> means an apology card, a {{polSeriesName}} card, a period card or a wedding invitation. A card is a gift too: what this policy says about gifts applies to it, except where it says something else about cards or invitations.</li>
     <li><strong>“Share screen”</strong> means the screen that appears in your browser after payment, with your gift's link and PIN.</li>
     <li><strong>“Personal data”</strong> means any information about a person who can be identified from it, such as a name or a photo.</li>
   </ul>
@@ -92,6 +93,7 @@
     <li>a 4- or 6-digit PIN and, if you like, a hint (the hint can't contain the PIN); and</li>
     <li>the language the gift opens in: English or Hindi.</li>
   </ul>
+  <p>For a card, you enter the texts and photos its own steps ask for, such as messages, reasons, quiz questions or small prizes. We make the card's PIN for you. For a wedding invitation, you enter the couple's names, the dates, times and places of the wedding and its celebrations and, if you like, a photo of the couple and the name and WhatsApp number guests can reply to. The invitation's poster and video are made in your own browser and saved on your device: they are not sent to us.</p>
   <p>While you build, your text is saved only in your browser. Photos are uploaded to our service as you add them, so that they can appear in your preview. When you tap the button to pay, everything is sent to our server and saved as your gift, ready for payment. If you don't complete the payment, that unpaid gift is deleted later (see <a href="#retention">section 11</a>).</p>
   <p>Your browser resizes each photo and saves it as a new image file before uploading it. This removes hidden details stored in the original file, such as the camera model and the place where the photo was taken. Our server accepts only JPEG, PNG and WebP images of up to {{polUploadMb}} MB, and checks that each file really is one of these.</p>
   <p>We store the PIN in two forms. A scrambled form (a salted scrypt hash) is used to check the PIN when someone opens the gift. An encrypted copy lets us give the PIN back to you if you lose it: only the people who run {{brand}} can see it, on our password-protected admin page, and we give it only to the person who bought the gift, once we have checked that the request comes from them (see <a href="#your-rights">section 13</a>). Gifts made before we started keeping this copy have only the scrambled form, so we can't recover their PIN. The PIN is also shown on the share screen in the browser you used to buy the gift.</p>
@@ -122,7 +124,7 @@
   <ul>
     <li><strong>Your IP address.</strong> Our server uses it only in its memory, to limit how many requests one device can make in a short time, for example wrong PINs. It is held for at most about an hour, and our app never saves it. Our hosting provider may record IP addresses in its own access logs.</li>
     <li><strong>Server logs.</strong> Our server records technical events, such as errors and gifts being activated after payment. These logs show only the first few characters of a gift's code, and contain no names, messages, contact details or PINs.</li>
-    <li><strong>When a gift was first opened.</strong> We record the date and time the correct PIN was first entered on the gift's link, including if you open it yourself to check it. Watching the preview before you pay doesn't count. Apart from analytics, if we use it (see <a href="#cookies">section 10</a>), this time is all we record about the opening: not who opened the gift or where. We use it to decide cancellation requests.</li>
+    <li><strong>When a gift was first opened.</strong> We record the date and time the correct PIN was first entered on the gift's link, including if you open it yourself to check it. A wedding invitation has no PIN: there we record when its link was first opened. Watching the preview before you pay doesn't count. Apart from analytics, if we use it (see <a href="#cookies">section 10</a>), this time is all we record about the opening: not who opened the gift or where. We use it to decide cancellation requests.</li>
     <li><strong>How you found us.</strong> When you arrive on the website, your browser notes for that visit the page you landed on, the kind of visit (for example from a search engine, social media, another website, a campaign link or a direct visit), the domain name of the website that sent you, and any campaign tags in the link (utm source, medium and campaign). This happens whether or not we use an analytics service. When you create a gift, this note is saved with it. If we use Google Analytics, the identifiers it gives your browser and your visit are saved with the gift too, and are removed when the gift's content is deleted. We use this to understand which pages and channels bring people who make gifts.</li>
     <li><strong>Your purchase key.</strong> When you tap the button to pay, our server creates a secret key for your gift and gives it to your browser, which keeps it. We store the key only in a scrambled form. It is what lets the browser you paid with reopen your share screen, open your invoice and delete the gift.</li>
   </ul>
@@ -180,6 +182,7 @@
 <section id="who-can-see">
   <h2>7. How gifts are protected, and who can see what</h2>
   <p>Each gift has its own private link containing a random code that is practically impossible to guess, and it is locked with the PIN you choose.</p>
+  <p><strong>A wedding invitation is different.</strong> It is made for many guests, so it has no PIN: anyone who has its link can open it and see everything in it, including the names, the photo, the dates and places, and the name and number for replies. Its link is just as hard to guess, and it is kept out of search engines in the same way. Put in only what every guest may see, and send the link only to people you want to invite.</p>
   <table>
     <thead><tr><th scope="col">Who</th><th scope="col">What they can see</th></tr></thead>
     <tbody>
@@ -234,6 +237,7 @@
     <tbody>
       <tr><td><code>bd.draft.v1</code>, or <code>bd.draft.xmas.v1</code> for a Christmas surprise<br>local storage</td><td>Your draft: the names, age, cake or tree, reasons, letter, links to your uploaded photos and their captions, the language, the PIN and hint, and the step you were on. Kept until you start another gift or clear your browser's data.</td></tr>
       <tr><td><code>bd.order.v1</code>, or <code>bd.order.xmas.v1</code> for a Christmas surprise<br>local storage</td><td>Your gift after checkout: its code and link, your purchase key, the PIN, the recipient's name, the mobile number and email you gave, the language, the state of the payment and the date the link expires. If confirming a payment didn't finish, it also holds the Razorpay order ID, payment ID and signature needed to finish it (our server doesn't store the signature). If we use Meta's tools, it also holds two codes that let Meta count your payment and purchase only once. Kept until you start another gift or clear your browser's data.</td></tr>
+      <tr><td><code>bd.draft.</code> and <code>bd.order.</code> followed by the name of a recap or a card<br>local storage</td><td>The same two things for a yearly recap, a mixtape recap or a card: your draft, with everything you entered, and your gift after checkout. Kept as long as the two above.</td></tr>
       <tr><td><code>bd.lang</code><br>local storage</td><td>The language you chose.</td></tr>
       <tr><td><code>bd.muted</code><br>local storage</td><td>Whether you turned the sound off.</td></tr>
       <tr><td><code>bd.unlocked.</code> followed by the gift's code<br>session storage, on the device that opens a gift</td><td>The PIN entered on that device, so the gift doesn't ask for it again if the page is reloaded. Removed when the tab is closed.</td></tr>

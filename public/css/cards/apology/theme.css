@@ -1,0 +1,34 @@
+/* The apology card's colours and type, for its maker, its preview, the PIN screen and the pages after payment.
+   --rk-…: css/recap/base.css and maker.css; --card-…: css/cards/maker.css and gift.css. */
+:root {
+  --rk-dark-rgb: 45, 20, 82;
+  --rk-red-rgb: 109, 63, 192;
+  --rk-rose-rgb: 126, 92, 168;
+  --rk-page-rgb: 241, 232, 255;
+  --rk-line: rgb(219, 203, 243);
+  --rk-line-soft: rgba(219, 203, 243, 0.7);
+  --rk-tint: rgb(250, 247, 255);
+  --rk-btn: linear-gradient(180deg, rgb(146, 98, 214), rgb(76, 36, 143));
+  --rk-btn-off: linear-gradient(180deg, rgb(201, 183, 228), rgb(178, 157, 212));
+  --rk-later: rgb(222, 205, 246);
+
+  --card-500: rgb(126, 80, 200);
+  --card-600: rgb(98, 54, 172);
+  --card-700: rgb(72, 34, 134);
+  --card-hover: linear-gradient(180deg, rgb(156, 108, 224), rgb(86, 44, 156));
+  --card-soft: rgb(243, 236, 255);
+  --card-tint: rgb(251, 248, 255);
+  --card-sheet: rgb(247, 241, 255);
+  --card-line: rgb(224, 210, 245);
+  --card-line-strong: rgb(204, 186, 234);
+  --card-ink-900: rgb(45, 20, 82);
+  --card-ink-700: rgb(82, 56, 122);
+  --card-ink-500: rgb(108, 84, 146);
+  --card-ink-400: rgb(140, 118, 174);
+  --card-veil-rgb: 34, 14, 66;
+
+  /* the preview: the room, the light in it, the phone */
+  --card-night-rgb: 17, 7, 33;
+  --card-lamp: rgb(62, 28, 112);
+  --card-phone: rgb(24, 12, 44);
+}

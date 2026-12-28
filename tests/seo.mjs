@@ -85,7 +85,7 @@ while (queue.length) {
     if (href !== p) inbound.set(href, (inbound.get(href) || 0) + 1);
     if (!seen.has(href) && !/^\/(g|m|u|api|dev)\//.test(href) && !/\.[a-z0-9]+$/i.test(href)) {
       seen.add(href);
-      if (!['/birthday', '/demo', '/christmas/make', '/yearly-recap/make', '/mixtape-recap/make'].includes(href)) queue.push(href);
+      if (!['/birthday', '/demo', '/christmas/make', '/yearly-recap/make', '/mixtape-recap/make', '/apology-card/make', '/wishflix/make', '/period-card/make', '/wedding-invitation/make'].includes(href)) queue.push(href);
     }
   }
 }

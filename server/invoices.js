@@ -21,6 +21,7 @@ import { config } from './config.js';
 import { businessInfo, taxInfo, splitTax, invoiceSettings } from './business.js';
 import { getPrisma } from './prisma.js';
 import { detailsFor } from './occasion.js';
+import { isOpen } from './cards.js';
 import { linkLife, openDays } from './link-life.js';
 
 const ROOT_DIR = path.join(config.dataDir, 'invoices');
@@ -204,7 +205,7 @@ function buildRecord(gift, { now, demo }) {
       email: (gift.contact && gift.contact.email) || '',
     },
     item: {
-      description: `${detailsFor(gift).invoiceItem}: private link and PIN, valid ${linkLife(openDays(gift))}`,
+      description: `${detailsFor(gift).invoiceItem}: private link${isOpen(gift) ? '' : ' and PIN'}, valid ${linkLife(openDays(gift))}`,
       sac: t.registered ? t.sac : '',
       quantity: 1,
       unitPaise: total,

@@ -10,7 +10,8 @@ import { config, ROOT } from '../config.js';
 import { linkLife } from '../link-life.js';
 import { esc, attrs, humanDate, stripTags } from './html.js';
 import { allPages, articles, getPage, lastModified } from './content.js';
-import { addressedEnvelope, cakeEnvelope, openEnvelope, recapTicket, record, sealedLetter, tape, treeTag } from './art.js';
+import { SERIES_NAME, cardOf } from '../cards.js';
+import { addressedEnvelope, archCard, cakeEnvelope, clapperboard, openEnvelope, recapTicket, record, sealedLetter, tape, treeTag, waterBottle, wiltedFlower } from './art.js';
 import { headTags, robotsFor, isIndexable, graph, organization, website, webApplication, breadcrumbList, webPage, article, OG_IMAGE, analyticsMetaTags } from './seo.js';
 
 const PUBLIC = path.join(ROOT, 'public');
@@ -35,6 +36,14 @@ export const RECAPS_PATH = '/yearly-recaps';
 export const RECAP_CREATE_PATH = '/yearly-recap/make';
 export const MIXTAPE_CREATE_PATH = '/mixtape-recap/make';
 export const recapIsOn = () => Boolean(getPage(RECAPS_PATH));
+
+/** The four cards. They have no page of their own: the home page and the footer lead straight to their makers. */
+const CARD_LIST = [
+  { id: 'apology', art: wiltedFlower, title: 'Apology card', text: 'Say sorry properly, in your own words.', go: 'Make an apology card' },
+  { id: 'series', art: clapperboard, title: `${SERIES_NAME} card`, text: 'The two of you as a series, with a quiz.', go: `Make a ${SERIES_NAME} card` },
+  { id: 'period', art: waterBottle, title: 'Period card', text: 'A care packet for a rough first day.', go: 'Make a period card' },
+  { id: 'wedding', art: archCard, title: 'Wedding invitation', text: 'One link for every guest, a poster and a video.', go: 'Make an invitation' },
+].map((c) => ({ ...c, href: cardOf({ occasion: c.id }).builderPath }));
 
 /* ------------------------------------------------------------------ assets */
 const hashes = new Map();
@@ -180,7 +189,7 @@ function footerGroups() {
   const company = [...COMPANY.map((p) => published.find((x) => x.path === p)), ...published.filter((p) => p.type === 'legal').sort(byPath)].filter(Boolean);
   const label = (p) => p.navLabel || p.breadcrumb || p.h1;
   return [
-    { title: 'Make one', links: [{ href: CREATE_PATH, label: 'Birthday surprise' }, ...(recapIsOn() ? [{ href: RECAPS_PATH, label: 'Yearly recap' }] : []), ...(christmasIsOn() ? [{ href: CHRISTMAS_PATH, label: 'Christmas surprise' }] : []), { href: '/demo', label: 'See an example' }, { href: getPage('/pricing') ? '/pricing' : '/#pricing', label: 'Price' }, { href: '/#how-it-works', label: 'How it works' }] },
+    { title: 'Make one', links: [{ href: CREATE_PATH, label: 'Birthday surprise' }, ...(recapIsOn() ? [{ href: RECAPS_PATH, label: 'Yearly recap' }] : []), ...(christmasIsOn() ? [{ href: CHRISTMAS_PATH, label: 'Christmas surprise' }] : []), ...CARD_LIST.map((c) => ({ href: c.href, label: c.title })), { href: '/demo', label: 'See an example' }, { href: getPage('/pricing') ? '/pricing' : '/#pricing', label: 'Price' }, { href: '/#how-it-works', label: 'How it works' }] },
     { title: 'Surprise ideas for', links: relation.map((p) => ({ href: p.path, label: label(p) })) },
     { title: 'Guides', links: [...guides.map((p) => ({ href: p.path, label: label(p) })), { href: '/blog', label: 'All ideas and guides' }] },
     { title: config.brandName, links: company.map((p) => ({ href: p.path, label: label(p) })) },
@@ -291,6 +300,15 @@ const COMPONENTS = {
     ${p.art()}
     <div class="product__body"><h3 class="product__title">${esc(p.title)}</h3><p class="product__text">${esc(p.text)}</p><span class="link">${esc(p.go)}</span></div></a></li>`).join('')}</ul>
 <p class="products__note">Each one is ₹{{price}}, paid once. Free to build and preview.</p>`;
+  },
+
+  /** The four cards, smaller, under the surprises. */
+  minis() {
+    return `<h3 class="minis__title">A card for any other day</h3>
+<p class="minis__lead">An apology, a series about the two of you, care on a rough day, a wedding. ₹{{price}} each, paid once, with a full preview first.</p>
+<ul class="minis">${CARD_LIST.map((c) => `<li class="mini mini--${c.id}"><a href="${c.href}"${ctaAttrs(`product-${c.id}`)}>
+    ${c.art()}
+    <div class="mini__body"><h4 class="mini__title">${esc(c.title)}</h4><p class="mini__text">${esc(c.text)}</p><span class="link">${esc(c.go)}</span></div></a></li>`).join('')}</ul>`;
   },
 
   /** Primary call to action, the price line, and a way to see one first. args: { label, secondary } */

@@ -24,6 +24,9 @@
  * occasion: 'mixtape', moments[3], wishes[3] (the list for next year) and group and relation (who it is
  * for). Their photos have a slot, the place they are shown in.
  *
+ * A card's draft (cards.js) has occasion: its id, and what it says in `card`. Its maker fills that in and
+ * repairs it (js/cards/<id>/copy.js). Its photos have a slot too.
+ *
  * The pending order (after "Pay") is kept separately so the share sheet can be restored:
  *   { giftId, ownerKey, recipient, pin, pinLength, url?, status, payment, createdAt }
  *   (payment.provider 'free' marks an order a free coupon paid for: see isFreeOrder)
@@ -34,17 +37,25 @@
 import { debounce, uid } from './dom.js';
 import { getLang } from './i18n.js';
 import { MAX_PHOTOS, MAX_MIXTAPE_PHOTOS } from './limits.js';
-import { CHRISTMAS, RECAP, MIXTAPE, TREES, isChristmas, isRecap, isMixtape } from './occasion.js';
+import { CHRISTMAS, RECAP, MIXTAPE, TREES, isChristmas, isRecap, isMixtape, isCard, getOccasion } from './occasion.js';
+import { CARD_IDS, photosMax } from './cards.js';
 import { COUPON_LINK_KEY, COUPON_LINK_TTL_MS, normalizeCouponCode, isCouponCode } from './coupon-link.js';
 
 // The page's address decides the occasion, so it can't change while these are in use.
 const XMAS = isChristmas();
 const RECAP_PAGE = isRecap(); // either recap
 const TAPE = isMixtape();
-const ORDER_KEYS = { birthday: 'bd.order.v1', christmas: 'bd.order.xmas.v1', recap: 'bd.order.recap.v1', mixtape: 'bd.order.mixtape.v1' };
-const DRAFT_KEY = XMAS ? 'bd.draft.xmas.v1' : TAPE ? 'bd.draft.mixtape.v1' : RECAP_PAGE ? 'bd.draft.recap.v1' : 'bd.draft.v1';
-const ORDER_KEY = XMAS ? ORDER_KEYS.christmas : TAPE ? ORDER_KEYS.mixtape : RECAP_PAGE ? ORDER_KEYS.recap : ORDER_KEYS.birthday;
-const LIMITS = { reasons: RECAP_PAGE ? 3 : 5, photos: TAPE ? MAX_MIXTAPE_PHOTOS : MAX_PHOTOS, moments: 3, wishes: 3 };
+const CARD = isCard() ? getOccasion() : ''; // the id of a card
+const ORDER_KEYS = {
+  birthday: 'bd.order.v1',
+  christmas: 'bd.order.xmas.v1',
+  recap: 'bd.order.recap.v1',
+  mixtape: 'bd.order.mixtape.v1',
+  ...Object.fromEntries(CARD_IDS.map((id) => [id, `bd.order.${id}.v1`])),
+};
+const DRAFT_KEY = CARD ? `bd.draft.${CARD}.v1` : XMAS ? 'bd.draft.xmas.v1' : TAPE ? 'bd.draft.mixtape.v1' : RECAP_PAGE ? 'bd.draft.recap.v1' : 'bd.draft.v1';
+const ORDER_KEY = CARD ? ORDER_KEYS[CARD] : XMAS ? ORDER_KEYS.christmas : TAPE ? ORDER_KEYS.mixtape : RECAP_PAGE ? ORDER_KEYS.recap : ORDER_KEYS.birthday;
+const LIMITS = { reasons: RECAP_PAGE ? 3 : 5, photos: CARD ? photosMax(CARD) : TAPE ? MAX_MIXTAPE_PHOTOS : MAX_PHOTOS, moments: 3, wishes: 3 };
 
 export const CAKES = ['chocolate', 'strawberry', 'vanilla'];
 
@@ -80,6 +91,7 @@ export function emptyDraft() {
       songUrl: '',
     } : {}),
     ...(TAPE ? { occasion: MIXTAPE, cake: 'tape', group: '', relation: '' } : {}),
+    ...(CARD ? { occasion: CARD, cake: 'card', reasons: [], card: {} } : {}),
   };
 }
 
@@ -90,10 +102,11 @@ function normalise(raw) {
     ? d.photos.filter((p) => p && typeof p.url === 'string' && p.id).slice(0, LIMITS.photos).map((p) => ({
       id: String(p.id), url: p.url, caption: typeof p.caption === 'string' ? p.caption : '', w: p.w || 0, h: p.h || 0,
       // Recap: which moment the photo belongs to, or the camera's roll (recap/film/gift.js).
-      ...(RECAP_PAGE && typeof p.slot === 'string' ? { slot: p.slot } : {}),
+      ...((RECAP_PAGE || CARD) && typeof p.slot === 'string' ? { slot: p.slot } : {}),
     }))
     : [];
-  if (XMAS) Object.assign(d, { occasion: CHRISTMAS, cake: 'plum', age: '', tree: TREES.includes(d.tree) ? d.tree : null });
+  if (CARD) Object.assign(d, { occasion: CARD, cake: 'card', age: '', reasons: [], card: d.card && typeof d.card === 'object' && !Array.isArray(d.card) ? d.card : {} });
+  else if (XMAS) Object.assign(d, { occasion: CHRISTMAS, cake: 'plum', age: '', tree: TREES.includes(d.tree) ? d.tree : null });
   else if (RECAP_PAGE) {
     Object.assign(d, {
       occasion: RECAP,
@@ -170,6 +183,7 @@ export function onDraftChange(fn) {
 
 /** True when the saved draft has anything worth a "welcome back" message. */
 export function draftHasContent(d = draft) {
+  if (CARD) return Boolean(d.recipient || d.sender || d.photos.length);
   if (RECAP_PAGE) return Boolean(d.recipient || d.sender || d.letter || d.photos.length || d.songTitle || d.songUrl || (d.moments || []).some(Boolean) || (d.wishes || []).some(Boolean));
   return Boolean(d.recipient || d.sender || (XMAS ? d.tree : d.cake) || d.letter || d.photos.length || d.reasons.some(Boolean));
 }
