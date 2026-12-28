@@ -185,3 +185,6 @@
 }
 @media (min-width: 640px) and (max-height: 799px) { .pm-who { --art: clamp(54px, calc(var(--vh) * 100 - 450px), 84px); } }
 @media (prefers-reduced-motion: reduce) { .page-period :is(.pc-b *, .pm-prize) { animation: none; } }
+
+/* ---------------------------------------------------------------- the preview */
+.rk-pv .pc-back { display: none; } /* on a phone the way back to editing lies on top of it */
