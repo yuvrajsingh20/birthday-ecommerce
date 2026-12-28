@@ -18,6 +18,8 @@ const PUBLIC = path.join(ROOT, 'public');
 export const CREATE_PATH = '/birthday';
 /** Post-payment thank-you URL (Meta ads conversion / URL rules). */
 export const THANKS_PATH = '/thank-you';
+/** Locally a draft still opens at its address, but nothing leads there: the links are the ones the live site has. */
+const isPublished = (p) => getPage(p)?.status === 'published';
 /**
  * The Christmas surprise: its page (content/pages/christmas.html, drawn by site/christmas.js) and its
  * builder. Set that file's "status" to "draft" when the season is over: the page and every link to it
@@ -27,7 +29,7 @@ export const THANKS_PATH = '/thank-you';
 export const CHRISTMAS_PATH = '/christmas';
 export const CHRISTMAS_MAKER_PATH = '/maker';
 export const CHRISTMAS_CREATE_PATH = '/christmas/make';
-export const christmasIsOn = () => Boolean(getPage(CHRISTMAS_PATH));
+export const christmasIsOn = () => isPublished(CHRISTMAS_PATH);
 /**
  * The recaps: one page where people pick between the two (content/pages/yearly-recaps.html), and a
  * builder for each. The menu, the home page and the footer all lead to that page.
@@ -35,10 +37,10 @@ export const christmasIsOn = () => Boolean(getPage(CHRISTMAS_PATH));
 export const RECAPS_PATH = '/yearly-recaps';
 export const RECAP_CREATE_PATH = '/yearly-recap/make';
 export const MIXTAPE_CREATE_PATH = '/mixtape-recap/make';
-export const recapIsOn = () => Boolean(getPage(RECAPS_PATH));
+export const recapIsOn = () => isPublished(RECAPS_PATH);
 
-/** The four cards. They have no page of their own: every page's footer leads straight to their makers. */
-const CARD_LIST = [
+/** The four cards. They have no page of their own: the home page and every footer lead straight to their makers. */
+export const CARD_LIST = [
   { id: 'apology', art: wiltedFlower, title: 'Apology card', text: 'Say sorry properly, in your own words.', go: 'Make an apology card' },
   { id: 'series', art: clapperboard, title: `${SERIES_NAME} card`, text: 'The two of you as a series, with a quiz.', go: `Make a ${SERIES_NAME} card` },
   { id: 'period', art: waterBottle, title: 'Period card', text: 'A care packet for a rough first day.', go: 'Make a period card' },
@@ -164,13 +166,15 @@ const fillText = (text) => fillTokens(text, { html: false });
 
 /* ------------------------------------------------------------------ links */
 const RELATIONSHIP_PREFIX = '/birthday-surprise-for-';
+/** The steps, from making one to sending it. */
+const HOW_PATH = '/about#how-it-works';
 
 export function navLinks() {
   return [
     { href: CREATE_PATH, label: 'Birthday' },
     ...(recapIsOn() ? [{ href: RECAPS_PATH, label: 'Yearly recap' }] : []),
     ...(christmasIsOn() ? [{ href: CHRISTMAS_PATH, label: 'Christmas' }] : []),
-    { href: '/#how-it-works', label: 'How it works' },
+    { href: HOW_PATH, label: 'How it works' },
     { href: '/demo', label: 'See an example' },
     { href: '/blog', label: 'Ideas' },
   ];
@@ -189,7 +193,7 @@ export function footerGroups() {
   const company = [...COMPANY.map((p) => published.find((x) => x.path === p)), ...published.filter((p) => p.type === 'legal').sort(byPath)].filter(Boolean);
   const label = (p) => p.navLabel || p.breadcrumb || p.h1;
   return [
-    { title: 'Make one', links: [{ href: CREATE_PATH, label: 'Birthday surprise' }, ...(recapIsOn() ? [{ href: RECAPS_PATH, label: 'Yearly recap' }] : []), ...(christmasIsOn() ? [{ href: CHRISTMAS_PATH, label: 'Christmas surprise' }] : []), ...CARD_LIST.map((c) => ({ href: c.href, label: c.title })), { href: '/demo', label: 'See an example' }, { href: getPage('/pricing') ? '/pricing' : '/#pricing', label: 'Price' }, { href: '/#how-it-works', label: 'How it works' }] },
+    { title: 'Make one', links: [{ href: CREATE_PATH, label: 'Birthday surprise' }, ...(recapIsOn() ? [{ href: RECAPS_PATH, label: 'Yearly recap' }] : []), ...(christmasIsOn() ? [{ href: CHRISTMAS_PATH, label: 'Christmas surprise' }] : []), ...CARD_LIST.map((c) => ({ href: c.href, label: c.title })), { href: '/demo', label: 'See an example' }, { href: getPage('/pricing') ? '/pricing' : '/#pricing', label: 'Price' }, { href: HOW_PATH, label: 'How it works' }] },
     { title: 'Surprise ideas for', links: relation.map((p) => ({ href: p.path, label: label(p) })) },
     { title: 'Guides', links: [...guides.map((p) => ({ href: p.path, label: label(p) })), { href: '/blog', label: 'All ideas and guides' }] },
     { title: config.brandName, links: company.map((p) => ({ href: p.path, label: label(p) })) },

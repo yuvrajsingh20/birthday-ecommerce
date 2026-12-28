@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { CARDS } from '../../public/js/core/cards.js';
 import { ROOT, hermeticEnv } from '../compliance/helpers/app.mjs';
 
 const roots = [];
@@ -57,21 +58,25 @@ const part = (html, tag) => new RegExp(`<${tag}[ >][\\s\\S]*?</${tag}>`).exec(ht
 const hrefs = (html, having = '') => [...html.matchAll(/<a\b[^>]*>/g)].map((m) => m[0]).filter((a) => a.includes(having)).map((a) => /href="([^"]*)"/.exec(a)[1]);
 const menu = (html) => hrefs(part(html, 'nav'));
 const tiles = (html) => hrefs(html, 'class="tile ');
+const cards = Object.values(CARDS).map((c) => c.create);
 
-test('the menu and the two tiles follow the season; a page that is off is not linked from anywhere', () => {
+test('the menu and the tiles follow the season, the cards are always there, and a page that is off is not linked from anywhere', () => {
   const winter = home();
   assert.deepEqual(menu(winter), ['/birthday', '/yearly-recaps', '/christmas', '#how-it-works'], "in the order of every other page's menu");
-  assert.deepEqual(tiles(winter), ['/birthday', '/christmas/make']);
+  assert.deepEqual(tiles(winter), ['/birthday', '/yearly-recaps', '/christmas/make', ...cards]);
 
-  const newYear = home({ on: ['yearly-recaps'] });
-  assert.deepEqual(menu(newYear), ['/birthday', '/yearly-recaps', '#how-it-works']);
-  assert.deepEqual(tiles(newYear), ['/birthday', '/yearly-recaps'], 'the recap takes the Christmas tile');
-  assert.ok(!hrefs(newYear).some((href) => href.startsWith('/christmas')));
-  assert.doesNotMatch(text(newYear), /christmas/i);
+  // On the owner's machine too, where a draft can still be opened: what is there to see is what the live site has.
+  for (const NODE_ENV of ['production', 'development']) {
+    const newYear = home({ on: ['yearly-recaps'], env: { NODE_ENV } });
+    assert.deepEqual(menu(newYear), ['/birthday', '/yearly-recaps', '#how-it-works'], NODE_ENV);
+    assert.deepEqual(tiles(newYear), ['/birthday', '/yearly-recaps', ...cards], NODE_ENV);
+    assert.ok(!hrefs(newYear).some((href) => href.startsWith('/christmas')), NODE_ENV);
+    assert.doesNotMatch(text(newYear), /christmas/i, NODE_ENV);
+  }
 
   const summer = home({ on: [] });
   assert.deepEqual(menu(summer), ['/birthday', '#how-it-works']);
-  assert.deepEqual(tiles(summer), ['/birthday']);
+  assert.deepEqual(tiles(summer), ['/birthday', ...cards]);
   assert.ok(!hrefs(summer).some((href) => /^\/(christmas|yearly-recap)/.test(href)));
 });
 
@@ -95,7 +100,7 @@ test('it keeps what the rest of the site relies on: the sections others link to,
   const html = home();
   for (const id of ['surprises', 'how-it-works', 'pricing']) assert.equal(html.split(` id="${id}"`).length - 1, 1, `/#${id}`);
   const pictures = [...html.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
-  assert.equal(pictures.length, 3, 'the PIN screen and one for each tile');
+  assert.equal(pictures.length, 1 + tiles(html).length, 'the PIN screen and one for each tile');
   for (const picture of pictures) {
     const files = [...picture.matchAll(/\/img\/site\/[\w-]+\.webp/g)].map((m) => m[0]);
     assert.ok(files.length > 1 && files.every((f) => fs.existsSync(path.join(ROOT, 'public', f))), picture);
@@ -108,6 +113,6 @@ test('it keeps what the rest of the site relies on: the sections others link to,
 test('an optional line or picture that is taken out leaves nothing behind, and a draft says that it is one', () => {
   const bare = home({ front: { intro: undefined, hero: undefined } });
   assert.doesNotMatch(bare, /undefined|class="phone phone--hero"/);
-  assert.equal(tiles(bare).length, 2);
+  assert.deepEqual(tiles(bare), tiles(home()));
   assert.match(home({ front: { status: 'draft' }, env: { NODE_ENV: 'development' } }), /class="draft-banner"/);
 });

@@ -1,30 +1,29 @@
 /**
- * /: the home page. What the gift is, a tile for each surprise in season, what is inside one, and the
- * questions people ask. The headline, the cells and the questions are in content/pages/home.html; the
- * menu, the buttons and the line under them, the tiles and the footer are here. The look is the page's
- * own (public/css/home.css): no other page uses it, and this page does not load site.css.
+ * /: the home page. What the gift is, a tile for each surprise in season and for each card, what is inside a
+ * surprise, and the questions people ask. The headline, the cells and the questions are in
+ * content/pages/home.html; the menu, the buttons and the line under them, the tiles and the footer are here.
+ * The look is the page's own (public/css/home.css): no other page uses it, and this page does not load site.css.
  */
 import { config } from '../config.js';
 import { esc } from './html.js';
-import { CHRISTMAS_CREATE_PATH, CREATE_PATH, RECAPS_PATH, christmasIsOn, ctaAttrs, documentHtml, draftBanner, fillTokens, footerGroups, headFor, img, navLinks, recapIsOn, renderBody } from './layout.js';
+import { CARD_LIST, CHRISTMAS_CREATE_PATH, CREATE_PATH, RECAPS_PATH, christmasIsOn, ctaAttrs, documentHtml, draftBanner, fillTokens, footerGroups, headFor, img, navLinks, recapIsOn, renderBody } from './layout.js';
 import { isIndexable } from './seo.js';
 
 /**
- * The surprises that are on. There are tiles for the first two: when the Christmas page becomes a draft
- * (layout.js), everything about it leaves this page and the yearly recap moves up. The Christmas tile says
- * "Create", so it leads to the maker; the menu leads to the Christmas page.
+ * The surprises that are on, in the menu's order. Christmas leaves this page when its own page becomes a
+ * draft (layout.js). Its tile says "Create", so it leads to the maker; the menu leads to the Christmas page.
  */
 const surprises = () => [
   { on: true, id: 'birthday', href: CREATE_PATH, name: 'Birthday', text: 'Cake, five reasons, and a letter.', go: 'Create Birthday', image: 'scene-cake' },
-  { on: christmasIsOn(), id: 'christmas', href: CHRISTMAS_CREATE_PATH, name: 'Christmas', text: 'A tree that lights up with your words.', go: 'Create Christmas', image: 'scene-christmas' },
   { on: recapIsOn(), id: 'recap', href: RECAPS_PATH, name: 'Yearly recap', text: 'Your year together, on a record or a mixtape.', go: 'Create a recap', image: 'scene-recap' },
+  { on: christmasIsOn(), id: 'christmas', href: CHRISTMAS_CREATE_PATH, name: 'Christmas', text: 'A tree that lights up with your words.', go: 'Create Christmas', image: 'scene-christmas' },
 ].filter((s) => s.on);
 
 const arrow = '<span aria-hidden="true">›</span>';
 
-/** The menu is every page's, without the two links that this page has elsewhere. */
+/** The menu is every page's, without the two links that this page has elsewhere. "How it works" stays on this page. */
 function bar() {
-  const links = navLinks().filter((l) => !['/demo', '/blog'].includes(l.href)).map((l) => `<a href="${l.href.replace('/#', '#')}">${esc(l.label)}</a>`).join('');
+  const links = navLinks().filter((l) => !['/demo', '/blog'].includes(l.href)).map((l) => `<a href="${l.href.replace(/^.*#/, '#')}">${esc(l.label)}</a>`).join('');
   return `<header class="bar">
   <div class="bar__in">
     <a class="bar__brand" href="/" aria-current="page">${esc(config.brandName)}</a>
@@ -52,12 +51,26 @@ function hero(page) {
 
 function tiles() {
   return `<section class="wrap" id="surprises" aria-label="Surprises">
-  <ul class="grid">${surprises().slice(0, 2).map((s) => `
+  <ul class="grid">${surprises().map((s) => `
     <li><a class="tile tile--${s.id}" href="${s.href}"${ctaAttrs(`product-${s.id}`)}>
       <h2>${esc(s.name)}</h2>
       <p>${esc(s.text)}</p>
       <span class="tile__go">${esc(s.go)} ${arrow}</span>
       <div class="phone">${img(s.image, { alt: '', sizes: '(min-width: 40em) 228px, 208px' })}</div>
+    </a></li>`).join('')}
+  </ul>
+</section>`;
+}
+
+function cards() {
+  return `<section class="wrap cards" id="cards" aria-labelledby="cards-title">
+  <h2 id="cards-title">A card for any other day.</h2>
+  <ul class="grid grid--cards">${CARD_LIST.map((c) => `
+    <li><a class="tile tile--card" href="${c.href}"${ctaAttrs(`product-${c.id}`)}>
+      <h3>${esc(c.title)}</h3>
+      <p>${esc(c.text)}</p>
+      <span class="tile__go">Create ${arrow}</span>
+      <div class="phone">${img(`scene-${c.id}`, { alt: '', sizes: '(min-width: 48em) 152px, 122px' })}</div>
     </a></li>`).join('')}
   </ul>
 </section>`;
@@ -85,6 +98,7 @@ export function renderHome(page, { origin }) {
 <main id="main">
 ${hero(page)}
 ${tiles()}
+${cards()}
 ${renderBody(page.body, page)}
 </main>
 ${footer()}`;

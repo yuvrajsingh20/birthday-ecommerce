@@ -24,7 +24,7 @@ import { config, ROOT } from '../config.js';
 import { sendText, allowFrame, YOUTUBE_PLAYER } from '../http.js';
 import { esc } from './html.js';
 import { getPage } from './content.js';
-import { renderPage, renderBlogIndex, renderNotFound, asset, CREATE_PATH, THANKS_PATH, CHRISTMAS_PATH, CHRISTMAS_MAKER_PATH, CHRISTMAS_CREATE_PATH, christmasIsOn, RECAPS_PATH, RECAP_CREATE_PATH, MIXTAPE_CREATE_PATH, fillTokens } from './layout.js';
+import { renderPage, renderBlogIndex, renderNotFound, asset, CREATE_PATH, THANKS_PATH, CHRISTMAS_PATH, CHRISTMAS_MAKER_PATH, CHRISTMAS_CREATE_PATH, RECAPS_PATH, RECAP_CREATE_PATH, MIXTAPE_CREATE_PATH, fillTokens } from './layout.js';
 import { renderHome } from './home.js';
 import { renderChristmas } from './christmas.js';
 import { renderRecaps } from './recaps.js';
@@ -272,8 +272,8 @@ export function handleSite(req, res, url) {
 
   // The address as it was first shared, with its spelling, and the ways people are likely to type it.
   if (/^\/(?:crismistmas|christmas|xmas)(?:[-_]day)?\/?$/i.test(p) && p !== CHRISTMAS_PATH) { redirect(res, 301, `${CHRISTMAS_PATH}${url.search}`); return true; }
-  // Out of season (the page is a draft), the link at the end of gifts already sent leads home.
-  if (p === CHRISTMAS_PATH && !christmasIsOn()) { redirect(res, 302, `/${url.search}`); return true; }
+  // Out of season (the page is a draft), the links in gifts already sent and in the makers lead home.
+  if ((p === CHRISTMAS_PATH || p === RECAPS_PATH) && !getPage(p)) { redirect(res, 302, `/${url.search}`); return true; }
   if (p === CHRISTMAS_MAKER_PATH || p === `${CHRISTMAS_MAKER_PATH}/`) { redirect(res, 301, `${CHRISTMAS_CREATE_PATH}${url.search}`); return true; }
   if (p === `${CHRISTMAS_CREATE_PATH}/`) { redirect(res, 301, `${CHRISTMAS_CREATE_PATH}${url.search}`); return true; }
   if (p === CHRISTMAS_CREATE_PATH) { serveChristmasBuilder(req, res, origin); return true; }

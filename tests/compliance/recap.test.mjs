@@ -455,7 +455,8 @@ test('/yearly-recap leads to the page with both recaps, and so does the shop; ma
     assert.deepEqual([r.status, r.headers.get('location')], [301, to], from);
   }
   const home = (await app.get('/')).text;
-  for (const place of ['nav', 'footer']) assert.match(new RegExp(`<${place}[ >][\\s\\S]*?</${place}>`).exec(home)[0], /href="\/yearly-recaps"/, `the ${place}`);
+  const on = (await app.get('/sitemap.xml')).text.includes('/yearly-recaps<'); // the page can be switched off when the season is over
+  for (const place of ['nav', 'footer']) assert.equal(new RegExp(`<${place}[ >][\\s\\S]*?</${place}>`).exec(home)[0].includes('href="/yearly-recaps"'), on, `the ${place}`);
   for (const p of ['/', '/yearly-recaps', '/blog', '/sitemap.xml', '/llms.txt']) assert.ok(!/\/yearly-recap[")<]/.test((await app.get(p)).text), `${p} skips the old address`);
   const maker = await app.get('/yearly-recap/make');
   assert.equal(maker.status, 200);

@@ -26,10 +26,10 @@ deletion work exactly as for a birthday.
   without an occasion is a birthday gift.
 - Wording lives in `public/js/i18n/christmas.js` (film) and `christmas-builder.js` (builder, checkout,
   sharing). On Christmas pages a string named `"<key>@christmas"` replaces `"<key>"`.
-- The page's own text is `content/pages/christmas.html`. **When the season is over, add
-  `"status": "draft"` to the block at its top:** the page and every link to it go away, and the yearly
-  recap takes its tile on the home page, while gifts already sent, and the pages buyers come back to, keep
-  working.
+- The page's own text is `content/pages/christmas.html`. **When the season is over, its block at the top gets
+  `"status": "draft"` (it has it now); take that line out when the next season begins.** With it, `/christmas`
+  leads to the home page, and the Christmas tile there and every link to the page are gone, while gifts already
+  sent, and the pages buyers come back to, keep working. On your own machine `/christmas` still opens, to work on.
 - `/dev/film.html?occasion=christmas&tree=classic|rose|snow` plays the film while developing.
 
 ## Yearly recap and Mixtape recap
@@ -49,6 +49,7 @@ list for next year). Price, payment, links and deletion work as for a birthday. 
 - The song plays in YouTube's own player, which has to stay visible. The mixtape plays
   `public/audio/theme-acoustic.mp3`.
 - Both are in English only.
+- When the season is over, `content/pages/yearly-recaps.html` is switched off as the Christmas page is (above).
 
 ## The four cards
 

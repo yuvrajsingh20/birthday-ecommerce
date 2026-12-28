@@ -2,7 +2,7 @@
 {
   "path": "/pricing",
   "title": "Pricing: {{polPrice}} per surprise, paid once",
-  "description": "A personalised digital birthday or Christmas surprise costs {{polPrice}}, paid once. What's included, how you pay, what you get after paying, and refunds.",
+  "description": "A personalised digital surprise costs {{polPrice}}, paid once. What's included, how you pay, what you get after paying, and refunds.",
   "eyebrow": "Pricing",
   "h1": "One price: {{polPrice}} per surprise",
   "intro": "One payment of {{polPrice}}, in Indian rupees, covers everything in a surprise. Making it and watching the complete preview cost nothing, so you only pay once you have seen exactly what the recipient will get.",
@@ -16,7 +16,7 @@
     { "q": "Can I try it before paying?", "a": "<p>Yes. Making a surprise and watching all of it in the preview cost nothing. You pay {{polPrice}} only when you want the private link to send.</p>" },
     { "q": "Does the recipient pay anything?", "a": "<p>No. Opening the surprise costs them nothing, and they don't need an app or an account. All they need is the link and the PIN.</p>" },
     { "q": "Do I pay again if they watch it many times?", "a": "<p>No. For {{linkLife}} from payment they can open it as often as they like.</p>" },
-    { "q": "Can I change a surprise after paying?", "a": "<p>No. A paid surprise is sealed, so what they open is what you previewed. If you spot a mistake within {{polCancelHours}} hours of paying and the surprise hasn't been opened yet, write to us: we cancel it and refund you, so you can make a corrected one. After that there is no refund for mistakes, but you can make a new surprise at any time.</p>" },
+    { "q": "Can I change a surprise after paying?", "a": "<p>No. A paid surprise is sealed, so what they open is what you previewed. The exceptions: in a recap or a card you can still change the photos, and in a wedding invitation everything. If you spot a mistake within {{polCancelHours}} hours of paying and the surprise hasn't been opened yet, write to us: we cancel it and refund you, so you can make a corrected one. After that there is no refund for mistakes, but you can make a new surprise at any time.</p>" },
     { "q": "Will I get an invoice?", "a": "<p>Yes. You can open your invoice from the share screen in the browser you paid with. {{polTaxNote}}</p>" }
   ]
 }
@@ -30,7 +30,7 @@
         <a class="btn btn--primary btn--block" href="{{createUrl}}" data-track="cta_click" data-cta="pricing-card">Start making one</a>
       </div>
       <div class="price-card__body">
-        <h3>A personalised digital birthday or Christmas surprise</h3>
+        <h3>A personalised digital surprise</h3>
         <ul class="ticks">
           <li>One-time payment for one surprise, in Indian rupees (INR)</li>
           <li>{{polTaxNote}}</li>
@@ -50,14 +50,14 @@
     <h3>What you put in</h3>
     <ul>
       <li>The recipient's name, and for a birthday their age if you want to show it, with your name as the sender</li>
-      <li>A cake of your choice: chocolate, strawberry or vanilla. For Christmas, a tree: evergreen, rose or white</li>
-      <li>Up to {{reasons}} short reasons you love them, one on each balloon or string of lights</li>
+      <li>A cake of your choice: chocolate, strawberry or vanilla<!--christmas-->. For Christmas, a tree: evergreen, rose or white<!--/christmas--></li>
+      <li>Up to {{reasons}} short reasons you love them, one on each balloon<!--christmas--> or string of lights<!--/christmas--></li>
       <li>Up to {{photos}} photos with captions (optional)</li>
       <li>A letter of up to {{letterMax}} characters</li>
       <li>A 4- or 6-digit PIN that you choose after the preview, with an optional hint</li>
     </ul>
     <h3>What they see</h3>
-    <p>A short interactive film in their web browser. For a birthday, they shoot an arrow into a heart and "Happy Birthday" appears; a tree grows into a heart around their name; they light the candles on your cake, blow them out and cut it; they pop balloons to read your reasons; your photos hang on fairy lights; your letter opens; then comes a short birthday clip or fireworks, and a finale. For Christmas, they launch a star to the top of a tree, Merry Christmas fills the screen and the lights come on; then come a plum cake, Santa with a sleigh of gifts (each holding one of your reasons), your photos on coloured bulbs, your letter in a red envelope, and a finale. Both have music and sound effects, and both also work with the sound off.</p>
+    <p>A short interactive film in their web browser. For a birthday, they shoot an arrow into a heart and "Happy Birthday" appears; a tree grows into a heart around their name; they light the candles on your cake, blow them out and cut it; they pop balloons to read your reasons; your photos hang on fairy lights; your letter opens; then comes a short birthday clip or fireworks, and a finale.<!--christmas--> For Christmas, they launch a star to the top of a tree, Merry Christmas fills the screen and the lights come on; then come a plum cake, Santa with a sleigh of gifts (each holding one of your reasons), your photos on coloured bulbs, your letter in a red envelope, and a finale.<!--/christmas--> It has music and sound effects, and also works with the sound off.</p>
     <h3>What comes with it</h3>
     <ul>
       <li>A free, complete preview before you pay</li>
@@ -102,7 +102,7 @@
     <h2>How long the surprise lasts</h2>
     <p>The link stays open for {{linkLife}} from the moment your payment is confirmed. In that time the recipient can open it as often as they like, always with the PIN.</p>
     <p>After {{linkLife}} the link closes. It then shows that the surprise has ended, and the names, messages and photos in it are deleted by our regular clean-up, which runs every 6 hours. Nothing is charged when it ends, and nothing renews. You can still open your invoice from the browser you paid with.</p>
-    <p>A paid surprise can't be edited, so check the preview carefully before you pay. You can delete a surprise at any time with "Delete this gift" in the share screen of the browser you bought it with; deleting does not by itself lead to a refund.</p>
+    <p>A paid surprise can't be edited (apart from the photos in a recap or a card, and a wedding invitation), so check the preview carefully before you pay. You can delete a surprise at any time with "Delete this gift" in the share screen of the browser you bought it with; deleting does not by itself lead to a refund.</p>
   </div>
 </section>
 

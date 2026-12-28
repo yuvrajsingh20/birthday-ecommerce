@@ -15,7 +15,7 @@
  *
  * The film-walk screenshots supply most scenes. Captured here: the photo scene, with the party-cat
  * pictures standing in for photos (the dev harness's sample photos are plain placeholders), the PIN
- * screen and the Christmas tree.
+ * screen, the Christmas tree and the four cards.
  */
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
@@ -103,6 +103,27 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isM
   await page.screenshot({ path: file });
   SCENES['scene-christmas'] = [file, 'A Christmas tree in the snow with its coloured lights on, under the golden trail of a star'];
   await ctx.close();
+}
+
+/* ---- 1d. the four cards, as their links open. The home page shows them down to 670 of 844, so they are cut there. */
+{
+  const CARDS = {
+    apology: 'A tulip hanging its head in a pot with a sign that says sorry, at a window in the rain, and the words "Ananya, have you got a minute?"',
+    series: 'A cinema ticket on red velvet: Admit one, for Ananya, to see Two Cups of Chai',
+    period: 'A smiling hot-water bottle holding a note "for Ananya" behind a pink envelope with a heart on its seal',
+    wedding: 'A maroon and gold envelope with a tasselled seal, under the words "Rahul & Ananya invite you to their wedding"',
+  };
+  for (const [id, alt] of Object.entries(CARDS)) SCENES[`scene-${id}`] = [path.join(TMP, `${id}.png`), alt, 670];
+  await Promise.all(Object.keys(CARDS).map(async (id) => {
+    const ctx = await browser.newContext({ ...PHONE, reducedMotion: 'reduce' });
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}/dev/card.html?card=${id}&mode=gift&photos=0&name=Ananya&from=Rahul`, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__film);
+    await page.addStyleTag({ content: '.pc-mail__hint { visibility: hidden }' }); // the period card's hint is right where the home page cuts
+    await page.waitForTimeout(2500); // until everything has come in and stands still
+    await page.screenshot({ path: SCENES[`scene-${id}`][0], clip: { x: 0, y: 0, width: 390, height: 670 } });
+    await ctx.close();
+  }));
 }
 
 /* ---- 2. responsive WebP variants */

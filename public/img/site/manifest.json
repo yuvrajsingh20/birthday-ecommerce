@@ -139,6 +139,86 @@
     ],
     "alt": "Photos hanging from a string of fairy lights like polaroids, the middle one captioned \"Goa, 2023\""
   },
+  "scene-apology": {
+    "w": 600,
+    "h": 1031,
+    "src": "/img/site/scene-apology-600.webp",
+    "variants": [
+      {
+        "w": 300,
+        "src": "/img/site/scene-apology-300.webp"
+      },
+      {
+        "w": 450,
+        "src": "/img/site/scene-apology-450.webp"
+      },
+      {
+        "w": 600,
+        "src": "/img/site/scene-apology-600.webp"
+      }
+    ],
+    "alt": "A tulip hanging its head in a pot with a sign that says sorry, at a window in the rain, and the words \"Ananya, have you got a minute?\""
+  },
+  "scene-series": {
+    "w": 600,
+    "h": 1031,
+    "src": "/img/site/scene-series-600.webp",
+    "variants": [
+      {
+        "w": 300,
+        "src": "/img/site/scene-series-300.webp"
+      },
+      {
+        "w": 450,
+        "src": "/img/site/scene-series-450.webp"
+      },
+      {
+        "w": 600,
+        "src": "/img/site/scene-series-600.webp"
+      }
+    ],
+    "alt": "A cinema ticket on red velvet: Admit one, for Ananya, to see Two Cups of Chai"
+  },
+  "scene-period": {
+    "w": 600,
+    "h": 1031,
+    "src": "/img/site/scene-period-600.webp",
+    "variants": [
+      {
+        "w": 300,
+        "src": "/img/site/scene-period-300.webp"
+      },
+      {
+        "w": 450,
+        "src": "/img/site/scene-period-450.webp"
+      },
+      {
+        "w": 600,
+        "src": "/img/site/scene-period-600.webp"
+      }
+    ],
+    "alt": "A smiling hot-water bottle holding a note \"for Ananya\" behind a pink envelope with a heart on its seal"
+  },
+  "scene-wedding": {
+    "w": 600,
+    "h": 1031,
+    "src": "/img/site/scene-wedding-600.webp",
+    "variants": [
+      {
+        "w": 300,
+        "src": "/img/site/scene-wedding-300.webp"
+      },
+      {
+        "w": 450,
+        "src": "/img/site/scene-wedding-450.webp"
+      },
+      {
+        "w": 600,
+        "src": "/img/site/scene-wedding-600.webp"
+      }
+    ],
+    "alt": "A maroon and gold envelope with a tasselled seal, under the words \"Rahul & Ananya invite you to their wedding\""
+  },
   "og-default": {
     "w": 1200,
     "h": 630,

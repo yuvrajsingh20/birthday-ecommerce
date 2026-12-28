@@ -81,6 +81,33 @@ test('the home page is served in its own layout with its own styles (home.js, ho
   assert.match(text, /<a class="tile /, 'home.js drew it');
 });
 
+test('every link on the home page and the six pages opens straight away and finds the part it names; "How it works" is in every menu and footer', T, async () => {
+  const seen = new Map();
+  const get = async (p) => {
+    if (!seen.has(p)) { const r = await fetch(`${live.base}${p}`, { redirect: 'manual' }); seen.set(p, { status: r.status, text: await r.text() }); }
+    return seen.get(p);
+  };
+  for (const p of ['/', ...PAGES]) {
+    const { text } = await get(p);
+    for (const place of ['nav', 'footer']) assert.match(new RegExp(`<${place}[ >][\\s\\S]*?</${place}>`).exec(text)[0], />How it works</, `${p}: the ${place}`);
+    for (const [, href] of text.matchAll(/<a\b[^>]*\shref="([/#][^"]*)"/g)) {
+      const [to, id] = href.split('#');
+      const target = await get(to || p);
+      assert.equal(target.status, 200, `${p} links to ${href}`);
+      if (id) assert.ok(target.text.includes(` id="${id}"`), `${p} links to ${href}`);
+    }
+  }
+});
+
+test('a seasonal page that is switched off leads home and keeps the coupon, because sold gifts and the makers link to it', T, async () => {
+  const sitemap = (await live.get('/sitemap.xml')).text;
+  for (const p of ['/christmas', '/yearly-recaps']) {
+    const r = await fetch(`${live.base}${p}?coupon=X`, { redirect: 'manual' });
+    if (sitemap.includes(`${p}<`)) assert.equal(r.status, 200, p);
+    else assert.deepEqual([r.status, r.headers.get('location')], [302, '/?coupon=X'], p);
+  }
+});
+
 test('without owner details the pages show a visible placeholder, never an invented name, email or phone', T, async () => {
   const contact = await bare.get('/contact');
   assert.match(contact.text, /\[To be added by the business owner: /);
