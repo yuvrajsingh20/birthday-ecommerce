@@ -1,7 +1,8 @@
 /**
  * Routes for the public, crawlable part of the site:
  *
- *   /  and content pages      server-rendered HTML from content/ (see content.js, layout.js)
+ *   /                         the home page, with a look of its own (content/pages/home.html, home.js)
+ *   content pages             server-rendered HTML from content/ (see content.js, layout.js)
  *   /blog                     generated article list
  *   /birthday                 the builder app (public/birthday.html) with SEO head tags added
  *   /thank-you                post-payment thank-you (same shell; Meta ads conversion URL)
@@ -24,6 +25,7 @@ import { sendText, allowFrame, YOUTUBE_PLAYER } from '../http.js';
 import { esc } from './html.js';
 import { getPage } from './content.js';
 import { renderPage, renderBlogIndex, renderNotFound, asset, CREATE_PATH, THANKS_PATH, CHRISTMAS_PATH, CHRISTMAS_MAKER_PATH, CHRISTMAS_CREATE_PATH, christmasIsOn, RECAPS_PATH, RECAP_CREATE_PATH, MIXTAPE_CREATE_PATH, fillTokens } from './layout.js';
+import { renderHome } from './home.js';
 import { renderChristmas } from './christmas.js';
 import { renderRecaps } from './recaps.js';
 import { cardAt, cardOf } from '../cards.js';
@@ -332,9 +334,10 @@ export function handleSite(req, res, url) {
 
   const page = getPage(p);
   if (!page) return false;
-  const html = page.template === 'christmas' ? renderChristmas(page, { origin })
-    : page.template === 'recaps' ? renderRecaps(page, { origin })
-      : renderPage(page, { origin });
+  const html = page.template === 'home' ? renderHome(page, { origin })
+    : page.template === 'christmas' ? renderChristmas(page, { origin })
+      : page.template === 'recaps' ? renderRecaps(page, { origin })
+        : renderPage(page, { origin });
   const indexable = isIndexable(page) && config.indexing;
   const headers = { ...(indexable ? {} : noindexHeaders()), ...(page.status === 'draft' ? {} : cacheHeaders(PAGE_CDN_CACHE)) };
   sendText(req, res, 200, html, { cache: page.status === 'draft' ? 'no-store' : PAGE_CACHE, headers, memo: memo(p) });

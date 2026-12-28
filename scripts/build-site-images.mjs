@@ -13,8 +13,9 @@
  *   node tests/film-walk.mjs --mobile --url "http://localhost:3000/dev/film.html?autostart=1&lang=en" --out /tmp/walk
  *   node scripts/build-site-images.mjs --shots /tmp/walk --base http://localhost:3000
  *
- * The film-walk screenshots supply most scenes; the photo scene is captured here with the party-cat
- * pictures standing in for photos (the dev harness's sample photos are plain placeholders).
+ * The film-walk screenshots supply most scenes. Captured here: the photo scene, with the party-cat
+ * pictures standing in for photos (the dev harness's sample photos are plain placeholders), the PIN
+ * screen and the Christmas tree.
  */
 import { chromium } from 'playwright-core';
 import fs from 'node:fs';
@@ -34,7 +35,7 @@ if (!SHOTS || !fs.existsSync(SHOTS)) { console.error('Pass --shots <dir> with fi
 fs.mkdirSync(OUT, { recursive: true });
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'site-img-'));
 
-/** scene image name -> [film-walk file, alt text] */
+/** scene image name -> [film-walk file, alt text, height in CSS px if it is not the whole screen] */
 const SCENES = {
   'scene-archery': ['m-01-archery-ready.png', 'The opening scene: a pink heart and a bow, with the words "a little something, for you"'],
   'scene-tree': ['m-04-tree-bloom.png', 'A tree whose crown is a heart of tiny hearts, above "Happy Birthday, Ananya" and "23 looks lovely on you"'],
@@ -47,9 +48,11 @@ const SCENES = {
 const sh = (args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { stdio: ['ignore', 'inherit', 'inherit'] });
 const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), headless: true });
 
+const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+
 /* ---- 1. the photo scene, with real pictures */
 {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const ctx = await browser.newContext(PHONE);
   const page = await ctx.newPage();
   await page.route('**/dev/samples/photo-*.jpg', async (route) => {
     const n = Number(/photo-(\d)/.exec(route.request().url())[1]);
@@ -64,11 +67,49 @@ const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executab
   await ctx.close();
 }
 
+/* ---- 1b. the PIN screen a recipient sees (js/film/lock.js), cut in the gap under the PIN's boxes */
+{
+  const ctx = await browser.newContext(PHONE);
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}/demo?lang=en`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('.gate');
+  await page.evaluate(async () => {
+    const { showLock } = await import('/js/film/lock.js');
+    document.querySelector('.gate').remove();
+    showLock({ names: { to: 'Ananya', toFirst: 'Ananya', from: 'Rahul', fromFirst: 'Rahul' }, hint: 'the day we met', verify: () => new Promise(() => {}) });
+  });
+  await page.waitForTimeout(1500);
+  const [boxes, next] = await page.evaluate(() => ['.lock__cells', '.lock__msg'].map((sel) => document.querySelector(sel).getBoundingClientRect()).map((r) => [r.top, r.bottom]));
+  const height = Math.floor(next[0]);
+  if (height - boxes[1] < 8) throw new Error('the PIN screen has no gap under its boxes any more: choose another place to cut it');
+  const file = path.join(TMP, 'lock.png');
+  await page.screenshot({ path: file, clip: { x: 0, y: 0, width: 390, height } });
+  SCENES['scene-lock'] = [file, 'A gift locked with a PIN: a sealed envelope, "For Ananya", "Rahul locked this gift" and four boxes for the PIN', height];
+  await ctx.close();
+}
+
+/* ---- 1c. the Christmas tree, once its star has lit it. With reduced motion the scene shows the end of its
+   clip as a still; played, it can stop on an earlier frame, with the lower lights still off. */
+{
+  const ctx = await browser.newContext({ ...PHONE, reducedMotion: 'reduce' });
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}/dev/film.html?occasion=christmas&scene=xtree&only=1&autostart=1&lang=en`, { waitUntil: 'load' });
+  const star = page.locator('.xt-star');
+  await star.waitFor();
+  await page.waitForTimeout(1500);
+  await star.click({ force: true });
+  await page.waitForSelector('.is-lit');
+  const file = path.join(TMP, 'christmas.png');
+  await page.screenshot({ path: file });
+  SCENES['scene-christmas'] = [file, 'A Christmas tree in the snow with its coloured lights on, under the golden trail of a star'];
+  await ctx.close();
+}
+
 /* ---- 2. responsive WebP variants */
-// The product cards' pictures (yearly recap, Christmas) are not made here: keep their entries.
+// The yearly recap's picture is not made here: keep its entry.
 const before = JSON.parse(fs.readFileSync(path.join(OUT, 'manifest.json'), 'utf8'));
-const manifest = Object.fromEntries(['scene-recap', 'scene-christmas'].filter((k) => before[k]).map((k) => [k, before[k]]));
-for (const [name, [src, alt]] of Object.entries(SCENES)) {
+const manifest = Object.fromEntries(['scene-recap'].filter((k) => before[k]).map((k) => [k, before[k]]));
+for (const [name, [src, alt, height = 844]] of Object.entries(SCENES)) {
   const input = path.isAbsolute(src) ? src : path.join(SHOTS, src);
   if (!fs.existsSync(input)) { console.warn(`skip ${name}: ${input} not found`); continue; }
   const variants = [];
@@ -77,7 +118,7 @@ for (const [name, [src, alt]] of Object.entries(SCENES)) {
     sh(['-i', input, '-vf', `scale=${w}:-2:flags=lanczos`, '-c:v', 'libwebp', '-quality', w > 300 ? '78' : '80', '-compression_level', '6', out]);
     variants.push({ w, src: `/img/site/${path.basename(out)}` });
   }
-  const h = Math.round((600 * 844) / 390);
+  const h = Math.round((600 * height) / 390);
   manifest[name] = { w: 600, h, src: variants[variants.length - 1].src, variants, alt };
   console.log('image', name);
 }

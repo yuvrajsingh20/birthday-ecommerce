@@ -75,6 +75,12 @@ test('every public page (home and all six) links to all six business and policy 
   }
 });
 
+test('the home page is served in its own layout with its own styles (home.js, home.css)', T, async () => {
+  const { text } = await live.get('/');
+  assert.match(text, /<style>[^<]*\.tile\b/, 'home.css is in the page');
+  assert.match(text, /<a class="tile /, 'home.js drew it');
+});
+
 test('without owner details the pages show a visible placeholder, never an invented name, email or phone', T, async () => {
   const contact = await bare.get('/contact');
   assert.match(contact.text, /\[To be added by the business owner: /);

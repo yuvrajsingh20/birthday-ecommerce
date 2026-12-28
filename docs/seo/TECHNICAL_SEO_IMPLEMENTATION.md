@@ -14,7 +14,7 @@ The goal was to add a crawlable, server-rendered public site to the existing Nod
 | `server/http.js` | Brotli/gzip compression for text, `sendText()` with ETag/304, year-long caching for `?v=` URLs, conditional CSP for GA4, `X-Robots-Tag` on API JSON |
 | `server/routes.js` | Wires the above in. Adds private-media headers and generic gift link previews. |
 | `server/analytics.js` | Attribution cleaning and the server-side GA4 purchase |
-| `public/css/site.css` | Marketing page styles (inlined into each page at serve time) |
+| `public/css/site.css` | Marketing page styles (inlined into each page at serve time). The home page has its own: `server/site/home.js`, `public/css/home.css` |
 | `public/js/site.js`, `public/js/core/analytics.js` | Analytics only. The pages work without them. |
 | `public/fonts/*.woff2` | Self-hosted Baloo 2 and Nunito, Latin subset, OFL (`public/fonts/LICENSE.txt`) |
 | `public/img/site/*` | Product screenshots (WebP, 300/450/600w), OG image, logo, manifest (`scripts/build-site-images.mjs`) |

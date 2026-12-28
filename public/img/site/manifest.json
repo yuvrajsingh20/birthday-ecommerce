@@ -172,9 +172,9 @@
     "alt": "Three instant photos on deep red, captioned Our first trip, That lazy Sunday and Laughing until 2"
   },
   "scene-christmas": {
-    "w": 450,
-    "h": 974,
-    "src": "/img/site/scene-christmas-450.webp",
+    "w": 600,
+    "h": 1298,
+    "src": "/img/site/scene-christmas-600.webp",
     "variants": [
       {
         "w": 300,
@@ -183,8 +183,32 @@
       {
         "w": 450,
         "src": "/img/site/scene-christmas-450.webp"
+      },
+      {
+        "w": 600,
+        "src": "/img/site/scene-christmas-600.webp"
       }
     ],
-    "alt": "A Christmas tree of green hearts with lights on, above the words Merry Christmas, Ananya and six paper tags with reasons"
+    "alt": "A Christmas tree in the snow with its coloured lights on, under the golden trail of a star"
+  },
+  "scene-lock": {
+    "w": 600,
+    "h": 814,
+    "src": "/img/site/scene-lock-600.webp",
+    "variants": [
+      {
+        "w": 300,
+        "src": "/img/site/scene-lock-300.webp"
+      },
+      {
+        "w": 450,
+        "src": "/img/site/scene-lock-450.webp"
+      },
+      {
+        "w": 600,
+        "src": "/img/site/scene-lock-600.webp"
+      }
+    ],
+    "alt": "A gift locked with a PIN: a sealed envelope, \"For Ananya\", \"Rahul locked this gift\" and four boxes for the PIN"
   }
 }

@@ -1,6 +1,6 @@
-/* Public marketing pages (server-rendered): home, landing pages, articles, policies. Inlined into
-   every page by server/site/layout.js. The makers, the films and the owner's admin (/secret, which has
-   admin.css) never load this file.
+/* Public marketing pages (server-rendered): landing pages, articles, policies. Inlined into every one
+   by server/site/layout.js, except the home page, which has home.css. The makers, the films and the
+   owner's admin (/secret, which has admin.css) never load this file.
 
    The look is stationery, cut from three sheets of card: powder blue, lavender white and sunset peach.
    An envelope with the film sliding out of it, a ticket, a gift tag, a sheet of stamps, a folded
@@ -142,7 +142,7 @@ time { white-space: nowrap; }
 }
 @media (min-width: 87.5em) { .brand { flex-basis: calc((100% + var(--gutter)) / 3 - 28px); } }
 
-/* one line of news under the home page's header */
+/* one line of news under the header: not used since the home page has home.css */
 .news-strip { display: block; padding: 9px var(--margin); background: var(--peach); font-size: 1rem; text-align: center; text-wrap: balance; text-decoration: none; }
 @media (max-width: 374px) { .news-strip { font-size: 0.94rem; } }
 
@@ -193,7 +193,8 @@ time { white-space: nowrap; }
 .art .string { fill: none; stroke: var(--ink); stroke-width: 2.5; }
 .art .lock { fill: none; stroke: var(--ink); stroke-width: 5; }
 
-/* ---------------------------------------------------------------- the products: an envelope, a ticket, a gift tag */
+/* ---------------------------------------------------------------- the products: an envelope, a ticket, a gift tag
+   (.products and .minis are not used since the home page has home.css) */
 .products { display: grid; gap: 28px; margin: 0; padding: 0; list-style: none; }
 .product { margin: 0; }
 .product a { display: flex; flex-direction: column; height: 100%; text-decoration: none; }

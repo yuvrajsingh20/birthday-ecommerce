@@ -8,7 +8,7 @@ The aim is for the site to answer the questions buyers ask, plainly enough that 
 |---|---|---|
 | **Short answer box** (`<div class="tldr">`) at the top: 2–4 sentences that answer the page's main question directly | Every landing page and article | The answer comes first and can be quoted without the rest of the page |
 | **Visible FAQ** (`faqs` in front matter, rendered with `<details>`, questions as `<h3>`) | Home and every landing page | Real buyer questions, answered accurately. Each page's set is unique (the duplicate tests cover it). |
-| **Step-by-step** (`<!--@steps-->`, ordered list) | Home, `/birthday-website`, `/digital-birthday-gifts` | "How does it work" and "how to make a birthday website" |
+| **Step-by-step** (`<!--@steps-->`, ordered list) | `/birthday-website`, `/digital-birthday-gifts` | "How does it work" and "how to make a birthday website" |
 | **Comparison tables** | `/birthday-website` (code vs builder vs maker), `/digital-birthday-gifts` (12 options) | Answers "which should I use" |
 | **Examples** | Relationship pages (reasons, letter openings), letter and reasons articles | Original, quotable, useful |
 | **Descriptive internal links** | Throughout | Connects each question to the page that answers it in depth |
@@ -22,10 +22,10 @@ The aim is for the site to answer the questions buyers ask, plainly enough that 
 | How can I surprise my boyfriend / best friend / husband / wife? | Matching relationship page | Relationship-specific ideas |
 | What is a unique digital birthday gift? | `/digital-birthday-gifts` | 12 options with pros and cons |
 | Can I create a birthday website with photos? | `/birthday-website`, home | Yes: up to {{photos}} photos with captions |
-| How can I send a personalised birthday surprise? | Home ("How it works") | Build, preview, pay, share the link and tell them the PIN |
+| How can I send a personalised birthday surprise? | Home FAQ ("How do I make one?") | Build, preview, pay, share the link and tell them the PIN |
 | How do online birthday surprises work? | Home FAQ | As above, from the recipient's side |
 | **Can I create a birthday website for free?** | `/birthday-website` FAQ, home FAQ "Is it free?" | **Building and preview: free. The link: ₹{{price}}, once. No free link.** Free DIY routes are described honestly. |
-| What makes a digital birthday gift special? | `/digital-birthday-gifts` ("Making any digital gift feel personal"), home ("Why a link…") | Specific words, timing, pairing |
+| What makes a digital birthday gift special? | `/digital-birthday-gifts` ("Making any digital gift feel personal") | Specific words, timing, pairing |
 | Can it open at midnight? | Home FAQ and relationship pages | It can't be scheduled. Send it at 12 yourself. |
 | Can I add my own song / video / voice note? | Home FAQ, girlfriend FAQ, `/birthday-website` FAQ | No. The music is built in. |
 | How long does it last? Is it private? | Home FAQ, privacy block | {{linkLife}}, then the link closes and the photos and messages are deleted. PIN, noindex, no names in previews. |

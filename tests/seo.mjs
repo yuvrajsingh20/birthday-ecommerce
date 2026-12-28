@@ -174,7 +174,8 @@ const shingles = (s) => { const w = s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').
 // Compare authored text only: the page's own section, minus the shared components.
 const SHARED = /<ol class="steps">[\s\S]*?<\/ol>|<div class="price-card">[\s\S]*?<\/a>\s*<\/div>|<ul class="privacy">[\s\S]*?<\/ul>|<dl class="inside">[\s\S]*?<\/dl>|<div class="shots"[\s\S]*?<\/figure>\s*<\/div>|<ul class="cards">[\s\S]*?<\/ul>|<div class="cta-row">[\s\S]*?<\/p>/g;
 function authored(html) {
-  const region = (/<div class="content">([\s\S]*?)<section class="band band--cta"/.exec(html) || /<div class="wrap narrow prose">([\s\S]*?)<aside/.exec(html) || [])[1] || '';
+  const region = (/<div class="content">([\s\S]*?)<section class="band band--cta"/.exec(html) || /<div class="wrap narrow prose">([\s\S]*?)<aside/.exec(html)
+    || /<body class="[^"]*\bis-home\b[\s\S]*?<main id="main">([\s\S]*?)<\/main>/.exec(html) || [])[1] || '';
   return text(region.replace(SHARED, ' '));
 }
 const content = [...pages.values()].filter((pg) => pg.status === 200 && pg.path !== '/blog').map((pg) => ({ p: pg.path, s: shingles(authored(pg.html)) })).filter((x) => x.s.size > 50);

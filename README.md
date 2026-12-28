@@ -27,8 +27,9 @@ deletion work exactly as for a birthday.
 - Wording lives in `public/js/i18n/christmas.js` (film) and `christmas-builder.js` (builder, checkout,
   sharing). On Christmas pages a string named `"<key>@christmas"` replaces `"<key>"`.
 - The page's own text is `content/pages/christmas.html`. **When the season is over, add
-  `"status": "draft"` to the block at its top:** the page and every link to it go away, while gifts
-  already sent, and the pages buyers come back to, keep working.
+  `"status": "draft"` to the block at its top:** the page and every link to it go away, and the yearly
+  recap takes its tile on the home page, while gifts already sent, and the pages buyers come back to, keep
+  working.
 - `/dev/film.html?occasion=christmas&tree=classic|rose|snow` plays the film while developing.
 
 ## Yearly recap and Mixtape recap
@@ -257,6 +258,10 @@ its poster (`christmas-wish.jpg`, the first frame). To remove the scene, take `'
 `/` and the other marketing pages are rendered on the server from files in `content/` (HTML with
 JSON front matter), so search engines and AI tools get the full text without running JavaScript.
 The builder lives at **`/birthday`**, and `/demo` plays a sample surprise.
+
+The home page has a look of its own. Its headline, cells and questions are in `content/pages/home.html`; its
+menu, buttons (and the line under them), tiles and footer in `server/site/home.js`; its styles in
+`public/css/home.css`. Every other page uses `server/site/layout.js` and `public/css/site.css`.
 
 | URL | What | Indexed |
 |---|---|---|

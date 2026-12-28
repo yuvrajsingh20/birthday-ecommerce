@@ -8,7 +8,7 @@
 
 | Pillar (hub) | Cluster pages | Commercial bridge |
 |---|---|---|
-| **Who it's for** (`/blog` "Ideas by who it is for", home "Who people make them for") | Relationship pages: girlfriend, boyfriend, best friend, husband, wife. Later: family pages with distinct content. | Every relationship page shows how to make the surprise for that person |
+| **Who it's for** (`/blog` "Ideas by who it is for") | Relationship pages: girlfriend, boyfriend, best friend, husband, wife. Later: family pages with distinct content. | Every relationship page shows how to make the surprise for that person |
 | **Words** (letters, reasons, messages) | Letter article, reasons article. Planned: best-friend letter examples, parent and sibling messages, Hindi messages. | The surprise is built around reasons and a letter |
 | **Distance and timing** | Long-distance and midnight articles. Planned: "surprise someone online", last-minute ideas. | The link works anywhere and is sent at 12 |
 | **Digital gifting** | `/digital-birthday-gifts`, `/birthday-website`. Planned: gifts under ₹200, QR-code surprise. | Comparison pages that include us honestly |

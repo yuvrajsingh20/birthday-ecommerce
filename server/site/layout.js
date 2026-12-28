@@ -37,7 +37,7 @@ export const RECAP_CREATE_PATH = '/yearly-recap/make';
 export const MIXTAPE_CREATE_PATH = '/mixtape-recap/make';
 export const recapIsOn = () => Boolean(getPage(RECAPS_PATH));
 
-/** The four cards. They have no page of their own: the home page and the footer lead straight to their makers. */
+/** The four cards. They have no page of their own: every page's footer leads straight to their makers. */
 const CARD_LIST = [
   { id: 'apology', art: wiltedFlower, title: 'Apology card', text: 'Say sorry properly, in your own words.', go: 'Make an apology card' },
   { id: 'series', art: clapperboard, title: `${SERIES_NAME} card`, text: 'The two of you as a series, with a quiz.', go: `Make a ${SERIES_NAME} card` },
@@ -58,26 +58,26 @@ export function asset(p) {
 }
 
 /**
- * site.css, inlined into every marketing page: one fewer round trip before first paint (most
- * search visitors see a single page, so this beats caching it separately). Font URLs inside get
- * their ?v= hash so the fonts themselves can be cached for a year.
+ * A page's sheet (site.css, or home.css on the home page), inlined: one fewer round trip before
+ * first paint (most search visitors see a single page, so this beats caching it separately). Font
+ * URLs inside get their ?v= hash so the fonts themselves can be cached for a year.
  */
-let cssCache = { key: '', css: '' };
-function inlineCss() {
-  const file = path.join(PUBLIC, 'css/site.css');
+const cssCache = new Map(); // sheet -> { key, css }
+function inlineCss(sheet) {
+  const file = path.join(PUBLIC, `css/${sheet}.css`);
   let st;
   try { st = fs.statSync(file); } catch { return ''; }
   const key = `${st.mtimeMs}:${st.size}`;
-  if (cssCache.key !== key) {
+  if (cssCache.get(sheet)?.key !== key) {
     const raw = fs.readFileSync(file, 'utf8');
     const css = raw
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/url\('(\/fonts\/[^']+)'\)/g, (m, u) => `url('${asset(u)}')`)
       .replace(/\s*\n\s*/g, '\n')
       .replace(/<\/style/gi, '<\\/style');
-    cssCache = { key, css };
+    cssCache.set(sheet, { key, css });
   }
-  return cssCache.css;
+  return cssCache.get(sheet).css;
 }
 
 let manifest = null;
@@ -165,7 +165,7 @@ const fillText = (text) => fillTokens(text, { html: false });
 /* ------------------------------------------------------------------ links */
 const RELATIONSHIP_PREFIX = '/birthday-surprise-for-';
 
-function navLinks() {
+export function navLinks() {
   return [
     { href: CREATE_PATH, label: 'Birthday' },
     ...(recapIsOn() ? [{ href: RECAPS_PATH, label: 'Yearly recap' }] : []),
@@ -177,7 +177,7 @@ function navLinks() {
 }
 
 /** Footer groups, built from the content registry so new pages are linked automatically. */
-function footerGroups() {
+export function footerGroups() {
   const published = allPages().filter((p) => p.status === 'published');
   const pages = published.filter(isIndexable);
   const byPath = (a, b) => a.path.localeCompare(b.path);
@@ -196,7 +196,7 @@ function footerGroups() {
   ].filter((g) => g.links.length);
 }
 
-const ctaAttrs = (where) => attrs({ 'data-track': 'cta_click', 'data-cta': where });
+export const ctaAttrs = (where) => attrs({ 'data-track': 'cta_click', 'data-cta': where });
 
 /* ------------------------------------------------------------------ chrome */
 /**
@@ -249,8 +249,12 @@ function trailFor(page) {
   return trail;
 }
 
-/** The whole document. headEnd: extra tags that must come after the site's own CSS and script. */
-export function documentHtml({ head, body, bodyClass = '', headEnd = '' }) {
+/**
+ * The whole document. headEnd: extra tags that must come after the site's own CSS and script.
+ * css and fonts are for a page with a look of its own (the home page): the sheet it uses instead of
+ * site.css, and the fonts its first screen needs.
+ */
+export function documentHtml({ head, body, bodyClass = '', headEnd = '', css = 'site', fonts = ['newsreader-display-latin', 'schibsted-grotesk-latin'] }) {
   return `<!DOCTYPE html>
 <html lang="en-IN">
 <head>
@@ -261,9 +265,8 @@ export function documentHtml({ head, body, bodyClass = '', headEnd = '' }) {
   <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/img/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="/img/site/apple-touch-icon.png">
-  <link rel="preload" href="${asset('/fonts/newsreader-display-latin.woff2')}" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="${asset('/fonts/schibsted-grotesk-latin.woff2')}" as="font" type="font/woff2" crossorigin>
-  <style>${inlineCss()}</style>
+  ${fonts.map((f) => `<link rel="preload" href="${asset(`/fonts/${f}.woff2`)}" as="font" type="font/woff2" crossorigin>`).join('\n  ')}
+  <style>${inlineCss(css)}</style>
   ${analyticsMetaTags()}
   <script type="module" src="${asset('/js/site.js')}"></script>${headEnd ? `\n  ${headEnd}` : ''}
 </head>
@@ -289,7 +292,10 @@ const cropOf = (name) => (SCENES.find((s) => s.img === name) || { at: '50% 40%' 
 const phone = (picture) => `<div class="phone">${picture}</div>`;
 
 const COMPONENTS = {
-  /** Every surprise on sale, side by side: an envelope, a ticket and a gift tag. A seasonal one leaves with its page. */
+  /**
+   * Every surprise on sale, side by side: an envelope, a ticket and a gift tag. A seasonal one leaves with its page.
+   * No page uses products or minis since the home page got a layout of its own (home.js).
+   */
   products() {
     const items = [
       { on: true, href: CREATE_PATH, id: 'birthday', art: cakeEnvelope, title: 'Birthday surprise', text: 'A cake they light and cut, balloons that hold your reasons, your photos and a letter.', go: 'Make a birthday surprise' },
@@ -494,13 +500,6 @@ export function draftBanner(page) {
   return page.status === 'draft' ? '<div class="draft-banner" role="note">Draft: visible on this machine only. Not served in production, not in the sitemap.</div>' : '';
 }
 
-/** One line under the home page's header: the newest surprise that is on. */
-function newsStrip() {
-  if (!recapIsOn()) return '';
-  return `
-<a class="news-strip" href="${RECAPS_PATH}"${ctaAttrs('recap-strip')}><strong>New:</strong> your 2026 together, as a <span class="link">yearly recap</span></a>`;
-}
-
 /**
  * The first screen of a page: the headline, then the words and the button on one line under it, and
  * the page's own scene sliding out of an envelope. The front matter can choose the card it is printed
@@ -521,14 +520,13 @@ function opening(page, { crumbs = '', act = '' } = {}) {
 </section>`;
 }
 
-/** Landing pages, home, about, contact. */
+/** Landing pages, about, contact. */
 function renderLanding(page, ctx) {
   const indexable = isIndexable(page);
-  const isHome = page.path === '/';
   const act = page.hero && page.hero.cta === false ? '' : renderBody(`<!--@cta {"where":"hero"${page.hero && page.hero.ctaLabel ? `,"label":${JSON.stringify(page.hero.ctaLabel)}` : ''}}-->`, page);
-  const body = `${draftBanner(page)}${header(page.path)}${isHome ? newsStrip() : ''}
+  const body = `${draftBanner(page)}${header(page.path)}
 <main id="main">
-${opening(page, { act, crumbs: isHome ? '' : breadcrumbs(trailFor(page)) })}
+${opening(page, { act, crumbs: breadcrumbs(trailFor(page)) })}
 <div class="content">
 ${renderBody(page.body, page)}
 </div>
@@ -536,7 +534,7 @@ ${page.closingCta === false ? '' : closingCta(page)}
 </main>
 ${footer()}
 ${page.stickyCta === false ? '' : stickyCta()}`;
-  return documentHtml({ head: headFor(page, ctx.origin, { indexable }), body, bodyClass: isHome ? 'is-home' : 'is-landing' });
+  return documentHtml({ head: headFor(page, ctx.origin, { indexable }), body, bodyClass: 'is-landing' });
 }
 
 function closingCta(page) {
